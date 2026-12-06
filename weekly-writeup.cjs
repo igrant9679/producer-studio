@@ -31,6 +31,7 @@ const AT_A_GLANCE = [
   ['6 Dec', 'Research: four videos on AI video editing and motion graphics; a roadmap', 'Done'],
   ['6 Dec', 'Plan for “Edit my recording”', 'Approved 6 Dec'],
   ['6 Dec', '“Clean up this recording” (Edit my recording, part 1 of 3: the cut)', 'Live 6 Dec'],
+  ['6 Dec', '“Polish the voice” (Edit my recording, part 2 of 3: the sound)', 'Built; waiting for your go-ahead to deploy'],
 ]
 
 const SECTIONS = [
@@ -188,6 +189,19 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Built: “Polish the voice” (part 2 of 3), waiting for your go-ahead',
+    intro: 'The sound, step 2 of “Clean up this recording”. Built and tested on 6 December; not deployed yet.',
+    bullets: [
+      ['Where: ', 'after you apply the cuts (or skip them), the same dialog moves on to “Step 2 of 2: the sound”.'],
+      ['What it does: ', 'measures the background noise in the pauses between your words, removes rumble always and hiss or hum only when there is some, evens out loud and quiet words gently, and sets the level to the online standard (-16 LUFS, peaks under -1.5 dB).'],
+      ['What it tells you: ', 'what it measured and what it did, in plain words: “Background noise at -54 dB in the pauses: removed”, or “A quiet room: no noise to remove”, and the level before and after.'],
+      ['How you check it: ', '“Play before” and “Play after” play the same six seconds at the same loudness, so you hear the cleaning, not just “louder”. Then “Use the polished voice” or “Keep the original”.'],
+      ['Nothing is lost: ', 'the polished sound is a new copy in the library; the original file is untouched. Using it swaps every piece of the clip at once, and one undo puts the original sound back.'],
+      ['Tested: ', 'new tests on a made-up noisy recording (the gap between words and pauses grows by about 8 dB and the level lands on -16 LUFS) and on a quiet one (level only), plus the dialog and the clip swap. All of Producer Studio’s tests pass. Tried in a local copy on a test recording with noise added: it measured the noise at -48.7 dB and removed it, took the level from -20.2 to -16 LUFS, swapped the polished sound into all 9 pieces left by the cuts, and one undo put the original back.'],
+      ['Not tested yet: ', 'real recordings. The noise settings were tuned on computer speech under made-up noise; real rooms may want other numbers.'],
+    ],
+  },
+  {
     title: 'Housekeeping',
     bullets: [
       ['Release workflow: ', 'the desktop release workflow uses current GitHub actions.'],
@@ -197,6 +211,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Say “deploy” for “Polish the voice” when you’re ready. ', 'It is built and tested; I deploy only on your word, and only while no jobs are running.'],
   ['Try “Clean up this recording” on the live site. ', 'Right-click a clip of yourself talking in the editor. Tell me what it got wrong: a cut it should not make, or a stumble it missed.'],
   ['Send two or three real recordings with mistakes in them. ', 'Yours or a member’s, with stumbles and repeated lines. Real speech is what the retake finder has to be tested on; I will tune it on what they show.'],
   ['Point MEMBERSHIP_URL at the membership page. ', 'On Railway (Producer Studio service) it is set to https://www.meyousocial.com, the home page, so the sign-up page and “Get a membership” send people there. Set it to https://www.meyousocial.com/membership/ (no #join on the end).'],
@@ -219,6 +234,7 @@ const HISTORY = [
   ['6 Dec 2026', 'Added the research on four AI video-editing videos, the roadmap, and the plan for “Edit my recording” (waiting for your approval). Checked the live site: MEMBERSHIP_URL still points at the home page.'],
   ['6 Dec 2026', 'Plan approved. Part 1 (“Clean up this recording”) built and tested, waiting for your go-ahead to deploy.'],
   ['6 Dec 2026', '“Clean up this recording” deployed (“deploy”) and checked on the live site. Next: part 2, the sound.'],
+  ['6 Dec 2026', 'Part 2 (“Polish the voice”) built and tested, waiting for your go-ahead to deploy.'],
 ]
 
 // ---------------------------------------------------------------- layout
