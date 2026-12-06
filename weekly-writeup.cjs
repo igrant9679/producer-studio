@@ -29,7 +29,8 @@ const AT_A_GLANCE = [
   ['27 Nov', 'OpenRouter as an AI provider', 'Live 28 Nov; needs your OpenRouter key'],
   ['28 Nov', 'Sign-up only through meyousocial.com (your decision)', 'Live 28 Nov'],
   ['6 Dec', 'Research: four videos on AI video editing and motion graphics; a roadmap', 'Done'],
-  ['6 Dec', 'Plan for “Edit my recording”', 'Waiting for your approval'],
+  ['6 Dec', 'Plan for “Edit my recording”', 'Approved 6 Dec'],
+  ['6 Dec', '“Clean up this recording” (Edit my recording, part 1 of 3: the cut)', 'Built and tested; waiting for your go-ahead to deploy'],
 ]
 
 const SECTIONS = [
@@ -162,8 +163,8 @@ const SECTIONS = [
     ],
   },
   {
-    title: 'Planned next: “Edit my recording” (waiting for your approval)',
-    intro: 'The full plan is on GitHub beside this document: plans/edit-my-recording.md on the reports branch. Nothing is built yet.',
+    title: '“Edit my recording”: the plan (approved 6 December)',
+    intro: 'The full plan is on GitHub beside this document: plans/edit-my-recording.md on the reports branch. You approved it with my recommendations: it starts from New video and from the editor’s right-click menu, you approve each step, and zoom on jump cuts is off to start with.',
     bullets: [
       ['What it is: ', 'you give Producer a recording of yourself talking; it gives back a clean edit with your own voice and face. Producer’s existing “from recordings” path does something else: it narrates screen recordings with an AI voice.'],
       ['The cut: ', 'a transcript with the proposed cuts struck through, each with its reason (“said again at 0:14”, “pause, 1.8 s”). You can play any cut, switch any off, then apply. Code finds the candidates; the AI only decides which take to keep, from text, which costs cents.'],
@@ -171,6 +172,19 @@ const SECTIONS = [
       ['The look and captions: ', 'three stills of your own frame in three looks to pick from, then captions in your brand’s style.'],
       ['Where it starts: ', 'a third choice under New video, and “Clean up this recording” on a clip in the editor. It works on the desktop app too.'],
       ['Size: ', 'three parts that ship separately: the cut (large), the sound (medium), the look, captions and the four-step screen (medium).'],
+    ],
+  },
+  {
+    title: 'Built: “Clean up this recording” (part 1 of 3, waiting for your go-ahead to deploy)',
+    intro: 'The cut, the first of the three parts. It is on a branch and not live yet.',
+    bullets: [
+      ['Where: ', 'right-click a video or sound clip in the editor and choose “Clean up this recording…”. (The New video entry comes with part 3.)'],
+      ['What it finds: ', 'a line said again (your AI picks which take stays, or keeps both when the repeat was meant), a few words said twice in a row, pauses of half a second or more (a short breath is kept at each side), and filler words such as “um”.'],
+      ['How you check it: ', 'every cut is listed with its reason (“said again at 0:10”, “pause, 2.4 s”). Switch off a whole kind or a single cut, press “Hear it” to play from just before a cut to just after it, and see how long the clip will be. Apply makes every cut as one change: one undo puts it all back.'],
+      ['Without an AI: ', 'it still works; every repeated line keeps its last take and the dialog says to check those before applying.'],
+      ['Tested: ', 'new tests for finding the cuts, the server step (with a stand-in AI, no AI and a failing AI) and the dialog; all of Producer Studio’s tests pass. Tried in a local copy on a computer-voiced test recording: the plan, Hear it, switching pauses off, Apply and Undo all worked.'],
+      ['Fixed on the way: ', 'the clip’s right-click menu ran off the bottom of the window, so its last entries could not be reached. It now fits and scrolls on short windows.'],
+      ['Not tested yet: ', 'real recordings. The finder has only seen made-up speech; your two or three recordings with real stumbles are the test that matters.'],
     ],
   },
   {
@@ -183,8 +197,8 @@ const SECTIONS = [
 ]
 
 const WAITING = [
-  ['Approve the plan for “Edit my recording”. ', 'Four decisions: where it starts (New video and the editor’s right-click menu, recommended); a yes at each step (recommended) or one review at the end; zoom on jump cuts off to start with (recommended); and the test footage below.'],
-  ['Send two or three real recordings with mistakes in them. ', 'Yours or a member’s, with stumbles and repeated lines. Real speech is what the retake finder has to be tested on.'],
+  ['Say “deploy” for “Clean up this recording”. ', 'Part 1 of “Edit my recording” is built and tested on a branch. When you say so I deploy it, try it on the live site, then start part 2 (the sound).'],
+  ['Send two or three real recordings with mistakes in them. ', 'Yours or a member’s, with stumbles and repeated lines. Real speech is what the retake finder has to be tested on; I will tune it on what they show.'],
   ['Point MEMBERSHIP_URL at the membership page. ', 'On Railway (Producer Studio service) it is set to https://www.meyousocial.com, the home page, so the sign-up page and “Get a membership” send people there. Set it to https://www.meyousocial.com/membership/ (no #join on the end).'],
   ['Add your OpenRouter key when you’re ready. ', 'Paste it into Railway as OPENROUTER_API_KEY on the Producer Studio service; until then OpenRouter works only with a space’s own key. Switching the server’s AI to OpenRouter (Operator → AI) is a separate choice for later.'],
   ['Re-assemble the paper boat film and check the joins. ', 'Re-assembling reuses every clip, so Google makes no new ones. Then export it and tell me how the joins look, and whether I can delete the film.'],
@@ -203,6 +217,7 @@ const HISTORY = [
   ['28 Nov 2026', 'Added sign-up only through meyousocial.com (built, waiting for your go-ahead) and its deploy to the list of what I’m waiting on.'],
   ['28 Nov 2026', 'OpenRouter and website-only sign-up deployed (“deploy both”) and checked on the live site. Waiting list: MEMBERSHIP_URL to the membership page, and the OpenRouter key.'],
   ['6 Dec 2026', 'Added the research on four AI video-editing videos, the roadmap, and the plan for “Edit my recording” (waiting for your approval). Checked the live site: MEMBERSHIP_URL still points at the home page.'],
+  ['6 Dec 2026', 'Plan approved. Part 1 (“Clean up this recording”) built and tested, waiting for your go-ahead to deploy.'],
 ]
 
 // ---------------------------------------------------------------- layout
