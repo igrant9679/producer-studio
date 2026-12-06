@@ -7,8 +7,8 @@ const {
   Table, TableCell, TableRow, TextRun, WidthType,
 } = require('docx')
 
-const UPDATED = '28 November 2026'
-const PERIOD = '20 to 28 November 2026'
+const UPDATED = '6 December 2026'
+const PERIOD = '20 November to 6 December 2026'
 
 // ---------------------------------------------------------------- content
 
@@ -28,6 +28,8 @@ const AT_A_GLANCE = [
   ['26 Nov', 'Flowing joins cut cleanly; captions use the script’s words', 'Live'],
   ['27 Nov', 'OpenRouter as an AI provider', 'Live 28 Nov; needs your OpenRouter key'],
   ['28 Nov', 'Sign-up only through meyousocial.com (your decision)', 'Live 28 Nov'],
+  ['6 Dec', 'Research: four videos on AI video editing and motion graphics; a roadmap', 'Done'],
+  ['6 Dec', 'Plan for “Edit my recording”', 'Waiting for your approval'],
 ]
 
 const SECTIONS = [
@@ -135,6 +137,43 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Research: AI video editing and motion graphics (6 December)',
+    intro: 'You asked whether the granular editing shown in four YouTube videos can go into Producer. I watched all four (full transcripts and about 75 frames) and compared them with Producer’s code. Nothing has shipped in Producer since 28 November; this section is analysis and a plan.',
+    bullets: [
+      ['The short answer: ', 'yes, most of it, and Producer already has more of the engine than the videos assume. What it lacks is the process around the engine: plan before building, approve stills before animating, have the AI check the finished video, and remember corrections.'],
+      ['Jason Cooperson, 80 minutes: ', 'Claude drives Premiere Pro one step at a time: a rough cut from word-timed speech, voice polish, a colour grade, graphics laid over the footage, sound effects where graphics land, music, review, export. His first-pass graphics were plain by his own words; the polished look took many rounds.'],
+      ['Duncan Rogoff, 19 minutes: ', 'the best thinking of the four. Six jobs: the cut; a “beat map” (a graphic only for a number, a list or something you can picture); the look, from reference screenshots; the motion, with stills approved first; B-roll, effects and sound; and a check where the AI watches the finished video. He says his first full edit used about $445 of AI at list prices.'],
+      ['Two motion-graphics videos: ', 'libraries of named visual styles and shot recipes, 3D charts and product models, pixel art, Blender renders, real physics, glow and depth-of-field passes, maths animation, and changes timed to the music’s beat. The clips are showcases, so expect cherry-picking.'],
+      ['Producer already has: ', 'cutting by silences, filler words and transcript; colour with curves, LUTs and adjustment layers; grain, glow and colour-fringing effects; captions, sound effects and fitted music; chat edits with about two dozen tools; AI-drawn motion graphics in 15 styles, including 3D, Blender and Lottie.'],
+      ['Producer lacks: ', 'finding retakes; graphics laid over someone’s talking footage (its AI graphics are full scenes in videos made from an idea); a beat map and approval stills; a check of the finished video; memory of corrections; a cut-out of the speaker (needs a tool installed on the server); physics, pixel art, maths animation and timing to the beat.'],
+      ['Cautions: ', 'cost has to be designed in, because the server’s AI is yours to pay for members; the tools in the videos need their licences checked before anything is bundled; and “copy this video’s style” is a copyright risk, best limited to pacing and structure.'],
+    ],
+  },
+  {
+    title: 'The roadmap that came out of it',
+    intro: 'In the order I would build it. Each step ships on its own.',
+    bullets: [
+      ['1. Edit my recording: ', 'retakes, pauses and filler words cut; the voice polished; one look; captions. Each step approved. Planned in detail below.'],
+      ['2. Graphics over footage: ', 'a beat map, stills on real frames for approval, then transparent animated overlays with a sound effect on arrival.'],
+      ['3. A finish check: ', 'the AI watches the export and fixes only the faulty second.'],
+      ['4. Memory: ', '“save this note as a rule for this space”, and a graphics library per space that reuses approved graphics.'],
+      ['5. Motion-graphics breadth: ', 'named shot recipes, a glow and depth-of-field pass for 3D, reveals timed to the beat, and a few new styles.'],
+      ['6. Later: ', 'a cut-out of the speaker, website capture as B-roll, physics and maths animation.'],
+    ],
+  },
+  {
+    title: 'Planned next: “Edit my recording” (waiting for your approval)',
+    intro: 'The full plan is on GitHub beside this document: plans/edit-my-recording.md on the reports branch. Nothing is built yet.',
+    bullets: [
+      ['What it is: ', 'you give Producer a recording of yourself talking; it gives back a clean edit with your own voice and face. Producer’s existing “from recordings” path does something else: it narrates screen recordings with an AI voice.'],
+      ['The cut: ', 'a transcript with the proposed cuts struck through, each with its reason (“said again at 0:14”, “pause, 1.8 s”). You can play any cut, switch any off, then apply. Code finds the candidates; the AI only decides which take to keep, from text, which costs cents.'],
+      ['The sound: ', 'hum and hiss removed when there is some, loud and quiet words evened out, and the level set to the online standard. The original is kept.'],
+      ['The look and captions: ', 'three stills of your own frame in three looks to pick from, then captions in your brand’s style.'],
+      ['Where it starts: ', 'a third choice under New video, and “Clean up this recording” on a clip in the editor. It works on the desktop app too.'],
+      ['Size: ', 'three parts that ship separately: the cut (large), the sound (medium), the look, captions and the four-step screen (medium).'],
+    ],
+  },
+  {
     title: 'Housekeeping',
     bullets: [
       ['Release workflow: ', 'the desktop release workflow uses current GitHub actions.'],
@@ -144,6 +183,8 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Approve the plan for “Edit my recording”. ', 'Four decisions: where it starts (New video and the editor’s right-click menu, recommended); a yes at each step (recommended) or one review at the end; zoom on jump cuts off to start with (recommended); and the test footage below.'],
+  ['Send two or three real recordings with mistakes in them. ', 'Yours or a member’s, with stumbles and repeated lines. Real speech is what the retake finder has to be tested on.'],
   ['Point MEMBERSHIP_URL at the membership page. ', 'On Railway (Producer Studio service) it is set to https://www.meyousocial.com, the home page, so the sign-up page and “Get a membership” send people there. Set it to https://www.meyousocial.com/membership/ (no #join on the end).'],
   ['Add your OpenRouter key when you’re ready. ', 'Paste it into Railway as OPENROUTER_API_KEY on the Producer Studio service; until then OpenRouter works only with a space’s own key. Switching the server’s AI to OpenRouter (Operator → AI) is a separate choice for later.'],
   ['Re-assemble the paper boat film and check the joins. ', 'Re-assembling reuses every clip, so Google makes no new ones. Then export it and tell me how the joins look, and whether I can delete the film.'],
@@ -161,6 +202,7 @@ const HISTORY = [
   ['27 Nov 2026', 'First version.'],
   ['28 Nov 2026', 'Added sign-up only through meyousocial.com (built, waiting for your go-ahead) and its deploy to the list of what I’m waiting on.'],
   ['28 Nov 2026', 'OpenRouter and website-only sign-up deployed (“deploy both”) and checked on the live site. Waiting list: MEMBERSHIP_URL to the membership page, and the OpenRouter key.'],
+  ['6 Dec 2026', 'Added the research on four AI video-editing videos, the roadmap, and the plan for “Edit my recording” (waiting for your approval). Checked the live site: MEMBERSHIP_URL still points at the home page.'],
 ]
 
 // ---------------------------------------------------------------- layout
@@ -197,7 +239,7 @@ function table(header, rows, widths) {
 const body = [
   new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun({ text: 'Producer Studio: what changed this week' })] }),
   para([run(`${PERIOD} · last updated ${UPDATED}`, { color: '595959' })], { spacing: { after: 240 } }),
-  para('This covers what was built and shipped in Producer Studio (producerstudio.app and the Windows desktop app) over the last seven days, what is built but not live yet, and what is waiting on you. It is kept up to date as you ask for changes.'),
+  para('This covers what was built and shipped in Producer Studio (producerstudio.app and the Windows desktop app) since 20 November, what is planned next, and what is waiting on you. It is kept up to date as you ask for changes.'),
   h1('At a glance'),
   table(['Date', 'Change', 'Status'], AT_A_GLANCE, [1300, 5560, 2500]),
   new Paragraph({ spacing: { after: 120 }, children: [] }),
