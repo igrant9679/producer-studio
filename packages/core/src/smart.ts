@@ -9,7 +9,7 @@ import type { SketchStyleId } from './drawingStyles'
 import type { Asset, ImageItem, Item, Project, VideoItem } from './types'
 import { EPS, round } from './util'
 
-export type SmartTool = 'stabilise' | 'denoise' | 'removeBackground' | 'sketch'
+export type SmartTool = 'stabilise' | 'denoise' | 'removeBackground' | 'sketch' | 'voice'
 
 /** What this server can do (GET /api/smart-tools); null where it can't, with `why` for the person. */
 export interface SmartToolsInfo {
@@ -21,6 +21,8 @@ export interface SmartToolsInfo {
   removeBackground: { available: boolean }
   /** Sketching a picture in (the drawing sandbox's browser is on the server). */
   sketch: { available: boolean }
+  /** Polish the voice (Edit my recording, part 1b): this ffmpeg has the filters it needs. */
+  voice: { available: boolean }
   /** Why a tool is missing, by tool. */
   why: Partial<Record<SmartTool, string>>
 }
@@ -51,6 +53,61 @@ export interface SmartJobResult {
   /** Seconds into the original file at the copy's 0. */
   offset: number
   sourceAssetId: string
+  /** Polish the voice: what was measured and done, and a stretch of speech to compare before and after. */
+  voice?: VoiceReport
+}
+
+/** What "Polish the voice" found and did (Edit my recording, part 1b). */
+export interface VoiceReport {
+  /** Background noise in the pauses (dBFS, the mean level), or null when it couldn't be measured. */
+  noiseDb: number | null
+  /** Whether background noise was removed (only when there was some). */
+  cleaned: boolean
+  /** Integrated loudness before (LUFS; null when it couldn't be measured) and after. */
+  beforeLufs: number | null
+  afterLufs: number
+  /** A few seconds of speech (seconds into the file, the same in both) for the before-and-after. */
+  preview: { from: number; to: number }
+}
+
+/** The volume (0..1) to play the louder of the two at, so before and after are compared at the same loudness. */
+export function matchedVolumes(r: Pick<VoiceReport, 'beforeLufs' | 'afterLufs'>): { before: number; after: number } {
+  if (r.beforeLufs === null) return { before: 1, after: 1 }
+  const gain = (db: number) => round(Math.min(1, Math.max(0.05, 10 ** (db / 20))), 3)
+  // only ever turned down: a media element can't play louder than the file
+  return r.beforeLufs < r.afterLufs ? { before: 1, after: gain(r.beforeLufs - r.afterLufs) } : { before: gain(r.afterLufs - r.beforeLufs), after: 1 }
+}
+
+/**
+ * Put a polished copy of a recording's sound in place everywhere the project uses that recording: every piece the
+ * cut left, and their separated sound. The copy covers the whole file and lines up with it exactly, so nothing
+ * moves. Locked clips keep the original. `swapped` counts the clips that changed.
+ */
+export function applyWholeFileCopy(p0: Project, sourceAssetId: string, asset: Asset): { project: Project; swapped: number } {
+  let p = p0
+  let swapped = 0
+  const ids = p0.tracks.flatMap((t) => t.items.filter((i) => 'assetId' in i && i.assetId === sourceAssetId && i.type === asset.kind).map((i) => i.id))
+  for (const id of ids) {
+    const cur = findItem(p, id)?.item
+    if (!cur || !('assetId' in cur) || cur.assetId !== sourceAssetId) continue
+    if (replaceRefusal(p, id, asset)) continue
+    p = replaceClipMedia(p, id, asset).project
+    swapped++
+  }
+  // separated sound left unlinked from its picture
+  if (asset.kind === 'video' && asset.hasAudio !== false)
+    for (const t of p0.tracks)
+      for (const i of t.items) {
+        if (i.type !== 'audio' || i.assetId !== sourceAssetId || i.locked || t.locked) continue
+        const cur = findItem(p, i.id)?.item
+        if (!cur || cur.type !== 'audio' || cur.assetId !== sourceAssetId) continue
+        p = clone(p)
+        p.assets[asset.id] = asset
+        const it = findItem(p, i.id)!.item as Extract<Item, { type: 'audio' }>
+        it.assetId = asset.id
+        swapped++
+      }
+  return { project: p, swapped }
 }
 
 /** The part of the file (seconds) a clip shows, with `handle` seconds either side for later trims. */

@@ -34,6 +34,7 @@ const WHAT: Record<string, string> = {
   'library.custom': 'Customizing a library item',
   'project.music': 'Changing the music',
   'ai.recording.cut': 'Planning the cut',
+  'media.voice': 'Polishing the voice',
 }
 
 /**

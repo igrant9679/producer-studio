@@ -6,6 +6,7 @@ import { detectScenes } from '../media/scenes'
 import { removeBackground } from '../media/bgremove'
 import { sketchPicture } from '../media/sketch'
 import { denoiseClip } from '../media/denoise'
+import { polishVoice } from '../media/voice'
 import { stabiliseClip } from '../media/stabilise'
 import { makeSmoothCopy } from '../media/smooth'
 import { assetRecord } from '../dto'
@@ -52,6 +53,7 @@ export function registerHandlers() {
   registerHandler('media.scenes', detectScenes)
   registerHandler('media.stabilise', stabiliseClip)
   registerHandler('media.denoise', denoiseClip)
+  registerHandler('media.voice', polishVoice)
   registerHandler('media.bgremove', removeBackground)
   registerHandler('media.smooth', makeSmoothCopy)
   registerHandler('media.sketch', sketchPicture)

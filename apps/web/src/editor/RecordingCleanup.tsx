@@ -1,21 +1,28 @@
 // "Clean up this recording" (Edit my recording, part 1a; plans/edit-my-recording.md on the reports branch). From a
 // clip's right-click menu: the server plans the cuts (repeated lines, false starts, pauses, filler words; the space's
 // AI chooses which take of a repeated line stays), and this dialog shows every cut with its reason, lets each be
-// switched off or heard in place, and applies the ones left on as one undoable change.
-import type { AudioItem, CutKind, CutPlan, Item, VideoItem } from '@producer/core'
-import { applyCutPlan, clipLocalAt, clipSourceRange, editable, findItem, itemEnd, planCutSeconds, sourceRange } from '@producer/core'
+// switched off or heard in place, and applies the ones left on as one undoable change. Then the sound (part 1b):
+// Polish the voice makes a copy of the recording's sound (noise removed when there is some, words evened out, the
+// level set to -16 LUFS), plays a few seconds before and after at the same loudness, and swaps it in on a yes.
+import type { AudioItem, CutKind, CutPlan, Item, SmartJobResult, VideoItem } from '@producer/core'
+import { applyCutPlan, applyWholeFileCopy, clipLocalAt, clipSourceRange, editable, findItem, itemEnd, matchedVolumes, planCutSeconds, sourceRange } from '@producer/core'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { api, waitForJob } from '../lib/api'
+import { api, mediaUrl, waitForJob } from '../lib/api'
 import { toast, toastError } from '../lib/toast'
 import './recording.css'
 import { LOCKED_NOTE, captionsAtLeastOneFrame, demoBlocked } from './actions'
 import { EditorDialog } from './Dialogs'
 import { useEditor } from './store'
+import { useLibrary } from './uploads'
 
-type Phase = { step: 'working'; progress: number; message: string; jobId?: string } | { step: 'ready'; plan: CutPlan } | { step: 'failed'; message: string }
+type Phase = { step: 'working'; progress: number; message: string; jobId?: string } | { step: 'ready'; plan: CutPlan } | { step: 'failed'; message: string } | { step: 'sound' }
 
-export const useRecordingCleanup = create<{ itemId: string | null; session: number; phase: Phase }>(() => ({ itemId: null, session: 0, phase: { step: 'working', progress: 0, message: '' } }))
+/** The clip the dialog was opened on, and its recording (the cut splits the clip; the sound step works on the file). */
+export const useRecordingCleanup = create<{ itemId: string | null; assetId: string | null; session: number; phase: Phase; soundJobId?: string }>(() => ({ itemId: null, assetId: null, session: 0, phase: { step: 'working', progress: 0, message: '' } }))
+
+/** Go on to the second step, the sound. */
+const toSound = () => useRecordingCleanup.setState({ phase: { step: 'sound' } })
 
 const S = () => useEditor.getState()
 
@@ -46,7 +53,7 @@ export async function openRecordingCleanup(itemId: string) {
   if (useRecordingCleanup.getState().itemId) return toast('A recording is already being cleaned up')
   const range = clipSourceRange(it, 0, s.project.assets[it.assetId]?.duration) ?? { from: sourceRange(it).start, to: sourceRange(it).end }
   const session = useRecordingCleanup.getState().session + 1
-  useRecordingCleanup.setState({ itemId, session, phase: { step: 'working', progress: 0, message: 'Starting' } })
+  useRecordingCleanup.setState({ itemId, assetId: it.assetId, session, soundJobId: undefined, phase: { step: 'working', progress: 0, message: 'Starting' } })
   const mine = () => useRecordingCleanup.getState().session === session && useRecordingCleanup.getState().itemId === itemId
   try {
     const job = await api.recordingCutPlan({ projectId: s.project.id, itemId, assetId: it.assetId, start: range.from, end: range.to })
@@ -65,9 +72,11 @@ export async function openRecordingCleanup(itemId: string) {
 }
 
 export function closeRecordingCleanup() {
-  const { phase } = useRecordingCleanup.getState()
+  const { phase, soundJobId } = useRecordingCleanup.getState()
   if (phase.step === 'working' && phase.jobId) void api.cancelJob(phase.jobId).catch(() => undefined)
-  useRecordingCleanup.setState((st) => ({ itemId: null, session: st.session + 1 }))
+  if (phase.step === 'sound' && soundJobId) void api.cancelJob(soundJobId).catch(() => undefined)
+  stopStretch()
+  useRecordingCleanup.setState((st) => ({ itemId: null, assetId: null, soundJobId: undefined, session: st.session + 1 }))
 }
 
 export function RecordingCleanupHost() {
@@ -131,10 +140,14 @@ function RecordingCleanupDialog({ itemId }: { itemId: string }) {
             <button type="button" className="btn sm" onClick={closeRecordingCleanup}>
               Close
             </button>
+            <button type="button" className="btn sm" onClick={toSound}>
+              Go on to the sound
+            </button>
           </footer>
         </>
       )}
       {phase.step === 'ready' && <PlanReview itemId={itemId} plan={phase.plan} />}
+      {phase.step === 'sound' && <SoundStep />}
     </EditorDialog>
   )
 }
@@ -175,18 +188,22 @@ function PlanReview({ itemId, plan }: { itemId: string; plan: CutPlan }) {
     }
     s.setPlaying(false)
     s.commit(captionsAtLeastOneFrame(after), 'Clean up recording')
-    closeRecordingCleanup()
     toast(`Cut ${n} ${n === 1 ? 'stretch' : 'stretches'}, ${secs(cutSecs)} in all. Undo puts them back.`)
+    toSound()
   }
   if (!plan.cuts.length)
     return (
       <>
         <div className="ed-cleanup-body">
+          <p className="ed-cleanup-step">Step 1 of 2: the cut</p>
           <p>{plan.note ?? 'Nothing to cut: no repeated lines, false starts, long pauses or filler words were found in this clip.'}</p>
         </div>
         <footer>
           <button type="button" className="btn sm" onClick={closeRecordingCleanup}>
             Close
+          </button>
+          <button type="button" className="btn sm primary" data-autofocus onClick={toSound}>
+            Next: the sound
           </button>
         </footer>
       </>
@@ -201,6 +218,7 @@ function PlanReview({ itemId, plan }: { itemId: string; plan: CutPlan }) {
         apply()
       }}
     >
+      <p className="ed-cleanup-step">Step 1 of 2: the cut</p>
       {plan.note && <p className="ed-cleanup-note">{plan.note}</p>}
       <fieldset className="ed-cleanup-kinds">
         <legend>What to cut</legend>
@@ -258,10 +276,189 @@ function PlanReview({ itemId, plan }: { itemId: string; plan: CutPlan }) {
       <button type="button" className="btn sm" onClick={closeRecordingCleanup}>
         Cancel
       </button>
+      <button type="button" className="btn sm" onClick={toSound} title="Cut nothing and go on to the sound">
+        Skip to the sound
+      </button>
       <button type="submit" form={formId} className="btn sm primary" data-autofocus disabled={!on.size}>
         {on.size ? `Apply ${on.size} ${on.size === 1 ? 'cut' : 'cuts'}` : 'Nothing switched on'}
       </button>
     </footer>
+    </>
+  )
+}
+
+// ---------- step 2: the sound ----------
+
+let playing: HTMLAudioElement | null = null
+
+/** Stop the before-and-after, if it is playing. */
+function stopStretch() {
+  playing?.pause()
+  playing = null
+}
+
+/** Play seconds `from`..`to` of a file at `volume` (one at a time). */
+function playStretch(assetId: string, from: number, to: number, volume: number, onEnd: () => void) {
+  stopStretch()
+  const a = new Audio(mediaUrl(assetId, 'source'))
+  playing = a
+  a.volume = volume
+  a.preload = 'auto'
+  const end = () => {
+    if (playing === a) stopStretch()
+    a.removeEventListener('timeupdate', tick)
+    onEnd()
+  }
+  const tick = () => a.currentTime >= to && end()
+  a.addEventListener('timeupdate', tick)
+  a.addEventListener('ended', end, { once: true })
+  a.addEventListener('pause', end, { once: true })
+  a.addEventListener('loadedmetadata', () => {
+    a.currentTime = from
+    void a.play().catch(end)
+  }, { once: true })
+}
+
+type Sound = { step: 'offer' } | { step: 'working'; progress: number; message: string } | { step: 'ready'; result: SmartJobResult } | { step: 'failed'; message: string }
+
+function SoundStep() {
+  const assetId = useRecordingCleanup((s) => s.assetId)
+  const session = useRecordingCleanup((s) => s.session)
+  const [sound, setSound] = useState<Sound>({ step: 'offer' })
+  const [heard, setHeard] = useState<'before' | 'after' | null>(null)
+  useEffect(() => stopStretch, [])
+  if (!assetId) return null
+  const mine = () => useRecordingCleanup.getState().session === session && useRecordingCleanup.getState().phase.step === 'sound'
+  const polish = async () => {
+    setSound({ step: 'working', progress: 0, message: 'Starting' })
+    try {
+      const job = await api.smartTool(assetId, 'voice')
+      if (!mine()) return void api.cancelJob(job.id).catch(() => undefined)
+      useRecordingCleanup.setState({ soundJobId: job.id })
+      const done = await waitForJob<SmartJobResult>(job.id, (j) => mine() && setSound({ step: 'working', progress: j.progress, message: j.message ?? '' }))
+      if (!mine()) return
+      useRecordingCleanup.setState({ soundJobId: undefined })
+      if (!done.result) throw new Error('The polished sound didn’t come back')
+      const rec = done.result.asset
+      const recs = useLibrary.getState().records
+      if (!recs.some((r) => r.asset.id === rec.asset.id)) useLibrary.setState({ records: [rec, ...recs] })
+      setSound({ step: 'ready', result: done.result })
+    } catch (e) {
+      if (!mine()) return
+      const message = e instanceof Error ? e.message : 'It failed'
+      if (/cancelled/i.test(message)) return closeRecordingCleanup()
+      setSound({ step: 'failed', message })
+    }
+  }
+  const keep = (result: SmartJobResult) => {
+    stopStretch()
+    const s = S()
+    const { project, swapped } = applyWholeFileCopy(s.project, result.sourceAssetId, result.asset.asset)
+    closeRecordingCleanup()
+    if (!swapped) return toast('No clip uses this recording any more, so nothing changed. The polished copy is in the media library.')
+    s.setPlaying(false)
+    s.commit(project, 'Polish the voice')
+    toast(`Voice polished${swapped > 1 ? ` on ${swapped} clips` : ''}. Undo puts the original sound back.`)
+  }
+  if (sound.step === 'offer')
+    return (
+      <>
+        <div className="ed-cleanup-body">
+          <p className="ed-cleanup-step">Step 2 of 2: the sound</p>
+          <p>
+            <strong>Polish the voice:</strong> removes background noise when there is some (hiss, hum, air conditioning), evens out loud and quiet words, and sets the level to the online standard. You hear a few seconds before and after, then choose. The original is kept.
+          </p>
+        </div>
+        <footer>
+          <button type="button" className="btn sm" onClick={closeRecordingCleanup}>
+            Done
+          </button>
+          <button type="button" className="btn sm primary" data-autofocus onClick={() => void polish()}>
+            Polish the voice
+          </button>
+        </footer>
+      </>
+    )
+  if (sound.step === 'working')
+    return (
+      <>
+        <div className="ed-cleanup-body" role="status">
+          <p className="ed-cleanup-step">Step 2 of 2: the sound</p>
+          <p>{sound.message || 'Working'}</p>
+          <progress max={1} value={sound.progress >= 0 ? sound.progress : undefined} aria-label="Polishing the voice" />
+        </div>
+        <footer>
+          <button type="button" className="btn sm" onClick={closeRecordingCleanup}>
+            Stop
+          </button>
+        </footer>
+      </>
+    )
+  if (sound.step === 'failed')
+    return (
+      <>
+        <div className="ed-cleanup-body">
+          <p className="ed-cleanup-step">Step 2 of 2: the sound</p>
+          <p role="alert">Couldn’t polish the voice: {sound.message}</p>
+        </div>
+        <footer>
+          <button type="button" className="btn sm" onClick={closeRecordingCleanup}>
+            Close
+          </button>
+        </footer>
+      </>
+    )
+  const r = sound.result
+  const v = r.voice
+  const vol = v ? matchedVolumes(v) : { before: 1, after: 1 }
+  const hear = (which: 'before' | 'after') => {
+    if (!v) return
+    if (heard === which) {
+      stopStretch()
+      return setHeard(null)
+    }
+    setHeard(which)
+    playStretch(which === 'before' ? r.sourceAssetId : r.asset.asset.id, v.preview.from, v.preview.to, vol[which], () => setHeard((h) => (h === which ? null : h)))
+  }
+  return (
+    <>
+      <div className="ed-cleanup-body">
+        <p className="ed-cleanup-step">Step 2 of 2: the sound</p>
+        {v && (
+          <ul className="ed-cleanup-report">
+            <li>
+              {v.cleaned
+                ? `Background noise at ${v.noiseDb} dB in the pauses: removed.`
+                : v.noiseDb === null
+                  ? 'Background noise couldn’t be measured, so none was removed.'
+                  : `A quiet room (${v.noiseDb <= -90 ? 'silent' : `${v.noiseDb} dB`} in the pauses): no noise to remove.`}
+            </li>
+            <li>Loud and quiet words evened out, and the pauses between them lowered a little.</li>
+            <li>{v.beforeLufs === null ? `Level set to ${v.afterLufs} LUFS.` : `Level ${v.beforeLufs} LUFS → ${v.afterLufs} LUFS, the online standard.`}</li>
+          </ul>
+        )}
+        {v && (
+          <div className="ed-cleanup-ab" role="group" aria-label="Before and after">
+            <button type="button" className="btn sm" aria-pressed={heard === 'before'} onClick={() => hear('before')}>
+              {heard === 'before' ? 'Stop' : 'Play before'}
+            </button>
+            <button type="button" className="btn sm" aria-pressed={heard === 'after'} onClick={() => hear('after')}>
+              {heard === 'after' ? 'Stop' : 'Play after'}
+            </button>
+            <span className="muted">
+              {clock(v.preview.from)}–{clock(v.preview.to)}, both at the same loudness
+            </span>
+          </div>
+        )}
+      </div>
+      <footer>
+        <button type="button" className="btn sm" onClick={closeRecordingCleanup} title="Keep the original sound (the polished copy stays in the media library)">
+          Keep the original
+        </button>
+        <button type="button" className="btn sm primary" data-autofocus onClick={() => keep(r)}>
+          Use the polished voice
+        </button>
+      </footer>
     </>
   )
 }

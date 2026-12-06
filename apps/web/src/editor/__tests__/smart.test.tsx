@@ -49,6 +49,7 @@ const TOOLS: SmartToolsInfo = {
   stabilise: { method: 'vidstab' },
   denoise: { audio: ['afftdn'], video: ['hqdn3d', 'nlmeans'] },
   removeBackground: { available: false },
+  voice: { available: true },
   sketch: { available: true },
   why: { removeBackground: 'Background removal is not set up on this server: the owner sets BG_REMOVAL_CMD to a removal tool installed there.' },
 }

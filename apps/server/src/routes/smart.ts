@@ -43,6 +43,8 @@ const TOOLS: Record<string, { tool: SmartTool; kind: JobKind; schema: z.ZodObjec
     what: 'Sketching',
     kinds: ['image'],
   },
+  // the whole file, so the copy lines up with the original and every piece of a cut recording can take it
+  voice: { tool: 'voice', kind: 'media.voice', schema: z.object({}), what: 'Polishing the voice of', kinds: ['video', 'audio'] },
 }
 
 const WRONG_KIND: Record<SmartTool, string> = {
@@ -50,9 +52,10 @@ const WRONG_KIND: Record<SmartTool, string> = {
   denoise: 'Denoising works on video and sound clips',
   removeBackground: 'Background removal works on video clips',
   sketch: 'Sketch it in works on pictures',
+  voice: 'Polish the voice works on video and sound clips',
 }
 
-smartRoutes.post('/:id/:tool{stabilise|denoise|remove-background|sketch}', async (c) => {
+smartRoutes.post('/:id/:tool{stabilise|denoise|remove-background|sketch|voice}', async (c) => {
   const u = requireUser(c)
   const t = TOOLS[c.req.param('tool')]
   const a = await loadAsset(c.req.param('id'))
@@ -66,6 +69,10 @@ smartRoutes.post('/:id/:tool{stabilise|denoise|remove-background|sketch}', async
   if (t.tool === 'stabilise' && !info.stabilise) throw new HttpError(501, 'server', info.why.stabilise!)
   if (t.tool === 'removeBackground' && !info.removeBackground.available) throw new HttpError(501, 'server', info.why.removeBackground!)
   if (t.tool === 'sketch' && !info.sketch.available) throw new HttpError(501, 'server', info.why.sketch!)
+  if (t.tool === 'voice') {
+    if (!info.voice.available) throw new HttpError(501, 'server', info.why.voice!)
+    if (a.meta?.hasAudio === false) throw new HttpError(400, 'invalid', 'This clip has no sound to polish')
+  }
   if (t.tool === 'denoise') {
     if (b.target === 'video' && a.kind !== 'video') throw new HttpError(400, 'invalid', 'A sound clip has no picture to clean')
     const offered: string[] = b.target === 'video' ? info.denoise.video : info.denoise.audio

@@ -4,7 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { and, eq } from 'drizzle-orm'
-import type { SmartJobRequest, SmartJobResult, SmartTool, SmartToolsInfo, Transcript } from '@producer/core'
+import type { SmartJobRequest, SmartJobResult, SmartTool, SmartToolsInfo, Transcript, VoiceReport } from '@producer/core'
 import { ctx } from '../context'
 import { assets } from '../db/schema'
 import { assetRecord } from '../dto'
@@ -50,7 +50,9 @@ export async function smartToolsInfo(): Promise<SmartToolsInfo> {
   if (!bg) why.removeBackground = 'Background removal is not set up on this server: the owner sets BG_REMOVAL_CMD to a removal tool installed there.'
   const sketch = !!cfg.chromePath && fs.existsSync(cfg.chromePath)
   if (!sketch) why.sketch = 'Sketching needs the export’s browser, which isn’t on this server yet.'
-  return { stabilise, denoise: { audio: [...audio], video: [...video] }, removeBackground: { available: bg }, sketch: { available: sketch }, why }
+  const voice = ['highpass', 'afftdn', 'acompressor', 'agate', 'loudnorm', 'aselect', 'volumedetect', 'astats'].every((x) => f.has(x))
+  if (!voice) why.voice = "This server's ffmpeg lacks the filters Polish the voice needs (afftdn, acompressor, agate, loudnorm)."
+  return { stabilise, denoise: { audio: [...audio], video: [...video] }, removeBackground: { available: bg }, sketch: { available: sketch }, voice: { available: voice }, why }
 }
 
 export interface SmartInput extends SmartJobRequest {
@@ -59,7 +61,7 @@ export interface SmartInput extends SmartJobRequest {
 }
 
 /** Names the copies get in the media library. */
-const SUFFIX: Record<SmartTool, string> = { stabilise: 'stabilised', denoise: 'denoised', removeBackground: 'background removed', sketch: 'sketched' }
+const SUFFIX: Record<SmartTool, string> = { stabilise: 'stabilised', denoise: 'denoised', removeBackground: 'background removed', sketch: 'sketched', voice: 'voice polished' }
 
 export async function smartSource(input: SmartInput): Promise<AssetRow> {
   const row = (await ctx().db.select().from(assets).where(and(eq(assets.id, input.assetId), eq(assets.workspaceId, input.workspaceId))).limit(1))[0]
@@ -102,6 +104,8 @@ export interface MadeCopy {
   /** The copy covers this much of the original (for the transcript). */
   length?: number
   ext?: string
+  /** Polish the voice: what was measured and done (kept with the copy and returned with the job). */
+  voice?: VoiceReport
 }
 
 /**
@@ -136,14 +140,14 @@ export async function runSmartTool(
       origin: 'smart',
       meta: {
         jobId: jc.job.id,
-        derivedFrom: { assetId: row.id, tool, offset: made.offset, ...(settings ? { settings } : {}) },
+        derivedFrom: { assetId: row.id, tool, offset: made.offset, ...(settings || made.voice ? { settings: { ...settings, ...(made.voice ? { voice: made.voice } : {}) } } : {}) },
         ...(row.meta?.transcript ? { transcript: shiftTranscript(row.meta.transcript, made.offset, made.length) } : {}),
       },
     })
     jc.progress(0.85, 'Preparing the copy for editing')
     const ready = await processAsset(created.id, { signal: jc.signal, check: jc.check, progress: (f, m) => jc.progress(0.85 + Math.max(0, f) * 0.14, m) })
     jc.progress(1, 'Ready')
-    return { tool, asset: assetRecord(ready), offset: made.offset, sourceAssetId: row.id }
+    return { tool, asset: assetRecord(ready), offset: made.offset, sourceAssetId: row.id, ...(made.voice ? { voice: made.voice } : {}) }
   } finally {
     fs.rm(work, { recursive: true, force: true }, () => undefined)
   }

@@ -85,6 +85,7 @@ export const JOB_LABELS: Record<JobKind, string> = {
   'library.custom': 'Customizing a library item',
   'project.music': 'Changing the music',
   'ai.recording.cut': 'Planning the cut',
+  'media.voice': 'Polishing the voice',
 }
 
 export function initials(name: string | undefined): string {

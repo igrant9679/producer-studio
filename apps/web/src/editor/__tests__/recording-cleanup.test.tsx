@@ -2,7 +2,7 @@
 // the recording, lists every cut with its reason, lets a kind or a single cut be switched off, and applies the rest as
 // one undo step. A clip that changed meanwhile is left alone.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { addAsset, addItem, buildCutPlan, createProject, createVideoItem, itemEnd, planCutSeconds, type Asset, type CutPlan, type Job, type Project, type Transcript, type TranscriptWord } from '@producer/core'
+import { addAsset, addItem, buildCutPlan, createProject, createVideoItem, itemEnd, planCutSeconds, type Asset, type AssetRecord, type CutPlan, type Job, type Project, type SmartJobResult, type Transcript, type TranscriptWord } from '@producer/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import { useSession } from '../../lib/session'
@@ -76,7 +76,8 @@ describe('Clean up this recording', () => {
     const apply = within(dialog).getByRole('button', { name: `Apply ${plan.cuts.length} cuts` })
     const before = clipEnd()
     fireEvent.click(apply)
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    // on to the second step
+    await screen.findByText('Step 2 of 2: the sound')
     expect(S().history.past.at(-1)?.label).toBe('Clean up recording')
     expect(clipEnd()).toBeCloseTo(before - planCutSeconds(plan), 2)
     expect(toasts().at(-1)).toMatch(/^Cut \d+ stretches, .* in all\. Undo puts them back\.$/)
@@ -97,7 +98,7 @@ describe('Clean up this recording', () => {
     expect(within(dialog).getByText(/^Cuts .* of 10 s/).textContent).toContain(`${planCutSeconds(plan, rest).toFixed(1)} s`)
     const before = clipEnd()
     fireEvent.click(within(dialog).getByRole('button', { name: `Apply ${rest.size} cuts` }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await screen.findByText('Step 2 of 2: the sound')
     expect(clipEnd()).toBeCloseTo(before - planCutSeconds(plan, rest), 2)
   })
 
@@ -121,5 +122,68 @@ describe('Clean up this recording', () => {
     render(<RecordingCleanupHost />)
     await act(() => openRecordingCleanup('va'))
     expect(await screen.findByText(/^Nothing to cut/)).toBeTruthy()
+  })
+})
+
+describe('the sound', () => {
+  const copy: Asset = { id: 'a2', kind: 'video', name: 'me (voice polished).mp4', src: '/demo/me2.mp4', duration: DURATION, width: 1920, height: 1080, hasAudio: true }
+  const result: SmartJobResult = {
+    tool: 'voice',
+    asset: { asset: copy, workspaceId: 'w1', status: 'ready', origin: 'smart', createdAt: 1 } as AssetRecord,
+    offset: 0,
+    sourceAssetId: 'a',
+    voice: { noiseDb: -54.2, cleaned: true, beforeLufs: -26.3, afterLufs: -16, preview: { from: 0, to: 6 } },
+  }
+  function mockBoth(plan: CutPlan) {
+    vi.spyOn(api, 'recordingCutPlan').mockResolvedValue({ id: 'j1', status: 'queued', progress: 0, message: 'Queued' } as never)
+    const polish = vi.spyOn(api, 'smartTool').mockResolvedValue({ id: 'j2', status: 'queued', progress: 0, message: 'Queued' } as never)
+    vi.spyOn(api, 'job').mockImplementation(async (id: string) => ({ id, status: 'done', progress: 1, result: id === 'j1' ? { plan } : result }) as unknown as Job as never)
+    return polish
+  }
+  const assetsOnTimeline = () => S().project.tracks.flatMap((t) => t.items).map((i) => ('assetId' in i ? i.assetId : null))
+
+  it('after the cut, polishes the voice of the recording, says what it did, and puts it in every piece', async () => {
+    const polish = mockBoth(thePlan())
+    render(<RecordingCleanupHost />)
+    await act(() => openRecordingCleanup('va'))
+    const dialog = await screen.findByRole('dialog', { name: 'Clean up this recording' })
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Apply \d+ cuts$/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Polish the voice' }))
+    await screen.findByText('Background noise at -54.2 dB in the pauses: removed.')
+    expect(polish).toHaveBeenCalledWith('a', 'voice')
+    expect(screen.getByText('Level -26.3 LUFS → -16 LUFS, the online standard.')).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Before and after' })).toBeTruthy()
+    const pieces = assetsOnTimeline().length
+    expect(pieces).toBeGreaterThan(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Use the polished voice' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(S().history.past.at(-1)?.label).toBe('Polish the voice')
+    expect(assetsOnTimeline()).toEqual(Array(pieces).fill('a2'))
+    expect(toasts().at(-1)).toBe(`Voice polished on ${pieces} clips. Undo puts the original sound back.`)
+    act(() => S().undo())
+    expect(assetsOnTimeline()).toEqual(Array(pieces).fill('a'))
+  })
+
+  it('the cut can be skipped, and the original sound kept', async () => {
+    mockBoth(thePlan())
+    render(<RecordingCleanupHost />)
+    await act(() => openRecordingCleanup('va'))
+    const dialog = await screen.findByRole('dialog', { name: 'Clean up this recording' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Skip to the sound' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Polish the voice' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep the original' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(S().history.past).toHaveLength(0)
+    expect(assetsOnTimeline()).toEqual(['a'])
+  })
+
+  it('a quiet room says there was no noise to remove', async () => {
+    mockBoth({ ...thePlan(), groups: [], cuts: [] })
+    result.voice = { noiseDb: -91, cleaned: false, beforeLufs: -20, afterLufs: -16, preview: { from: 0, to: 6 } }
+    render(<RecordingCleanupHost />)
+    await act(() => openRecordingCleanup('va'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Next: the sound' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Polish the voice' }))
+    expect(await screen.findByText('A quiet room (silent in the pauses): no noise to remove.')).toBeTruthy()
   })
 })

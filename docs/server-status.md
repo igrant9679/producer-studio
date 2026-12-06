@@ -34,7 +34,8 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Jobs | `GET /api/jobs/:id`, `GET /api/jobs?projectId=|workspaceId=`, `POST /api/jobs/:id/cancel` | ✅🧪 |
 | Events | `GET /api/events?workspaceId=` SSE: `job`, `asset`, `project`, `workspace` (rename, delete, `members: true`), plus `: keepalive` every 20 s. Access is re-checked every 20 s and after every `workspace` event (membership, session, device token); the stream closes when it's gone. At most 20 streams per user; a reader 2,000 events behind is dropped | ✅🧪 |
 | Transcribe | `POST /api/ai/transcribe` → Job `{assetId, transcript}` (whisper.cpp, word timings) | ✅ |
-| Clean up a recording | `POST /api/ai/recording/cut-plan {projectId, itemId, assetId, start, end}` → Job `ai.recording.cut` `{plan: CutPlan}` (editor role; no text AI needed) | 🧪 |
+| Clean up a recording | `POST /api/ai/recording/cut-plan {projectId, itemId, assetId, start, end}` → Job `ai.recording.cut` `{plan: CutPlan}` (editor role; no text AI needed) | ✅🧪 |
+| Polish the voice | `POST /api/assets/:id/voice {}` → Job `media.voice` `SmartJobResult` with `voice: VoiceReport` (the whole file; editor role; 501 when ffmpeg lacks the filters) | 🧪 |
 | TTS | `POST /api/ai/tts` → Job `{asset, duration}`; `GET /api/ai/voices`; `GET /api/ai/voices/:id/sample` (cached WAV) | ✅ |
 | AI writer | `POST /api/ai/write` SSE `delta`/`done`/`error` | ⚠️ 503 without a key (verified) |
 | Producer | `POST /api/ai/produce/script` (⚠️ AI key; `assetIds` may be empty when `brief.source = 'idea'`), `POST /api/ai/produce/assemble` (✅ no text AI needed; idea scenes may make images/clips on the space's own key), `GET /api/ai/produce/capabilities?workspaceId=` → `ProduceCapabilities` | 🧪 |
@@ -559,6 +560,17 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   by the job: the editor lists every cut with its reason ("said again at 0:14", “um”, "pause, 1.9 s"), each can be
   switched off or heard in place, and Apply runs `applyCutPlan` (`cutSourceRanges`: the main track ripples) as one
   undoable change. The plan is refused for a clip whose media changed meanwhile.
+  **Polish the voice** (part 1b, 6 Dec 2026): step 2 of the same dialog (or "Skip to the sound"). The `media.voice`
+  job (`media/voice.ts`, a smart tool) copies the recording's whole sound, so it lines up exactly (the picture is
+  copied untouched): it measures the loudness and the noise in the pauses the transcript knows (`volumedetect` over
+  them; ffmpeg's `astats` noise floor without a transcript), cuts rumble under 80 Hz, removes steady noise with
+  `afftdn` only above -60 dB (`nr` and `nf` from the measured level), brings the speech to level, evens it out
+  (`acompressor`, ratio 1.8), lowers the pauses by up to 10 dB (`agate`), and sets -16 LUFS / -1.5 dBTP by two
+  passes of loudnorm. Tuned on speech-like bursts under pink noise and hum: the gap between words and pauses grew
+  from 30 dB to 45 dB. The result carries a `VoiceReport` (noise, whether it was removed, loudness before and after,
+  six seconds with the most words); the dialog plays that stretch before and after at the same loudness
+  (`matchedVolumes` turns the louder one down) and "Use the polished voice" puts the copy into every clip of that
+  recording (`applyWholeFileCopy`; locked clips keep the original; one undo).
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.
