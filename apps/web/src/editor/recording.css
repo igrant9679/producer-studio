@@ -1,0 +1,23 @@
+/* Clean up this recording (RecordingCleanup.tsx) */
+.ed-cleanup-body { padding: 12px 20px 8px; }
+.ed-cleanup-body progress { width: 100%; }
+.ed-cleanup-note { background: var(--surface-2, var(--surface)); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; margin: 0 0 10px; }
+.ed-cleanup-kinds { border: 0; padding: 0; margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.ed-cleanup-kinds legend { font-weight: 600; padding: 0; margin-bottom: 6px; }
+.ed-cleanup-kinds label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.ed-cleanup-filter { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.ed-cleanup-filter button { border: 1px solid var(--border); background: transparent; color: inherit; border-radius: 999px; padding: 2px 10px; font-size: 0.8rem; cursor: pointer; }
+.ed-cleanup-filter button[aria-pressed='true'] { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+.ed-cleanup-list { list-style: none; margin: 0; padding: 0; max-height: 46vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+.ed-cleanup-list li { display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.ed-cleanup-list li:last-child { border-bottom: 0; }
+.ed-cleanup-list li.off { opacity: 0.6; }
+.ed-cleanup-list label { flex: 1; display: flex; gap: 8px; align-items: flex-start; cursor: pointer; min-width: 0; }
+.ed-cleanup-list input { margin-top: 3px; flex-shrink: 0; }
+.ed-cleanup-at { font-variant-numeric: tabular-nums; color: var(--text-3); flex-shrink: 0; min-width: 2.6em; }
+.ed-cleanup-what { min-width: 0; overflow-wrap: anywhere; }
+.ed-cleanup-what s { text-decoration-color: var(--danger, currentColor); }
+.ed-cleanup-what s.kept { text-decoration: none; }
+.ed-cleanup-why { display: block; font-size: 0.8rem; }
+.ed-cleanup-hear { flex-shrink: 0; }
+.ed-cleanup-total { margin: 10px 0 0; font-weight: 600; }

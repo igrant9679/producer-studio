@@ -34,6 +34,7 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Jobs | `GET /api/jobs/:id`, `GET /api/jobs?projectId=|workspaceId=`, `POST /api/jobs/:id/cancel` | ✅🧪 |
 | Events | `GET /api/events?workspaceId=` SSE: `job`, `asset`, `project`, `workspace` (rename, delete, `members: true`), plus `: keepalive` every 20 s. Access is re-checked every 20 s and after every `workspace` event (membership, session, device token); the stream closes when it's gone. At most 20 streams per user; a reader 2,000 events behind is dropped | ✅🧪 |
 | Transcribe | `POST /api/ai/transcribe` → Job `{assetId, transcript}` (whisper.cpp, word timings) | ✅ |
+| Clean up a recording | `POST /api/ai/recording/cut-plan {projectId, itemId, assetId, start, end}` → Job `ai.recording.cut` `{plan: CutPlan}` (editor role; no text AI needed) | 🧪 |
 | TTS | `POST /api/ai/tts` → Job `{asset, duration}`; `GET /api/ai/voices`; `GET /api/ai/voices/:id/sample` (cached WAV) | ✅ |
 | AI writer | `POST /api/ai/write` SSE `delta`/`done`/`error` | ⚠️ 503 without a key (verified) |
 | Producer | `POST /api/ai/produce/script` (⚠️ AI key; `assetIds` may be empty when `brief.source = 'idea'`), `POST /api/ai/produce/assemble` (✅ no text AI needed; idea scenes may make images/clips on the space's own key), `GET /api/ai/produce/capabilities?workspaceId=` → `ProduceCapabilities` | 🧪 |
@@ -547,6 +548,17 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   message (401 wrong or revoked key, 402 out of credit, 429 and 5xx retried before the answer starts, twice). The
   server's AI for spaces that chose none is a platform setting (migration v22 `platform_settings`, Operator → AI,
   `services/platform-ai.ts`): Claude until the operator switches it, which needs `OPENROUTER_API_KEY` first.
+  **Clean up this recording** (Edit my recording, part 1a; asked for on 6 Dec 2026, plan in `plans/edit-my-recording.md`
+  on the `reports` branch). A clip's right-click menu → "Clean up this recording…". The `ai.recording.cut` job
+  (`ai/recording.ts`, a quick job) transcribes the media once if it has no transcript, then
+  `packages/core/src/retakes.ts` finds the cuts in the part the clip shows: a line said again (the takes chain, up to
+  four lines and 20 s apart), a few words said twice in a row inside one line, pauses of 0.5 s or more (0.12 s kept at
+  each side) and filler words. The space's AI is asked once, from text only (the lines around each repeated line, the
+  whole transcript under 4,000 words), which take of each repeated line stays, or -1 when the repeat was meant; without
+  a usable AI, or when it fails, every repeated line keeps its last take and the plan's `note` says so. Nothing is saved
+  by the job: the editor lists every cut with its reason ("said again at 0:14", “um”, "pause, 1.9 s"), each can be
+  switched off or heard in place, and Apply runs `applyCutPlan` (`cutSourceRanges`: the main track ripples) as one
+  undoable change. The plan is refused for a clip whose media changed meanwhile.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

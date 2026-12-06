@@ -9,6 +9,7 @@ import type {
   BrandKitDoc,
   CopyAssetRequest,
   CopyProjectRequest,
+  CutPlan,
   DeleteExportResult,
   EmptyTrashResult,
   SearchResults,
@@ -372,6 +373,8 @@ export const api = {
   cancelJob: (id: string) => req<Job>('POST', `/jobs/${id}/cancel`),
 
   // ai
+  /** Edit my recording: plan the cuts for one clip of someone talking (the job's result is the plan; nothing changes yet). */
+  recordingCutPlan: (body: { projectId: string; itemId: string; assetId: string; start: number; end: number }) => reqOnce<Job<{ plan: CutPlan }>>('POST', '/ai/recording/cut-plan', body),
   transcribe: (assetId: string, language?: string) => reqOnce<Job<{ assetId: string; transcript: Transcript }>>('POST', '/ai/transcribe', { assetId, language }),
   /** What transcription on this server can do: its model, and the languages it can be asked for (P-20). */
   transcription: () => req<TranscriptionInfo>('GET', '/ai/transcription'),

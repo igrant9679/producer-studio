@@ -1,0 +1,147 @@
+// "Edit my recording": what the cut plan finds in a recording of someone talking, and what applying it does.
+import { describe, expect, it } from 'vitest'
+import { addAsset, addItem, createProject, createVideoItem, findItem, itemEnd } from './index'
+import { applyCutPlan, buildCutPlan, findRepeats, planCutSeconds, planRanges } from './retakes'
+import type { Asset, Transcript, TranscriptWord } from './types'
+
+/**
+ * Words at a steady pace (0.3 s a word, 0.05 s between), with `| n` meaning a pause of n seconds before the next
+ * word. Times are source seconds from `t0`.
+ */
+function said(script: string, t0 = 0.4): TranscriptWord[] {
+  const out: TranscriptWord[] = []
+  let t = t0
+  for (const tok of script.split(/\s+/).filter(Boolean)) {
+    const pause = /^\|(\d+(?:\.\d+)?)$/.exec(tok)
+    if (pause) {
+      t += Number(pause[1])
+      continue
+    }
+    out.push({ w: tok, start: Math.round(t * 1000) / 1000, end: Math.round((t + 0.3) * 1000) / 1000 })
+    t += 0.35
+  }
+  return out
+}
+const transcriptOf = (words: TranscriptWord[]): Transcript => ({ language: 'en', engine: 'whisper', segments: [{ start: words[0].start, end: words[words.length - 1].end, text: words.map((w) => w.w).join(' '), words }] })
+const clip = (words: TranscriptWord[], end = words[words.length - 1].end + 0.4) => ({ itemId: 'it1', assetId: 'as1', range: { start: 0, end } })
+
+describe('finding what to cut', () => {
+  it('a false start inside a line: “so by this point, so by this point in time” keeps the second', () => {
+    const words = said('This entire video was edited by Claude. |0.6 So by this point, so by this point in time, unless you have been living under a rock.')
+    const plan = buildCutPlan(transcriptOf(words), clip(words))
+    const restarts = plan.cuts.filter((c) => c.kind === 'restart')
+    expect(restarts).toHaveLength(1)
+    expect(restarts[0].text).toBe('So by this point,')
+    // cut up to where the second take starts, never inside a word
+    const second = words.find((w, i) => i > 8 && w.w === 'so')!
+    expect(restarts[0].end).toBe(second.start)
+    expect(words.some((w) => w.start === restarts[0].start)).toBe(true)
+    expect(restarts[0].reason).toMatch(/^said again at 0:\d\d$/)
+  })
+
+  it('a line said again after a pause keeps the last complete take; three takes chain into one group', () => {
+    const words = said('We launched in twenty twenty. |1.2 We launched in twenty twenty one with three people. |0.8 We launched in twenty twenty one with three people and no money. |0.7 It grew fast.')
+    const groups = findRepeats(words)
+    expect(groups).toHaveLength(1)
+    expect(groups[0].kind).toBe('retake')
+    expect(groups[0].takes.map((t) => t.text)).toEqual(['We launched in twenty twenty.', 'We launched in twenty twenty one with three people.', 'We launched in twenty twenty one with three people and no money.'])
+    expect(groups[0].keep).toBe(2)
+    const plan = buildCutPlan(transcriptOf(words), clip(words))
+    const retakes = plan.cuts.filter((c) => c.kind === 'retake')
+    expect(retakes.map((c) => c.text)).toEqual(['We launched in twenty twenty.', 'We launched in twenty twenty one with three people.'])
+    // each earlier take goes up to the start of the next one: the pause after it goes too
+    expect(retakes[0].end).toBe(groups[0].takes[1].start)
+    expect(retakes[1].end).toBe(groups[0].takes[2].start)
+    // the kept take and the line after it stay
+    const kept = groups[0].takes[2]
+    expect(planRanges(plan).some((r) => r.start < kept.end && r.end > kept.start)).toBe(false)
+  })
+
+  it('the AI can keep an earlier take, or say a repeat was meant', () => {
+    const words = said('Our price is ninety dollars. |1 Our price is ninety nine dollars a month. |0.8 That covers everything.')
+    const g = findRepeats(words)[0]
+    const keepFirst = buildCutPlan(transcriptOf(words), clip(words), { decisions: { [g.id]: { keep: 0, why: 'the second take misstates the price' } } })
+    expect(keepFirst.decidedBy).toBe('ai')
+    const cut = keepFirst.cuts.filter((c) => c.kind === 'retake')
+    expect(cut.map((c) => c.text)).toEqual(['Our price is ninety nine dollars a month.'])
+    expect(cut[0].reason).toMatch(/the take at 0:\d\d is kept/)
+    expect(keepFirst.groups[0].why).toBe('the second take misstates the price')
+    const meant = buildCutPlan(transcriptOf(words), clip(words), { decisions: { [g.id]: { keep: -1 } } })
+    expect(meant.cuts.filter((c) => c.kind === 'retake')).toEqual([])
+  })
+
+  it('pauses of half a second or more are cut, keeping a breath at each side; short ones stay', () => {
+    const words = said('|1.4 Hello there. |0.3 This is quick. |1.8 And this comes later.')
+    const plan = buildCutPlan(transcriptOf(words), { itemId: 'it1', assetId: 'as1', range: { start: 0, end: words[words.length - 1].end + 2 } })
+    const pauses = plan.cuts.filter((c) => c.kind === 'pause')
+    expect(pauses.map((p) => p.reason)).toEqual(['silence before you start, 1.8 s', 'pause, 1.9 s', 'silence at the end, 2.0 s'])
+    const mid = pauses[1]
+    const before = words.find((w) => w.w === 'quick.')!
+    const after = words.find((w) => w.w === 'And')!
+    expect(mid.start).toBeCloseTo(before.end + 0.12, 3)
+    expect(mid.end).toBeCloseTo(after.start - 0.12, 3)
+    // the 0.35 s gap after "there." is not a cut
+    expect(pauses.some((p) => p.start > words[1].end - 0.01 && p.end < words[2].start + 0.01)).toBe(false)
+  })
+
+  it('filler words are cut and named', () => {
+    const words = said('So um this is uh the plan.')
+    const plan = buildCutPlan(transcriptOf(words), clip(words))
+    expect(plan.cuts.filter((c) => c.kind === 'filler').map((c) => c.reason)).toEqual(['“um”', '“uh”'])
+  })
+
+  it('a list that starts every line the same way is left alone; one word said twice is not a restart', () => {
+    const words = said('We cut the pauses. |0.6 We add the captions and music. |0.6 It is very very good.')
+    const plan = buildCutPlan(transcriptOf(words), clip(words))
+    expect(plan.cuts.filter((c) => c.kind === 'retake' || c.kind === 'restart')).toEqual([])
+  })
+
+  it('only the part of the recording the clip shows is planned', () => {
+    const words = said('First part here. |1 So the middle, so the middle part. |1 Last part here.')
+    const middleStart = words.find((w) => w.w === 'So')!.start - 0.1
+    const middleEnd = words.find((w) => w.w === 'part.' && w.start > middleStart)!.end + 0.1
+    const plan = buildCutPlan(transcriptOf(words), { itemId: 'it1', assetId: 'as1', range: { start: middleStart, end: middleEnd } })
+    expect(plan.lines.map((l) => l.text)).toEqual(['So the middle, so the middle part.'])
+    expect(plan.cuts.every((c) => c.end > middleStart && c.start < middleEnd)).toBe(true)
+    expect(planRanges(plan).every((r) => r.start >= middleStart && r.end <= middleEnd)).toBe(true)
+  })
+})
+
+describe('applying the plan', () => {
+  const recording = (words: TranscriptWord[], duration: number): { project: ReturnType<typeof createProject>; itemId: string } => {
+    const asset: Asset = { id: 'as1', kind: 'video', name: 'me talking', src: '', duration, width: 1920, height: 1080, hasAudio: true, transcript: transcriptOf(words) }
+    let p = addAsset(createProject({ id: 'p1', name: 'Recording' }), asset)
+    const item = createVideoItem(asset, 0, { duration })
+    p = addItem(p, item)
+    return { project: p, itemId: item.id }
+  }
+
+  it('cuts every switched-on stretch, the timeline closes up, and a switched-off cut stays', () => {
+    const words = said('This entire video was edited by Claude. |0.6 So by this point, so by this point in time, unless you have been living under a rock. |1.5 Thanks.')
+    const duration = words[words.length - 1].end + 0.5
+    const { project, itemId } = recording(words, duration)
+    const plan = { ...buildCutPlan(transcriptOf(words), { itemId, assetId: 'as1', range: { start: 0, end: duration } }) }
+    const total = planCutSeconds(plan)
+    expect(total).toBeGreaterThan(1.5)
+    const after = applyCutPlan(project, plan)
+    const main = after.tracks.find((t) => t.main)!
+    const end = Math.max(...main.items.map((i) => itemEnd(i)))
+    expect(end).toBeCloseTo(duration - total, 2)
+    // switch the false start off: less is cut
+    const restart = plan.cuts.find((c) => c.kind === 'restart')!
+    const on = new Set(plan.cuts.filter((c) => c.id !== restart.id).map((c) => c.id))
+    expect(planCutSeconds(plan, on)).toBeCloseTo(total - (restart.end - restart.start), 2)
+    const partial = applyCutPlan(project, plan, on)
+    const partialEnd = Math.max(...partial.tracks.find((t) => t.main)!.items.map((i) => itemEnd(i)))
+    expect(partialEnd).toBeGreaterThan(end)
+  })
+
+  it('does nothing when the clip is gone or shows other media', () => {
+    const words = said('Hello. |1 Hello again.')
+    const { project, itemId } = recording(words, 4)
+    const plan = buildCutPlan(transcriptOf(words), { itemId, assetId: 'as1', range: { start: 0, end: 4 } })
+    expect(applyCutPlan(project, { ...plan, itemId: 'gone' })).toBe(project)
+    expect(applyCutPlan(project, { ...plan, assetId: 'other' })).toBe(project)
+    expect(findItem(project, itemId)).not.toBeNull()
+  })
+})

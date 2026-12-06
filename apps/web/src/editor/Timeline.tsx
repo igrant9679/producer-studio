@@ -42,6 +42,7 @@ import {
   Pause,
   Play,
   Scissors,
+  WandSparkles,
   SkipBack,
   SkipForward,
   Snowflake,
@@ -87,6 +88,7 @@ import { SpeedBadge } from './SpeedPanel'
 import { clipSourceAt, sourceOffset, sourceRange } from '@producer/core'
 import { peakBetween, useWaveformPeaks } from './waveform'
 import { openPasteAttributes } from './PasteAttributes'
+import { canCleanUp, openRecordingCleanup } from './RecordingCleanup'
 import {
   HEADER_W,
   RULER_H,
@@ -1363,7 +1365,15 @@ function ContextMenu({ ctx, onClose, onTransition }: { ctx: Ctx; onClose: () => 
     onClose()
   }
   const x = Math.min(ctx.x, window.innerWidth - 230)
-  const y = Math.min(ctx.y, window.innerHeight - (it ? 420 : 120))
+  // a first guess, then the menu's measured height: a clip's menu is taller than any fixed guess and its last items
+  // (Clean up this recording, Transcript editing) opened below the window
+  const [y, setY] = useState(() => Math.max(8, Math.min(ctx.y, window.innerHeight - (it ? 420 : 120))))
+  useLayoutEffect(() => {
+    const box = document.querySelector<HTMLElement>('.tl-ctx')
+    if (!box) return
+    const fit = Math.max(8, Math.min(ctx.y, window.innerHeight - box.offsetHeight - 8))
+    if (Math.abs(fit - y) > 1) setY(fit)
+  }, [ctx.y, it?.id, y])
   const canTransition = it && A.transitionTargetFor(it.id) !== null && it.type !== 'audio' && it.type !== 'caption'
   return (
     <Menu open onClose={onClose} className="tl-ctx" style={{ left: x, top: y }} label={it ? 'Clip' : 'Timeline'}>
@@ -1405,6 +1415,7 @@ function ContextMenu({ ctx, onClose, onTransition }: { ctx: Ctx; onClose: () => 
             <MenuItem icon={<Activity size={14} />} label="Detect beats" onClick={run(() => void detectBeatsOn(it.id))} />
           )}
           <ClipMediaMenuItems item={it} run={run} />
+          {canCleanUp(it) && <MenuItem icon={<WandSparkles size={14} />} label="Clean up this recording…" onClick={run(() => void openRecordingCleanup(it.id))} />}
           {(it.type === 'video' || it.type === 'audio') && (
             <MenuItem icon={<FileText size={14} />} label="Transcript editing" onClick={run(() => useEditor.setState({ activeLeftTab: 'transcript', leftCollapsed: false }))} />
           )}

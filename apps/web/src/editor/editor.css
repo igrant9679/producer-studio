@@ -767,7 +767,7 @@
 .tl-ghost.gap { border-style: solid; }
 .tl-ghost.drop { border-color: var(--accent); background: var(--accent-soft); }
 .tl-gapline { position: absolute; height: 2px; background: var(--playhead); box-shadow: 0 0 8px var(--playhead); border-radius: 2px; }
-.tl-ctx { min-width: 220px; }
+.tl-ctx { min-width: 220px; max-height: calc(100vh - 16px); overflow-y: auto; }
 .tl-transpop { width: 280px; padding: 12px; }
 .tl-transall { display: grid; gap: 4px; margin-top: 10px; }
 .tl-transall .btn { justify-content: flex-start; }

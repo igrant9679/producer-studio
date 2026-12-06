@@ -44,6 +44,28 @@ aiRoutes.post('/transcribe', async (c) => {
   return c.json(jobDto(j))
 })
 
+/**
+ * "Clean up this recording" (Edit my recording, part 1a): plan the cuts for one clip of someone talking (repeated lines,
+ * false starts, pauses, filler words). The job returns the plan; the editor shows it and applies what the person keeps.
+ * The space's AI only chooses between takes, so a space without one still gets a plan (keeping every last take).
+ */
+aiRoutes.post('/recording/cut-plan', async (c) => {
+  const u = requireUser(c)
+  const b = await body(c, z.object({ projectId: z.string().min(1), itemId: z.string().min(1).max(100), assetId: z.string().min(1), start: z.number().min(0), end: z.number().min(0) }))
+  if (!(b.end > b.start)) throw new HttpError(400, 'invalid', 'The clip shows none of the recording')
+  const row = await loadProjectRow(b.projectId)
+  await requireRole(u.id, row.workspaceId, 'editor')
+  const a = await loadAsset(b.assetId)
+  if (a.workspaceId !== row.workspaceId) throw notFound('Media not found')
+  if (a.kind !== 'video' && a.kind !== 'audio') throw new HttpError(400, 'invalid', 'Only a video or sound clip can be cleaned up by what is said in it')
+  if (a.meta?.hasAudio === false) throw new HttpError(400, 'invalid', 'This clip has no sound, so there is nothing said to cut by')
+  if (!a.meta?.transcript && !whisperAvailable()) throw new HttpError(503, 'server', 'Transcription is not configured on this server')
+  await assertQueueRoom(row.workspaceId)
+  await limitAi(u.id, row.workspaceId)
+  const j = await enqueue('ai.recording.cut', { ...b, workspaceId: row.workspaceId }, { workspaceId: row.workspaceId, userId: u.id, projectId: row.id, message: `Planning the cut of ${a.name}` })
+  return c.json(jobDto(j))
+})
+
 // What transcription here can do: the language picker's choices and the sentence saying which model is installed (P-20).
 aiRoutes.get('/transcription', (c) => {
   requireUser(c)
