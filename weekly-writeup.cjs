@@ -30,7 +30,7 @@ const AT_A_GLANCE = [
   ['28 Nov', 'Sign-up only through meyousocial.com (your decision)', 'Live 28 Nov'],
   ['6 Dec', 'Research: four videos on AI video editing and motion graphics; a roadmap', 'Done'],
   ['6 Dec', 'Plan for “Edit my recording”', 'Approved 6 Dec'],
-  ['6 Dec', '“Clean up this recording” (Edit my recording, part 1 of 3: the cut)', 'Built and tested; waiting for your go-ahead to deploy'],
+  ['6 Dec', '“Clean up this recording” (Edit my recording, part 1 of 3: the cut)', 'Live 6 Dec'],
 ]
 
 const SECTIONS = [
@@ -175,8 +175,8 @@ const SECTIONS = [
     ],
   },
   {
-    title: 'Built: “Clean up this recording” (part 1 of 3, waiting for your go-ahead to deploy)',
-    intro: 'The cut, the first of the three parts. It is on a branch and not live yet.',
+    title: 'Live: “Clean up this recording” (part 1 of 3)',
+    intro: 'The cut, the first of the three parts. Deployed on 6 December (“deploy”) while no jobs were running; the live site has the new menu entry and the planning step.',
     bullets: [
       ['Where: ', 'right-click a video or sound clip in the editor and choose “Clean up this recording…”. (The New video entry comes with part 3.)'],
       ['What it finds: ', 'a line said again (your AI picks which take stays, or keeps both when the repeat was meant), a few words said twice in a row, pauses of half a second or more (a short breath is kept at each side), and filler words such as “um”.'],
@@ -197,7 +197,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
-  ['Say “deploy” for “Clean up this recording”. ', 'Part 1 of “Edit my recording” is built and tested on a branch. When you say so I deploy it, try it on the live site, then start part 2 (the sound).'],
+  ['Try “Clean up this recording” on the live site. ', 'Right-click a clip of yourself talking in the editor. Tell me what it got wrong: a cut it should not make, or a stumble it missed.'],
   ['Send two or three real recordings with mistakes in them. ', 'Yours or a member’s, with stumbles and repeated lines. Real speech is what the retake finder has to be tested on; I will tune it on what they show.'],
   ['Point MEMBERSHIP_URL at the membership page. ', 'On Railway (Producer Studio service) it is set to https://www.meyousocial.com, the home page, so the sign-up page and “Get a membership” send people there. Set it to https://www.meyousocial.com/membership/ (no #join on the end).'],
   ['Add your OpenRouter key when you’re ready. ', 'Paste it into Railway as OPENROUTER_API_KEY on the Producer Studio service; until then OpenRouter works only with a space’s own key. Switching the server’s AI to OpenRouter (Operator → AI) is a separate choice for later.'],
@@ -218,6 +218,7 @@ const HISTORY = [
   ['28 Nov 2026', 'OpenRouter and website-only sign-up deployed (“deploy both”) and checked on the live site. Waiting list: MEMBERSHIP_URL to the membership page, and the OpenRouter key.'],
   ['6 Dec 2026', 'Added the research on four AI video-editing videos, the roadmap, and the plan for “Edit my recording” (waiting for your approval). Checked the live site: MEMBERSHIP_URL still points at the home page.'],
   ['6 Dec 2026', 'Plan approved. Part 1 (“Clean up this recording”) built and tested, waiting for your go-ahead to deploy.'],
+  ['6 Dec 2026', '“Clean up this recording” deployed (“deploy”) and checked on the live site. Next: part 2, the sound.'],
 ]
 
 // ---------------------------------------------------------------- layout
