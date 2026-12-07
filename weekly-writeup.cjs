@@ -40,7 +40,8 @@ const AT_A_GLANCE = [
   ['7 Dec', 'Plan for “A finish check” (roadmap step 3)', 'Approved 7 Dec'],
   ['7 Dec', 'A finish check, part 3a (of 3): the checks by code and their fixes', 'Live 7 Dec'],
   ['7 Dec', 'A finish check, part 3b (of 3): your AI looks at the frames, priced and asked for per check', 'Live 7 Dec'],
-  ['7 Dec', 'Plan for “Memory” (roadmap step 4): rules for the space, and a graphics library', 'Waiting for your approval'],
+  ['7 Dec', 'Plan for “Memory” (roadmap step 4): rules for the space, and a graphics library', 'Approved 7 Dec'],
+  ['7 Dec', 'Memory, part 4a (of 3): rules for the space, followed by every AI', 'Live 7 Dec'],
 ]
 
 const SECTIONS = [
@@ -301,15 +302,16 @@ const SECTIONS = [
     ],
   },
   {
-    title: '“Memory”: the plan (waiting for your approval)',
-    intro: 'Step 4 of the roadmap. The full plan is on GitHub beside this document: plans/memory.md on the reports branch. Nothing is built.',
+    title: '“Memory”, part 4a: rules for the space (live)',
+    intro: 'You approved the plan with all five recommendations. Part 4a is built and live; the graphics library (4b) and rules suggested from corrections (4c) come later, as you chose.',
     bullets: [
-      ['What it is: ', 'Producer remembers what a space has taught it. A correction (“no jargon”, “always write Data 360”, “cut every ‘basically’”) can be saved as a rule that every AI in the space then follows: the script writer, the rewrite box, the assistant, the cut of a recording, the graphics, the drawings and the finish check. And every graphic you put over your footage is kept in the space’s graphics library and offered first next time.'],
-      ['Why: ', 'nothing you teach the AI is kept today. The assistant’s chat is gone on reload, the rewrite box’s instruction is used once, and turning a graphic off or changing it never reaches the server. Only Voice Studio’s pronunciation dictionary is remembered; this step does the same for everything else.'],
-      ['Rules: ', '“Save as a rule” beside the rewrite box, each message to the assistant, the brief’s notes and Voice Studio’s writer; the assistant can offer one, saved only on your press. A Settings page lists them with who saved each and where, to edit, switch off or delete. Each AI result says how many rules it followed. Your words in a request still win over a rule. Cost: at most about a quarter of a cent more per AI call.'],
-      ['The graphics library: ', 'kept by putting graphics on. A moment that matches a saved graphic is offered “From your library”; a saved picture costs nothing instead of about $1.20 to draw again, and cards are redrawn in the brand’s current colours. A Graphics tab in the editor and on the Library page.'],
-      ['Size: ', 'three parts that ship separately: the rules (medium), the graphics library (medium), and rules suggested from repeated corrections (small, later).'],
-      ['Five decisions for you: ', 'who can save a rule (any editor, recommended, or only owners); where a rule applies (you choose, everywhere by default, recommended, or always everywhere); the AI tidying a rule’s words for a fraction of a cent (recommended) or your words only; every graphic put on is kept (recommended) or only starred ones; and rules suggested from corrections later (recommended) or now.'],
+      ['Saving a rule: ', '“Save as a rule” sits beside the rewrite box’s “Or tell it what to change…” (after the rewrite comes back), under each message to the assistant, beside the brief’s “Notes for the writer”, and in Voice Studio’s writer. The box holds your words as typed; “Word it as a rule” has your space’s AI turn them into one short instruction (about a tenth of a cent); you choose where it applies: everywhere (the default), writing, graphics, cutting recordings, drawings or the finish check. Saved, it says “Every AI in this space follows it from now on.”'],
+      ['The assistant offers one: ', 'when you say “remember that” or repeat a correction, it answers with a card (“Save as a rule: Always write the product as Data 360?”). Nothing is saved until you press it.'],
+      ['Settings → Rules for the AI: ', 'each rule in plain words, where it applies, who saved it, when and from where (“from the rewrite box, in Launch video”), with a switch to turn it off, edit and delete. Any editor can save a rule; an owner, or whoever saved it, can change or delete it. Up to 30 rules a space; the page warns when a new rule looks like one already there.'],
+      ['Every AI follows them: ', 'the writer, the assistant (all rules), the script, the graphics plan, the cut of a recording, the drawings and the finish check each get the rules for their area, added at the one door every AI call already goes through, so none can miss them. A rule switched off reaches none; one space’s rules never reach another’s. The AI is told your own words in a request win over a rule. A result made with rules says so: “Followed this space’s 3 rules”, which opens the list.'],
+      ['Cost: ', 'the rules that are on are kept within 2,000 characters together (a rule that would pass it is refused, never cut off quietly), so at most about a quarter of a cent more per AI call on Claude Opus 5.5.'],
+      ['Tested: ', '23 new tests: who may save, change and delete a rule; the 30-rule and 2,000-character limits; and that each AI gets only its own area’s rules (a graphics rule reaches the graphics plan and not the writer, “everywhere” reaches both, a rule switched off reaches none, another space’s never), at the real writer, assistant, script, graphics plan, cut of a recording, drawing and finish check; the assistant’s card saving nothing until pressed; and in the browser, the rules page, the Save box and the card. Each rule was broken on purpose 25 ways and a test caught every one. On this computer: a rule added and switched off on the Settings page, the warning for a rule like one already there, a rule saved from the brief’s notes, and a plain message when there is no AI to word it.'],
+      ['Not tested yet: ', 'a real AI following a real rule: this computer has no AI key. The first rule you save on the live site will show it.'],
     ],
   },
   {
@@ -322,7 +324,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
-  ['Approve the plan for “Memory”, or change it. ', 'Step 4 of the roadmap, in plans/memory.md beside this document. Five decisions at its end; my recommendation is marked on each. Nothing is built until you say so.'],
+  ['Try a rule on the live site. ', 'In Producer, rewrite a scene with your own words (“no jargon”, say) and press “Save as a rule” beside it, or add one in Settings → Rules for the AI. Then write the next script or plan graphics, and tell me whether it was followed (the result says “Followed this space’s N rules”).'],
   ['Try the finish check on the live site, with the AI’s look. ', 'Export a video (or use one on the Exports page), press “Check this video”, then “Have the AI look at the frames”. Tell me what it found, anything it should have found and didn’t, and what the Usage page says the look cost.'],
   ['Try “Add graphics” on the live site. ', 'Right-click a recording of yourself talking (one with numbers or a list in it) and choose “Add graphics…”. Tell me which moments it should have picked or skipped, whether the panels went on the side away from you, and how the graphics look beside you and on the whole screen: size, colours, the sound.'],
   ['Draw one picture on the live site. ', 'In “Add graphics…”, switch on a picture (or make a moment one with Edit) and press Draw it on its still. It uses your AI’s credit (roughly $1.20 on Claude Opus 5.5). Tell me how it looks over your video and what the Usage page says it cost, so the price shown can be measured instead of estimated.'],
@@ -359,6 +361,7 @@ const HISTORY = [
   ['7 Dec 2026', 'Plan approved (“approved, start 3a”). Part 3a (the checks by code and their fixes) built, tested and deployed (“ok, deploy when it’s done”), checked on the live site.'],
   ['7 Dec 2026', 'Part 3b (your AI looks at the frames, priced) built, tested and deployed (“start 3b, deploy when it’s done”), checked on the live site.'],
   ['7 Dec 2026', 'Added the plan for “Memory” (roadmap step 4), waiting for your approval. Part 3c waits until whole exports prove slow, as you chose.'],
+  ['7 Dec 2026', 'Memory plan approved with all five recommendations (“approved, start 4a, deploy when it’s done”). Part 4a (rules for the space) built, tested and deployed, checked on the live site.'],
 ]
 
 // ---------------------------------------------------------------- layout

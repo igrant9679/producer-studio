@@ -1,6 +1,6 @@
 # Plan: "Memory"
 
-*Step 4 of the video-editing roadmap (7 December 2026). Status: waiting for the owner's approval. Nothing is built.*
+*Step 4 of the video-editing roadmap (7 December 2026). Status: approved 7 Dec with all five recommendations; part 4a (rules for the space) live 7 Dec (23e65f7); 4b and 4c later.*
 
 ## What it is
 
