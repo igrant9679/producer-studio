@@ -33,7 +33,8 @@ const AT_A_GLANCE = [
   ['6 Dec', '“Clean up this recording” (Edit my recording, part 1 of 3: the cut)', 'Live 6 Dec'],
   ['6 Dec', '“Polish the voice” (Edit my recording, part 2 of 3: the sound)', 'Live 6 Dec'],
   ['6 Dec', 'The look, captions, and New video → Edit my recording (part 3 of 3)', 'Live 6 Dec'],
-  ['6 Dec', 'Plan for “Graphics over footage” (roadmap step 2)', 'Waiting for your approval'],
+  ['6 Dec', 'Plan for “Graphics over footage” (roadmap step 2)', 'Approved 6 Dec'],
+  ['6 Dec', 'Graphics over footage, part 2a (of 3): the moments and graphics beside the speaker', 'Live 6 Dec'],
 ]
 
 const SECTIONS = [
@@ -217,8 +218,8 @@ const SECTIONS = [
     ],
   },
   {
-    title: '“Graphics over footage”: the plan (waiting for your approval)',
-    intro: 'Step 2 of the roadmap. The full plan is on GitHub beside this document: plans/graphics-over-footage.md on the reports branch. Nothing is built.',
+    title: '“Graphics over footage”: the plan (approved 6 Dec)',
+    intro: 'Step 2 of the roadmap. The full plan is on GitHub beside this document: plans/graphics-over-footage.md on the reports branch. You approved it with all five recommendations (“approved, start 2a”); part 2a is live, below.',
     bullets: [
       ['What it is: ', 'on a recording of someone talking, Producer finds the moments worth a graphic (a number, a list, a comparison, a term) and lays animated graphics beside the person, appearing as the words are said, each with a soft sound.'],
       ['Three steps, each with a yes: ', 'a beat map (the moments marked in the transcript, each with what it would show and why); stills of each graphic on the person’s own frame; then everything on the timeline at once, as ordinary editable text and shapes. One undo takes it all off.'],
@@ -226,6 +227,22 @@ const SECTIONS = [
       ['Built on what exists: ', 'Producer’s full-screen diagrams (steps, bars, compare, timeline, a big number), its entrance animations and its sound effects on graphics; the new part is drawing them in a panel beside the speaker.'],
       ['AI-drawn graphics later: ', 'pictures that text and shapes can’t make, drawn with a transparent background, as a separate part, off by default and priced per moment (a full-screen 3D drawn scene cost about $4.35 on 14 November).'],
       ['Size: ', '2a, the beat map and text-and-shape graphics (large); 2b, never covering the face and a whole-screen layout (medium); 2c, AI-drawn graphics (large).'],
+    ],
+  },
+  {
+    title: 'Live: “Graphics over footage”, part 2a (of 3)',
+    intro: 'The moments and the graphics beside the speaker. Deployed on 6 December (you said “deploy when it’s done”) while no jobs were running; the live site has the new route and the new dialog.',
+    bullets: [
+      ['Where it starts: ', 'right-click a recording on the timeline and choose “Add graphics…”, or press “Add graphics next” at the end of Edit my recording. A recording with no transcript is transcribed first.'],
+      ['Step 1, the moments: ', 'your AI reads what is said (text only, so it costs cents) and picks the moments worth a graphic: a number, a list, a comparison, figures for a bar chart, a few dates, a term. Each shows its time, what it would show and why. Graphics are kept at least 15 seconds apart; the ones too close are listed but switched off. Switch any on or off, change what it shows or its words, or add one where the playhead is.'],
+      ['Step 2, the stills: ', 'each graphic drawn on your own frame, finished. Drop one, move it to the other side, or make it a band across the lower part.'],
+      ['Step 3, on the timeline: ', 'a card in your brand kit’s colours and fonts, each line appearing as it is said, a soft sound as each graphic appears (a tick box turns it off). They are ordinary text and shapes on their own tracks, above the footage and below the captions; one Undo takes them all off.'],
+      ['Without an AI: ', 'it still works: the numbers and spoken lists (“first… second… finally”) a program can find are offered, and the dialog says your AI would pick better. Numbers said in words count too (“ninety nine dollars” becomes $99).'],
+      ['Fixed before it shipped: ', 'in the local check the first graphics drew Producer’s full-screen diagrams shrunk into the panel, and their smallest words came out 12 pixels high on a 720p video, too small for a phone. The panel now has its own layout: the smallest text is 30 pixels at 1080p (about twice as big as before), and each line is one piece of text, so a list adds about half as many tracks.'],
+      ['Tested: ', 'new tests for finding the moments, cleaning the AI’s answer, spacing, where graphics sit and when they show, the most a graphic may hold staying inside its card at a readable size on wide, tall and 720p videos, the server step (with a stand-in AI, no AI and a failing AI) and the dialog. All of Producer Studio’s tests pass. Tried in a local copy: the moments found $90 and $99 (the second switched off for spacing), a number and a list on the stills, both put on with their sounds, and one Undo took everything off.'],
+      ['Not tested yet: ', 'real recordings with numbers and lists in them (your test footage), and how the AI picks moments on a real key: the local copy had no AI key, so only the program’s fallback ran.'],
+      ['Not in 2a: ', 'finding the free side of the frame by itself. A panel goes on the right unless you move it on the stills, so check that it does not cover your face; that check is part 2b.'],
+      ['Next: ', '2b (never covering the face, and a whole-screen layout) when you say so; 2c (AI-drawn graphics) later, off by default and priced per moment.'],
     ],
   },
   {
@@ -238,7 +255,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
-  ['Approve the plan for “Graphics over footage”, or change it. ', 'Five decisions at the end of plans/graphics-over-footage.md, each with my recommendation: where it starts, how many graphics, sound on each graphic, whether to build AI-drawn graphics later, and test recordings with numbers and lists in them.'],
+  ['Try “Add graphics” on the live site. ', 'Right-click a recording of yourself talking (one with numbers or a list in it) and choose “Add graphics…”. Tell me which moments it should have picked or skipped, and how the graphics look beside you: size, side, colours, the sound.'],
   ['Try “Edit my recording” on the live site, all four steps. ', 'New video → Edit my recording, with a recording of yourself talking. Tell me what it got wrong: a cut it should not make, a stumble it missed, a voice that sounds worse after polishing (Play before and Play after make it easy to hear), looks that don’t suit you, or captions in the wrong style.'],
   ['Send two or three real recordings with mistakes in them. ', 'Yours or a member’s, with stumbles and repeated lines. Real speech is what the retake finder has to be tested on; I will tune it on what they show.'],
   ['Point MEMBERSHIP_URL at the membership page. ', 'On Railway (Producer Studio service) it is set to https://www.meyousocial.com, the home page, so the sign-up page and “Get a membership” send people there. Set it to https://www.meyousocial.com/membership/ (no #join on the end).'],
@@ -265,6 +282,7 @@ const HISTORY = [
   ['6 Dec 2026', '“Polish the voice” deployed (“deploy”) and checked on the live site. Next: part 3 (the look, captions, the New video screen) when you say so.'],
   ['6 Dec 2026', 'Part 3 (the look, captions, New video → Edit my recording) built, tested and deployed (“deploy when it’s done”), checked on the live site. “Edit my recording” is complete; next on the roadmap: graphics over footage, when you say so.'],
   ['6 Dec 2026', 'Added the plan for “Graphics over footage” (roadmap step 2), waiting for your approval.'],
+  ['6 Dec 2026', 'Plan approved (“approved, start 2a”). Part 2a (the moments and graphics beside the speaker) built, tested and deployed (“deploy when it’s done”), checked on the live site.'],
 ]
 
 // ---------------------------------------------------------------- layout
