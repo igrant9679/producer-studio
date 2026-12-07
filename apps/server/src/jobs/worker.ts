@@ -103,6 +103,7 @@ const WHAT: Partial<Record<JobKind, string>> = {
   'project.music': 'Changing the music',
   'ai.recording.cut': 'Planning the cut',
   'media.voice': 'Polishing the voice',
+  'ai.recording.graphics': 'Finding the moments for graphics',
 }
 
 /**

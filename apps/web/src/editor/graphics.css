@@ -1,0 +1,19 @@
+/* Graphics over footage (GraphicsOverFootage.tsx); the dialog also uses the ed-cleanup-* classes of recording.css */
+.ed-gfx-list li { flex-wrap: wrap; }
+.ed-gfx-list li > button { flex-shrink: 0; }
+.ed-gfx-edit { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 12px; padding: 6px 0 4px 26px; }
+.ed-gfx-edit label, .ed-gfx-edit fieldset { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--text-2); min-width: 0; }
+.ed-gfx-edit fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 8px; margin: 0; }
+.ed-gfx-edit legend { padding: 0 4px; }
+.ed-gfx-edit input, .ed-gfx-edit select, .ed-gfx-edit textarea { font: inherit; font-size: 0.85rem; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: calc(var(--radius) - 2px); padding: 4px 6px; min-width: 0; }
+.ed-gfx-edit textarea { resize: vertical; }
+.ed-gfx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; }
+.ed-gfx-check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.ed-gfx-stills { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 14px; max-height: 60vh; overflow: auto; }
+.ed-gfx-stills li { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ed-gfx-still { max-width: 100%; }
+.ed-gfx-still-ctl { display: flex; flex-direction: column; gap: 2px; font-size: 0.85rem; min-width: 0; overflow-wrap: anywhere; }
+.ed-gfx-still-ctl .ed-gfx-row { margin-top: 4px; }
+.ed-gfx-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+.ed-gfx-seg button { border: 0; background: transparent; color: inherit; font: inherit; font-size: 0.8rem; padding: 2px 10px; cursor: pointer; }
+.ed-gfx-seg button[aria-pressed='true'] { background: var(--accent-fill); color: var(--on-accent); }

@@ -35,6 +35,7 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Events | `GET /api/events?workspaceId=` SSE: `job`, `asset`, `project`, `workspace` (rename, delete, `members: true`), plus `: keepalive` every 20 s. Access is re-checked every 20 s and after every `workspace` event (membership, session, device token); the stream closes when it's gone. At most 20 streams per user; a reader 2,000 events behind is dropped | ✅🧪 |
 | Transcribe | `POST /api/ai/transcribe` → Job `{assetId, transcript}` (whisper.cpp, word timings) | ✅ |
 | Clean up a recording | `POST /api/ai/recording/cut-plan {projectId, itemId, assetId, start, end}` → Job `ai.recording.cut` `{plan: CutPlan}` (editor role; no text AI needed) | ✅🧪 |
+| Graphics over footage | `POST /api/ai/recording/graphics-plan {projectId, from, lines: [{start, end, text}], sound?}` → Job `ai.recording.graphics` `{plan: BeatPlan, sounds: GraphicSound[]}` (editor role; lines in timeline seconds; 400 with no words) | 🧪 |
 | Polish the voice | `POST /api/assets/:id/voice {}` → Job `media.voice` `SmartJobResult` with `voice: VoiceReport` (the whole file; editor role; 501 when ffmpeg lacks the filters) | ✅🧪 |
 | A space's recording look | `GET /api/ai/recording/look?workspaceId=` → `{look: string \| null}` (viewer) · `PUT /api/ai/recording/look {workspaceId, look: filterId \| null}` (editor; 400 for a look that doesn't exist) | 🧪 |
 | TTS | `POST /api/ai/tts` → Job `{asset, duration}`; `GET /api/ai/voices`; `GET /api/ai/voices/:id/sample` (cached WAV) | ✅ |
@@ -583,6 +584,24 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   uploaded or picked, a project its own size is made (`EditRecording.tsx`), and `/edit/:id?recording=<assetId>`
   puts it at 0 on the main track and starts step 1 (`startRecordingEdit`); the parameter is dropped so a reload
   doesn't add it again. The editor's Help has an "Edit a recording" tab.
+  **Graphics over footage** (roadmap step 2, part 2a, 6 Dec 2026; plan in `plans/graphics-over-footage.md` on the
+  reports branch): from a clip's right-click menu ("Add graphics…") or "Add graphics next" at the end of Edit my
+  recording (`editor/GraphicsOverFootage.tsx`). The editor sends the recording's words as they now play (cuts made,
+  `core/beats.ts recordingWords` → `wordLines`), so a graphic can never belong to cut words; a file with no transcript
+  is transcribed first. The job finds candidates in code (`beatCandidates`: numbers as said, spoken lists, announced
+  lists, comparisons), asks the space's AI once, from text only, which moments get a graphic and its few words
+  (`ai/graphics.ts`, stat / list / compare / bars / timeline / term), cleans the answer (`normalizeGraphic`) and keeps
+  graphics 15 s apart and out of the first 2 s (`spaceBeats`; the person's own are never switched off). Without a
+  usable AI the numbers and spoken lists code found are offered, with a note. It also returns the space's copies of
+  the kit's three "pop" takes, 9 dB under a built video's level. The dialog: the moments (switch off, change kind or
+  words, add one at the playhead), stills of each graphic on the person's own frame drawn by the preview renderer, then
+  one change that puts them on (`core/overlays.ts applyGraphics`): shape and text tracks above the footage and below
+  the captions, each graphic a card in the brand kit's colours with its rows laid out for the card (`panelRows`: text
+  sized to the canvas, 30 at 1080p the smallest, shrunk to fit no further than three quarters; one text per row with
+  its number or bullet coloured in it, so a list adds a handful of tracks; `revealTimes` from `core/sceneLayout.ts`,
+  moved from the server so both use it, times each row to its words), a side panel (a third of a
+  landscape frame, either side) or a band low down, shown from just before its words for 4–12 s and never into the
+  next; a sound track lands each take on a graphic's arrival. The editor's Help has a "Graphics over footage" tab.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

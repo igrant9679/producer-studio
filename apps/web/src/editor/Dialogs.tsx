@@ -2,7 +2,7 @@
 import type { ExportPreviewResult, ExportRecord, ExportRequest, Job, Project } from '@producer/core'
 import { EXPORT_FPS, EXPORT_PRESETS, EXPORT_RESOLUTIONS, CLIP_LIBRARY, MUSIC_LIBRARY, StageRenderer, aspectOf, filledCaptionTracks, isAudioFormat, presetCanvasSize, projectDuration, projectForExport, selectionRange } from '@producer/core'
 import clsx from 'clsx'
-import { AudioLines, Captions, Check, Clapperboard, Copy, Download, Film, Keyboard, Loader2, Music, Play, Plus, Replace, Scissors, TriangleAlert, Wand2, X } from 'lucide-react'
+import { AudioLines, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, Keyboard, Loader2, Music, Play, Plus, Replace, Scissors, TriangleAlert, Wand2, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, waitForJob } from '../lib/api'
 import { toast, toastError } from '../lib/toast'
@@ -583,7 +583,7 @@ const SHORTCUTS: Array<[string, Array<[string, string]>]> = [
   ['Panels and menus', [['Tab, Enter (first stops)', 'Skip to the canvas or the timeline'], ['← / → on a Properties tab', 'Previous / next tab'], ['Tab in a popover (transition, freeze, track sound)', 'Next control (Shift: back); Esc closes'], ['Tab in a menu', 'Close it without choosing']]],
 ]
 
-type HelpTab = 'keys' | 'library' | 'recording'
+type HelpTab = 'keys' | 'library' | 'recording' | 'graphics'
 
 /** The editor's Help (? or the Help buttons): every shortcut, how to use the media library (music and clips), and how to edit a recording of yourself. */
 export function HelpDialog() {
@@ -604,6 +604,7 @@ export function HelpDialog() {
             { id: 'keys', label: 'Keyboard shortcuts', icon: <Keyboard size={13} /> },
             { id: 'library', label: 'Media library', icon: <Clapperboard size={13} /> },
             { id: 'recording', label: 'Edit a recording', icon: <Scissors size={13} /> },
+            { id: 'graphics', label: 'Graphics over footage', icon: <ChartColumn size={13} /> },
           ]}
         />
       </div>
@@ -624,8 +625,10 @@ export function HelpDialog() {
           </div>
         ) : tab === 'library' ? (
           <MediaLibraryHelp onOpenMusic={openMusic} onOpenClips={openClips} />
-        ) : (
+        ) : tab === 'recording' ? (
           <EditRecordingHelp />
+        ) : (
+          <GraphicsHelp />
         )}
       </TabPanel>
     </EditorDialog>
@@ -664,8 +667,40 @@ function EditRecordingHelp() {
         </li>
       </ol>
       <p>
-        At the end it lists what was done. It is an ordinary project from then on: each step is one Undo, the look is an adjustment layer you can change or delete, and the captions are edited in the Captions tab. The original recording is never changed.
+        At the end it lists what was done. It is an ordinary project from then on: each step is one Undo, the look is an adjustment layer you can change or delete, and the captions are edited in the Captions tab. The original recording is never changed. <b>Add graphics next</b> goes on to graphics over the footage.
       </p>
+    </div>
+  )
+}
+
+function GraphicsHelp() {
+  return (
+    <div className="ed-help">
+      <p>
+        On a recording of someone talking, Producer finds the moments a graphic would add to and puts animated graphics beside the speaker, each appearing as its words are said. Nothing goes on until you say yes.
+      </p>
+      <div className="eyebrow">Where it starts</div>
+      <ul>
+        <li>
+          Right-click the recording on the timeline and choose <b>Add graphics…</b>
+        </li>
+        <li>
+          Or press <b>Add graphics next</b> at the end of <b>Edit my recording</b>.
+        </li>
+      </ul>
+      <div className="eyebrow">The three steps</div>
+      <ol>
+        <li>
+          <b>The moments.</b> Your AI reads what is said and picks the moments worth a graphic: a number, a list, a comparison, bars, a timeline, or a term or name worth seeing written, each with a few words saying why. Graphics are kept at least 15 seconds apart. Switch any off, change what it shows or its words, or add one where the playhead is. Without an AI, the numbers and spoken lists a program can find are offered.
+        </li>
+        <li>
+          <b>The stills.</b> Each graphic finished on your own frame, in your brand kit’s fonts and colours. Drop any, move one to the other side, or make it a band across the lower part.
+        </li>
+        <li>
+          <b>On the timeline.</b> Every graphic you kept goes on at once, on its own tracks above the footage, with a soft sound as each one appears (a switch in step 1 turns the sound off).
+        </li>
+      </ol>
+      <p>The graphics are ordinary shapes and text: change a word, move one or change its timing by hand. One Undo takes them all off.</p>
     </div>
   )
 }

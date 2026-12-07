@@ -1,0 +1,221 @@
+// Graphics over footage (roadmap step 2, part 2a): the dialog sends the recording's lines as they play, lists the
+// moments the server found, lets them be switched off, edited or added, shows a still of each on the person's frame
+// in the brand's colours, and puts the kept ones on as one undo step, each with its sound.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { addAsset, addItem, createProject, createVideoItem, cutSourceRanges, type Asset, type AssetRecord, type Beat, type BeatPlan, type GraphicSound, type Job, type Project, type Transcript, type TranscriptWord } from '@producer/core'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { api } from '../../lib/api'
+import { useSession } from '../../lib/session'
+import { useToasts } from '../../lib/toast'
+import { GraphicsHost, openGraphics, useGraphics } from '../GraphicsOverFootage'
+import { RecordingCleanupHost, useRecordingCleanup } from '../RecordingCleanup'
+import { useEditor } from '../store'
+
+const S = () => useEditor.getState()
+
+function said(script: string, t0 = 0.4): TranscriptWord[] {
+  const out: TranscriptWord[] = []
+  let t = t0
+  for (const tok of script.split(/\s+/).filter(Boolean)) {
+    out.push({ w: tok, start: Math.round(t * 1000) / 1000, end: Math.round((t + 0.3) * 1000) / 1000 })
+    t += 0.35
+  }
+  return out
+}
+const words = said('Hello and welcome. Last year we grew forty percent. Um sorry. First we plan, then we build, and finally we ship it every single week.')
+const transcript: Transcript = { language: 'en', engine: 'test', segments: [{ start: words[0].start, end: words[words.length - 1].end, text: words.map((w) => w.w).join(' '), words }] }
+
+function project(withTranscript = true): Project {
+  const asset: Asset = { id: 'a', kind: 'video', name: 'me.mp4', src: '/demo/me.mp4', duration: 30, width: 1920, height: 1080, hasAudio: true, ...(withTranscript ? { transcript } : {}) }
+  let p = addAsset(createProject({ id: 'p1', width: 1920, height: 1080 }), asset)
+  p = addItem(p, createVideoItem(asset, 0, { id: 'va', duration: 30, in: 0 }))
+  return p
+}
+
+const pop: Asset = { id: 'pop', kind: 'audio', name: 'Sound · pop', src: '/pop.ogg', duration: 0.28 }
+const KIT = { name: 'Kit', colors: ['#fafafa', '#0055ff', '#111111'], fonts: { headline: 'Poppins', body: 'Inter' } }
+
+const beatsOf = (lines: Array<{ start: number; end: number; text: string }>): Beat[] => {
+  const grew = lines.find((l) => l.text.includes('forty'))!
+  const plan = lines.find((l) => l.text.startsWith('First'))!
+  return [
+    { id: 'b1', start: grew.start, end: grew.end, graphic: { kind: 'stat', value: '40%', label: 'growth last year' }, why: 'a number: 40% growth', on: true, from: 'ai' },
+    { id: 'b2', start: plan.start, end: plan.end, graphic: { kind: 'list', title: 'How we work', items: ['Plan', 'Build', 'Ship'] }, why: 'a list of 3', on: true, from: 'ai' },
+    { id: 'b3', start: plan.start + 0.5, end: plan.end, graphic: { kind: 'term', text: 'Weekly' }, why: 'a term', on: false, from: 'ai' },
+  ]
+}
+
+function mockPlan(opts: { note?: string; sounds?: GraphicSound[]; beats?: (lines: Array<{ start: number; end: number; text: string }>) => Beat[] } = {}) {
+  let sent: { lines: Array<{ start: number; end: number; text: string }> } | null = null
+  const call = vi.spyOn(api, 'recordingGraphicsPlan').mockImplementation(async (body) => {
+    sent = body
+    return { id: 'jg', status: 'queued', progress: 0, message: 'Queued' } as never
+  })
+  vi.spyOn(api, 'job').mockImplementation(async () => {
+    const plan: BeatPlan = { beats: (opts.beats ?? beatsOf)(sent!.lines), ...(opts.note ? { note: opts.note } : {}) }
+    return { id: 'jg', status: 'done', progress: 1, result: { plan, sounds: opts.sounds ?? [{ asset: pop, sync: 0.008, volume: 0.3 }] } } as unknown as Job as never
+  })
+  vi.spyOn(api, 'brand').mockResolvedValue(KIT as never)
+  return call
+}
+
+beforeEach(() => {
+  // the stills' renderer pauses and loads the frame's video, which jsdom doesn't play
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined)
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined)
+  localStorage.clear()
+  useSession.setState({ status: 'ready', user: undefined, workspaces: [], workspaceId: undefined } as never)
+  useToasts.setState({ toasts: [] })
+  useGraphics.setState({ open: false })
+  S().load({ project: project(), version: 1, projectId: 'p1', demo: false, workspaceId: 'w1' })
+})
+afterEach(() => {
+  act(() => useGraphics.setState({ open: false }))
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+const trackNames = () => S().project.tracks.map((t) => t.name)
+
+describe('Graphics over footage', () => {
+  it('sends the lines as they play, lists the moments, shows the stills and puts the kept ones on as one undo step', async () => {
+    const call = mockPlan()
+    render(<GraphicsHost />)
+    await act(() => openGraphics({ itemId: 'va' }))
+    const sent = call.mock.calls[0][0]
+    expect(sent.projectId).toBe('p1')
+    expect(sent.from).toBe(0)
+    expect(sent.sound).toBe(true)
+    expect(sent.lines.map((l) => l.text)).toEqual(['Hello and welcome.', 'Last year we grew forty percent.', 'Um sorry.', 'First we plan, then we build, and finally we ship it every single week.'])
+    const dialog = await screen.findByRole('dialog', { name: 'Graphics over footage' })
+    within(dialog).getByText('Step 1 of 3: the moments')
+    const list = within(dialog).getByRole('list', { name: 'The moments' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3)
+    within(list).getByText('40% growth last year')
+    within(list).getByText('How we work: Plan · Build · Ship')
+    expect(within(dialog).getByText(/^in 0:/).closest('p')!.textContent).toMatch(/^2 graphics in 0:\d\d/)
+    // the sound is on when there is one
+    expect((within(dialog).getByRole('checkbox', { name: 'A soft sound as each one appears' }) as HTMLInputElement).checked).toBe(true)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'See the stills' }))
+    within(dialog).getByText('Step 2 of 3: the stills')
+    const stills = within(dialog).getByRole('list', { name: 'The stills' })
+    expect(within(stills).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(stills).getAllByRole('img').map((i) => i.getAttribute('aria-label'))).toEqual([expect.stringMatching(/^Still at 0:0\d: 40% growth last year$/), expect.stringMatching(/^Still at 0:\d\d: How we work: Plan · Build · Ship$/)])
+    // the second goes on the left
+    const second = within(stills).getAllByRole('listitem')[1]
+    fireEvent.click(within(within(second).getByRole('group', { name: 'Side' })).getByRole('button', { name: 'Left' }))
+    await waitFor(() => expect(useGraphics.getState().beats.find((b) => b.id === 'b2')?.side).toBe('left'))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Put 2 graphics on' }))
+    within(dialog).getByText(/2 graphics added on their own tracks/)
+    expect(S().history.past.at(-1)?.label).toBe('Graphics')
+    expect(trackNames()).toEqual(expect.arrayContaining(['Graphics 1', 'Graphic text 1', 'Graphic sounds 1']))
+    // in the brand's colours, the list's card on the left
+    const items = S().project.tracks.flatMap((t) => t.items)
+    const cards = items.filter((i) => i.name?.startsWith('Graphic · '))
+    expect(cards.map((c) => (c as { fill: string }).fill)).toEqual(['#fafafa', '#fafafa'])
+    expect((cards[1] as { transform: { x: number } }).transform.x).toBeLessThan(0)
+    expect(items.some((i) => i.type === 'text' && i.text === '40%')).toBe(true)
+    expect(S().project.tracks.find((t) => t.name === 'Graphic sounds 1')!.items).toHaveLength(2)
+    act(() => S().undo())
+    expect(trackNames().some((n) => /^Graphic/.test(n ?? ''))).toBe(false)
+  })
+
+  it('a moment switched off is left out, a kind and its words can be changed, and one can be added at the playhead', async () => {
+    mockPlan()
+    render(<GraphicsHost />)
+    await act(() => openGraphics({ itemId: 'va' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Graphics over footage' })
+    const list = within(dialog).getByRole('list', { name: 'The moments' })
+    const [first] = within(list).getAllByRole('listitem')
+    fireEvent.click(within(first).getByRole('checkbox'))
+    // the list becomes a timeline
+    const row = within(list).getAllByRole('listitem')[1]
+    fireEvent.click(within(row).getByRole('button', { name: 'Edit' }))
+    fireEvent.change(within(row).getByRole('combobox', { name: 'What it shows' }), { target: { value: 'timeline' } })
+    expect(useGraphics.getState().beats.find((b) => b.id === 'b2')!.graphic).toEqual({ kind: 'timeline', title: 'How we work', items: [{ label: 'Plan' }, { label: 'Build' }, { label: 'Ship' }] })
+    fireEvent.change(within(row).getByRole('textbox', { name: 'Heading (or none)' }), { target: { value: 'Our week' } })
+    expect((useGraphics.getState().beats.find((b) => b.id === 'b2')!.graphic as { title?: string }).title).toBe('Our week')
+    // the playhead on "Um sorry."
+    act(() => S().setPlayhead(3.8))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add one at the playhead' }))
+    const added = useGraphics.getState().beats.find((b) => b.from === 'person')!
+    expect(added.graphic).toEqual({ kind: 'term', text: 'Um sorry' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'See the stills' }))
+    // "Um sorry." is said just before the list starts: no room for it, and the stills say so
+    within(dialog).getByText(/1 graphic is left out: it would be on screen for less than a second and a half/)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Put the graphic on' }))
+    const texts = S()
+      .project.tracks.flatMap((t) => t.items)
+      .filter((i) => i.type === 'text')
+      .map((i) => (i as { text: string }).text)
+    expect(texts).toContain('Our week')
+    expect(texts).not.toContain('Um sorry')
+    expect(texts).not.toContain('40%')
+    expect(S().history.past.at(-1)?.label).toBe('Graphic')
+  })
+
+  it('with the sound switched off no sound goes on; the server’s note is shown', async () => {
+    mockPlan({ note: 'Your AI isn’t available (No AI key is set). So only the numbers and spoken lists a program could find are offered: your AI would pick better.' })
+    render(<GraphicsHost />)
+    await act(() => openGraphics({ itemId: 'va' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Graphics over footage' })
+    within(dialog).getByText(/So only the numbers and spoken lists/)
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'A soft sound as each one appears' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'See the stills' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Put 2 graphics on' }))
+    expect(trackNames()).not.toContain('Graphic sounds 1')
+  })
+
+  it('a recording with no transcript yet is transcribed first', async () => {
+    act(() => S().load({ project: project(false), version: 1, projectId: 'p1', demo: false, workspaceId: 'w1' }))
+    const call = mockPlan()
+    vi.spyOn(api, 'asset').mockResolvedValue({ asset: { id: 'a', kind: 'video', name: 'me.mp4' }, status: 'ready' } as unknown as AssetRecord)
+    const tr = vi.spyOn(api, 'transcribe').mockResolvedValue({ id: 'jt', status: 'queued', progress: 0 } as never)
+    vi.spyOn(api, 'job').mockImplementation(async (id: string) => {
+      if (id === 'jt') return { id: 'jt', status: 'done', progress: 1, result: { assetId: 'a', transcript } } as never
+      const sent = call.mock.calls[0][0]
+      return { id: 'jg', status: 'done', progress: 1, result: { plan: { beats: beatsOf(sent.lines) }, sounds: [] } } as never
+    })
+    render(<GraphicsHost />)
+    await act(() => openGraphics({ itemId: 'va' }))
+    expect(tr).toHaveBeenCalledWith('a')
+    expect(S().project.assets.a.transcript).toEqual(transcript)
+    expect(call.mock.calls[0][0].lines).toHaveLength(4)
+    await screen.findByText('Step 1 of 3: the moments')
+    // no sound came back: the switch is off and can't be turned on
+    expect((screen.getByRole('checkbox', { name: 'A soft sound as each one appears' }) as HTMLInputElement).disabled).toBe(true)
+  })
+
+  it('after a cut, from the end of Edit my recording: the words cut are not sent, and graphics stay on the recording', async () => {
+    // cut "Um sorry." out of the recording
+    const um = words.find((w) => w.w === 'Um')!
+    const sorry = words.find((w) => w.w === 'sorry.')!
+    act(() => S().commit(cutSourceRanges(S().project, 'va', [{ start: um.start - 0.02, end: sorry.end + 0.02 }]), 'Cut'))
+    const call = mockPlan()
+    render(<GraphicsHost />)
+    await act(() => openGraphics({ assetIds: ['a'] }))
+    expect(call.mock.calls[0][0].lines.map((l) => l.text)).toEqual(['Hello and welcome.', 'Last year we grew forty percent.', 'First we plan, then we build, and finally we ship it every single week.'])
+  })
+
+  it('“Add graphics next” at the end of Edit my recording closes it and starts here on the recording’s files', async () => {
+    const call = mockPlan()
+    act(() => useRecordingCleanup.setState({ itemId: 'va', assetId: 'a', assetIds: ['a'], notes: ['The cut: nothing to cut.'], phase: { step: 'done' } }))
+    render(
+      <>
+        <RecordingCleanupHost />
+        <GraphicsHost />
+      </>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Add graphics next' }))
+    await screen.findByText('Step 1 of 3: the moments')
+    expect(useRecordingCleanup.getState().itemId).toBeNull()
+    expect(call.mock.calls[0][0].lines).toHaveLength(4)
+  })
+
+  it('a clip that is not a recording, or nothing on the timeline, is refused', async () => {
+    mockPlan()
+    await act(() => openGraphics({ assetIds: ['nope'] }))
+    expect(useGraphics.getState().open).toBe(false)
+    expect(useToasts.getState().toasts.at(-1)?.text).toBe('The recording isn’t on the timeline')
+  })
+})

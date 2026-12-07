@@ -8,6 +8,7 @@ import { Canvas } from './Canvas'
 import { ExportDialog, HelpDialog } from './Dialogs'
 import { ReplaceMediaHost } from './clipMedia'
 import { PasteAttributesHost } from './PasteAttributes'
+import { GraphicsHost } from './GraphicsOverFootage'
 import { RecordingCleanupHost, startRecordingEdit } from './RecordingCleanup'
 import { SmoothJobsHost } from './SpeedPanel'
 import './editor.css'
@@ -243,6 +244,7 @@ function EditorShell() {
       <ReplaceMediaHost />
       <PasteAttributesHost />
       <RecordingCleanupHost />
+      <GraphicsHost />
       <SmoothJobsHost />
       {fileDrag && (
         <div className="ed-filedrop">

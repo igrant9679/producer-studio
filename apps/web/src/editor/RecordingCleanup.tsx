@@ -37,6 +37,7 @@ import { toast, toastError } from '../lib/toast'
 import './recording.css'
 import { LOCKED_NOTE, addAssetAt, captionsAtLeastOneFrame, demoBlocked } from './actions'
 import { EditorDialog } from './Dialogs'
+import { openGraphics } from './GraphicsOverFootage'
 import { useEditor } from './store'
 import { useLibrary } from './uploads'
 
@@ -718,6 +719,11 @@ function CaptionsStep() {
 
 function DoneStep() {
   const notes = useRecordingCleanup((s) => s.notes)
+  const graphicsNext = () => {
+    const assetIds = useRecordingCleanup.getState().assetIds
+    closeRecordingCleanup()
+    void openGraphics({ assetIds })
+  }
   return (
     <>
       <div className="ed-cleanup-body">
@@ -730,6 +736,9 @@ function DoneStep() {
         <p className="muted">It is an ordinary project now: change anything by hand, and Undo takes back each step.</p>
       </div>
       <footer>
+        <button type="button" className="btn sm" onClick={graphicsNext}>
+          Add graphics next
+        </button>
         <button type="button" className="btn sm primary" data-autofocus onClick={closeRecordingCleanup}>
           Close
         </button>

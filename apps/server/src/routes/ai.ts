@@ -85,6 +85,30 @@ aiRoutes.put('/recording/look', async (c) => {
   return c.json({ look: b.look })
 })
 
+// Graphics over footage (roadmap step 2, part 2a): the beat map for a recording. The editor sends the recording's lines
+// as they play on the timeline (cuts made); the job finds the moments worth a graphic (the space's AI picks them, from
+// text only; without one, the numbers and spoken lists code finds) and the space's copies of the graphics' sound.
+// Nothing changes the project: the editor shows the beat map and the stills and puts the graphics on on a yes.
+aiRoutes.post('/recording/graphics-plan', async (c) => {
+  const u = requireUser(c)
+  const b = await body(
+    c,
+    z.object({
+      projectId: z.string().min(1),
+      from: z.number().min(0),
+      sound: z.boolean().optional(),
+      lines: z.array(z.object({ start: z.number().min(0), end: z.number().min(0), text: z.string().max(600) })).max(3000),
+    }),
+  )
+  const row = await loadProjectRow(b.projectId)
+  await requireRole(u.id, row.workspaceId, 'editor')
+  if (!b.lines.some((l) => l.text.trim())) throw new HttpError(400, 'invalid', 'No speech was found in this recording, so there is nothing to put graphics on')
+  await assertQueueRoom(row.workspaceId)
+  await limitAi(u.id, row.workspaceId)
+  const j = await enqueue('ai.recording.graphics', { ...b, workspaceId: row.workspaceId }, { workspaceId: row.workspaceId, userId: u.id, projectId: row.id, message: 'Finding the moments for graphics' })
+  return c.json(jobDto(j))
+})
+
 // What transcription here can do: the language picker's choices and the sentence saying which model is installed (P-20).
 aiRoutes.get('/transcription', (c) => {
   requireUser(c)

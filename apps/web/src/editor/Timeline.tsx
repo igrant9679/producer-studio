@@ -43,6 +43,7 @@ import {
   Play,
   Scissors,
   WandSparkles,
+  ChartColumn,
   SkipBack,
   SkipForward,
   Snowflake,
@@ -88,6 +89,7 @@ import { SpeedBadge } from './SpeedPanel'
 import { clipSourceAt, sourceOffset, sourceRange } from '@producer/core'
 import { peakBetween, useWaveformPeaks } from './waveform'
 import { openPasteAttributes } from './PasteAttributes'
+import { openGraphics } from './GraphicsOverFootage'
 import { canCleanUp, openRecordingCleanup } from './RecordingCleanup'
 import {
   HEADER_W,
@@ -1416,6 +1418,7 @@ function ContextMenu({ ctx, onClose, onTransition }: { ctx: Ctx; onClose: () => 
           )}
           <ClipMediaMenuItems item={it} run={run} />
           {canCleanUp(it) && <MenuItem icon={<WandSparkles size={14} />} label="Clean up this recording…" onClick={run(() => void openRecordingCleanup(it.id))} />}
+          {canCleanUp(it) && <MenuItem icon={<ChartColumn size={14} />} label="Add graphics…" onClick={run(() => void openGraphics({ itemId: it.id }))} />}
           {(it.type === 'video' || it.type === 'audio') && (
             <MenuItem icon={<FileText size={14} />} label="Transcript editing" onClick={run(() => useEditor.setState({ activeLeftTab: 'transcript', leftCollapsed: false }))} />
           )}

@@ -11,6 +11,10 @@ import {
   createTrack,
   defaultTextStyle,
   type BrandKitDoc,
+  type Palette,
+  headlineStyle,
+  labelStyle,
+  onColor,
   type Project,
   type TextItem,
   type TextStyle,
@@ -121,7 +125,7 @@ export function sizeForAspect(aspect: string): { width: number; height: number }
 }
 
 /** Palette of a look with brand-kit overrides (brand colours: [canvas, accent, ink, ...]). */
-export function lookPalette(look: Look, brand?: BrandKitDoc | null) {
+export function lookPalette(look: Look, brand?: BrandKitDoc | null): Palette {
   const c = brand?.colors ?? []
   // a font uploaded to the space for this kit is kept as it is (the export embeds its file)
   const font = (f: string, fallback?: string) => (brand?.customFonts?.includes(f) ? f : mapFont(f, fallback))
@@ -135,26 +139,8 @@ export function lookPalette(look: Look, brand?: BrandKitDoc | null) {
   }
 }
 
-export type Palette = ReturnType<typeof lookPalette>
-
-/** Readable text colour on top of `bg` (white, or `dark` when bg is light). */
-export function onColor(bg: string, dark = '#111111'): string {
-  const h = bg.replace('#', '')
-  const f = h.length === 3 ? h.split('').map((c) => c + c).join('') : h.slice(0, 6)
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(f.slice(i, i + 2), 16) / 255)
-  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
-  return lum > 0.6 ? dark : '#ffffff'
-}
-
-const weightFor = (font: string, w: number) => (font === 'Bebas Neue' || font === 'DM Serif Display' ? 400 : w)
-
-export function headlineStyle(pal: Palette, width: number, size: number, over: Partial<TextStyle> = {}): TextStyle {
-  return defaultTextStyle({ fontFamily: pal.headlineFont, fontSize: size, fontWeight: weightFor(pal.headlineFont, 900), color: pal.ink, letterSpacing: -1, lineHeight: 1.05, boxWidth: Math.round(width * 0.8), ...over })
-}
-
-export function labelStyle(pal: Palette, width: number, size: number, over: Partial<TextStyle> = {}): TextStyle {
-  return defaultTextStyle({ fontFamily: pal.labelFont, fontSize: size, fontWeight: 600, color: pal.accent, uppercase: true, letterSpacing: Math.round(size * 0.18), boxWidth: Math.round(width * 0.8), ...over })
-}
+export type { Palette } from '@producer/core'
+export { headlineStyle, labelStyle, onColor } from '@producer/core'
 
 function text(start: number, duration: number, value: string, style: TextStyle, y: number, anim: TextItem['animations'], x = 0): TextItem {
   return createTextItem(start, 'heading', { name: value, text: value, duration, style, transform: { x, y, scale: 1, rotation: 0 }, animations: anim })

@@ -1,0 +1,389 @@
+// Graphics over footage, the beat map (roadmap step 2, part 2a; plans/graphics-over-footage.md on the reports branch).
+// The moments of a recording worth a graphic: a number, a list, a comparison, a sequence, a term worth seeing written.
+// Code finds the candidates in what is said; the space's AI picks which get a graphic and writes its few words
+// (server ai/graphics.ts); code keeps them spaced. Everything here is in TIMELINE seconds, from the words as they now
+// play (cuts already made), so a graphic can never belong to words that were cut.
+import type { Project, TranscriptWord } from './types'
+import { itemEnd, itemWords } from './ops'
+import { recordingItemIds } from './recordingLook'
+
+export type BeatGraphic =
+  | { kind: 'stat'; value: string; label: string }
+  | { kind: 'list'; title?: string; items: string[] }
+  | { kind: 'compare'; left: { title: string; points: string[] }; right: { title: string; points: string[] } }
+  | { kind: 'bars'; title?: string; items: Array<{ label: string; value: number }>; unit?: string }
+  | { kind: 'timeline'; title?: string; items: Array<{ label: string; detail?: string }> }
+  | { kind: 'term'; text: string; sub?: string }
+
+export type BeatKind = BeatGraphic['kind']
+export const BEAT_KINDS: BeatKind[] = ['stat', 'list', 'compare', 'bars', 'timeline', 'term']
+export const BEAT_KIND_NAMES: Record<BeatKind, string> = { stat: 'A number', list: 'A list', compare: 'A comparison', bars: 'Bars', timeline: 'A timeline', term: 'A term or name' }
+
+/** Where a graphic sits: a panel in the free side of the frame, or a band across the lower part. */
+export type GraphicLayout = 'panel' | 'band'
+export type GraphicSide = 'left' | 'right'
+
+export interface Beat {
+  id: string
+  /** The words the graphic belongs to (timeline seconds). */
+  start: number
+  end: number
+  graphic: BeatGraphic
+  /** One short reason a person can check ("a number: 3× faster"). */
+  why: string
+  on: boolean
+  /** Who picked it: the space's AI, code alone (no AI), or the person. */
+  from: 'ai' | 'found' | 'person'
+  layout?: GraphicLayout
+  side?: GraphicSide
+}
+
+export interface BeatLine {
+  start: number
+  end: number
+  text: string
+}
+
+export interface BeatPlan {
+  beats: Beat[]
+  /** Something the person should know (no AI, nothing found). */
+  note?: string
+}
+
+/** Graphics are kept at least this far apart (seconds), and none starts in the recording's first seconds. */
+export const BEAT_MIN_GAP = 15
+export const BEAT_LEAD = 2
+
+const PHRASE_GAP = 0.7
+const MAX_LINE_WORDS = 40
+
+/** The recording's words as they play on the timeline (its clips, cuts made), in order. */
+export function recordingWords(p: Project, assetIds: string[]): TranscriptWord[] {
+  const out: TranscriptWord[] = []
+  for (const id of recordingItemIds(p, assetIds)) {
+    const it = p.tracks.flatMap((t) => t.items).find((i) => i.id === id)
+    if (!it) continue
+    for (const w of itemWords(p, id)) {
+      if (w.start < it.start - 1e-3 || w.end > itemEnd(it) + 0.25) continue
+      out.push({ w: w.w, start: w.start, end: Math.min(w.end, itemEnd(it)) })
+    }
+  }
+  return out.sort((a, b) => a.start - b.start)
+}
+
+/** Words split into lines at the end of a sentence, a pause, or a long run. */
+export function wordLines(words: TranscriptWord[]): BeatLine[] {
+  const out: BeatLine[] = []
+  let first = 0
+  for (let i = 0; i < words.length; i++) {
+    const endsSentence = /[.?!]["”’)]*$/.test(words[i].w)
+    const gap = i + 1 < words.length ? words[i + 1].start - words[i].end : Infinity
+    if (endsSentence || gap >= PHRASE_GAP || i - first + 1 >= MAX_LINE_WORDS || i === words.length - 1) {
+      const ws = words.slice(first, i + 1)
+      const text = ws.map((w) => w.w).join(' ').replace(/\s+/g, ' ').trim()
+      if (text) out.push({ start: ws[0].start, end: ws[ws.length - 1].end, text })
+      first = i + 1
+    }
+  }
+  return out
+}
+
+// ---------------------------------------------------------------- candidates
+
+const NUM_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+  thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
+  twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100,
+}
+
+/** A number said in words from `i` ("ninety nine", "one hundred and twenty"): its value and how many words it took. */
+function wordNumber(ws: string[], i: number): { n: number; used: number } | null {
+  let n = 0
+  let used = 0
+  for (let j = i; j < ws.length; j++) {
+    const b = bare(ws[j])
+    const v = NUM_WORDS[b]
+    if (b === 'hundred' && used > 0) n = n * 100
+    else if (v !== undefined && b !== 'hundred' && (used === 0 || (n % 10 === 0 && n >= 20 && n < 100 && v < 10) || (n % 100 === 0 && n >= 100 && v < 100))) n += v
+    else if (b === 'and' && used > 0 && n >= 100 && NUM_WORDS[bare(ws[j + 1] ?? '')] !== undefined) {
+      used++
+      continue
+    } else break
+    used++
+    // a word with a full stop or comma ends the number
+    if (/[.,;:!?]$/.test(ws[j])) break
+  }
+  return used ? { n, used } : null
+}
+const UNIT_AFTER = /^(percent|per|times|x|hours?|minutes?|days?|weeks?|months?|years?|dollars?|pounds?|euros?|million|billion|thousand|hundred|people|customers|users|clients|members|k)$/
+const LIST_NOUNS = /^(things?|ways?|steps?|reasons?|tips?|mistakes?|rules?|lessons?|ideas?|questions?|parts?|stages?|pillars?|secrets?|habits?|signs?|keys?|tools?|options?)$/
+const ORDINALS: Array<[RegExp, number]> = [
+  [/^(first|firstly)$/, 1],
+  [/^(second|secondly)$/, 2],
+  [/^(third|thirdly)$/, 3],
+  [/^(fourth|fourthly)$/, 4],
+  [/^(fifth|fifthly)$/, 5],
+  [/^(finally|lastly)$/, 9],
+]
+const COMPARE = /\b(versus|vs\.?|compared (to|with)|instead of|rather than|before and after|on the other hand)\b/i
+
+const tok = (w: string) => w.toLowerCase().replace(/[^a-z0-9%$.,×]+/g, '')
+const bare = (w: string) => w.toLowerCase().replace(/[^a-z0-9]+/g, '')
+
+export interface BeatCandidate {
+  kind: 'stat' | 'list' | 'compare'
+  /** Lines (indexes into the lines given) the moment spans. */
+  from: number
+  to: number
+  /** What code made of it, used as it is when there is no AI. */
+  graphic?: BeatGraphic
+  why: string
+}
+
+/** A number as said ("40 percent", "3 times", "$1,200", "three times") written as a graphic shows it. */
+function numberAt(words: string[], i: number): { value: string; used: number } | null {
+  const t = tok(words[i])
+  let next = bare(words[i + 1] ?? '')
+  let n: string | null = null
+  let took = 1
+  if (/^\$?\d[\d,]*(\.\d+)?(%|x|×|k|m|bn)?$/.test(t)) n = t.replace(/[.,]$/, '')
+  else {
+    const said = wordNumber(words, i)
+    const after = said ? bare(words[i + said.used] ?? '') : ''
+    if (said && UNIT_AFTER.test(after)) {
+      n = String(said.n)
+      took = said.used
+      next = after
+    }
+  }
+  if (!n) return null
+  // a year on its own is a date, not a figure
+  if (/^(19|20)\d\d$/.test(n) && !UNIT_AFTER.test(next)) return null
+  if (next === 'percent') return { value: `${n.replace(/%$/, '')}%`, used: took + 1 }
+  if (next === 'times' || next === 'x') return { value: `${n}×`, used: took + 1 }
+  if (/^dollars?$/.test(next)) return { value: `$${n.replace(/^\$/, '')}`, used: took + 1 }
+  if (/^(million|billion|thousand)$/.test(next)) return { value: `${n} ${next}`, used: took + 1 }
+  return { value: n, used: took }
+}
+
+const shortLabel = (words: string[], max = 6) =>
+  words
+    .join(' ')
+    .replace(/^[\s,.;:–-]+|[\s,.;:–-]+$/g, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, max)
+    .join(' ')
+    .replace(/[,.;:]+$/, '')
+
+/** The moments code can see: numbers, spoken lists ("first… second…", "three ways to…"), comparisons. */
+export function beatCandidates(lines: BeatLine[]): BeatCandidate[] {
+  const out: BeatCandidate[] = []
+  const words = lines.map((l) => l.text.split(/\s+/).filter(Boolean))
+  // numbers
+  words.forEach((ws, li) => {
+    for (let i = 0; i < ws.length; i++) {
+      const n = numberAt(ws, i)
+      if (!n) continue
+      // "three things/ways…" introduces a list, not a figure
+      if (LIST_NOUNS.test(bare(ws[i + 1] ?? ''))) continue
+      const after = ws.slice(i + n.used)
+      const label = shortLabel(after.length >= 2 ? after : ws.slice(Math.max(0, i - 6), i))
+      out.push({ kind: 'stat', from: li, to: li, graphic: { kind: 'stat', value: n.value, label }, why: `a number: ${n.value}` })
+      break
+    }
+  })
+  // spoken lists: a "first" followed by later ordinals within two minutes
+  for (let li = 0; li < lines.length; li++) {
+    const first = ordinalAt(words[li])
+    if (first?.n !== 1) continue
+    const items = [first.rest]
+    let last = li
+    let want = 2
+    for (let k = li + 1; k < lines.length && lines[k].start - lines[li].start < 120; k++) {
+      const o = ordinalAt(words[k])
+      if (!o) continue
+      if (o.n === want || o.n === 9) {
+        items.push(o.rest)
+        last = k
+        if (o.n === 9) break
+        want++
+      }
+    }
+    if (items.length >= 2) {
+      out.push({ kind: 'list', from: li, to: last, graphic: { kind: 'list', items: items.map((r) => shortLabel(r, 5)).filter(Boolean) }, why: `a list of ${items.length}, said ${lineClock(lines[li].start)} to ${lineClock(lines[last].end)}` })
+      li = last
+    }
+  }
+  // "three ways to…": a list announced
+  words.forEach((ws, li) => {
+    for (let i = 0; i + 1 < ws.length; i++) {
+      const n = /^\d+$/.test(bare(ws[i])) ? Number(bare(ws[i])) : NUM_WORDS[bare(ws[i])]
+      if (!n || n < 2 || n > 7 || !LIST_NOUNS.test(bare(ws[i + 1]))) continue
+      if (out.some((c) => c.kind === 'list' && li >= c.from && li <= c.to + 1)) break
+      out.push({ kind: 'list', from: li, to: Math.min(lines.length - 1, li + 3), why: `a list announced: “${shortLabel(ws.slice(i, i + 4), 4)}”` })
+      break
+    }
+  })
+  // comparisons
+  lines.forEach((l, li) => {
+    if (COMPARE.test(l.text)) out.push({ kind: 'compare', from: li, to: li, why: `a comparison: “${shortLabel(l.text.split(/\s+/), 8)}”` })
+  })
+  return out.sort((a, b) => a.from - b.from)
+}
+
+function ordinalAt(ws: string[]): { n: number; rest: string[] } | null {
+  for (let i = 0; i < Math.min(4, ws.length); i++) {
+    const b = bare(ws[i])
+    let rest = ws.slice(i + 1)
+    // "first of all", "number one", "step one"
+    if ((b === 'number' || b === 'step') && NUM_WORDS[bare(ws[i + 1] ?? '')]) {
+      const n = NUM_WORDS[bare(ws[i + 1])]
+      if (n <= 5) return { n, rest: ws.slice(i + 2) }
+    }
+    const hit = ORDINALS.find(([re]) => re.test(b))
+    if (!hit) continue
+    if (bare(rest[0] ?? '') === 'of' && bare(rest[1] ?? '') === 'all') rest = rest.slice(2)
+    while (rest.length && /^(is|the|thing|step|one|you|we|i)$/.test(bare(rest[0]))) rest = rest.slice(1)
+    return { n: hit[1], rest }
+  }
+  return null
+}
+
+const lineClock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
+
+/** The graphics code alone can make (numbers and spoken lists), for when there is no AI to pick. */
+export function beatsFromCandidates(lines: BeatLine[], cands: BeatCandidate[]): Beat[] {
+  return cands
+    .filter((c) => c.graphic && graphicIsUsable(c.graphic))
+    .map((c, i) => ({ id: `b${i + 1}`, start: lines[c.from].start, end: lines[c.to].end, graphic: c.graphic!, why: c.why, on: true, from: 'found' as const }))
+}
+
+// ---------------------------------------------------------------- the AI's answer, cleaned
+
+const clip = (s: unknown, max: number) =>
+  String(s ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max)
+    .trim()
+const words = (s: unknown, maxWords: number, maxChars = 60) => clip(s, maxChars).split(' ').slice(0, maxWords).join(' ')
+
+/** One graphic as the AI (or the person) gave it, kept to what fits on screen; null when nothing usable is left. */
+export function normalizeGraphic(kind: string, raw: Record<string, unknown>): BeatGraphic | null {
+  const list = (v: unknown, n: number) => (Array.isArray(v) ? v : []).slice(0, n)
+  let g: BeatGraphic | null = null
+  switch (kind) {
+    case 'stat':
+      g = { kind, value: clip(raw.value, 14), label: words(raw.label, 8, 60) }
+      break
+    case 'list':
+      g = { kind, ...(clip(raw.title, 40) ? { title: words(raw.title, 6, 40) } : {}), items: list(raw.items, 5).map((x) => words(x, 6, 48)).filter(Boolean) }
+      break
+    case 'compare': {
+      const side = (v: unknown) => {
+        const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+        return { title: words(o.title, 4, 30), points: list(o.points, 3).map((x) => words(x, 6, 48)).filter(Boolean) }
+      }
+      g = { kind, left: side(raw.left), right: side(raw.right) }
+      break
+    }
+    case 'bars': {
+      const items = list(raw.items, 6)
+        .map((b) => (b && typeof b === 'object' ? (b as Record<string, unknown>) : {}))
+        .map((b) => ({ label: words(b.label, 3, 24), value: Number(b.value) }))
+        .filter((b) => b.label && Number.isFinite(b.value) && b.value >= 0)
+      g = { kind, ...(clip(raw.title, 40) ? { title: words(raw.title, 6, 40) } : {}), items, ...(clip(raw.unit, 8) ? { unit: clip(raw.unit, 8) } : {}) }
+      break
+    }
+    case 'timeline': {
+      const items = list(raw.items, 5)
+        .map((b) => (b && typeof b === 'object' ? (b as Record<string, unknown>) : {}))
+        .map((b) => ({ label: words(b.label, 4, 28), ...(clip(b.detail, 40) ? { detail: words(b.detail, 6, 40) } : {}) }))
+        .filter((b) => b.label)
+      g = { kind, ...(clip(raw.title, 40) ? { title: words(raw.title, 6, 40) } : {}), items }
+      break
+    }
+    case 'term':
+      g = { kind, text: words(raw.text, 7, 56), ...(clip(raw.sub, 60) ? { sub: words(raw.sub, 8, 60) } : {}) }
+      break
+  }
+  return g && graphicIsUsable(g) ? g : null
+}
+
+/** Enough to draw: a value, two list items or bars, a point on each side, a term. */
+export function graphicIsUsable(g: BeatGraphic): boolean {
+  switch (g.kind) {
+    case 'stat':
+      return !!g.value && /\d/.test(g.value)
+    case 'list':
+      return g.items.length >= 2
+    case 'compare':
+      return !!g.left.title && !!g.right.title
+    case 'bars':
+      return g.items.length >= 2
+    case 'timeline':
+      return g.items.length >= 2
+    case 'term':
+      return !!g.text
+  }
+}
+
+/**
+ * Keep graphics spaced: in time order, a graphic within `minGap` seconds of the last one kept, or in the recording's
+ * first `lead` seconds, is switched off (the person can switch it back on). The person's own are never switched off.
+ */
+export function spaceBeats(beats: Beat[], opts: { minGap?: number; lead?: number; from?: number } = {}): Beat[] {
+  const minGap = opts.minGap ?? BEAT_MIN_GAP
+  const lead = (opts.from ?? 0) + (opts.lead ?? BEAT_LEAD)
+  let last = -Infinity
+  return [...beats]
+    .sort((a, b) => a.start - b.start)
+    .map((b) => {
+      if (!b.on) return b
+      if (b.from !== 'person' && (b.start < lead || b.start - last < minGap)) return { ...b, on: false }
+      last = b.start
+      return b
+    })
+}
+
+/** The words of a beat, for its graphic's reveals (timeline seconds). */
+export function beatWords(words: TranscriptWord[], b: Pick<Beat, 'start' | 'end'>): TranscriptWord[] {
+  return words.filter((w) => w.start >= b.start - 0.05 && w.start <= b.end + 0.05)
+}
+
+/** The layout a graphic gets unless the person picks another: a band for a term, else a side panel. */
+export function defaultLayout(g: BeatGraphic): GraphicLayout {
+  return g.kind === 'term' ? 'band' : 'panel'
+}
+
+/** The beat's kind changed by the person: its words carried over where they fit. */
+export function changeBeatKind(b: Beat, kind: BeatKind): Beat {
+  const g = b.graphic
+  const texts: string[] =
+    g.kind === 'list' ? g.items : g.kind === 'timeline' ? g.items.map((i) => i.label) : g.kind === 'bars' ? g.items.map((i) => i.label) : g.kind === 'compare' ? [g.left.title, g.right.title] : g.kind === 'stat' ? [g.value, g.label] : [g.text, g.sub ?? '']
+  const t = texts.filter(Boolean)
+  const title = 'title' in g ? g.title : undefined
+  let next: BeatGraphic
+  switch (kind) {
+    case 'stat':
+      next = { kind, value: t.find((x) => /\d/.test(x)) ?? '1', label: t.find((x) => !/\d/.test(x)) ?? '' }
+      break
+    case 'list':
+      next = { kind, ...(title ? { title } : {}), items: t.length >= 2 ? t.slice(0, 5) : [...t, 'Second point'].slice(0, 2) }
+      break
+    case 'compare':
+      next = { kind, left: { title: t[0] ?? 'Before', points: [] }, right: { title: t[1] ?? 'After', points: [] } }
+      break
+    case 'bars':
+      next = { kind, ...(title ? { title } : {}), items: (t.length >= 2 ? t : ['A', 'B']).slice(0, 6).map((label, i) => ({ label: label.slice(0, 24), value: i + 1 })) }
+      break
+    case 'timeline':
+      next = { kind, ...(title ? { title } : {}), items: (t.length >= 2 ? t : ['Start', 'Then']).slice(0, 5).map((label) => ({ label: label.slice(0, 28) })) }
+      break
+    case 'term':
+      next = { kind, text: title ?? t[0] ?? 'A term', ...(t[1] ? { sub: t[1] } : {}) }
+      break
+  }
+  return { ...b, graphic: next, layout: defaultLayout(next) }
+}
