@@ -18,6 +18,7 @@ import { projectMusicJob } from '../services/project-music'
 import { recordingCutJob } from '../ai/recording'
 import { recordingGraphicsJob } from '../ai/graphics'
 import { recordingPictureJob, recordingPictureRenderJob } from '../ai/graphicPicture'
+import { exportCheckJob } from '../render/finishCheck'
 import { limitMessage, registerHandler, stopReason } from './worker'
 
 let done = false
@@ -67,4 +68,5 @@ export function registerHandlers() {
   registerHandler('ai.recording.graphics', recordingGraphicsJob)
   registerHandler('ai.recording.picture', recordingPictureJob)
   registerHandler('ai.recording.picture.render', recordingPictureRenderJob)
+  registerHandler('export.check', exportCheckJob)
 }

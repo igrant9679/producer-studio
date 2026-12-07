@@ -28,6 +28,7 @@ import {
   Upload,
   Wand2,
   X,
+  ListChecks,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -1596,6 +1597,9 @@ function AssembleStep({ s, onRun }: { s: WizardState; onRun: (opts?: { replace?:
           <>
             <button className="btn primary ps-open-editor" onClick={() => navigate(`/edit/${s.projectId}`)}>
               <Clapperboard size={16} /> Open in editor
+            </button>
+            <button className="btn" onClick={() => navigate(`/edit/${s.projectId}?check=timeline`)} title="Opens it in the editor and checks it: scenes that stand in with text for a clip that wasn’t made, flashes, cuts inside words, captions, text off the frame">
+              <ListChecks size={15} /> Open and check it
             </button>
             <button className="btn" onClick={() => useWizard.getState().patch({ step: 'review' })}>Back to script</button>
             <button className="btn ghost" onClick={() => onRun({ intoCopy: true })} title="Assemble again into a new project, leaving this video as it is"><Copy size={15} /> Assemble into a copy</button>

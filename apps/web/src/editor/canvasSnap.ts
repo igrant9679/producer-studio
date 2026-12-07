@@ -44,19 +44,8 @@ export interface SnapTargets {
 }
 
 /** Platform overlays: the share of the frame each app's buttons and captions cover (approximate; apps change). */
-export const SAFE_ZONES = [
-  { id: 'tiktok', name: 'TikTok', top: 0.08, bottom: 0.2, left: 0.05, right: 0.14 },
-  { id: 'reels', name: 'Instagram Reels', top: 0.11, bottom: 0.2, left: 0.05, right: 0.12 },
-  { id: 'shorts', name: 'YouTube Shorts', top: 0.08, bottom: 0.22, left: 0.05, right: 0.16 },
-] as const
-
-export type SafeZoneId = (typeof SAFE_ZONES)[number]['id']
-
-/** The part of a W × H frame a platform's overlay leaves clear. */
-export function safeRect(id: SafeZoneId, W: number, H: number): Box {
-  const z = SAFE_ZONES.find((s) => s.id === id)!
-  return { left: Math.round(W * z.left), top: Math.round(H * z.top), right: Math.round(W * (1 - z.right)), bottom: Math.round(H * (1 - z.bottom)) }
-}
+// the platform safe zones live in core: the finish check measures exports against them too
+export { SAFE_ZONES, safeRect, type SafeZoneId } from '@producer/core'
 
 /**
  * What a moving object snaps to: the canvas edges and centre, the guides, the safe area's edges and every other

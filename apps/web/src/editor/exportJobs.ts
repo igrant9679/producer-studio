@@ -24,21 +24,22 @@ const patch = (projectId: string, p: Partial<TrackedExport>) => {
   if (cur) useExports.setState({ byProject: { ...useExports.getState().byProject, [projectId]: { ...cur, ...p } } })
 }
 
-/** Start an export and follow it to the end, whether or not the dialog stays open. */
-export async function startExport(projectId: string, body: ExportRequest): Promise<Job<ExportResult>> {
+/** Start an export and follow it to the end, whether or not the dialog stays open; `check`: the finish check runs on
+ * it when it's done (if the project is still open here). */
+export async function startExport(projectId: string, body: ExportRequest, opts: { check?: boolean } = {}): Promise<Job<ExportResult>> {
   const job = await api.exportProject(projectId, body)
   const name = body.name?.trim() || 'Your export'
   useExports.setState({ byProject: { ...useExports.getState().byProject, [projectId]: { projectId, name, job } } })
   // this tab announces it (with Retry): the shell's job notices leave it alone
   claimJobNotice(job.id)
-  void follow(projectId, name, job.id, body)
+  void follow(projectId, name, job.id, body, opts.check)
   return job
 }
 
 /** Seconds between looks at a running export. */
 const POLL_MS = 1000
 
-async function follow(projectId: string, name: string, jobId: string, body: ExportRequest) {
+async function follow(projectId: string, name: string, jobId: string, body: ExportRequest, check?: boolean) {
   const mine = () => useExports.getState().byProject[projectId]?.job.id === jobId
   try {
     // like waitForJob, but stops looking once this export is no longer the one followed (a newer one, or cleared)
@@ -57,13 +58,17 @@ async function follow(projectId: string, name: string, jobId: string, body: Expo
     }
     patch(projectId, { job: done, result: done.result })
     if (done.result) announce(projectId, name, done.result)
+    if (done.result && check && useEditor.getState().projectId === projectId && useEditor.getState().loaded) {
+      const r = done.result
+      void import('./FinishCheck').then((m) => m.openFinishCheck({ export: { exportId: r.exportId, name, url: r.url } }))
+    }
   } catch (e) {
     if (!mine()) return
     const msg = e instanceof Error ? e.message : String(e)
     patch(projectId, { error: msg })
     if (/cancel/i.test(msg)) return toast(`Export cancelled: ${name}`)
     // Retry starts the same export again (same format, range and name)
-    const retry = () => void startExport(projectId, body).catch((err) => toastError(err, 'Couldn’t start the export'))
+    const retry = () => void startExport(projectId, body, { check }).catch((err) => toastError(err, 'Couldn’t start the export'))
     toastError(e, `Export failed: ${name}`, [
       { label: 'Retry', run: retry },
       { label: 'Open', run: () => openExport(projectId) },

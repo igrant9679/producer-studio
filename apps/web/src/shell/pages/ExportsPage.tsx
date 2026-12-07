@@ -1,5 +1,5 @@
 import type { ExportRequest, SpaceExport } from '@producer/core'
-import { CalendarClock, Check, ChevronLeft, ChevronRight, Download, ExternalLink, Film, ImageDown, Link2, Link2Off, RotateCcw, Search, Send, Trash2, X } from 'lucide-react'
+import { CalendarClock, Check, ChevronLeft, ChevronRight, Download, ExternalLink, Film, ImageDown, Link2, Link2Off, ListChecks, RotateCcw, Search, Send, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../../lib/api'
@@ -243,6 +243,9 @@ export default function ExportsPage() {
                       <Link2Off size={13} />
                     </button>
                   )}
+                  <button className="btn sm ghost" {...gate.props} onClick={() => navigate(`/edit/${r.projectId}?check=${encodeURIComponent(r.exportId)}`)} data-tip={gate.tip ?? 'Check this video'} data-tip-desc="Opens the project and watches the export for faults, each at its second, with a fix for that second" aria-label={`Check ${title}`}>
+                    <ListChecks size={13} />
+                  </button>
                   <button className="btn sm ghost" {...gate.props} onClick={() => void rerender(r)} data-tip={gate.tip ?? 'Render again'} data-tip-desc="Same size, frame rate and format, from the project as it is now" aria-label={`Render ${title} again`}>
                     <RotateCcw size={13} />
                   </button>

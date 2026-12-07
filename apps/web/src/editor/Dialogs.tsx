@@ -2,7 +2,7 @@
 import type { ExportPreviewResult, ExportRecord, ExportRequest, Job, Project } from '@producer/core'
 import { EXPORT_FPS, EXPORT_PRESETS, EXPORT_RESOLUTIONS, CLIP_LIBRARY, MUSIC_LIBRARY, StageRenderer, aspectOf, filledCaptionTracks, isAudioFormat, presetCanvasSize, projectDuration, projectForExport, selectionRange } from '@producer/core'
 import clsx from 'clsx'
-import { AudioLines, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, Keyboard, Loader2, Music, Play, Plus, Replace, Scissors, TriangleAlert, Wand2, X } from 'lucide-react'
+import { AudioLines, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, Keyboard, ListChecks, Loader2, Music, Play, Plus, Replace, Scissors, TriangleAlert, Wand2, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, waitForJob } from '../lib/api'
 import { toast, toastError } from '../lib/toast'
@@ -12,6 +12,7 @@ import { LoudnessField, type Loudness } from './audio/LoudnessField'
 import { Field, Segmented, useFieldIds } from './controls'
 import { askToNotify, cancelExport, dismissExport, startExport, useExports } from './exportJobs'
 import { makeResolver } from './media'
+import { openFinishCheck } from './FinishCheck'
 import { saveForExport } from './persistence'
 import { useEditor } from './store'
 import { timecode } from './timelineMath'
@@ -124,6 +125,8 @@ export function ExportDialog() {
   // a video Producer made starts branded (23 Nov 2026), its brief's title on the cover
   const [brandCover, setBrandCover] = useState(!!project.ai?.brief)
   const [coverTitle, setCoverTitle] = useState(project.ai?.brief?.title?.trim() || project.name)
+  // the finish check (roadmap step 3) on the export once it's done
+  const [checkAfter, setCheckAfter] = useState(false)
   const coverBrand = useCoverBrand(brandCover)
   const [prev, setPrev] = useState<ExportRecord[]>([])
   const [shareUrl, setShareUrl] = useState<string | null>(null)
@@ -182,6 +185,7 @@ export function ExportDialog() {
     name,
     ...(range ? { range } : {}),
     ...(aspect && !audio ? { aspect } : {}),
+    ...(presetDef && !audio ? { preset: presetDef.id } : {}),
     ...(tracks.length && !audio ? { captions, ...(captions === 'sidecar' ? { captionFormat } : {}), ...(captionTrackId && tracks.some((t) => t.id === captionTrackId) ? { captionTrackId } : {}) } : {}),
     ...(coverAt !== undefined && !audio ? { coverAt: Math.min(coverAt, outDuration) } : {}),
     ...(brandCover && !audio ? { coverBrand: { title: coverTitle.trim() || project.name } } : {}),
@@ -205,7 +209,7 @@ export function ExportDialog() {
     setShareUrl(null)
     try {
       if (!(await saved())) return
-      await startExport(projectId, request())
+      await startExport(projectId, request(), { check: checkAfter })
     } catch (e) {
       toastError(e)
     }
@@ -311,6 +315,12 @@ export function ExportDialog() {
               )}
             </>
           )}
+          {!demo && (
+            <label className="ed-cover-brand" title="Flashes between clips, cuts inside words, captions, text off the frame, letters that can’t be drawn; and in the file, black or frozen picture, missing sound and clipping">
+              <input type="checkbox" checked={checkAfter} onChange={(e) => setCheckAfter(e.target.checked)} />
+              Check it when it’s done: what is wrong, each at its second, with a fix
+            </label>
+          )}
           <div className="ed-export-sum">
             {audio ? <span><Music size={13} /> Sound only</span> : <span><Film size={13} /> {outW}×{outH}</span>}
             <span>{timecode(outDuration, project.fps)}</span>
@@ -343,6 +353,7 @@ export function ExportDialog() {
                   <a className="btn sm primary" href={downloadUrl(result.url)} download><Download size={14} /> Download · {fmtBytes(result.sizeBytes)}</a>
                   {result.captionsUrl && <a className="btn sm" href={downloadUrl(result.captionsUrl)} download><Captions size={14} /> Caption file</a>}
                   <button className="btn sm" onClick={() => copyShare(result.exportId)}><Copy size={14} /> Copy share link</button>
+                  <button className="btn sm" onClick={() => void openFinishCheck({ export: { exportId: result.exportId, name: tracked?.name ?? name, url: result.url } })} title="Watch it for faults, each at its second, with a fix for that second"><ListChecks size={14} /> Check this video</button>
                 </div>
               )}
               {shareUrl && <input className="ed-input" readOnly value={shareUrl} style={{ marginTop: 8 }} onFocus={(e) => e.target.select()} aria-label="Share link" />}
@@ -360,6 +371,7 @@ export function ExportDialog() {
                   <a className="btn sm icon" href={r.url} target="_blank" rel="noreferrer" title="Download" aria-label={`Download ${r.name}`}><Download size={13} /></a>
                   {r.captionsUrl && <a className="btn sm icon" href={downloadUrl(r.captionsUrl)} download title="Caption file" aria-label={`Caption file for ${r.name}`}><Captions size={13} /></a>}
                   <button className="btn sm icon" title="Copy share link" aria-label={`Copy share link for ${r.name}`} onClick={() => copyShare(r.exportId)}><Copy size={13} /></button>
+                  <button className="btn sm icon" title="Check this video" aria-label={`Check ${r.name}`} onClick={() => void openFinishCheck({ export: { exportId: r.exportId, name: r.name, url: r.url } })}><ListChecks size={13} /></button>
                 </div>
               ))}
             </div>
@@ -583,7 +595,7 @@ const SHORTCUTS: Array<[string, Array<[string, string]>]> = [
   ['Panels and menus', [['Tab, Enter (first stops)', 'Skip to the canvas or the timeline'], ['← / → on a Properties tab', 'Previous / next tab'], ['Tab in a popover (transition, freeze, track sound)', 'Next control (Shift: back); Esc closes'], ['Tab in a menu', 'Close it without choosing']]],
 ]
 
-type HelpTab = 'keys' | 'library' | 'recording' | 'graphics'
+type HelpTab = 'keys' | 'library' | 'recording' | 'graphics' | 'check'
 
 /** The editor's Help (? or the Help buttons): every shortcut, how to use the media library (music and clips), and how to edit a recording of yourself. */
 export function HelpDialog() {
@@ -605,6 +617,7 @@ export function HelpDialog() {
             { id: 'library', label: 'Media library', icon: <Clapperboard size={13} /> },
             { id: 'recording', label: 'Edit a recording', icon: <Scissors size={13} /> },
             { id: 'graphics', label: 'Graphics over footage', icon: <ChartColumn size={13} /> },
+            { id: 'check', label: 'Finish check', icon: <ListChecks size={13} /> },
           ]}
         />
       </div>
@@ -627,6 +640,8 @@ export function HelpDialog() {
           <MediaLibraryHelp onOpenMusic={openMusic} onOpenClips={openClips} />
         ) : tab === 'recording' ? (
           <EditRecordingHelp />
+        ) : tab === 'check' ? (
+          <FinishCheckHelp />
         ) : (
           <GraphicsHelp />
         )}
@@ -709,6 +724,50 @@ function GraphicsHelp() {
         For something you can picture but not write (an object, a process with things in it), a moment can be a picture: your AI draws it beside you, or over the whole screen. Drawing costs your AI’s credit (the price is shown), so the pictures your AI suggests start switched off. On the stills, press Draw it: your AI draws it once, in a few minutes, and shows you the still over your own frame. The animation is made when you put the graphics on. In a side panel it sits straight over the video, with no card behind it.
       </p>
       <p>The graphics are ordinary shapes and text (a picture is a drawn video): change a word, move one or change its timing by hand. One Undo takes them all off.</p>
+    </div>
+  )
+}
+
+function FinishCheckHelp() {
+  return (
+    <div className="ed-help">
+      <p>
+        After an export, Producer watches the finished video and lists what is wrong, each at its second, with a fix for that second only. Nothing in the project changes until you tick a fix and say so.
+      </p>
+      <div className="eyebrow">Where it starts</div>
+      <ul>
+        <li>
+          Press <b>Check this video</b> when the export is ready, or tick <b>Check it when it’s done</b> in the export dialog before you export.
+        </li>
+        <li>
+          On the <b>Exports</b> page, press the check button on any export: the project opens and the check starts.
+        </li>
+        <li>
+          At the end of Producer’s make-a-video, press <b>Open and check it</b> to check the timeline before you export it.
+        </li>
+      </ul>
+      <div className="eyebrow">What it looks for</div>
+      <ul>
+        <li>
+          <b>On the timeline</b>, at once: a flash of black between two clips, a sliver of a clip a few frames long, a cut that lands in the middle of a word (heard as a click), a caption too fast to read or one that says something else than is heard there (words cut out since the captions were made), text off the frame or, on a Shorts, Reels and TikTok export, under the platforms’ buttons, letters no font can draw, a graphic over your face, a caption drawn over a graphic, and a scene that shows text because its AI clip wasn’t made.
+        </li>
+        <li>
+          <b>In the exported file</b>, in a minute or two: black or frozen picture and missing sound where the timeline shows a clip, clipping, and a mix far too quiet or loud. A fade to black, a freeze frame or a pause in the speech is meant, and isn’t listed; neither is a clip that is itself dark or still there.
+        </li>
+      </ul>
+      <p>“Worth a look” marks what code can’t be sure of. It is free: no AI is used.</p>
+      <div className="eyebrow">Fixing</div>
+      <ol>
+        <li>
+          Press <b>Show me</b> (or the time) to see it in the editor; the check waits in the top bar under <b>Finish check</b>.
+        </li>
+        <li>
+          Tick the fixes you want. <b>Before and after</b> shows a still of the change. Each fix is an ordinary edit at its second: the gap closed, the cut moved to the pause, the caption kept up longer, the title moved inside.
+        </li>
+        <li>
+          <b>Fix the ticked ones</b> makes them all at once; one Undo takes them all off. A fault in the file is usually fixed by exporting again: <b>Export again</b> makes the same export (with the loudness set, when that was ticked) and checks it when it’s done.
+        </li>
+      </ol>
     </div>
   )
 }

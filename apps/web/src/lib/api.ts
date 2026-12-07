@@ -61,7 +61,7 @@ import type {
   Workspace,
   WriteRequest,
 } from '@producer/core'
-import type { LibraryClip, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
+import type { FinishCheckResult, LibraryClip, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
 import { MULTIPART_FROM_BYTES, rememberUpload, resumeKey, savedUpload, sendParts, UploadPausedError, xhrTransport } from './multipartUpload'
 
 export class HttpError extends Error {
@@ -444,6 +444,8 @@ export const api = {
   /** Smooth slow motion (E-17): a copy of source `from`..`to` with frames made in between, at `fps`. */
   smoothSlowMotion: (assetId: string, body: { from: number; to: number; fps: number; projectId?: string }) => reqOnce<Job<SmoothCopyResult>>('POST', `/assets/${assetId}/smooth`, body),
   exports: (projectId: string) => req<ExportRecord[]>('GET', `/exports${qs({ projectId })}`),
+  /** The finish check (roadmap step 3): watch an export for faults the timeline doesn't explain. */
+  checkExport: (exportId: string) => reqOnce<Job<FinishCheckResult>>('POST', `/exports/${encodeURIComponent(exportId)}/check`),
   /** Every export of a space, newest first, a page at a time (A-19). */
   spaceExports: (workspaceId: string, opts: { q?: string; format?: string; cursor?: string; limit?: number } = {}) =>
     req<Page<SpaceExport>>('GET', `/exports${qs({ workspaceId, q: opts.q || undefined, format: opts.format || undefined, cursor: opts.cursor, limit: opts.limit })}`),

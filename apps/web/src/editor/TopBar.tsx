@@ -11,6 +11,7 @@ import { useEditGate } from '../shell/ui'
 import * as A from './actions'
 import { Menu, MenuItem } from './controls'
 import { discardJournal, flush, restoreJournal } from './persistence'
+import { FinishCheckButton } from './FinishCheck'
 import { VersionsButton } from './VersionsPanel'
 import { PROJECT_NAME_MAX, redoLabel, undoLabel, useEditor } from './store'
 import { useEditorGate, ViewOnlyBadge } from './viewer'
@@ -102,6 +103,7 @@ export function TopBar() {
         <button className="ed-tbtn ed-top-wide" {...tipProps('Help', 'Every shortcut in the editor, and how to use the media library.', '?')} onClick={() => useEditor.setState({ shortcutsOpen: true })}>
           <CircleHelp size={16} />
         </button>
+        <FinishCheckButton />
         <button className="btn sm" onClick={share} {...tipProps('Share', 'Review links to this project: make one, copy it, and set its expiry, password, downloads and comments.')}>
           <Share2 size={14} /> <span className="ed-top-lbl">Share</span>
         </button>

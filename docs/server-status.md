@@ -43,6 +43,7 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Producer | `POST /api/ai/produce/script` (⚠️ AI key; `assetIds` may be empty when `brief.source = 'idea'`), `POST /api/ai/produce/assemble` (✅ no text AI needed; idea scenes may make images/clips on the space's own key), `GET /api/ai/produce/capabilities?workspaceId=` → `ProduceCapabilities` | 🧪 |
 | Assistant | `POST /api/ai/assistant` SSE `text`/`tool`/`done`/`error` | ⚠️ tools 🧪 |
 | Export | `POST /api/projects/:id/export` → Job `ExportResult`; `GET /api/exports?projectId=` | ✅🧪 |
+| Finish check | `POST /api/exports/:id/check` (editor) → Job `FinishCheckResult` (`export.check`) | ✅🧪 |
 | Share | `POST /api/projects/:id/share {exportId?}` → `ShareLink` (that export or the latest; reuses its link; 409 before any export); `GET /api/projects/:id/shares`; `DELETE /api/share/:token` (editor: stop sharing); `GET /api/share/:token` → `SharedVideo` (public: name, size, duration only) and `/api/share/:token/video` (public, Range). Links made before 26 Oct are pinned to their export on first view | ✅🧪 |
 | Templates | `GET /api/templates?workspaceId=` (8 built-in `tpl:<look>` + workspace templates); `GET /api/templates/tpl:<id>/preview` (PNG) | ✅🧪 |
 | Devices | `POST /api/devices {name}` (session cookie, or `{name, email, password}`; a device token can't create another) → `{deviceId, token}`; `GET`; `DELETE /:id`. A token unused for 90 days stops working | ✅🧪 |
@@ -631,6 +632,33 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   a side panel, on an opaque card on the whole screen (never a band: `layoutsFor`; neither side free: the whole screen).
   The price shown is `drawnTokens('clean')` on the space's animation model (an estimate; overlay drawings are unmeasured).
   The sandbox needs the export's Chrome; without it the still job fails with the usual 503.
+- **A finish check** (roadmap step 3, part 3a, 7 Dec 2026; plans/finish-check.md on the reports branch): after an export,
+  what is wrong with the finished video, each at its second, with a fix for that second only. Two halves:
+  `core/finishCheck.ts checkProject` (pure, free, run **in the editor** on the project as it is now, so a fix takes its
+  finding away at once): a gap of 1–5 frames where no clip fills the picture or a clip under 3 frames (`flash-gap`,
+  `flash-sliver`), a clip edge inside a word of its transcript (`cut-mid-word`, fixed by trimming to the nearer pause
+  the clip can reach), a caption over 20 letters a second or under 0.7 s (`caption-fast`), a caption of 3+ words whose
+  words aren't heard there (`caption-words`, compared with the transcripts of the clips heard, not a new transcript of
+  the export: its words, or removed when nothing is said), text off the frame or, on a 'shorts' preset export
+  (`ExportRequest.preset`, new) or a vertical project, outside what TikTok, Reels and Shorts all leave clear
+  (`core/safeZones.ts`, moved from the editor; `text-outside`, `text-unsafe`, `caption-unsafe`; text size is estimated
+  from the font size), letters `glyphReport` can't draw (`missing-glyph`), a graphic over the head in a recording whose
+  framing is kept (`face-covered`; the graphic's pieces mirrored to the other side), a caption over a graphic, and a
+  scene of a video made from an idea whose made visual has no asset (`stand-in`, located by its narration's asset
+  name `s01 · …`). `applyFixes` makes the ticked fixes latest-first (a main-track trim moves what follows), one commit,
+  one Undo. The server's **`export.check`** job (`render/finishCheck.ts`): the export file read locally, one ffmpeg pass
+  (`scale=320`, `blackdetect`, `freezedetect` ≥ 1 s, `silencedetect` -50 dB ≥ 0.6 s, `astats`) plus `measureLoudness`
+  when the export didn't normalise; `core fileFindings` keeps black and still picture only where the timeline's main
+  picture is a clip at full opacity (not a fade, a dip or a freeze frame; still stretches minus black ones), silence only
+  where 0.3 s+ of transcript words should be heard, clipping (peak ≥ -0.1 dBFS) and a mix under -24 or over -9 LUFS
+  (those two fixed by exporting again with the loudness set). Up to 8 black or still stretches are looked at again in
+  their clip's proxy (or source): a source black or still there drops the finding. The result carries the export's
+  request (Export again), the framing of the project's recordings, `changedSince` and notes; no database change. Web:
+  `editor/FinishCheck.tsx` (Export ready's Check this video, the export dialog's "Check it when it's done" →
+  `startExport(..., {check})`, the previous exports' check button, the Exports page → `/edit/:id?check=<exportId>`,
+  Producer's "Open and check it" → `?check=timeline`, the timeline alone); a reframed export's placement findings are
+  measured in its shape and have no fix. Not in 3a: the AI's look (3b), rendering only the changed seconds (3c), sound
+  effects louder than the voice.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

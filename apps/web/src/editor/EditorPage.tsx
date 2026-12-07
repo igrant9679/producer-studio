@@ -8,6 +8,7 @@ import { Canvas } from './Canvas'
 import { ExportDialog, HelpDialog } from './Dialogs'
 import { ReplaceMediaHost } from './clipMedia'
 import { PasteAttributesHost } from './PasteAttributes'
+import { FinishCheckHost, openFinishCheckFor } from './FinishCheck'
 import { GraphicsHost } from './GraphicsOverFootage'
 import { RecordingCleanupHost, startRecordingEdit } from './RecordingCleanup'
 import { SmoothJobsHost } from './SpeedPanel'
@@ -58,6 +59,8 @@ export function EditorPage({ demo = false }: { demo?: boolean }) {
   const exportParam = search.get('export') === '1'
   // ?recording=<assetId> (New video → Edit my recording): the recording goes on the timeline and the four steps start
   const recordingParam = search.get('recording')
+  // ?check=<exportId> (the Exports page's Check): the finish check on that export
+  const checkParam = search.get('check')
   useEffect(() => {
     if (loaded && exportParam && !isReadOnly()) useEditor.setState({ exportOpen: true, playing: false })
   }, [loaded, exportParam])
@@ -71,6 +74,15 @@ export function EditorPage({ demo = false }: { demo?: boolean }) {
     }, { replace: true })
     void startRecordingEdit(recordingParam)
   }, [loaded, recordingParam, demo, setSearch])
+  useEffect(() => {
+    if (!loaded || !checkParam || demo || isReadOnly()) return
+    setSearch((cur) => {
+      const next = new URLSearchParams(cur)
+      next.delete('check')
+      return next
+    }, { replace: true })
+    void openFinishCheckFor(checkParam)
+  }, [loaded, checkParam, demo, setSearch])
   useEffect(() => {
     if (!loaded || !tabParam) return
     const tabs: LeftTab[] = ['media', 'audio', 'text', 'captions', 'transcript', 'effects', 'transitions', 'filters', 'brand', 'ai', 'comments']
@@ -245,6 +257,7 @@ function EditorShell() {
       <PasteAttributesHost />
       <RecordingCleanupHost />
       <GraphicsHost />
+      <FinishCheckHost />
       <SmoothJobsHost />
       {fileDrag && (
         <div className="ed-filedrop">

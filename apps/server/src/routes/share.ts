@@ -36,6 +36,7 @@ const ExportSchema = z.object({
   captionTrackId: z.string().max(100).optional(),
   coverAt: z.number().min(0).max(1e6).optional(),
   coverBrand: z.object({ title: z.string().trim().max(120) }).optional(),
+  preset: z.string().max(40).optional(),
   preview: z.boolean().optional(),
 })
 
@@ -197,6 +198,18 @@ exportRoutes.get('/', async (c) => {
   const files = rows.length ? await ctx().db.select({ id: assets.id, meta: assets.meta }).from(assets).where(inArray(assets.id, rows.map((r) => r.assetId))) : []
   const withCaptions = new Set(files.filter((f) => f.meta?.captions).map((f) => f.id))
   return c.json(rows.map((r) => exportDto(r, withCaptions.has(r.assetId))))
+})
+
+/** The finish check (roadmap step 3): watch an export for faults the timeline doesn't explain (job export.check). */
+exportRoutes.post('/:id/check', async (c) => {
+  const u = requireUser(c)
+  const ex = (await ctx().db.select().from(exportsTable).where(eq(exportsTable.id, c.req.param('id'))).limit(1))[0]
+  if (!ex) throw notFound('Export not found')
+  await requireRole(u.id, ex.workspaceId, 'editor')
+  await loadProjectRow(ex.projectId)
+  await assertQueueRoom(ex.workspaceId)
+  const j = await enqueue('export.check', { exportId: ex.id }, { workspaceId: ex.workspaceId, userId: u.id, projectId: ex.projectId, message: 'Waiting to check the export' })
+  return c.json(jobDto(j))
 })
 
 /** An export's sidecar captions (SRT or WebVTT), saved as a file. */
