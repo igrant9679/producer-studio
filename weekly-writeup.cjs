@@ -37,7 +37,8 @@ const AT_A_GLANCE = [
   ['6 Dec', 'Graphics over footage, part 2a (of 3): the moments and graphics beside the speaker', 'Live 6 Dec'],
   ['6 Dec', 'Graphics over footage, part 2b (of 3): where you are in the frame, never covering your face, the whole screen', 'Live 6 Dec'],
   ['7 Dec', 'Graphics over footage, part 2c (of 3): pictures your AI draws over the footage, priced and off by default', 'Live 7 Dec'],
-  ['7 Dec', 'Plan for “A finish check” (roadmap step 3)', 'Waiting for your approval'],
+  ['7 Dec', 'Plan for “A finish check” (roadmap step 3)', 'Approved 7 Dec'],
+  ['7 Dec', 'A finish check, part 3a (of 3): the checks by code and their fixes', 'Live 7 Dec'],
 ]
 
 const SECTIONS = [
@@ -273,16 +274,16 @@ const SECTIONS = [
     ],
   },
   {
-    title: '“A finish check”: the plan (waiting for your approval)',
-    intro: 'Step 3 of the roadmap. The full plan is on GitHub beside this document: plans/finish-check.md on the reports branch. Nothing is built.',
+    title: '“A finish check”, part 3a: the checks by code and their fixes (live)',
+    intro: 'Step 3 of the roadmap; you approved the plan on 7 December with all five recommendations. Part 3a is live (“ok, deploy when it’s done”). The plan is plans/finish-check.md beside this document.',
     bullets: [
-      ['What it is: ', 'after an export, Producer watches the finished video and lists what is wrong, each at its second: a flash of black between two clips, a click where a cut lands mid-word, a caption too fast to read, a title cut off at the edge, a graphic over the face, a stand-in card left by a clip that failed. Each comes with a fix for that second only, shown as a still before and after.'],
-      ['Why now: ', 'the cleanup and the graphics make dozens of small edits, and their faults (a one-frame gap, a cut inside a word) are easy to miss in the editor and obvious in the export. Nothing checks a finished video today.'],
-      ['Checks by code, free: ', 'the timeline (flash frames, cuts inside words, captions too fast, text outside the frame or the platform’s safe zone, missing letters, graphics over the face or under captions, stand-in cards, sound effects louder than the voice) and the export file (black or frozen frames and missing sound the timeline doesn’t explain, clipping, and caption words compared with a free transcript of the export).'],
-      ['The AI’s look, priced: ', 'frames on contact sheets with the transcript, for what code can’t judge: text you can’t read over a busy picture, a misspelt word on screen, a broken-looking picture. About $0.30 for a ten-minute video on Claude Opus 5.5 (an estimate), shown before it runs.'],
-      ['The fixes: ', 'you tick the ones you want; they are made at once as one Undo, each an ordinary edit at its second. Then export again, and only the changed seconds are checked again.'],
-      ['Size: ', 'three parts that ship separately: the checks by code with the fixes (large), the AI’s look (medium), and rendering only the changed seconds instead of the whole video (medium, only if whole exports prove slow).'],
-      ['Five decisions for you: ', 'where it starts (a button after export, a tick box in the export dialog and the Exports page, recommended; or after every export); the AI’s look priced per check (recommended) or always on; fixes ticked by you (recommended) or the safe ones ticked already; the faster re-export later (recommended) or now; and the check also at the end of Producer’s “make a video” (recommended).'],
+      ['Where it starts: ', 'a “Check this video” button when an export is ready and beside each earlier export, a “Check it when it’s done” tick box in the export dialog, a Check button on the Exports page, and “Open and check it” at the end of Producer’s make-a-video (that one checks the timeline, since nothing is exported yet). A “Finish check” button in the top bar of the editor opens it again.'],
+      ['What it finds on the timeline, at once and free: ', 'a flash of black between clips, a sliver of a clip a few frames long, a cut inside a word, a caption too fast to read, a caption showing words that are no longer heard, text off the edge of the frame or outside the TikTok, Reels and Shorts safe zone on a vertical video, letters the font can’t draw, a graphic over your face, a caption over a graphic, and a stand-in card left where a clip failed.'],
+      ['What it finds in the file, on the server, free: ', 'black or frozen picture and missing sound that the timeline doesn’t explain (a fade to black, a still picture or a pause in the clip itself are not reported), sound that clips, and loudness far from the usual level.'],
+      ['The fixes: ', 'each finding comes with its fix for that second (trim the gap, remove the sliver, move the cut to the edge of the word, keep the caption up longer, move the text inside, move a graphic off the face, lift the captions). You tick the ones you want and they go on at once as one Undo. “Show me” puts the editor at that second with the clip selected; text and graphic fixes show a still before and after. Faults in the file are fixed by exporting again (with the loudness set when that was ticked), and the new export is checked when it’s done.'],
+      ['Changed from the plan: ', 'caption words are compared with the transcripts of the clips heard on the timeline, not a new transcript of the export: free, instant, and it catches captions of words that were cut. “Sound effects louder than the voice” is not in 3a. A fault in the file means exporting the whole video again; rendering only the changed seconds (part 3c) waits until whole exports prove slow, as you chose.'],
+      ['Tested: ', '32 new tests: the rules on the timeline, the fixes and that each lands, a real file made with a black second, a still stretch and a silent second (each found where it was put, and none reported when the clip itself is black, still and silent there), only an editor of the space can ask, and the dialog (findings in time order, fixes as one Undo, Show me, Export again, and saying when the file itself is fine). Every rule was broken on purpose and a test caught each. In the editor here, on a project with faults planted (a cut inside a word, a two-frame sliver, a caption up for 0.3 s, a title off the edge): all four were found with their fixes, the exported file was reported fine, two fixes went on together (removing the sliver also cleared the two cuts at its edges), Undo took them off, and Show me went to the second.'],
+      ['Not yet: ', 'the AI’s look at the frames (part 3b, priced per check), and rendering only the changed seconds (part 3c, if needed).'],
     ],
   },
   {
@@ -295,7 +296,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
-  ['Approve the plan for “A finish check”, or change it. ', 'Step 3 of the roadmap, in plans/finish-check.md beside this document. Five decisions at its end; my recommendation is marked on each. Nothing is built until you say so.'],
+  ['Try the finish check on the live site. ', 'Export a video (or use one on the Exports page) and press “Check this video”. Tell me what it found, and anything it should have found and didn’t.'],
   ['Try “Add graphics” on the live site. ', 'Right-click a recording of yourself talking (one with numbers or a list in it) and choose “Add graphics…”. Tell me which moments it should have picked or skipped, whether the panels went on the side away from you, and how the graphics look beside you and on the whole screen: size, colours, the sound.'],
   ['Draw one picture on the live site. ', 'In “Add graphics…”, switch on a picture (or make a moment one with Edit) and press Draw it on its still. It uses your AI’s credit (roughly $1.20 on Claude Opus 5.5). Tell me how it looks over your video and what the Usage page says it cost, so the price shown can be measured instead of estimated.'],
   ['Try “Edit my recording” on the live site, all four steps. ', 'New video → Edit my recording, with a recording of yourself talking. Tell me what it got wrong: a cut it should not make, a stumble it missed, a voice that sounds worse after polishing (Play before and Play after make it easy to hear), looks that don’t suit you, or captions in the wrong style.'],
@@ -328,6 +329,7 @@ const HISTORY = [
   ['6 Dec 2026', 'Part 2b (where you are in the frame, never covering your face, the whole screen) built, tested and deployed (“start 2b, deploy when it’s done”), checked on the live site.'],
   ['7 Dec 2026', 'Part 2c (pictures your AI draws over the footage) built, tested and deployed (“start 2c, deploy when it’s done”), checked on the live site. Graphics over footage is complete.'],
   ['7 Dec 2026', 'Added the plan for “A finish check” (roadmap step 3), waiting for your approval.'],
+  ['7 Dec 2026', 'Plan approved (“approved, start 3a”). Part 3a (the checks by code and their fixes) built, tested and deployed (“ok, deploy when it’s done”), checked on the live site.'],
 ]
 
 // ---------------------------------------------------------------- layout
