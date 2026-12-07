@@ -1,5 +1,5 @@
 // Idempotent schema creation + a schema_version table for later migrations. Runs identically on PGlite and Postgres.
-export const SCHEMA_VERSION = 23
+export const SCHEMA_VERSION = 24
 
 export const DDL_V1 = `
 CREATE TABLE IF NOT EXISTS schema_version (id integer PRIMARY KEY, version integer NOT NULL, updated_at double precision NOT NULL);
@@ -781,6 +781,27 @@ CREATE TABLE IF NOT EXISTS space_rules (
 CREATE INDEX IF NOT EXISTS space_rules_workspace_idx ON space_rules(workspace_id);
 `
 
+/** v24: the space's graphics library ("Memory", part 4b; core/spaceGraphics.ts): every graphic put on, kept once by its key. Not synced. */
+export const DDL_V24 = `
+CREATE TABLE IF NOT EXISTS space_graphics (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL,
+  key text NOT NULL,
+  name text NOT NULL,
+  graphic jsonb NOT NULL,
+  layout text,
+  picture jsonb,
+  drawing jsonb,
+  source jsonb,
+  uses integer NOT NULL DEFAULT 1,
+  last_used_at double precision NOT NULL,
+  created_by text NOT NULL,
+  created_at double precision NOT NULL
+);
+CREATE INDEX IF NOT EXISTS space_graphics_workspace_idx ON space_graphics(workspace_id);
+CREATE UNIQUE INDEX IF NOT EXISTS space_graphics_key_idx ON space_graphics(workspace_id, key);
+`
+
 /** Namespace (high 16 bits) of the advisory lock keys in DDL_V8: 'PS'. */
 export const CHANGE_LOCK_NS = 20563
 
@@ -808,4 +829,5 @@ export const MIGRATIONS: Array<[number, string]> = [
   [21, DDL_V21],
   [22, DDL_V22],
   [23, DDL_V23],
+  [24, DDL_V24],
 ]

@@ -63,7 +63,7 @@ export function filterProjects(list: ProjectSummary[], opts: { filter?: ProjectF
 
 // ---------------- views that stick (A-12) ----------------
 
-export type LibraryTab = 'projects' | 'assets' | 'trash'
+export type LibraryTab = 'projects' | 'assets' | 'graphics' | 'trash'
 export type ViewMode = 'grid' | 'list'
 
 /** What the Library shows, all of it in the URL (shareable, survives a reload). Defaults are left out of the URL. */
@@ -83,7 +83,7 @@ export interface LibraryView {
   show: 'projects' | 'media'
 }
 
-const TABS: LibraryTab[] = ['projects', 'assets', 'trash']
+const TABS: LibraryTab[] = ['projects', 'assets', 'graphics', 'trash']
 const PROJECT_TYPES: ProjectFilter[] = ['all', 'edits', 'producer', 'templates']
 const MEDIA_TYPES: AssetFilter[] = ['all', 'video', 'audio', 'image', 'generated']
 const SORT_KEYS: SortKey[] = ['updated', 'created', 'name', 'duration']

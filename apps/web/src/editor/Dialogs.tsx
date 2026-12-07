@@ -760,6 +760,24 @@ function RemembersHelp() {
       <p>
         <b>Settings → Rules for the AI</b> lists each rule, where it applies, who saved it and from where. Any editor can save a rule; an owner, or whoever saved it, can edit it, switch it off or delete it. A space keeps up to 30 rules, and the ones that are on stay within 2,000 characters together (a quarter of a cent a request on Claude Opus 5.5). One space’s rules never reach another’s.
       </p>
+      <div className="eyebrow">The graphics library</div>
+      <p>
+        Every graphic you put over your footage with <b>Add graphics</b> is kept in the space’s graphics library: a number, a list, a comparison, a term, an AI-drawn picture. Putting the same one on again counts a use; it isn’t kept twice.
+      </p>
+      <ul>
+        <li>
+          <b>Offered first.</b> When Add graphics plans a new video, a moment that says the same thing as a saved graphic (the same number and words, the same term, a picture of the same thing) gets it, marked “From your library: saved 3 Dec”. <b>Make a new one</b> takes it back to a graphic of its own.
+        </li>
+        <li>
+          <b>A picture from the library costs nothing:</b> it isn’t drawn again. A card is drawn in your brand’s current colours, so a new brand changes old cards too.
+        </li>
+        <li>
+          <b>Media → Graphics</b> in the editor lists the space’s graphics, most used first; press + to put one at the playhead.
+        </li>
+        <li>
+          <b>Library → Graphics</b> lists them too: an owner, or whoever kept one, can rename or remove it. Videos that use a removed graphic keep it.
+        </li>
+      </ul>
     </div>
   )
 }

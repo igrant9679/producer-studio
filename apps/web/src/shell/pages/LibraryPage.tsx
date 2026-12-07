@@ -15,6 +15,7 @@ import {
   MoreHorizontal,
   Pencil,
   Search,
+  Shapes,
   Sparkles,
   Tags,
   Trash2,
@@ -32,6 +33,7 @@ import { projectPath } from '../actions'
 import { InlineRename, KindPill, ProjectCard, ProjectThumb } from '../components/ProjectCard'
 import { count, downloadAll, runAll, SpacePickerModal, TagsModal, useSelection } from '../library/bulk'
 import { MediaTab, MediaTrash } from '../library/MediaTab'
+import { GraphicsTab } from '../library/GraphicsTab'
 import { VirtualGrid } from '../library/VirtualGrid'
 import '../library/library.css'
 import { liveBus } from '../stores'
@@ -490,7 +492,7 @@ export default function LibraryPage() {
         <span className="spacer" />
         <div style={{ position: 'relative', width: 'min(300px, 100%)' }}>
           <Search size={15} style={{ position: 'absolute', left: 12, top: 11, color: 'var(--text-3)' }} />
-          <input className="input" style={{ paddingLeft: 34 }} placeholder={v.tab === 'assets' ? 'Filter media' : 'Filter projects'} value={v.q} onChange={(e) => update({ q: e.target.value }, true)} aria-label="Filter library" />
+          <input className="input" style={{ paddingLeft: 34 }} placeholder={v.tab === 'assets' ? 'Filter media' : v.tab === 'graphics' ? 'Filter graphics' : 'Filter projects'} value={v.q} onChange={(e) => update({ q: e.target.value }, true)} aria-label="Filter library" />
           {v.q && <button className="btn ghost sm icon" style={{ position: 'absolute', right: 4, top: 4 }} onClick={() => update({ q: '' }, true)} aria-label="Clear filter"><X size={13} /></button>}
         </div>
       </div>
@@ -502,11 +504,12 @@ export default function LibraryPage() {
         tabs={[
           { id: 'projects', label: 'Projects', icon: <FolderOpen size={15} /> },
           { id: 'assets', label: 'Assets', icon: <Video size={15} /> },
+          { id: 'graphics', label: 'Graphics', icon: <Shapes size={15} /> },
           { id: 'trash', label: 'Trash', icon: <Trash2 size={15} /> },
         ]}
       />
       <TabPanel tabs="library" value={v.tab}>
-        {v.tab === 'assets' ? <MediaTab v={v} update={update} /> : v.tab === 'trash' ? <TrashTab v={v} update={update} /> : <ProjectsTab key="projects" trash={false} v={v} update={update} />}
+        {v.tab === 'assets' ? <MediaTab v={v} update={update} /> : v.tab === 'graphics' ? <GraphicsTab q={v.q} /> : v.tab === 'trash' ? <TrashTab v={v} update={update} /> : <ProjectsTab key="projects" trash={false} v={v} update={update} />}
       </TabPanel>
     </div>
   )

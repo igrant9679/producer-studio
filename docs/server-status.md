@@ -46,6 +46,7 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Finish check | `POST /api/exports/:id/check` (editor) → Job `FinishCheckResult` (`export.check`) | ✅🧪 |
 | Finish check: the AI's look | `POST /api/exports/:id/look` (editor; 503 without a usable script AI, 400 for a sound file) → Job `LookResult` (`export.look`) | ✅🧪 |
 | Rules for the AI ("Memory") | `GET /api/workspaces/:id/rules` (viewer) → `{rules, canAdd}`; `POST` `{text, where?, from?}` (editor); `PATCH /:ruleId {text?, where?, on?}` and `DELETE /:ruleId` (an owner, or whoever saved it); `POST /rules/word {text}` → `{text}` (editor; the writer AI, metered). 409 past 30 rules or 2,000 characters for the rules that are on | ✅🧪 |
+| Graphics library ("Memory") | `GET /api/workspaces/:id/graphics` (viewer) → `{graphics, canAdd}` (a picture with its `asset` while the file is there, `canRender` when its drawing was kept; never the code); `POST /graphics/keep {projectId?, projectName?, graphics: KeepGraphic[]}` → `{added, used, full}` (editor); `PATCH /:graphicId {name}` and `DELETE /:graphicId` (an owner, or whoever kept it). `POST /api/ai/recording/graphics-picture/render` also takes `savedId` in place of `stillJobId` | ✅🧪 |
 | Share | `POST /api/projects/:id/share {exportId?}` → `ShareLink` (that export or the latest; reuses its link; 409 before any export); `GET /api/projects/:id/shares`; `DELETE /api/share/:token` (editor: stop sharing); `GET /api/share/:token` → `SharedVideo` (public: name, size, duration only) and `/api/share/:token/video` (public, Range). Links made before 26 Oct are pinned to their export on first view | ✅🧪 |
 | Templates | `GET /api/templates?workspaceId=` (8 built-in `tpl:<look>` + workspace templates); `GET /api/templates/tpl:<id>/preview` (PNG) | ✅🧪 |
 | Devices | `POST /api/devices {name}` (session cookie, or `{name, email, password}`; a device token can't create another) → `{deviceId, token}`; `GET`; `DELETE /:id`. A token unused for 90 days stops working | ✅🧪 |
@@ -694,6 +695,22 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   (refused on saving or turning one on, never cut in silence). The web: "Save as a rule" (`shell/rules/SaveRule.tsx`)
   beside the rewrite box, each assistant message, the brief's notes and Voice Studio's writer; Settings → Rules for the
   AI (`shell/rules/RulesSettings.tsx`); "Followed this space's N rules"; Help → What Producer remembers.
+- **The graphics library ("Memory", part 4b, 7 Dec 2026)**: every graphic put on with Add graphics is kept in the space's
+  library, once. Migration **v24** `space_graphics` (`key` = core `graphicKey`: the kind and words with case and
+  punctuation set aside, a term by its words, a picture by its description; unique per space; `graphic`, `layout`,
+  `picture` = its animation's asset, still and rendered length, `drawing` = the picture's code and env copied from the
+  still's job, since jobs are pruned; `source`, `uses`, `last_used_at`); `routes/spaceGraphics.ts`,
+  `services/spaceGraphics.ts`, pure parts in `core/spaceGraphics.ts`. Putting the same graphic on again (by its id, or
+  the same key) counts a use. Up to 500 a space; past that `full` counts what wasn't kept (the editor says so). **Offered
+  first:** the graphics plan (`ai/graphics.ts`) reads the library, shows the AI the 40 most used as G1… (`saved` in its
+  answer), reuses a pick only when it fits what is said (`savedFits`: a number only when that number is said, most of
+  its words heard), and matches the rest by code (`offerSaved`, also with no AI). A matched moment carries
+  `Beat.library` and `replaced` ("Make a new one"); a saved picture comes on, drawn, with its asset, and is rendered
+  again at another length from the library's drawing (`savedId`, no AI), else used at its own length. Cards are data,
+  drawn in the brand's current palette wherever they go. The web: "From your library: saved 3 Dec" in Add graphics,
+  the Done step says what was kept; Media → Graphics in the editor (`editor/LibraryGraphics.tsx`, + puts one at the
+  playhead); Library → Graphics (`shell/library/GraphicsTab.tsx`, rename and remove). Rules and graphics are removed
+  with their space (`purgeWorkspace`).
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

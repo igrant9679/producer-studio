@@ -21,6 +21,7 @@ import { type DrawingEnv, renderDrawing, stillOfDrawing } from '../media/drawing
 import { processAsset } from '../media/process'
 import { getBrandKit } from '../services/brand'
 import { createAssetFromFile, tmpDir } from '../services/assets'
+import { savedDrawing } from '../services/spaceGraphics'
 import { writeDrawing } from './drawn'
 import { requireProvider } from './provider'
 
@@ -48,7 +49,9 @@ export interface RecordingPictureRenderInput {
   workspaceId: string
   projectId: string
   /** The 'ai.recording.picture' job whose drawing is rendered. */
-  stillJobId: string
+  stillJobId?: string
+  /** Part 4b: or a picture saved in the space's graphics library (its drawing kept there). */
+  savedId?: string
   /** How long the graphic is on screen now (seconds). */
   duration: number
   /** The beat's description, for the media file's name. */
@@ -100,13 +103,29 @@ export async function recordingPictureJob(jc: JobContext): Promise<PictureResult
   return { still: `data:image/webp;base64,${still.toString('base64')}`, plan: drawn.plan, description: i.description, code: drawn.code, env }
 }
 
-/** The 'ai.recording.picture.render' job: the still job's drawing rendered as a transparent video of the project. */
-export async function recordingPictureRenderJob(jc: JobContext): Promise<{ asset: ReturnType<typeof assetDoc> }> {
-  const i = jc.job.input as unknown as RecordingPictureRenderInput
-  const row = (await ctx().db.select().from(jobs).where(and(eq(jobs.id, i.stillJobId), eq(jobs.workspaceId, i.workspaceId), eq(jobs.kind, PICTURE_JOB))).limit(1))[0]
+/** A picture's drawing, to render: what it shows, its code and the env it was drawn in. */
+type KeptDrawing = { description: string; code: string; env: DrawingEnv }
+
+/** The drawing kept with the job that drew a picture's still (only this space's). */
+async function stillPicture(workspaceId: string, jobId: string): Promise<KeptDrawing> {
+  const row = (await ctx().db.select().from(jobs).where(and(eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId), eq(jobs.kind, PICTURE_JOB))).limit(1))[0]
   if (!row) throw notFound('That picture’s drawing is gone: draw its still again')
   const drawn = row.result as PictureResult | null
   if (row.status !== 'done' || !drawn?.code || !drawn.env) throw new HttpError(409, 'invalid', 'That picture’s still isn’t drawn yet')
+  return { description: drawn.description, code: drawn.code, env: drawn.env }
+}
+
+/** Part 4b: the drawing of a picture saved in the space's graphics library (only this space's). */
+async function savedPicture(workspaceId: string, savedId: string): Promise<KeptDrawing> {
+  const saved = await savedDrawing(workspaceId, savedId)
+  if (!saved) throw notFound('That picture’s drawing wasn’t kept in the library: use it at its own length, or draw a new one')
+  return saved
+}
+
+/** The 'ai.recording.picture.render' job: the still job's drawing rendered as a transparent video of the project. */
+export async function recordingPictureRenderJob(jc: JobContext): Promise<{ asset: ReturnType<typeof assetDoc> }> {
+  const i = jc.job.input as unknown as RecordingPictureRenderInput
+  const drawn = i.savedId ? await savedPicture(i.workspaceId, i.savedId) : await stillPicture(i.workspaceId, i.stillJobId ?? '')
   const env: DrawingEnv = { ...drawn.env, duration: clampSeconds(i.duration), transparent: true }
   const work = tmpDir('picture')
   try {

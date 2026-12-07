@@ -51,9 +51,10 @@ import { type CustomizableItem, LibraryCustomize, fitSongToVideo } from './Libra
 import { flush, onProjectEvent } from './persistence'
 import { ConfirmDialog } from '../shell/ui'
 import { ClipPreview } from './ClipPreview'
+import { LibraryGraphics } from './LibraryGraphics'
 
 const TABS: Array<{ id: LeftTab; label: string; icon: React.ReactNode; desc: string }> = [
-  { id: 'media', label: 'Media', icon: <Clapperboard size={18} />, desc: 'Your uploaded videos and images, and a free clip library of animations and full-motion clips. Hover a clip to preview it; press + or drag it onto the timeline.' },
+  { id: 'media', label: 'Media', icon: <Clapperboard size={18} />, desc: 'Your uploaded videos and images, a free clip library of animations and full-motion clips, and the graphics your space has put on before. Hover a clip to preview it; press + or drag it onto the timeline.' },
   { id: 'audio', label: 'Audio', icon: <AudioLines size={18} />, desc: 'Voiceovers generated from text, a free music library to listen to and add, and your audio uploads.' },
   { id: 'text', label: 'Text', icon: <Type size={18} />, desc: 'Headings, body text, styled titles and shapes.' },
   { id: 'captions', label: 'Captions', icon: <Subtitles size={18} />, desc: 'Auto captions from speech, manual captions, caption styles, SRT import and export.' },
@@ -189,7 +190,7 @@ function MediaPanel() {
   const records = useLibrary((s) => s.records)
   const mine = (id: string) => !!projectAssets[id] || records.find((r) => r.asset.id === id)?.projectId === projectId
   const ours = list.filter((x) => mine(x.asset.id))
-  const [chosen, setChosen] = useState<'project' | 'library' | 'clips' | null>(null)
+  const [chosen, setChosen] = useState<'project' | 'library' | 'clips' | 'graphics' | null>(null)
   // the Help's "Open the clip library"
   const clipAsk = useEditor((s) => s.clipLibraryAsk)
   useEffect(() => {
@@ -215,7 +216,7 @@ function MediaPanel() {
     <>
       <UploadBox accept="video/*,image/*,audio/*" label="Upload from this device" />
       <div className="ed-seg ed-media-scope" role="tablist" aria-label="Which media">
-        {([['project', `This project${ours.length ? ` · ${ours.length}` : ''}`], ['library', `Library · ${list.length}`], ['clips', 'Clip library']] as const).map(([v, label]) => (
+        {([['project', `This project${ours.length ? ` · ${ours.length}` : ''}`], ['library', `Library · ${list.length}`], ['clips', 'Clip library'], ['graphics', 'Graphics']] as const).map(([v, label]) => (
           <button key={v} role="tab" aria-selected={scope === v} className={clsx(scope === v && 'on')} onClick={() => setChosen(v)}>
             {label}
           </button>
@@ -223,6 +224,8 @@ function MediaPanel() {
       </div>
       {scope === 'clips' ? (
         <ClipLibrary />
+      ) : scope === 'graphics' ? (
+        <LibraryGraphics />
       ) : (
         <>
       {unused.length > 0 && (

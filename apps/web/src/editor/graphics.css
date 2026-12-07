@@ -26,3 +26,6 @@
 .ed-gfx-picture p { margin: 0; }
 .ed-gfx-picture progress { width: 100%; }
 .ed-gfx-picture .btn { align-self: flex-start; }
+/* "Memory", part 4b: a moment offered a graphic from the space's library */
+.ed-gfx-lib { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 4px; font-size: 12px; color: var(--accent, #35e0ff); }
+.ed-gfx-lib .btn { padding: 2px 8px; }

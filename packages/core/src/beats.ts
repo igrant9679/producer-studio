@@ -37,6 +37,8 @@ export interface BeatDrawing {
   asset?: Asset
   /** The length it was rendered at (seconds): a graphic whose time on screen changed is rendered again. */
   rendered?: number
+  /** Part 4b: the saved graphic it came from (rendered again from the library's drawing, for free; no job to read). */
+  saved?: string
 }
 
 /**
@@ -61,6 +63,10 @@ export interface Beat {
   side?: GraphicSide
   /** A picture's drawing, once its still has been drawn. */
   drawing?: BeatDrawing
+  /** Part 4b: the space's saved graphic this moment uses ("From your library: saved 3 Dec"). */
+  library?: { id: string; savedAt: number }
+  /** What the moment had before the library's graphic was offered (for "Make a new one"). */
+  replaced?: BeatGraphic
 }
 
 /** A picture whose still is drawn from its current description (other graphics need no drawing). */

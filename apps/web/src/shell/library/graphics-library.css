@@ -1,0 +1,21 @@
+/* "Memory", part 4b: the space's graphics library (Library → Graphics, and the editor's media panel) */
+.ps-gfx-intro { margin: 4px 0 14px; max-width: 760px; }
+.ps-gfx-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.ps-gfx-card { display: flex; gap: 12px; align-items: flex-start; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); min-width: 0; }
+.ps-gfx-thumb { flex-shrink: 0; width: 112px; height: 63px; border-radius: 6px; border: 2px solid var(--border); background: var(--surface-2, #1b2232); display: flex; flex-direction: column; justify-content: center; padding: 4px 8px; overflow: hidden; font-size: 11px; line-height: 1.25; }
+.ps-gfx-thumb b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-gfx-thumb span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.85; }
+.ps-gfx-thumb.pic { padding: 0; align-items: center; background: repeating-conic-gradient(#2a3142 0% 25%, #232a39 0% 50%) 50% / 12px 12px; }
+.ps-gfx-thumb.pic img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.ps-gfx-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; font-size: 12px; }
+.ps-gfx-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+.ps-gfx-words { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-gfx-gone { color: var(--warning, #f5a524); }
+.ps-gfx-actions { display: flex; flex-shrink: 0; gap: 2px; }
+.ps-gfx-rename { display: flex; gap: 6px; align-items: center; }
+.ps-gfx-rename .input { min-width: 0; flex: 1; }
+.ed-libgfx-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ed-libgfx-list li { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.ed-libgfx-list .ps-gfx-thumb { width: 84px; height: 47px; }
+.ed-libgfx-list .ps-gfx-meta { font-size: 11px; }
+.ed-libgfx-list li > .btn { flex-shrink: 0; }

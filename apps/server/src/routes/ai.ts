@@ -137,7 +137,13 @@ aiRoutes.post('/recording/graphics-picture', async (c) => {
 
 aiRoutes.post('/recording/graphics-picture/render', async (c) => {
   const u = requireUser(c)
-  const b = await body(c, z.object({ projectId: z.string().min(1), stillJobId: z.string().min(1).max(80), duration: z.number().min(1).max(60), name: z.string().max(120).optional() }))
+  // the drawing from the still's job, or (part 4b) from a picture saved in the space's graphics library: no AI either way
+  const b = await body(
+    c,
+    z
+      .object({ projectId: z.string().min(1), stillJobId: z.string().min(1).max(80).optional(), savedId: z.string().min(1).max(80).optional(), duration: z.number().min(1).max(60), name: z.string().max(120).optional() })
+      .refine((x) => !!x.stillJobId !== !!x.savedId, 'Give the still’s job or the saved graphic, one of them'),
+  )
   const row = await loadProjectRow(b.projectId)
   await requireRole(u.id, row.workspaceId, 'editor')
   await assertQueueRoom(row.workspaceId)

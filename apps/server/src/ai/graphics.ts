@@ -7,7 +7,7 @@
 // the editor shows the beat map and the stills, and puts the graphics on on a yes.
 import fs from 'node:fs'
 import path from 'node:path'
-import { type Beat, type BeatLine, type BeatPlan, type Framing, type GraphicSound, BEAT_KINDS, beatCandidates, beatsForFraming, beatsFromCandidates, cleanPersonBox, framingFromFrames, freeSideOf, normalizeGraphic, sfxKitFor, spaceBeats } from '@producer/core'
+import { type Beat, type BeatLine, type BeatPlan, type Framing, type GraphicSound, type SavedGraphic, BEAT_KINDS, BEAT_KIND_NAMES, SAVED_OFFERED, beatCandidates, beatsForFraming, beatsFromCandidates, cleanPersonBox, framingFromFrames, freeSideOf, fromSaved, graphicSummary, normalizeGraphic, offerSaved, rankSaved, savedFits, savedUsable, sfxKitFor, spaceBeats } from '@producer/core'
 import { and, eq } from 'drizzle-orm'
 import * as z from 'zod/v4'
 import { ctx } from '../context'
@@ -16,6 +16,7 @@ import { CancelledError, type JobContext } from '../jobs/worker'
 import { log } from '../log'
 import { ffmpeg } from '../media/proc'
 import { localSource, mergeAssetMeta, tmpDir } from '../services/assets'
+import { listGraphics } from '../services/spaceGraphics'
 import { getProvider } from './provider'
 import { sfxAsset, sfxManifest } from './soundtrack'
 
@@ -61,6 +62,7 @@ const BeatsSchema = z.object({
         text: z.string().max(60).optional().describe('term: the term or name as written'),
         sub: z.string().max(70).optional().describe('term: a short second line (what it means, or a role), or none'),
         picture: z.string().max(300).optional().describe('picture: what to draw, in one or two sentences: the thing described, and what it does while it is spoken about'),
+        saved: z.string().max(12).optional().describe('the id of one of the space’s saved graphics (G1, G2 …) when it fits this moment exactly; otherwise leave it out'),
         whole_screen: z.boolean().optional().describe('true only for the biggest moment that needs the room (a list, bars, a comparison or a timeline with many parts); the footage steps aside for it'),
       }),
     )
@@ -88,18 +90,32 @@ Rules:
 
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
 
-/** The question for the AI: the numbered lines and what code found. */
-export function graphicsPrompt(lines: BeatLine[]): string {
+/**
+ * The question for the AI: the numbered lines and what code found, and (part 4b) the labels of the space's most used
+ * saved graphics, as G1, G2 …, which it may pick instead of writing a new one.
+ */
+export function graphicsPrompt(lines: BeatLine[], offered: SavedGraphic[] = []): string {
   const cands = beatCandidates(lines)
   const ls = lines.map((l, i) => `L${i + 1} [${clock(l.start)}] ${l.text}`)
   const cs = cands.map((c) => `- L${c.from + 1}${c.to > c.from ? `–L${c.to + 1}` : ''}: ${c.why}`)
-  return `THE TRANSCRIPT (${lines.length} lines)\n${ls.join('\n')}\n\nCANDIDATES A PROGRAM FOUND (${cands.length})\n${cs.join('\n') || '(none)'}\n\nPick the moments for graphics and write each one.`
+  const lib = offered.length
+    ? `\n\nTHE SPACE’S SAVED GRAPHICS (${offered.length}, most used first)\nGraphics this space has put on before. Where a moment says exactly the same thing as one (the same number, the same words, the same thing pictured), give its id in saved, with its kind, and it is reused as it is. Never for a moment that only looks alike.\n${offered.map((g, k) => `- G${k + 1}: ${BEAT_KIND_NAMES[g.graphic.kind]}: ${graphicSummary(g.graphic).slice(0, 140)}`).join('\n')}`
+    : ''
+  return `THE TRANSCRIPT (${lines.length} lines)\n${ls.join('\n')}\n\nCANDIDATES A PROGRAM FOUND (${cands.length})\n${cs.join('\n') || '(none)'}${lib}\n\nPick the moments for graphics and write each one.`
+}
+
+/** The saved graphics the AI is shown: the most used ones that can be used as they are (a picture with its file). */
+export function offeredGraphics(saved: SavedGraphic[]): SavedGraphic[] {
+  return rankSaved(saved.filter(savedUsable)).slice(0, SAVED_OFFERED)
 }
 
 type AiBeat = z.infer<typeof BeatsSchema>['beats'][number]
 
-/** The AI's beats as beats: line numbers to times, each graphic cleaned to what fits; unusable ones dropped. */
-export function beatsFromAnswer(lines: BeatLine[], answer: AiBeat[]): Beat[] {
+/**
+ * The AI's beats as beats: line numbers to times, each graphic cleaned to what fits; unusable ones dropped. A saved
+ * graphic it picked (part 4b, from `offered`) is reused only when it fits what is said there (core savedFits).
+ */
+export function beatsFromAnswer(lines: BeatLine[], answer: AiBeat[], offered: SavedGraphic[] = []): Beat[] {
   const out: Beat[] = []
   for (const a of answer) {
     const from = Math.min(Math.max(1, a.from), lines.length) - 1
@@ -108,8 +124,17 @@ export function beatsFromAnswer(lines: BeatLine[], answer: AiBeat[]): Beat[] {
     if (a.kind === 'bars') raw.items = a.bars
     if (a.kind === 'timeline') raw.items = a.events
     if (a.kind === 'picture') raw.description = a.picture
-    const graphic = normalizeGraphic(a.kind, raw)
+    const pick = /^G(\d+)$/i.exec(a.saved?.trim() ?? '')
+    const said = lines.slice(from, Math.max(from, to) + 1).map((l) => l.text).join(' ')
+    const saved = pick ? offered[Number(pick[1]) - 1] : undefined
+    const reuse = saved && savedFits(saved.graphic, said) ? saved : undefined
+    const graphic = normalizeGraphic(a.kind, raw) ?? reuse?.graphic ?? null
     if (!graphic || !lines[from]) continue
+    if (reuse) {
+      const base: Beat = { id: `b${out.length + 1}`, start: lines[from].start, end: lines[Math.max(from, to)].end, graphic, why: a.why.trim().slice(0, 120) || graphic.kind, on: true, from: 'ai' }
+      out.push(fromSaved(base, reuse))
+      continue
+    }
     const start = lines[from].start
     // the whole screen only for a graphic with parts, and never two within two minutes of each other
     const screen = a.whole_screen === true && graphic.kind !== 'stat' && graphic.kind !== 'term' && !out.some((b) => b.layout === 'screen' && Math.abs(b.start - start) < SCREEN_GAP)
@@ -205,9 +230,15 @@ export async function recordingGraphicsPlan(jc: JobContext, i: RecordingGraphics
   const lines = i.lines.filter((l) => l.text.trim() && l.end >= l.start)
   if (!lines.length) return { beats: [], note: 'No speech was found in this recording, so there is nothing to put graphics on.' }
   jc.progress(0.05, 'Finding the moments')
+  // part 4b: the space's graphics library, offered first (by code; the AI is shown the most used)
+  const saved = await listGraphics(i.workspaceId, { assets: true }).catch((err) => {
+    log.warn('recording graphics: the graphics library could not be read', { err })
+    return [] as SavedGraphic[]
+  })
+  const offered = offeredGraphics(saved)
   const found = beatsFromCandidates(lines, beatCandidates(lines))
   const fallback = (why: string): BeatPlan => {
-    const beats = spaceBeats(found, { from: i.from })
+    const beats = spaceBeats(offerSaved(found, saved), { from: i.from })
     return { beats, note: `${why} So only the numbers and spoken lists a program could find are offered${beats.length ? '' : ', and there were none'}: your AI would pick better.` }
   }
   let provider
@@ -220,8 +251,8 @@ export async function recordingGraphicsPlan(jc: JobContext, i: RecordingGraphics
   }
   jc.progress(0.2, 'Your AI is picking the moments')
   try {
-    const out = await provider.structured({ system: GRAPHICS_SYSTEM, prompt: graphicsPrompt(lines), images: [], schema: BeatsSchema, signal: jc.signal, onActivity: () => jc.progress(0.6, 'Your AI is picking the moments'), effort: 'low' })
-    const beats = spaceBeats(beatsFromAnswer(lines, out.beats), { from: i.from })
+    const out = await provider.structured({ system: GRAPHICS_SYSTEM, prompt: graphicsPrompt(lines, offered), images: [], schema: BeatsSchema, signal: jc.signal, onActivity: () => jc.progress(0.6, 'Your AI is picking the moments'), effort: 'low' })
+    const beats = spaceBeats(offerSaved(beatsFromAnswer(lines, out.beats, offered), saved), { from: i.from })
     jc.progress(0.9, `${beats.filter((b) => b.on).length} graphics`)
     const rules = provider.rulesFollowed ? { rules: provider.rulesFollowed } : {}
     return beats.length ? { beats, ...rules } : { beats, ...rules, note: 'Your AI found nothing in this recording that a graphic would add to. You can still mark a moment yourself.' }

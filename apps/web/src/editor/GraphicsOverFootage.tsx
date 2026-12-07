@@ -10,12 +10,14 @@
 // so side panels start on the free side, and a still that would cover the face says so. Part 2c: a picture, for
 // something you can picture that text and shapes can't show, drawn by the space's AI: off by default and priced, its
 // still drawn on a press (the AI writes the drawing once, the code stays on the server), its animation rendered as a
-// transparent video only when the graphics are put on.
-import type { Beat, BeatGraphic, BeatKind, BeatLine, BeatPlan, BrandKitDoc, Framing, GraphicLayout, GraphicSide, GraphicSound, Palette, PersonBox, PlacedBeat, Project, TranscriptWord } from '@producer/core'
-import { BEAT_KINDS, BEAT_KIND_NAMES, COVER_LIMIT, PICTURE_MAX, StageRenderer, applyGraphics, brandPalette, changeBeatKind, editable, estimateCost, faceCovered, findItem, graphicBox, graphicIsUsable, graphicItems, layoutsFor, pictureBox, pictureDrawn, pictureSize, placeBeats, recordingEnd, recordingItemIds, recordingWords, sideFor, wordLines } from '@producer/core'
+// transparent video only when the graphics are put on. Part 4b ("Memory"): every graphic put on is kept in the space's
+// graphics library, and a moment that matches a saved one is offered it first ("From your library"), a picture for free.
+import type { Beat, BeatGraphic, BeatKind, BeatLine, BeatPlan, BrandKitDoc, Framing, GraphicLayout, GraphicSide, GraphicSound, KeepGraphic, Palette, PersonBox, PlacedBeat, Project, TranscriptWord } from '@producer/core'
+import { BEAT_KINDS, BEAT_KIND_NAMES, COVER_LIMIT, PICTURE_MAX, StageRenderer, applyGraphics, brandPalette, changeBeatKind, editable, estimateCost, faceCovered, findItem, graphicBox, graphicIsUsable, graphicItems, graphicSummary, layoutsFor, pictureBox, pictureDrawn, pictureSize, placeBeats, recordingEnd, recordingItemIds, recordingWords, sideFor, unSaved, wordLines } from '@producer/core'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { api, waitForJob } from '../lib/api'
+import { graphicsApi } from '../lib/graphicsApi'
 import { drawnTokens } from '../shell/producer/estimates'
 import { systemApi, useIsDesktop } from '../shell/system'
 import { toast } from '../lib/toast'
@@ -32,7 +34,7 @@ type Phase =
   | { step: 'failed'; message: string; back?: 'stills' }
   | { step: 'beats' }
   | { step: 'stills' }
-  | { step: 'done'; count: number; pictures?: number }
+  | { step: 'done'; count: number; pictures?: number; kept?: string }
 
 interface GraphicsState {
   open: boolean
@@ -201,13 +203,18 @@ async function putGraphicsOn(pal: Palette) {
   const session = G().session
   const mine = () => G().session === session && G().open
   const placedNow = () => placeBeats(G().beats.filter((b) => graphicIsUsable(b.graphic)), G().words, G().until)
-  const todo = placedNow().filter((pb) => pb.beat.graphic.kind === 'picture' && pb.beat.drawing && (!pb.beat.drawing.asset || pb.beat.drawing.rendered !== pb.duration))
+  // a picture from the library is used as it is at its own length; at another, rendered again from the library's drawing
+  // when it was kept (free), else used as it is
+  const todo = placedNow().filter((pb) => {
+    const d = pb.beat.drawing
+    return pb.beat.graphic.kind === 'picture' && !!d && (!d.asset || d.rendered !== pb.duration) && (!!d.jobId || !!d.saved)
+  })
   try {
     for (const [k, pb] of todo.entries()) {
       const d = pb.beat.drawing!
       const what = `Rendering the animation${todo.length > 1 ? ` (${k + 1} of ${todo.length})` : ''}`
       useGraphics.setState({ phase: { step: 'working', progress: 0, message: what } })
-      const job = await api.recordingGraphicsPictureRender({ projectId: S().project.id, stillJobId: d.jobId, duration: pb.duration, name: d.description.slice(0, 120) })
+      const job = await api.recordingGraphicsPictureRender({ projectId: S().project.id, ...(d.jobId ? { stillJobId: d.jobId } : { savedId: d.saved }), duration: pb.duration, name: d.description.slice(0, 120) })
       if (!mine()) return void api.cancelJob(job.id).catch(() => undefined)
       useGraphics.setState({ phase: { step: 'working', progress: job.progress, message: what, jobId: job.id } })
       const done = await waitForJob<{ asset: NonNullable<Beat['drawing']>['asset'] }>(job.id, (j) => mine() && useGraphics.setState({ phase: { step: 'working', progress: j.progress, message: `${what}: ${j.message ?? ''}`, jobId: job.id } }))
@@ -219,12 +226,45 @@ async function putGraphicsOn(pal: Palette) {
     const placed = placedNow()
     const r = applyGraphics(S().project, placed, pal, G().sound ? G().sounds : [])
     S().commit(r.project, r.count === 1 ? 'Graphic' : 'Graphics')
-    useGraphics.setState({ phase: { step: 'done', count: r.count, pictures: placed.filter((pb) => pb.beat.graphic.kind === 'picture').length } })
+    const done = { step: 'done' as const, count: r.count, pictures: placed.filter((pb) => pb.beat.graphic.kind === 'picture').length }
+    useGraphics.setState({ phase: done })
+    // kept in the space's library meanwhile; the last step says so when it's done
+    void keepInLibrary(placed).then((kept) => {
+      if (kept && mine() && G().phase.step === 'done') useGraphics.setState({ phase: { ...done, kept } })
+    })
   } catch (e) {
     if (!mine()) return
     const message = e instanceof Error ? e.message : 'It failed'
     if (/cancelled/i.test(message)) return useGraphics.setState({ phase: { step: 'stills' } })
     useGraphics.setState({ phase: { step: 'failed', message: `Couldn’t render the picture: ${message}`, back: 'stills' } })
+  }
+}
+
+/** What is sent to the library for a graphic put on: its words or picture, layout, and the saved one it came from. */
+export function keepOf(pb: PlacedBeat): KeepGraphic {
+  const d = pb.beat.drawing
+  return {
+    graphic: pb.beat.graphic,
+    layout: pb.layout,
+    ...(pb.beat.library ? { library: pb.beat.library.id } : {}),
+    ...(pb.beat.graphic.kind === 'picture' && d?.asset ? { picture: { assetId: d.asset.id, still: d.still, rendered: d.rendered ?? pb.duration, ...(d.jobId ? { stillJobId: d.jobId } : {}) } } : {}),
+  }
+}
+
+/**
+ * Part 4b: the graphics just put on, kept in the space's graphics library (one already there counts a use). Says what
+ * happened in one sentence for the last step; the graphics are on whatever the library says.
+ */
+export async function keepInLibrary(placed: PlacedBeat[]): Promise<string | undefined> {
+  const { workspaceId, demo, project } = S()
+  if (demo || !workspaceId || !placed.length) return undefined
+  try {
+    const r = await graphicsApi.keep(workspaceId, { projectId: project.id, projectName: project.name, graphics: placed.map(keepOf) })
+    const parts = [r.added ? `${r.added} new in your space’s graphics library` : '', r.used ? `${r.used} already there, counted as used again` : ''].filter(Boolean)
+    const full = r.full ? ` ${r.full === 1 ? 'One wasn’t' : `${r.full} weren’t`} kept: the library is full (500). Remove some in Library → Graphics.` : ''
+    return `${parts.length ? `${parts.join('; ')}. Next time a video needs one like ${placed.length === 1 ? 'it' : 'them'}, it is offered first.` : ''}${full}`.trim() || undefined
+  } catch (e) {
+    return `They couldn’t be kept in your space’s graphics library: ${e instanceof Error ? e.message : 'it failed'}.`
   }
 }
 
@@ -275,7 +315,7 @@ export function addBeatAtPlayhead() {
 }
 
 /** The brand palette the graphics are drawn in: the space's kit (the project's own copy in the demo). */
-function usePalette(): Palette | null {
+export function usePalette(): Palette | null {
   const workspaceId = useEditor((s) => s.workspaceId)
   const demo = useEditor((s) => s.demo)
   const projectBrand = useEditor((s) => s.project.brand)
@@ -344,6 +384,7 @@ function GraphicsDialog() {
             <p>
               {phase.count} {phase.count === 1 ? 'graphic' : 'graphics'} added on their own tracks above the footage. They are ordinary shapes and text{phase.pictures ? ` (${phase.pictures === 1 ? 'the picture is a drawn video' : 'the pictures are drawn videos'})` : ''}: change a word, move one or change its timing by hand.
             </p>
+            {phase.kept && <p>{phase.kept}</p>}
             <p className="muted">One Undo takes them all off again.</p>
           </div>
           <footer>
@@ -405,6 +446,7 @@ function BeatMap() {
                       {b.why}
                       {!graphicIsUsable(b.graphic) && ' · needs more words before it can be drawn'}
                     </span>
+                    {b.library && <FromLibrary beat={b} />}
                   </span>
                 </label>
                 <button type="button" className="btn sm ghost" aria-expanded={editing === b.id} onClick={() => setEditing(editing === b.id ? null : b.id)}>
@@ -442,23 +484,31 @@ function BeatMap() {
 }
 
 /** A graphic in a few words, for the list. */
-export function summary(g: BeatGraphic): string {
-  switch (g.kind) {
-    case 'stat':
-      return `${g.value} ${g.label}`.trim()
-    case 'list':
-      return `${g.title ? `${g.title}: ` : ''}${g.items.join(' · ')}`
-    case 'compare':
-      return `${g.left.title} / ${g.right.title}`
-    case 'bars':
-      return `${g.title ? `${g.title}: ` : ''}${g.items.map((b) => `${b.label} ${b.value}${g.unit ?? ''}`).join(' · ')}`
-    case 'timeline':
-      return `${g.title ? `${g.title}: ` : ''}${g.items.map((i) => i.label).join(' → ')}`
-    case 'term':
-      return g.sub ? `${g.text} (${g.sub})` : g.text
-    case 'picture':
-      return g.description
-  }
+export const summary = (g: BeatGraphic): string => graphicSummary(g)
+
+const savedOn = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+
+/** "From your library: saved 3 Dec", with "Make a new one" (the moment back to its own graphic, drawn anew). */
+function FromLibrary({ beat }: { beat: Beat }) {
+  const picture = beat.graphic.kind === 'picture'
+  return (
+    <span className="ed-gfx-lib">
+      <span>
+        From your library: saved {savedOn(beat.library!.savedAt)}
+        {picture ? ', drawn already (free)' : ', in your brand’s colours'}
+      </span>
+      <button
+        type="button"
+        className="btn sm ghost"
+        onClick={(e) => {
+          e.preventDefault()
+          useGraphics.setState((st) => ({ beats: st.beats.map((b) => (b.id === beat.id ? unSaved(b) : b)) }))
+        }}
+      >
+        Make a new one
+      </button>
+    </span>
+  )
 }
 
 const linesOf = (s: string, max: number) =>
@@ -673,6 +723,12 @@ function PictureControls({ pb, work, price }: { pb: PlacedBeat; work?: PictureWo
       <div className="ed-gfx-picture" role="status">
         <p>Your AI is drawing it: {work.message || 'starting'}. It takes a few minutes; you can set the other graphics meanwhile.</p>
         <progress max={1} value={work.progress >= 0 ? work.progress : undefined} aria-label="Drawing the picture" />
+      </div>
+    )
+  if (pb.beat.library && drawn && !work)
+    return (
+      <div className="ed-gfx-picture">
+        <p className="muted">From your library, drawn already: it costs nothing{pb.beat.drawing?.rendered && Math.abs(pb.beat.drawing.rendered - pb.duration) > 0.01 && !pb.beat.drawing.saved ? ', and plays for its own length' : ''}.</p>
       </div>
     )
   return (

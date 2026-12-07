@@ -1,7 +1,7 @@
 // Drizzle table definitions. Timestamps are epoch milliseconds stored as double precision so both
 // drivers (PGlite, postgres-js) hand back plain JS numbers. DDL lives in migrate.ts (idempotent SQL).
 import { bigint, boolean, doublePrecision, integer, jsonb, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
-import type { Project } from '@producer/core'
+import type { BeatGraphic, Project } from '@producer/core'
 
 const ms = (name: string) => doublePrecision(name)
 /** Set by DB triggers from the global `change_seq` sequence on every insert/update (sync change feed). */
@@ -474,6 +474,23 @@ export const spaceRules = pgTable('space_rules', {
   updatedAt: ms('updated_at').notNull(),
 })
 
+/** v24: the space's graphics library ("Memory", part 4b; core/spaceGraphics.ts). `drawing`: a picture's code and env, to render it again at another length. Not synced. */
+export const spaceGraphics = pgTable('space_graphics', {
+  id: text('id').primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  key: text('key').notNull(),
+  name: text('name').notNull(),
+  graphic: jsonb('graphic').$type<BeatGraphic>().notNull(),
+  layout: text('layout'),
+  picture: jsonb('picture').$type<{ assetId: string; still: string; rendered: number }>(),
+  drawing: jsonb('drawing').$type<{ code: string; env: Record<string, unknown> }>(),
+  source: jsonb('source').$type<{ projectId?: string; projectName?: string }>(),
+  uses: integer('uses').notNull().default(1),
+  lastUsedAt: ms('last_used_at').notNull(),
+  createdBy: text('created_by').notNull(),
+  createdAt: ms('created_at').notNull(),
+})
+
 /** v15: request counts per key in a time window (limits.ts), shared by every replica. */
 export const rateWindows = pgTable('rate_windows', {
   key: text('key').primaryKey(),
@@ -596,4 +613,4 @@ export const aiKeyShares = pgTable(
   (t) => [primaryKey({ columns: [t.toWorkspaceId, t.provider] })],
 )
 
-export const schema = { users, sessions, workspaces, memberships, invites, projects, assets, jobs, exportsTable, shareLinks, comments, activity, brandKits, voiceProfiles, tombstones, devices, workspaceAiSettings, aiKeys, aiKeyShares, userPreferences, projectVersions, idempotencyKeys, rateWindows, usageDaily, workspaceUsageSettings, extraBrandKits, brandFonts, spaceSettings, spaceRules, memberSettings, authTokens, syncHorizon, auditLog, presenceRows, uploadSessions }
+export const schema = { users, sessions, workspaces, memberships, invites, projects, assets, jobs, exportsTable, shareLinks, comments, activity, brandKits, voiceProfiles, tombstones, devices, workspaceAiSettings, aiKeys, aiKeyShares, userPreferences, projectVersions, idempotencyKeys, rateWindows, usageDaily, workspaceUsageSettings, extraBrandKits, brandFonts, spaceSettings, spaceRules, spaceGraphics, memberSettings, authTokens, syncHorizon, auditLog, presenceRows, uploadSessions }

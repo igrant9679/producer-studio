@@ -42,6 +42,7 @@ import { brandRoutes } from './routes/brand'
 import { onboardingRoutes } from './routes/onboarding'
 import { voiceStudioRoutes } from './routes/voiceStudio'
 import { ruleRoutes } from './routes/rules'
+import { spaceGraphicRoutes } from './routes/spaceGraphics'
 import { producerRoutes } from './routes/producer'
 import { templateRoutes } from './routes/templates'
 import { usageRoutes } from './routes/usage'
@@ -128,6 +129,7 @@ export function createApp() {
   app.route('/api/workspaces', onboardingRoutes)
   app.route('/api/workspaces', voiceStudioRoutes)
   app.route('/api/workspaces', ruleRoutes)
+  app.route('/api/workspaces', spaceGraphicRoutes)
   app.route('/api/workspaces', workspaceRoutes)
   app.route('/api/invites', inviteRoutes)
   app.route('/api/projects', projectExportRoutes)

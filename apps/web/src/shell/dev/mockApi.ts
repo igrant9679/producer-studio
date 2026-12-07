@@ -29,7 +29,7 @@ import type {
   User,
   Workspace,
 } from '@producer/core'
-import { INVITE_TTL_MS, CLIP_LIBRARY, MUSIC_LIBRARY, VOICES, createProject as coreCreateProject, normalizeTags, searchSnippet, searchWords, type SearchHit } from '@producer/core'
+import { INVITE_TTL_MS, CLIP_LIBRARY, MUSIC_LIBRARY, VOICES, createProject as coreCreateProject, graphicKey, normalizeTags, savedName, searchSnippet, searchWords, type KeepGraphic, type SavedGraphic, type SearchHit } from '@producer/core'
 import { registerR3cMocks } from './mockR3c'
 import { installAccountMocks, mockMail } from './mockAccount'
 import { isMockOperator, registerOpsMocks } from './mockOps'
@@ -588,6 +588,41 @@ on('DELETE', '/api/workspaces/([^/]+)/rules/([^/]+)', (m) => {
   const denied = editorOnly(m[1])
   if (denied) return denied
   mockRules[m[1]] = (mockRules[m[1]] ?? []).filter((r) => r.id !== m[2])
+  return json({ ok: true })
+})
+// "Memory", part 4b: the space's graphics library (server routes/spaceGraphics.ts)
+const mockGraphics: Record<string, SavedGraphic[]> = {}
+on('GET', '/api/workspaces/([^/]+)/graphics', (m) => json({ graphics: (mockGraphics[m[1]] ?? []).map((g) => ({ ...g, createdByName: g.createdBy === demoUser.id ? demoUser.name : 'Someone' })), canAdd: !editorOnly(m[1]) }))
+on('POST', '/api/workspaces/([^/]+)/graphics/keep', async (m, _q, b) => {
+  await delay(150)
+  const denied = editorOnly(m[1])
+  if (denied) return denied
+  const body = b as { projectId?: string; projectName?: string; graphics: KeepGraphic[] }
+  const list = (mockGraphics[m[1]] ??= [])
+  const out = { added: 0, used: 0, full: 0 }
+  for (const k of body.graphics) {
+    const at = Date.now()
+    const had = list.find((g) => g.id === k.library) ?? list.find((g) => graphicKey(g.graphic) === graphicKey(k.graphic))
+    if (had) {
+      had.uses++
+      had.lastUsedAt = at
+      out.used++
+      continue
+    }
+    if (k.graphic.kind === 'picture' && !k.picture) continue
+    list.push({ id: `gr_${at.toString(36)}${list.length}`, name: savedName(k.graphic), graphic: k.graphic, ...(k.layout ? { layout: k.layout } : {}), ...(k.picture ? { picture: { assetId: k.picture.assetId, still: k.picture.still, rendered: k.picture.rendered } } : {}), from: { projectId: body.projectId, projectName: body.projectName }, uses: 1, lastUsedAt: at, createdBy: demoUser.id, createdAt: at })
+    out.added++
+  }
+  return json(out)
+})
+on('PATCH', '/api/workspaces/([^/]+)/graphics/([^/]+)', (m, _q, b) => {
+  const g = (mockGraphics[m[1]] ?? []).find((x) => x.id === m[2])
+  if (!g) return fail(404, 'That graphic is gone from the library', 'not_found')
+  g.name = String((b as { name?: string }).name ?? g.name).trim()
+  return json({ ok: true, name: g.name })
+})
+on('DELETE', '/api/workspaces/([^/]+)/graphics/([^/]+)', (m) => {
+  mockGraphics[m[1]] = (mockGraphics[m[1]] ?? []).filter((g) => g.id !== m[2])
   return json({ ok: true })
 })
 on('PUT', '/api/workspaces/([^/]+)/brand', async (m, _q, b) => {
