@@ -1,13 +1,14 @@
 // AI assistant: chat that edits the timeline. Streams text + tool events; on `done` with a project its changes are
 // applied to the project as it is by then (one undo step) and the change list is shown.
-import type { AssistantMessage, Project } from '@producer/core'
+import { RULE_AREA_NAMES, type AssistantMessage, type Project, type RuleWhere } from '@producer/core'
 import clsx from 'clsx'
-import { ArrowUp, Bot, Loader2, Sparkles, TriangleAlert, Undo2, Wrench } from 'lucide-react'
+import { ArrowUp, BookmarkPlus, Bot, Loader2, Sparkles, TriangleAlert, Undo2, Wrench } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { scrollBehavior } from '../../lib/appearance'
 import { api } from '../../lib/api'
 import { aiLabel, aiProviderLabel, systemApi, useSystem } from '../../shell/system'
 import { toastError } from '../../lib/toast'
+import { RulesFollowed, SaveRuleButton, SaveRuleModal, useCanSaveRules } from '../../shell/rules/SaveRule'
 import * as A from '../actions'
 import { rebase } from '../rebase'
 import { useEditor } from '../store'
@@ -21,6 +22,12 @@ interface ChatMsg {
   notApplied?: boolean
   pending?: boolean
   error?: boolean
+  /** Rules the assistant offered to save (nothing is saved until the person presses one). */
+  offers?: Array<{ text: string; where: RuleWhere }>
+  /** How many of the space's rules it followed. */
+  rules?: number
+  /** Offers saved from this reply. */
+  saved?: string[]
 }
 
 const SUGGESTIONS = ['Add captions', 'Cut the pauses', 'Add a title at the start', 'Make it vertical 9:16']
@@ -65,6 +72,10 @@ function useAssistantProvider(): string | undefined {
 
 export function AssistantPanel() {
   const projectId = useEditor((s) => s.projectId)
+  const workspaceId = useEditor((s) => s.workspaceId)
+  const projectName = useEditor((s) => s.project.name)
+  const canSave = useCanSaveRules(workspaceId)
+  const [offer, setOffer] = useState<{ msg: number; text: string; where: RuleWhere }>()
   const answeredBy = useAssistantProvider()
   const [msgs, setMsgs] = useState<ChatMsg[]>(() => history.get(projectId) ?? [])
   const [input, setInput] = useState('')
@@ -101,7 +112,7 @@ export function AssistantPanel() {
         abort.current.signal,
       )
       const applied = res.project ? applyResult(s.project, res.project, s.session) : true
-      patchLast((m) => ({ ...m, text: res.text || m.text, changes: res.changes, pending: false, notApplied: !applied }))
+      patchLast((m) => ({ ...m, text: res.text || m.text, changes: res.changes, pending: false, notApplied: !applied, offers: res.offers, rules: res.rules }))
     } catch (e) {
       patchLast((m) => ({ ...m, text: m.text || (e instanceof Error ? e.message : 'Something went wrong'), pending: false, error: true }))
       if (!(e instanceof DOMException && e.name === 'AbortError')) toastError(e)
@@ -134,6 +145,21 @@ export function AssistantPanel() {
                 </ul>
               )}
               {m.pending && !m.text && <div className="ai-typing"><Loader2 size={13} className="spin" /> Thinking…</div>}
+              {canSave && !m.pending && m.offers?.map((o) =>
+                m.saved?.includes(o.text) ? (
+                  <div key={o.text} className="ai-rule-offer saved" role="status">Saved as a rule: {o.text}</div>
+                ) : (
+                  <button key={o.text} className="ai-rule-offer" onClick={() => setOffer({ msg: i, ...o })}>
+                    <BookmarkPlus size={13} />
+                    <span>
+                      Save as a rule: <b>{o.text}</b>
+                      {o.where !== 'everywhere' && <i> ({RULE_AREA_NAMES[o.where].toLowerCase()})</i>}?
+                    </span>
+                  </button>
+                ),
+              )}
+              {m.role === 'assistant' && !m.pending && <RulesFollowed n={m.rules} />}
+              {m.role === 'user' && !busy && <SaveRuleButton text={m.text} workspaceId={workspaceId} from={{ source: 'assistant', projectId, projectName }} className="btn sm ghost ai-save-rule" />}
               {m.changes && m.changes.length > 0 && (
                 <div className="ai-changes">
                   <div className="eyebrow">{m.notApplied ? 'Changes (not applied)' : 'Changes'}</div>
@@ -188,6 +214,16 @@ export function AssistantPanel() {
         </form>
         {answeredBy && <div className="ai-caption">Answered by {answeredBy}</div>}
       </div>
+      {offer && (
+        <SaveRuleModal
+          text={offer.text}
+          where={offer.where}
+          workspaceId={workspaceId}
+          from={{ source: 'assistant', projectId, projectName }}
+          onClose={() => setOffer(undefined)}
+          onSaved={() => setMsgs((cur) => cur.map((m, j) => (j === offer.msg ? { ...m, saved: [...(m.saved ?? []), offer.text] } : m)))}
+        />
+      )}
     </div>
   )
 }

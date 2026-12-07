@@ -1,5 +1,5 @@
 // Idempotent schema creation + a schema_version table for later migrations. Runs identically on PGlite and Postgres.
-export const SCHEMA_VERSION = 22
+export const SCHEMA_VERSION = 23
 
 export const DDL_V1 = `
 CREATE TABLE IF NOT EXISTS schema_version (id integer PRIMARY KEY, version integer NOT NULL, updated_at double precision NOT NULL);
@@ -762,6 +762,25 @@ CREATE TABLE IF NOT EXISTS platform_settings (
 );
 `
 
+/**
+ * v23 — "Memory", part 4a: the rules a space has set for its AI (core/spaceRules.ts). One row a rule: its words, where
+ * it applies (everywhere or one area), whether it is on, where it was saved from, who saved it. Not synced.
+ */
+export const DDL_V23 = `
+CREATE TABLE IF NOT EXISTS space_rules (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL,
+  text text NOT NULL,
+  "where" text NOT NULL,
+  "on" boolean NOT NULL DEFAULT true,
+  source jsonb,
+  created_by text NOT NULL,
+  created_at double precision NOT NULL,
+  updated_at double precision NOT NULL
+);
+CREATE INDEX IF NOT EXISTS space_rules_workspace_idx ON space_rules(workspace_id);
+`
+
 /** Namespace (high 16 bits) of the advisory lock keys in DDL_V8: 'PS'. */
 export const CHANGE_LOCK_NS = 20563
 
@@ -788,4 +807,5 @@ export const MIGRATIONS: Array<[number, string]> = [
   [20, DDL_V20],
   [21, DDL_V21],
   [22, DDL_V22],
+  [23, DDL_V23],
 ]

@@ -461,6 +461,19 @@ export const memberSettings = pgTable(
 )
 
 
+/** v23: the rules a space has set for its AI ("Memory", core/spaceRules.ts). Not synced. */
+export const spaceRules = pgTable('space_rules', {
+  id: text('id').primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  text: text('text').notNull(),
+  where: text('where').notNull(),
+  on: boolean('on').notNull().default(true),
+  source: jsonb('source').$type<{ source: string; projectId?: string; projectName?: string }>(),
+  createdBy: text('created_by').notNull(),
+  createdAt: ms('created_at').notNull(),
+  updatedAt: ms('updated_at').notNull(),
+})
+
 /** v15: request counts per key in a time window (limits.ts), shared by every replica. */
 export const rateWindows = pgTable('rate_windows', {
   key: text('key').primaryKey(),
@@ -583,4 +596,4 @@ export const aiKeyShares = pgTable(
   (t) => [primaryKey({ columns: [t.toWorkspaceId, t.provider] })],
 )
 
-export const schema = { users, sessions, workspaces, memberships, invites, projects, assets, jobs, exportsTable, shareLinks, comments, activity, brandKits, voiceProfiles, tombstones, devices, workspaceAiSettings, aiKeys, aiKeyShares, userPreferences, projectVersions, idempotencyKeys, rateWindows, usageDaily, workspaceUsageSettings, extraBrandKits, brandFonts, spaceSettings, memberSettings, authTokens, syncHorizon, auditLog, presenceRows, uploadSessions }
+export const schema = { users, sessions, workspaces, memberships, invites, projects, assets, jobs, exportsTable, shareLinks, comments, activity, brandKits, voiceProfiles, tombstones, devices, workspaceAiSettings, aiKeys, aiKeyShares, userPreferences, projectVersions, idempotencyKeys, rateWindows, usageDaily, workspaceUsageSettings, extraBrandKits, brandFonts, spaceSettings, spaceRules, memberSettings, authTokens, syncHorizon, auditLog, presenceRows, uploadSessions }

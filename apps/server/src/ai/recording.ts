@@ -87,7 +87,7 @@ export async function recordingCutPlan(jc: JobContext, i: RecordingCutInput): Pr
   const fallback = (why: string): CutPlan => ({ ...plan, note: `${why} So every repeated line keeps its last take: check them before applying.` })
   let provider
   try {
-    provider = await getProvider(i.workspaceId, 'script')
+    provider = await getProvider(i.workspaceId, 'script', { rules: 'cutting' })
     const s = await provider.status()
     if (!s.available) return fallback(`Your AI isn’t available (${s.detail.replace(/\.$/, '')}).`)
   } catch (err) {
@@ -106,7 +106,8 @@ export async function recordingCutPlan(jc: JobContext, i: RecordingCutInput): Pr
     jc.progress(1, 'Plan ready')
     const decided = buildCutPlan(transcript, clip, { decisions })
     const missed = plan.groups.length - Object.keys(decisions).length
-    return missed > 0 ? { ...decided, note: `Your AI didn’t answer for ${missed} repeated line${missed === 1 ? '' : 's'}; those keep their last take.` } : decided
+    const rules = provider.rulesFollowed ? { rules: provider.rulesFollowed } : {}
+    return missed > 0 ? { ...decided, ...rules, note: `Your AI didn’t answer for ${missed} repeated line${missed === 1 ? '' : 's'}; those keep their last take.` } : { ...decided, ...rules }
   } catch (err) {
     if (jc.signal.aborted || err instanceof CancelledError) throw err
     log.warn('recording cut: the AI could not choose takes; the plan keeps every last take', { err })

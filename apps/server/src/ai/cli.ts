@@ -218,7 +218,7 @@ export class ClaudeCliProvider implements ClaudeProvider {
 
   async write(req: WriteRequest, onDelta: (text: string) => void, signal?: AbortSignal): Promise<string> {
     const { bin, flags } = await this.ready()
-    const params = writeRequestParams(req.kind, req.prompt, req.context, req.maxWords)
+    const params = writeRequestParams(req.kind, req.prompt, req.context, req.maxWords, undefined, req.rules)
     return this.withRunDir(async (dir) => {
       const sys = path.join(dir, 'system.md')
       fs.writeFileSync(sys, params.system)

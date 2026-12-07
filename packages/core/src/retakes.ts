@@ -48,6 +48,8 @@ export interface CutPlan {
   /** 'ai': the space's AI chose the takes; 'default': every repeated line keeps its last take. */
   decidedBy: 'ai' | 'default'
   note?: string
+  /** How many of the space's rules the AI was given to follow ("Followed this space's 4 rules"). */
+  rules?: number
 }
 
 export interface CutPlanOptions {

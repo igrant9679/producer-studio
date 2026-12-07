@@ -116,7 +116,7 @@ describe('clips with no sound (PIP-1)', () => {
     const screen = await clip(silent, 'screen-3.mp4')
     const voice = await clip(talk, 'talk.mp4')
     const prompts: string[] = []
-    vi.spyOn(provider, 'requireProvider').mockResolvedValue({
+    const asked = vi.spyOn(provider, 'requireProvider').mockResolvedValue({
       id: 'anthropic-api',
       status: async () => ({ available: true }),
       write: async () => '',
@@ -131,6 +131,8 @@ describe('clips with no sound (PIP-1)', () => {
     const out = await produceScript(inlineContext({ id: 'j-script', kind: 'ai.produce.script', workspaceId, userId, projectId: project.body.project.id, input: { projectId: project.body.project.id, assetIds: [screen.id, voice.id], brief } }))
     expect(out.script.scenes[0].footage[0].assetId).toBe(screen.id)
     expect(prompts[0]).toContain(screen.id)
+    // the space's writing rules go with it ("Memory")
+    expect(asked).toHaveBeenCalledWith(workspaceId, 'script', { rules: 'writing' })
     // only the clip with sound went to whisper
     expect(calls).toHaveLength(1)
   })
@@ -142,7 +144,7 @@ describe('clips with no sound (PIP-1)', () => {
     const beach = await clip(talk, 'beach.mp4')
     const photo = await clip(photoFile, 'team.png', 'image/png', 'image')
     const seen: Array<{ prompt: string; images: Array<{ label: string; data: string }> }> = []
-    vi.spyOn(provider, 'requireProvider').mockResolvedValue({
+    const asked = vi.spyOn(provider, 'requireProvider').mockResolvedValue({
       id: 'anthropic-api',
       status: async () => ({ available: true }),
       write: async () => '',
@@ -170,6 +172,7 @@ describe('clips with no sound (PIP-1)', () => {
       { kind: 'media', assetId: beach.id },
       { kind: 'motion', points: ['Next year'] },
     ])
+    expect(asked).toHaveBeenCalledWith(workspaceId, 'script', { rules: 'writing' })
     expect(seen[0].prompt).toContain('YOUR MEDIA')
     expect(seen[0].prompt).toContain('- m1 · video clip, 2 s · "beach.mp4"')
     expect(seen[0].prompt).toContain('- m2 · image · "team.png"')

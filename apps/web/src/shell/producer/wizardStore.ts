@@ -313,7 +313,10 @@ export async function runGenerate(workspaceId: string, onProjectCreated?: (id: s
     if (!scenes.length) throw new Error('The script came back empty. Try adding more detail to the brief.')
     // the script job saved these (and the brief it wrote from) to the project
     markDraftSaved({ ...get(), scenes, scriptBrief: s.brief })
-    patch({ scenes, scriptBrief: s.brief, step: 'review', run: { status: 'done', phase: 'script', message: `Script ready — ${scenes.length} scenes` } })
+    // the space's rules the writer followed ("Memory"), said beside the count
+    const rules = job.result?.rules
+    const followed = rules ? `, following this space’s ${rules === 1 ? 'rule' : `${rules} rules`}` : ''
+    patch({ scenes, scriptBrief: s.brief, step: 'review', run: { status: 'done', phase: 'script', message: `Script ready — ${scenes.length} scenes${followed}` } })
   } catch (e) {
     if (abort?.signal !== signal) return // superseded by a newer run, which reports for itself
     if (e instanceof DOMException && e.name === 'AbortError') patch((st) => ({ run: { ...st.run, status: 'idle', message: 'Stopped', jobId: undefined, interrupted: false } }))

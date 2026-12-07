@@ -40,6 +40,7 @@ import { EditorDialog } from './Dialogs'
 import { openGraphics } from './GraphicsOverFootage'
 import { useEditor } from './store'
 import { useLibrary } from './uploads'
+import { RulesFollowed } from '../shell/rules/SaveRule'
 
 type Phase =
   | { step: 'working'; progress: number; message: string; jobId?: string }
@@ -298,6 +299,7 @@ function PlanReview({ itemId, plan }: { itemId: string; plan: CutPlan }) {
     >
       <p className="ed-cleanup-step">{stepLabel(1, 'the cut')}</p>
       {plan.note && <p className="ed-cleanup-note">{plan.note}</p>}
+      <RulesFollowed n={plan.rules} />
       <fieldset className="ed-cleanup-kinds">
         <legend>What to cut</legend>
         {KINDS.filter((k) => counts[k.kind].length).map((k) => {

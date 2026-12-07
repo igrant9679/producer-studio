@@ -58,13 +58,15 @@ import {
   type Transcript,
   type VideoItem,
 } from '@producer/core'
-import { sourceOffset } from '@producer/core'
+import { RULE_TEXT_MAX, type RuleWhere, sourceOffset } from '@producer/core'
 
 export interface ToolState {
   project: Project
   playhead: number
   selection: string[]
   changes: string[]
+  /** Rules offered to the person (offer_rule): shown as cards, saved only when they press one. */
+  offers?: Array<{ text: string; where: RuleWhere }>
 }
 
 /** Server services a tool may need (injected so handlers can be unit-tested without I/O). */
@@ -171,6 +173,12 @@ export const TOOL_SCHEMAS = {
   add_voiceover: z.object({ text: z.string().min(1).max(4000), voice: z.string().max(80).optional().describe(`Voice id: a built-in voice (${ids(VOICES).join(', ')}) or a cloned/designed voice of this space (vs:<id>, see the brief or get_project). Default: the brand kit voice.`), start: Time.optional(), speed: z.number().min(0.5).max(2).optional() }).describe('Generate a TTS voiceover and place it on an audio track.'),
   separate_audio: z.object({ itemId: ItemId }).describe('Detach a video’s audio onto its own linked audio item.'),
   freeze_frame: z.object({ itemId: ItemId, time: Time.optional().describe('Timeline seconds (not needed with atEnd)'), atEnd: z.boolean().optional().describe("Hold the clip's last frame, right after it"), hold: z.number().min(0.2).max(30).optional() }).describe('Insert a freeze frame into a video item at a timeline time, or after it holding its last frame.'),
+  offer_rule: z
+    .object({
+      text: z.string().trim().min(3).max(RULE_TEXT_MAX).describe('The rule as one short instruction, e.g. "Always write the product as Data 360."'),
+      where: z.enum(['everywhere', 'writing', 'graphics', 'cutting', 'drawings', 'check']).optional().describe('Where it applies: everywhere (default), writing, graphics, cutting (recordings), drawings or check (the finish check)'),
+    })
+    .describe('Offer to save a rule every AI in this space follows from now on. Use it when the person says "remember that", "always…" or "from now on…", or repeats a correction. It saves nothing: the person sees a card and saves it themselves.'),
 } as const
 
 export type ToolName = keyof typeof TOOL_SCHEMAS
@@ -485,6 +493,11 @@ export async function runTool(s: ToolState, name: string, rawInput: unknown, env
       if (i.atEnd) return done(set(s, freezeAtEnd(p, it.id, i.hold ?? 2), `Held the last frame of ${label(it)} for ${i.hold ?? 2}s`))
       if (i.time === undefined) throw new ToolError('freeze_frame needs a time, or atEnd: true')
       return done(set(s, freezeFrame(p, it.id, i.time, i.hold ?? 2), `Inserted a ${i.hold ?? 2}s freeze frame at ${r2(i.time)}s`))
+    }
+    case 'offer_rule': {
+      const offer = { text: String(i.text).replace(/\s+/g, ' '), where: (i.where ?? 'everywhere') as RuleWhere }
+      s.offers = [...(s.offers ?? []).filter((o) => o.text !== offer.text), offer].slice(-3)
+      return { result: JSON.stringify({ ok: true, offered: offer.text, saved: false, note: 'Shown to the person as a card; nothing is saved until they press it. Say so in your reply.' }), summary: `Offered a rule: ${offer.text}` }
     }
   }
   throw new ToolError(`Unhandled tool ${name}`)

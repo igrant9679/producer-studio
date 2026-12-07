@@ -117,6 +117,20 @@ describe('Clean up this recording', () => {
     expect(p.assetId).toBe(assetId)
   })
 
+  it('the space’s rules for cutting (and everywhere) reach the AI that chooses takes, and no others ("Memory")', async () => {
+    const add = async (text: string, where: string) => (await client.json<{ rule: { id: string } }>('POST', `/api/workspaces/${workspaceId}/rules`, { text, where })).body.rule.id
+    const ids = [await add('Keep the take that names the price.', 'cutting'), await add('Never put a graphic over the logo.', 'graphics')]
+    try {
+      const asked = fakeAi(() => ({ decisions: [{ group: 'G1', keep: 0, why: 'the first names the price' }] }))
+      const p = await plan({ projectId: await newProject(), itemId: 'it_1', assetId: await addRecording(), start: 0, end: duration })
+      expect(asked[0].system).toContain('1. Keep the take that names the price.')
+      expect(asked[0].system).not.toContain('graphic over the logo')
+      expect(p.rules).toBe(1)
+    } finally {
+      for (const id of ids) await client.json('DELETE', `/api/workspaces/${workspaceId}/rules/${id}`)
+    }
+  })
+
   it('an answer for a group that does not exist is ignored, and an out-of-range take is clamped', async () => {
     fakeAi(() => ({ decisions: [{ group: 'G7', keep: 0, why: 'made up' }, { group: 'g1', keep: 9, why: 'the last one' }] }))
     const p = await plan({ projectId: await newProject(), itemId: 'it_1', assetId: await addRecording(), start: 0, end: duration })

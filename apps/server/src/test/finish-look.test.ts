@@ -137,6 +137,21 @@ describe('the AI’s look at an export', () => {
     expect(out.findings[0]).toMatchObject({ kind: 'look-spelling', from: 'look', t: 3, itemIds: ['T'], fix: { label: 'Change “Retreival” to “Retrieval”' } })
   }, 120_000)
 
+  it('the space’s rules for the finish check reach the look, and say how many it followed ("Memory")', async () => {
+    const add = async (text: string, where: string) => (await client.json<{ rule: { id: string } }>('POST', `/api/workspaces/${workspaceId}/rules`, { text, where })).body.rule.id
+    const ids = [await add('The watermark in the corner is meant to be there.', 'check'), await add('Write short sentences.', 'writing')]
+    try {
+      const asked = fakeAi([])
+      const ex = await exportOf(await project())
+      const out = await look(ex.exportId)
+      expect(asked[0].system).toContain('1. The watermark in the corner is meant to be there.')
+      expect(asked[0].system).not.toContain('Write short sentences.')
+      expect(out.rules).toBe(1)
+    } finally {
+      for (const id of ids) await client.json('DELETE', `/api/workspaces/${workspaceId}/rules/${id}`)
+    }
+  }, 120_000)
+
   it('the AI failing fails the look (the other checks stand on their own)', async () => {
     fakeAi(() => {
       throw new Error('The AI is busy')

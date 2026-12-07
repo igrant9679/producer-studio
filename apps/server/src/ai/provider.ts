@@ -7,7 +7,7 @@
 // validated with zod and executed by `runTool` in tools.ts, so every provider (and the CLI over MCP) exposes the very
 // same tools. Which provider serves a request is resolved per scope + feature in resolve.ts.
 import type * as z from 'zod/v4'
-import type { AiFeature, AiProviderId, ClaudeCliInfo, WriteRequest } from '@producer/core'
+import { type AiFeature, type AiProviderId, type ClaudeCliInfo, type RuleArea, type RulesBlock, type WriteRequest, withRules } from '@producer/core'
 
 export type ProviderId = AiProviderId
 
@@ -75,6 +75,34 @@ export interface AiProvider {
   structured<T>(req: StructuredRequest<T>): Promise<T>
   /** Tool-use loop (editor assistant). Returns the model's final text. */
   runAgent(req: AgentRequest): Promise<{ text: string }>
+  /** How many of the space's rules every request through this provider carries (getProvider's `rules`). */
+  readonly rulesFollowed?: number
+}
+
+/**
+ * Which of the space's rules ("Memory", core/spaceRules.ts) the AI is given: an area's, or 'all' (the assistant).
+ * `space` names the space when the settings scope doesn't (the desktop's writer has no scope).
+ */
+export interface RulesOption {
+  rules?: RuleArea | 'all'
+  space?: string
+}
+
+/** Every request through `p` carries the space's rules after its instructions (the writer's, through `rules`). */
+export function followRules(p: AiProvider, block: RulesBlock): AiProvider {
+  if (!block.count) return p
+  return {
+    get id() {
+      return p.id
+    },
+    get rulesFollowed() {
+      return block.count
+    },
+    status: () => p.status(),
+    write: (req, onDelta, signal) => p.write({ ...req, rules: block.text }, onDelta, signal),
+    structured: (req) => p.structured({ ...req, system: withRules(req.system, block) }),
+    runAgent: (req) => p.runAgent({ ...req, system: withRules(req.system, block) }),
+  }
 }
 
 /** @deprecated use AiProvider (kept so existing imports keep working). */
@@ -89,13 +117,16 @@ export type { AiFeature }
 
 let override: AiProvider | undefined
 
-/** Provider for a scope + feature (feature undefined = the default provider). */
-export async function getProvider(scope?: AiScope, feature?: AiFeature): Promise<AiProvider> {
+/** Provider for a scope + feature (feature undefined = the default provider), carrying the space's rules for an area. */
+export async function getProvider(scope?: AiScope, feature?: AiFeature, opts: RulesOption = {}): Promise<AiProvider> {
   // every call is metered for the space (services/metering.ts)
   const { meterAi } = await import('../services/metering')
-  if (override) return meterAi(override, scope, feature)
-  const { resolveProvider } = await import('./resolve')
-  return meterAi((await resolveProvider(scope, feature)).provider, scope, feature)
+  const base = override ?? (await (await import('./resolve')).resolveProvider(scope, feature)).provider
+  const metered = meterAi(base, scope, feature)
+  if (!opts.rules) return metered
+  const { spaceRulesBlock } = await import('../services/spaceRules')
+  const space = opts.space ?? (scope && scope !== LOCAL_SCOPE ? scope : undefined)
+  return followRules(metered, await spaceRulesBlock(space, opts.rules))
 }
 
 /** Test hook: force one provider for every scope and feature (undefined restores resolution). */
@@ -104,8 +135,8 @@ export function setProvider(p: AiProvider | undefined) {
 }
 
 /** Throw 503 unless the provider for this scope + feature is usable. */
-export async function requireProvider(scope?: AiScope, feature?: AiFeature): Promise<AiProvider> {
-  const p = await getProvider(scope, feature)
+export async function requireProvider(scope?: AiScope, feature?: AiFeature, opts: RulesOption = {}): Promise<AiProvider> {
+  const p = await getProvider(scope, feature, opts)
   const s = await p.status()
   if (!s.available) {
     const { HttpError } = await import('../http')

@@ -60,7 +60,7 @@ export class AnthropicApiProvider implements AiProvider {
     try {
       const stream = client.beta.messages.stream(
         {
-          ...writeRequestParams(req.kind, req.prompt, req.context, req.maxWords, this.model),
+          ...writeRequestParams(req.kind, req.prompt, req.context, req.maxWords, this.model, req.rules),
           betas: BETAS,
           // @ts-expect-error SDK 0.110 types `fallbacks` as an array only; the "default" scalar form (beta server-side-fallback-2026-07-01) routes refusals by category server-side.
           fallbacks: 'default',

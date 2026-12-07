@@ -412,11 +412,16 @@ export const api = {
     req<Job>('POST', `/${kind === 'music' ? 'music' : 'clips'}/${encodeURIComponent(id)}/customize`, body),
   /** One take of a sound effect from a kit (the brief's preview of its sound effects). */
   sfxPreviewUrl: (kit: string, role: string) => `/api/music/sfx/${encodeURIComponent(kit)}/${encodeURIComponent(role)}`,
-  write: (body: WriteRequest, onDelta: (text: string) => void, signal?: AbortSignal) =>
-    postStream('/ai/write', body, (ev, data) => {
+  /** Streams the writer's words; resolves with how many of the space's rules it followed. */
+  write: async (body: WriteRequest, onDelta: (text: string) => void, signal?: AbortSignal): Promise<{ rules?: number }> => {
+    let rules: number | undefined
+    await postStream('/ai/write', body, (ev, data) => {
       if (ev === 'delta') onDelta((data as { text: string }).text)
-    }, signal),
-  produceScript: (body: ProduceScriptRequest) => reqOnce<Job<{ script: { scenes: ScriptScene[] } }>>('POST', '/ai/produce/script', body),
+      else if (ev === 'done') rules = (data as { rules?: number }).rules
+    }, signal)
+    return { rules }
+  },
+  produceScript: (body: ProduceScriptRequest) => reqOnce<Job<{ script: { scenes: ScriptScene[] }; rules?: number }>>('POST', '/ai/produce/script', body),
   /** 409 { details: { reason: 'edited' } }: the timeline was edited since the last assembly (send replace or intoCopy). */
   produceAssemble: (body: ProduceAssembleRequest) => reqOnce<Job<{ version: number; notes?: string[] }>>('POST', '/ai/produce/assemble', body),
   saveProducerDraft: (body: ProduceDraftRequest) => req<{ version: number }>('PUT', '/ai/produce/draft', body),

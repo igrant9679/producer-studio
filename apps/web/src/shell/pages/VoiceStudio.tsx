@@ -25,6 +25,7 @@ const AudioTools = lazy(() => import('../voicestudio/AudioTools'))
 const EnginePanel = lazy(() => import('../voicestudio/EnginePanel'))
 const LicenceAsk = lazy(() => import('../voicestudio/ModelLicences').then((m) => ({ default: m.LicenceAsk })))
 import { downloadUrl, formatDuration, relativeTime } from '../util'
+import { RulesFollowed, SaveRuleButton } from '../rules/SaveRule'
 
 const EXAMPLES: Array<{ label: string; text: string }> = [
   { label: 'Podcast intro', text: "Welcome back to the show. I'm your host, and this week we're digging into the small habits that make remote teams feel close — even when they're oceans apart. Grab a coffee; let's get into it." },
@@ -230,6 +231,9 @@ function TextToSpeech({ voice, setVoice, onOpenVoices, onOpenTab }: { voice: str
   const [q, setQ] = useState('')
   const [writer, setWriter] = useState(false)
   const [writing, setWriting] = useState(false)
+  // the writer's last typed request (offered as a rule) and the space's rules it followed ("Memory")
+  const [asked, setAsked] = useState('')
+  const [rulesN, setRulesN] = useState<number>()
   const [tool, setTool] = useState<'dict' | 'batch' | 'compare'>()
   // each space keeps its own draft: switching spaces puts this one away and brings that one's back
   useLayoutEffect(() => showDraftSpace(workspaceId), [workspaceId])
@@ -306,10 +310,11 @@ function TextToSpeech({ voice, setVoice, onOpenVoices, onOpenTab }: { voice: str
       }
     }
     setWriting(true)
+    setAsked('')
     writeCtrl.current = new AbortController()
     let acc = ''
     try {
-      await api.write(
+      const out = await api.write(
         { kind, prompt: prompt || 'Improve this voiceover script.', context, maxWords: 300, workspaceId: useSession.getState().workspaceId },
         (d) => {
           acc += d
@@ -318,6 +323,10 @@ function TextToSpeech({ voice, setVoice, onOpenVoices, onOpenTab }: { voice: str
         writeCtrl.current.signal,
       )
       if (!acc) setText(original)
+      else {
+        setRulesN(out?.rules)
+        if (prompt) setAsked(prompt)
+      }
     } catch (e) {
       setText(original)
       if (!(e instanceof DOMException && e.name === 'AbortError')) toastError(e)
@@ -387,6 +396,8 @@ function TextToSpeech({ voice, setVoice, onOpenVoices, onOpenTab }: { voice: str
           <div className="row" style={{ gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
             <span className="vs-markup-hint">Write <code>[pause]</code> or <code>[pause 2s]</code> for a pause and <code>*words*</code> to stress them.</span>
             <span className="spacer" />
+            {!writing && <RulesFollowed n={rulesN} />}
+            {!writing && asked && <SaveRuleButton text={asked} where="writing" from={{ source: 'voice-studio' }} />}
             <button className="btn ghost sm" onClick={() => setTool('dict')}><BookA size={13} /> Pronunciations</button>
             <button className="btn ghost sm" onClick={() => setTool('compare')}><Columns3 size={13} /> Compare voices</button>
             <button className="btn ghost sm" onClick={() => setTool('batch')} {...gate.props}><FileSpreadsheet size={13} /> Batch from CSV</button>

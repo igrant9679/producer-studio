@@ -25,6 +25,7 @@ import { EditorDialog } from './Dialogs'
 import { makeResolver } from './media'
 import { canCleanUp } from './RecordingCleanup'
 import { useEditor } from './store'
+import { RulesFollowed } from '../shell/rules/SaveRule'
 
 type Phase =
   | { step: 'working'; progress: number; message: string; jobId?: string }
@@ -46,6 +47,8 @@ interface GraphicsState {
   until: number
   beats: Beat[]
   note?: string
+  /** How many of the space's rules the AI followed for this plan. */
+  rules?: number
   sounds: GraphicSound[]
   sound: boolean
   /** Where the person is in the recording's frame (null: not known, panels go on the right). */
@@ -105,7 +108,7 @@ export async function openGraphics(o: { itemId?: string; assetIds?: string[] }) 
   }
   if (!assetIds.length || !recordingItemIds(p, assetIds).length) return toast('The recording isn’t on the timeline')
   const session = G().session + 1
-  useGraphics.setState({ open: true, session, assetIds, beats: [], note: undefined, sounds: [], sound: true, framing: null, lookedAt: undefined, drawing: {}, phase: { step: 'working', progress: 0, message: 'Starting' } })
+  useGraphics.setState({ open: true, session, assetIds, beats: [], note: undefined, rules: undefined, sounds: [], sound: true, framing: null, lookedAt: undefined, drawing: {}, phase: { step: 'working', progress: 0, message: 'Starting' } })
   const mine = () => G().session === session && G().open
   const say = (message: string, progress = -1, jobId?: string) => mine() && useGraphics.setState({ phase: { step: 'working', progress, message, jobId } })
   try {
@@ -132,7 +135,7 @@ export async function openGraphics(o: { itemId?: string; assetIds?: string[] }) 
     const done = await waitForJob<{ plan: BeatPlan; sounds: GraphicSound[]; framing?: Framing | null }>(job.id, (j) => say(j.message ?? '', j.progress, job.id))
     if (!mine()) return
     if (!done.result?.plan) throw new Error('The moments didn’t come back')
-    useGraphics.setState({ beats: done.result.plan.beats, note: done.result.plan.note, sounds: done.result.sounds ?? [], sound: (done.result.sounds ?? []).length > 0, framing: done.result.framing ?? null, phase: { step: 'beats' } })
+    useGraphics.setState({ beats: done.result.plan.beats, note: done.result.plan.note, rules: done.result.plan.rules, sounds: done.result.sounds ?? [], sound: (done.result.sounds ?? []).length > 0, framing: done.result.framing ?? null, phase: { step: 'beats' } })
   } catch (e) {
     if (!mine()) return
     const message = e instanceof Error ? e.message : 'It failed'
@@ -358,6 +361,7 @@ function GraphicsDialog() {
 function BeatMap() {
   const beats = useGraphics((s) => s.beats)
   const note = useGraphics((s) => s.note)
+  const rules = useGraphics((s) => s.rules)
   const sounds = useGraphics((s) => s.sounds)
   const sound = useGraphics((s) => s.sound)
   const from = useGraphics((s) => s.from)
@@ -374,6 +378,7 @@ function BeatMap() {
       <div className="ed-cleanup-body">
         <p className="ed-cleanup-step">Step 1 of 3: the moments</p>
         {note && <p className="ed-cleanup-note">{note}</p>}
+        <RulesFollowed n={rules} />
         <p>
           {on.length ? (
             <>

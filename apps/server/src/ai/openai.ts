@@ -122,7 +122,7 @@ export class OpenAiProvider implements AiProvider {
   }
 
   async write(req: WriteRequest, onDelta: (text: string) => void, signal?: AbortSignal): Promise<string> {
-    const { system, user } = writePrompt(req.kind, req.prompt, req.context, req.maxWords)
+    const { system, user } = writePrompt(req.kind, req.prompt, req.context, req.maxWords, req.rules)
     const res = await this.turn({ instructions: system, input: user, max_output_tokens: 8000 }, onDelta, signal, 'write this')
     return textOf(res.output).trim()
   }

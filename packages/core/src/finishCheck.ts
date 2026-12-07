@@ -1003,6 +1003,8 @@ export interface LookResult {
   every: number
   /** The model that looked, when the provider says. */
   model?: string
+  /** How many of the space's rules the AI was given to follow ("Followed this space's 4 rules"). */
+  rules?: number
   checkedAt: number
 }
 

@@ -298,8 +298,8 @@ async function mediaPicture(row: AssetRow, work: string, signal: AbortSignal): P
  * Idea mode: the writer plans every scene and picks the visual that explains it. Clips and images the person added
  * (`assetIds`) are offered as `media` scenes, with their pictures, so a video can be made from them with no recording.
  */
-async function produceIdeaScript(jc: JobContext, input: { projectId: string; brief: Brief; assetIds?: string[] }): Promise<{ script: { scenes: ScriptScene[]; message?: string } }> {
-  const provider = await requireProvider(jc.job.workspaceId, 'script')
+async function produceIdeaScript(jc: JobContext, input: { projectId: string; brief: Brief; assetIds?: string[] }): Promise<{ script: { scenes: ScriptScene[]; message?: string }; rules?: number }> {
+  const provider = await requireProvider(jc.job.workspaceId, 'script', { rules: 'writing' })
   const row = await loadProjectRow(input.projectId)
   const kinds = await allowedVisualKinds(row.workspaceId, input.brief.visualKinds, { fullMotion: input.brief.motion === 'full' })
   const rows = (await workspaceAssets(row.workspaceId, input.assetIds ?? [])).filter((r) => r.status === 'ready' && (r.kind === 'video' || r.kind === 'image'))
@@ -339,13 +339,13 @@ async function produceIdeaScript(jc: JobContext, input: { projectId: string; bri
   jc.check()
   await saveOnLatest(input.projectId, (cur) => ({ ...cur, ai: { ...(cur.ai ?? {}), brief: input.brief, script: { scenes, ...(cast.length ? { cast } : {}), message: check.data.message, brief: input.brief }, status: 'scripted' } }))
   jc.progress(1, `${scenes.length} scenes`)
-  return { script: { scenes, message: check.data.message } }
+  return { script: { scenes, message: check.data.message }, ...(provider.rulesFollowed ? { rules: provider.rulesFollowed } : {}) }
 }
 
-export async function produceScript(jc: JobContext): Promise<{ script: { scenes: ScriptScene[]; message?: string } }> {
+export async function produceScript(jc: JobContext): Promise<{ script: { scenes: ScriptScene[]; message?: string }; rules?: number }> {
   const input = jc.job.input as { projectId: string; assetIds: string[]; brief: Brief }
   if (input.brief.source === 'idea') return produceIdeaScript(jc, input)
-  const provider = await requireProvider(jc.job.workspaceId, 'script') // fail fast (503) when AI isn't configured
+  const provider = await requireProvider(jc.job.workspaceId, 'script', { rules: 'writing' }) // fail fast (503) when AI isn't configured
   const row = await loadProjectRow(input.projectId)
   const rows = await workspaceAssets(row.workspaceId, input.assetIds)
   const work = tmpDir('script')
@@ -392,7 +392,7 @@ export async function produceScript(jc: JobContext): Promise<{ script: { scenes:
     // 4. save onto the project
     await saveOnLatest(input.projectId, (cur) => ({ ...cur, ai: { ...(cur.ai ?? {}), brief: input.brief, script: { scenes, message: parsed.message, brief: input.brief }, status: 'scripted' } }))
     jc.progress(1, `${scenes.length} scenes`)
-    return { script: { scenes, message: parsed.message } }
+    return { script: { scenes, message: parsed.message }, ...(provider.rulesFollowed ? { rules: provider.rulesFollowed } : {}) }
   } finally {
     fs.rm(work, { recursive: true, force: true }, () => undefined)
   }
@@ -1609,7 +1609,7 @@ async function makeDrawn(
   let code = drawingStyleOf(o.visual.style) === o.drawing.style ? o.visual.code : undefined
   let provider = 'ai'
   if (!code) {
-    const ai = await requireProvider(o.workspaceId, 'animation')
+    const ai = await requireProvider(o.workspaceId, 'animation', { rules: 'drawings' })
     provider = ai.id
     code = (await writeDrawing(ai, { description: o.visual.prompt, narration: o.scene.narration, headline: o.scene.headline, env, silent: o.drawing.silent, noWords: o.drawing.noWords, style: o.drawing.style, signal: jc.signal, progress: (f, m) => jc.progress(f * 0.6, m), blender: o.blender, reference: o.blender ? undefined : o.reference, onWorking: o.onWorking })).code
   }

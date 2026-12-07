@@ -2,6 +2,7 @@
 // cookie auth (httpOnly `ps_session`). Errors: non-2xx with `ApiError` body.
 import type { Asset, Project, ProducerMeta, ScriptScene, Transcript } from './types'
 import type { SyncBlock, SyncFont, SyncKit, SyncUpload } from './sync'
+import type { RuleWhere } from './spaceRules'
 
 export interface ApiError {
   error: string
@@ -526,6 +527,8 @@ export interface WriteRequest {
   prompt: string
   context?: string
   maxWords?: number
+  /** The space's rules for writing, added by the server (core/spaceRules.ts rulesBlock); a client's is dropped. */
+  rules?: string
 }
 
 /**
@@ -645,6 +648,10 @@ export interface AssistantResult {
   /** Present when the assistant changed the edit. */
   project?: Project
   changes: string[]
+  /** Rules the assistant offered to save ("Save as a rule: …?"): nothing is saved until the person presses one. */
+  offers?: Array<{ text: string; where: RuleWhere }>
+  /** How many of the space's rules it was given to follow. */
+  rules?: number
 }
 
 // ---- export & share ----

@@ -353,6 +353,13 @@
 .ai-tools b { color: var(--text-2); font-family: var(--font-mono); font-weight: 500; }
 .ai-typing { display: flex; gap: 6px; align-items: center; color: var(--text-3); }
 .ai-changes { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.ai-rule-offer { display: flex; align-items: flex-start; gap: 8px; width: 100%; margin-top: 8px; padding: 8px 10px; border-radius: 10px; border: 1px dashed var(--accent-fill); background: transparent; color: var(--text); text-align: left; font: inherit; font-size: 0.8125rem; cursor: pointer; }
+.ai-rule-offer:hover { background: var(--surface-3); }
+.ai-rule-offer.saved { border-style: solid; border-color: var(--border); color: var(--text-3); cursor: default; }
+.ai-rule-offer svg { flex: none; margin-top: 2px; }
+.ai-msg .ps-rules-followed { margin-top: 6px; }
+.ai-msg.user .ai-save-rule { margin-top: 4px; padding: 2px 6px; font-size: 0.6875rem; opacity: .6; }
+.ai-msg.user:hover .ai-save-rule, .ai-msg.user .ai-save-rule:focus-visible { opacity: 1; }
 .ai-stale { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; font-size: 0.75rem; color: var(--text-2); }
 .ai-stale > svg { color: var(--danger); flex: none; margin-top: 2px; }
 .ai-stale > span { flex: 1; min-width: 0; }

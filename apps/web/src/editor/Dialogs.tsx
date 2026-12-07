@@ -2,7 +2,7 @@
 import type { ExportPreviewResult, ExportRecord, ExportRequest, Job, Project } from '@producer/core'
 import { EXPORT_FPS, EXPORT_PRESETS, EXPORT_RESOLUTIONS, CLIP_LIBRARY, MUSIC_LIBRARY, StageRenderer, aspectOf, filledCaptionTracks, isAudioFormat, presetCanvasSize, projectDuration, projectForExport, selectionRange } from '@producer/core'
 import clsx from 'clsx'
-import { AudioLines, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, Keyboard, ListChecks, Loader2, Music, Play, Plus, Replace, Scissors, TriangleAlert, Wand2, X } from 'lucide-react'
+import { AudioLines, BookmarkPlus, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, Keyboard, ListChecks, Loader2, Music, Play, Plus, Replace, Scissors, TriangleAlert, Wand2, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, waitForJob } from '../lib/api'
 import { toast, toastError } from '../lib/toast'
@@ -595,7 +595,7 @@ const SHORTCUTS: Array<[string, Array<[string, string]>]> = [
   ['Panels and menus', [['Tab, Enter (first stops)', 'Skip to the canvas or the timeline'], ['← / → on a Properties tab', 'Previous / next tab'], ['Tab in a popover (transition, freeze, track sound)', 'Next control (Shift: back); Esc closes'], ['Tab in a menu', 'Close it without choosing']]],
 ]
 
-type HelpTab = 'keys' | 'library' | 'recording' | 'graphics' | 'check'
+type HelpTab = 'keys' | 'library' | 'recording' | 'graphics' | 'check' | 'remembers'
 
 /** The editor's Help (? or the Help buttons): every shortcut, how to use the media library (music and clips), and how to edit a recording of yourself. */
 export function HelpDialog() {
@@ -618,6 +618,7 @@ export function HelpDialog() {
             { id: 'recording', label: 'Edit a recording', icon: <Scissors size={13} /> },
             { id: 'graphics', label: 'Graphics over footage', icon: <ChartColumn size={13} /> },
             { id: 'check', label: 'Finish check', icon: <ListChecks size={13} /> },
+            { id: 'remembers', label: 'What Producer remembers', icon: <BookmarkPlus size={13} /> },
           ]}
         />
       </div>
@@ -642,6 +643,8 @@ export function HelpDialog() {
           <EditRecordingHelp />
         ) : tab === 'check' ? (
           <FinishCheckHelp />
+        ) : tab === 'remembers' ? (
+          <RemembersHelp />
         ) : (
           <GraphicsHelp />
         )}
@@ -724,6 +727,39 @@ function GraphicsHelp() {
         For something you can picture but not write (an object, a process with things in it), a moment can be a picture: your AI draws it beside you, or over the whole screen. Drawing costs your AI’s credit (the price is shown), so the pictures your AI suggests start switched off. On the stills, press Draw it: your AI draws it once, in a few minutes, and shows you the still over your own frame. The animation is made when you put the graphics on. In a side panel it sits straight over the video, with no card behind it.
       </p>
       <p>The graphics are ordinary shapes and text (a picture is a drawn video): change a word, move one or change its timing by hand. One Undo takes them all off.</p>
+    </div>
+  )
+}
+
+/** "Memory", part 4a: rules for the space (shell/rules/SaveRule.tsx, Settings → Rules for the AI). */
+function RemembersHelp() {
+  return (
+    <div className="ed-help">
+      <p>
+        Producer remembers what you teach its AI, once you say so. Nothing is kept without a click, and everything kept can be seen and taken back.
+      </p>
+      <div className="eyebrow">Rules for the space</div>
+      <p>
+        When you tell the AI what to change in your own words (“no jargon”, “our product is always written Data 360”, “never put a graphic over the logo in the corner”), press <b>Save as a rule</b> beside it. From then on every AI in the space follows it: the writer, the assistant, the script, the graphics plan, the cut of a recording, the drawings and the finish check.
+      </p>
+      <ul>
+        <li>
+          <b>Where:</b> beside the rewrite box’s “Or tell it what to change…”, under each message to the assistant, beside the brief’s notes for the writer, and in Voice Studio’s writer. When you ask the assistant to remember something, it offers a card; nothing is saved until you press it.
+        </li>
+        <li>
+          <b>Word it as a rule</b> has your space’s AI turn your words into one short instruction (about a tenth of a cent). You choose where it applies: everywhere, or only writing, graphics, cutting recordings, drawings or the finish check.
+        </li>
+        <li>
+          <b>Your own words win.</b> Asking for something different in one request (one long sentence, this time) is done, not refused.
+        </li>
+        <li>
+          A result made with rules says so: “Followed this space’s 3 rules”, which opens the list.
+        </li>
+      </ul>
+      <div className="eyebrow">The rules page</div>
+      <p>
+        <b>Settings → Rules for the AI</b> lists each rule, where it applies, who saved it and from where. Any editor can save a rule; an owner, or whoever saved it, can edit it, switch it off or delete it. A space keeps up to 30 rules, and the ones that are on stay within 2,000 characters together (a quarter of a cent a request on Claude Opus 5.5). One space’s rules never reach another’s.
+      </p>
     </div>
   )
 }

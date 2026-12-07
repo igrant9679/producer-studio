@@ -81,9 +81,16 @@ describe('a picture over the footage', () => {
     if (!chrome) skip()
     const asked = fakeAnimator()
     const projectId = await newProject()
+    // the space's rules for drawings reach the AI that draws ("Memory"); a rule for writing doesn't
+    const add = async (text: string, where: string) => (await client.json<{ rule: { id: string } }>('POST', `/api/workspaces/${workspaceId}/rules`, { text, where })).body.rule.id
+    const ruleIds = [await add('Draw in flat colours.', 'drawings'), await add('Write short sentences.', 'writing')]
     const r = await client.json<Job>('POST', '/api/ai/recording/graphics-picture', { projectId, ...BOAT })
     expect(r.status, JSON.stringify(r.body)).toBe(200)
-    const out = await runHere(r.body.id, PICTURE_JOB, recordingPictureJob)
+    const out = await runHere(r.body.id, PICTURE_JOB, recordingPictureJob).finally(async () => {
+      for (const id of ruleIds) await client.json('DELETE', `/api/workspaces/${workspaceId}/rules/${id}`)
+    })
+    expect(asked[0].system).toContain('1. Draw in flat colours.')
+    expect(asked[0].system).not.toContain('Write short sentences.')
     // told it is over footage, on a clear canvas, then shown its frames on grey
     expect(asked[0].prompt).toContain(OVERLAY_GUIDE)
     expect(asked[0].prompt).toContain('160 x 192 px (vertical), 1.6 s, 30 fps, clear (transparent)')

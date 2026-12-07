@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import Anthropic from '@anthropic-ai/sdk'
+import { withRules } from '@producer/core'
 import { HttpError } from '../http'
 
 export const MODEL = 'claude-opus-5'
@@ -87,16 +88,16 @@ const WRITE_SYSTEM: Record<string, string> = {
 }
 
 /** System prompt + user message for the AI writer (shared by every provider). */
-export function writePrompt(kind: string, prompt: string, context?: string, maxWords?: number): { system: string; user: string } {
-  const system = WRITE_SYSTEM[kind] ?? WRITE_SYSTEM.rewrite
+export function writePrompt(kind: string, prompt: string, context?: string, maxWords?: number, rules?: string): { system: string; user: string } {
+  const system = withRules(WRITE_SYSTEM[kind] ?? WRITE_SYSTEM.rewrite, rules)
   const parts = [prompt.trim()]
   if (context?.trim()) parts.push(`Context:\n${context.trim()}`)
   if (maxWords) parts.push(`Keep it under ${maxWords} words.`)
   return { system, user: parts.join('\n\n') }
 }
 
-export function writeRequestParams(kind: string, prompt: string, context?: string, maxWords?: number, model: string = MODEL) {
-  const { system, user } = writePrompt(kind, prompt, context, maxWords)
+export function writeRequestParams(kind: string, prompt: string, context?: string, maxWords?: number, model: string = MODEL, rules?: string) {
+  const { system, user } = writePrompt(kind, prompt, context, maxWords, rules)
   return {
     model,
     max_tokens: 8000,

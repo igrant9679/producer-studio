@@ -69,7 +69,7 @@ const clampSeconds = (s: number) => Math.round(Math.min(PICTURE_MAX_SECONDS, Mat
 /** The 'ai.recording.picture' job: the drawing written, and one frame of it as the still. */
 export async function recordingPictureJob(jc: JobContext): Promise<PictureResult> {
   const i = jc.job.input as unknown as RecordingPictureInput
-  const ai = await requireProvider(i.workspaceId, 'animation')
+  const ai = await requireProvider(i.workspaceId, 'animation', { rules: 'drawings' })
   const pal = brandPalette(await getBrandKit(i.workspaceId))
   const duration = clampSeconds(i.duration)
   const env: DrawingEnv = {

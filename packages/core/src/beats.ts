@@ -78,6 +78,8 @@ export interface BeatPlan {
   beats: Beat[]
   /** Something the person should know (no AI, nothing found). */
   note?: string
+  /** How many of the space's rules the AI was given to follow ("Followed this space's 4 rules"). */
+  rules?: number
 }
 
 /** Graphics are kept at least this far apart (seconds), and none starts in the recording's first seconds. */

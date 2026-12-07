@@ -101,6 +101,7 @@ import { brandApi } from '../../lib/brandApi'
 import { toast } from '../../lib/toast'
 import { loadSaved, useTtsDraft } from '../voicestudio/ttsDraft'
 import { EditRecordingModal } from '../EditRecording'
+import { RulesFollowed, SaveRuleButton } from '../rules/SaveRule'
 import './producer.css'
 
 const ORDER: StepId[] = STEPS.map((s) => s.id)
@@ -871,7 +872,10 @@ function BriefStep({ s, templates, tplLoading }: { s: WizardState; templates: Te
       </div>}
 
       <div className="ps-field">
-        <label className="label" htmlFor="b-notes">Notes for the writer (optional)</label>
+        <div className="ps-label-row">
+          <label className="label" htmlFor="b-notes">Notes for the writer (optional)</label>
+          <SaveRuleButton text={b.notes ?? ''} where="writing" from={{ source: 'brief', projectName: b.title || undefined }} label="Save as a rule for every video" />
+        </div>
         <textarea id="b-notes" className="input" rows={3} value={b.notes ?? ''} onChange={(e) => set({ notes: e.target.value })} placeholder="Must-mention features, words to avoid, call to action, target length…" />
       </div>
     </div>
@@ -990,17 +994,21 @@ function GenerateStep({ s, onRun }: { s: WizardState; onRun: () => void }) {
 function RewriteButton({ scene, brief, workspaceId, onText, onBusy }: { scene: ScriptScene; brief: Brief; workspaceId?: string; onText: (t: string) => void; onBusy: (b: boolean) => void }) {
   const [instr, setInstr] = useState('')
   const [busy, setBusy] = useState(false)
+  // what the person typed for the last rewrite (offered as a rule), and how many of the space's rules it followed
+  const [asked, setAsked] = useState('')
+  const [rules, setRules] = useState<number>()
   const ctrl = useRef<AbortController>()
   useEffect(() => () => ctrl.current?.abort(), [])
-  async function go(instruction: string, close: () => void) {
+  async function go(instruction: string, close: () => void, typed = false) {
     close()
     const original = scene.narration
     setBusy(true)
     onBusy(true)
+    setAsked('')
     ctrl.current = new AbortController()
     let acc = ''
     try {
-      await api.write(
+      const out = await api.write(
         {
           kind: 'rewrite',
           prompt: instruction || 'Rewrite this narration so it is clearer, tighter and more engaging. Keep the meaning and roughly the same length.',
@@ -1015,6 +1023,10 @@ function RewriteButton({ scene, brief, workspaceId, onText, onBusy }: { scene: S
         ctrl.current.signal,
       )
       if (!acc.trim()) onText(original)
+      else {
+        setRules(out?.rules)
+        if (typed && instruction) setAsked(instruction)
+      }
     } catch (e) {
       onText(original)
       if (!(e instanceof DOMException && e.name === 'AbortError')) toastError(e)
@@ -1024,6 +1036,9 @@ function RewriteButton({ scene, brief, workspaceId, onText, onBusy }: { scene: S
     }
   }
   return (
+    <>
+    {!busy && <RulesFollowed n={rules} />}
+    {!busy && asked && <SaveRuleButton text={asked} where="writing" from={{ source: 'rewrite', projectName: brief.title || undefined }} />}
     <Popover
       align="right"
       style={{ width: 320, padding: 12 }}
@@ -1044,7 +1059,7 @@ function RewriteButton({ scene, brief, workspaceId, onText, onBusy }: { scene: S
           <form
             onSubmit={(e) => {
               e.preventDefault()
-              void go(instr.trim(), close)
+              void go(instr.trim(), close, true)
             }}
           >
             <input className="input" autoFocus placeholder="Or tell it what to change…" value={instr} onChange={(e) => setInstr(e.target.value)} />
@@ -1053,6 +1068,7 @@ function RewriteButton({ scene, brief, workspaceId, onText, onBusy }: { scene: S
         </div>
       )}
     </Popover>
+    </>
   )
 }
 

@@ -22,6 +22,7 @@ import { startExport } from './exportJobs'
 import { makeResolver } from './media'
 import { saveForExport } from './persistence'
 import { useEditor } from './store'
+import { RulesFollowed } from '../shell/rules/SaveRule'
 
 type FileState =
   | { step: 'none' }
@@ -397,7 +398,7 @@ function LookRow({ look, seconds }: { look: LookState; seconds: number }) {
     const n = look.result.findings.length
     return (
       <p className="muted ed-finish-note">
-        The AI looked at {look.result.frames} frames{n ? `: ${n === 1 ? '1 thing' : `${n} things`} below.` : ' and saw nothing wrong.'}
+        The AI looked at {look.result.frames} frames{n ? `: ${n === 1 ? '1 thing' : `${n} things`} below.` : ' and saw nothing wrong.'} <RulesFollowed n={look.result.rules} />
       </p>
     )
   }

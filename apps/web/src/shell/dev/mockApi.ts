@@ -10,6 +10,7 @@
 // rewrites /api/media/* and voice-sample URLs on <img>/<video>/<audio> to the bundled /public/demo media.
 // Jobs progress over a few seconds and emit SSE `job` / `asset` events like the real server.
 import type {
+  SpaceRule,
   AssetRecord,
   BrandKitDoc,
   DesktopSettings,
@@ -554,6 +555,41 @@ on('POST', '/api/invites/([^/]+)/accept', (m) => {
   return json(ws)
 })
 on('GET', '/api/workspaces/([^/]+)/brand', (m) => json(brands[m[1]] ?? { name: '', colors: [], fonts: { headline: 'Space Grotesk', body: 'Inter' } }))
+// "Memory", part 4a: the space's rules for its AI (server routes/rules.ts)
+const mockRules: Record<string, SpaceRule[]> = {}
+on('GET', '/api/workspaces/([^/]+)/rules', (m) => json({ rules: (mockRules[m[1]] ?? []).map((r) => ({ ...r, createdByName: r.createdBy === demoUser.id ? demoUser.name : 'Someone' })), canAdd: !editorOnly(m[1]) }))
+on('POST', '/api/workspaces/([^/]+)/rules/word', async (m, _q, b) => {
+  await delay(400)
+  const denied = editorOnly(m[1])
+  if (denied) return denied
+  const t = String((b as { text?: string }).text ?? '').trim()
+  return json({ text: t ? `${t.charAt(0).toUpperCase()}${t.slice(1).replace(/[.!]*$/, '')}.` : '' })
+})
+on('POST', '/api/workspaces/([^/]+)/rules', async (m, _q, b) => {
+  await delay(200)
+  const denied = editorOnly(m[1])
+  if (denied) return denied
+  const body = b as { text: string; where?: SpaceRule['where']; from?: SpaceRule['from'] }
+  const at = Date.now()
+  const rule: SpaceRule = { id: `rl_${at.toString(36)}`, text: body.text.trim(), where: body.where ?? 'everywhere', on: true, ...(body.from ? { from: body.from } : {}), createdBy: demoUser.id, createdAt: at, updatedAt: at }
+  ;(mockRules[m[1]] ??= []).push(rule)
+  return json({ rule: { ...rule, createdByName: demoUser.name } })
+})
+on('PATCH', '/api/workspaces/([^/]+)/rules/([^/]+)', async (m, _q, b) => {
+  const denied = editorOnly(m[1])
+  if (denied) return denied
+  const list = mockRules[m[1]] ?? []
+  const i = list.findIndex((r) => r.id === m[2])
+  if (i < 0) return fail(404, 'That rule is gone', 'not_found')
+  list[i] = { ...list[i], ...(b as Partial<SpaceRule>), updatedAt: Date.now() }
+  return json({ rule: list[i] })
+})
+on('DELETE', '/api/workspaces/([^/]+)/rules/([^/]+)', (m) => {
+  const denied = editorOnly(m[1])
+  if (denied) return denied
+  mockRules[m[1]] = (mockRules[m[1]] ?? []).filter((r) => r.id !== m[2])
+  return json({ ok: true })
+})
 on('PUT', '/api/workspaces/([^/]+)/brand', async (m, _q, b) => {
   await delay(250)
   const denied = editorOnly(m[1])

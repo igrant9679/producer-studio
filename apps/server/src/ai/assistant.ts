@@ -22,6 +22,7 @@ How to work:
 - Prefer small, precise edits that do exactly what was asked. Do not restyle, move or delete things the user didn't mention.
 - For transcript-based cuts, call get_transcript and cut the exact word times.
 - If a request is ambiguous or impossible with the tools, ask a short question instead of guessing.
+- When the person asks you to remember something for next time, or corrects the same thing again, call offer_rule with it worded as one short instruction. It saves nothing: they press the card to save it.
 - When you are done, reply in one to three short sentences saying what you changed (or why you changed nothing). No markdown headings.`
 
 /** Tools as plain data (name, description, JSON Schema) — the same list a CLI provider can serve over MCP. */
@@ -66,5 +67,11 @@ export async function runAssistant(provider: ClaudeProvider, req: AssistantReque
       }
     },
   })
-  return { text: text.trim() || (state.changes.length ? state.changes.join('. ') : 'No changes.'), project: state.changes.length ? state.project : undefined, changes: state.changes }
+  return {
+    text: text.trim() || (state.changes.length ? state.changes.join('. ') : state.offers?.length ? 'Save it as a rule?' : 'No changes.'),
+    project: state.changes.length ? state.project : undefined,
+    changes: state.changes,
+    ...(state.offers?.length ? { offers: state.offers } : {}),
+    ...(provider.rulesFollowed ? { rules: provider.rulesFollowed } : {}),
+  }
 }

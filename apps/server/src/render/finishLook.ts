@@ -133,7 +133,7 @@ export async function exportLookJob(jc: JobContext): Promise<LookResult> {
   const made = ex.jobId ? (await ctx().db.select({ input: jobs.input }).from(jobs).where(eq(jobs.id, ex.jobId)).limit(1))[0] : undefined
   const request = requestOf(ex, made?.input)
   if (isAudioFormat(request.format)) throw new HttpError(400, 'invalid', 'A sound file has no picture to look at')
-  const provider = await requireProvider(ex.workspaceId, 'script')
+  const provider = await requireProvider(ex.workspaceId, 'script', { rules: 'check' })
   const row = await loadProjectRow(ex.projectId)
   const project = await hydrateAssets(row.doc, row.workspaceId)
   const work = tmpDir('finish-look')
@@ -170,7 +170,7 @@ export async function exportLookJob(jc: JobContext): Promise<LookResult> {
       .then((s) => s.model)
       .catch(() => undefined)
     jc.progress(1, seen.length ? `The AI saw ${seen.length} thing${seen.length === 1 ? '' : 's'}` : 'The AI saw nothing wrong')
-    return { exportId: ex.id, findings: lookFindings(project, seen, { range, duration }), frames, sheets: images.length, every: plan.every, ...(model ? { model } : {}), checkedAt: Date.now() }
+    return { exportId: ex.id, findings: lookFindings(project, seen, { range, duration }), frames, sheets: images.length, every: plan.every, ...(model ? { model } : {}), ...(provider.rulesFollowed ? { rules: provider.rulesFollowed } : {}), checkedAt: Date.now() }
   } finally {
     fs.rmSync(work, { recursive: true, force: true })
   }

@@ -134,7 +134,7 @@ export class GeminiProvider implements AiProvider {
   }
 
   async write(req: WriteRequest, onDelta: (text: string) => void, signal?: AbortSignal): Promise<string> {
-    const { system, user } = writePrompt(req.kind, req.prompt, req.context, req.maxWords)
+    const { system, user } = writePrompt(req.kind, req.prompt, req.context, req.maxWords, req.rules)
     const t = await this.turn([{ role: 'user', parts: [{ text: user }] }], { systemInstruction: system }, onDelta, signal, 'write this')
     return t.text.trim()
   }

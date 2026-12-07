@@ -45,6 +45,7 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Export | `POST /api/projects/:id/export` → Job `ExportResult`; `GET /api/exports?projectId=` | ✅🧪 |
 | Finish check | `POST /api/exports/:id/check` (editor) → Job `FinishCheckResult` (`export.check`) | ✅🧪 |
 | Finish check: the AI's look | `POST /api/exports/:id/look` (editor; 503 without a usable script AI, 400 for a sound file) → Job `LookResult` (`export.look`) | ✅🧪 |
+| Rules for the AI ("Memory") | `GET /api/workspaces/:id/rules` (viewer) → `{rules, canAdd}`; `POST` `{text, where?, from?}` (editor); `PATCH /:ruleId {text?, where?, on?}` and `DELETE /:ruleId` (an owner, or whoever saved it); `POST /rules/word {text}` → `{text}` (editor; the writer AI, metered). 409 past 30 rules or 2,000 characters for the rules that are on | ✅🧪 |
 | Share | `POST /api/projects/:id/share {exportId?}` → `ShareLink` (that export or the latest; reuses its link; 409 before any export); `GET /api/projects/:id/shares`; `DELETE /api/share/:token` (editor: stop sharing); `GET /api/share/:token` → `SharedVideo` (public: name, size, duration only) and `/api/share/:token/video` (public, Range). Links made before 26 Oct are pinned to their export on first view | ✅🧪 |
 | Templates | `GET /api/templates?workspaceId=` (8 built-in `tpl:<look>` + workspace templates); `GET /api/templates/tpl:<id>/preview` (PNG) | ✅🧪 |
 | Devices | `POST /api/devices {name}` (session cookie, or `{name, email, password}`; a device token can't create another) → `{deviceId, token}`; `GET`; `DELETE /:id`. A token unused for 90 days stops working | ✅🧪 |
@@ -675,6 +676,24 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   key isn't). The dialog's "Have the AI look at the frames" row, its progress, "The AI looked at N frames", a failure
   said plainly with "Ask the AI again"; a fixed look finding is hidden until Undo (`lookFixed`). Not on a sound file or
   the timeline alone.
+- **Rules for the space ("Memory", roadmap step 4, part 4a, 7 Dec 2026)**: a person saves a correction once and every
+  AI in the space follows it. Migration **v23** `space_rules` (words, `where` = everywhere / writing / graphics /
+  cutting / drawings / check, `on`, `source` jsonb = where it was saved from, `created_by`); `routes/rules.ts`,
+  `services/spaceRules.ts`, pure rules in `core/spaceRules.ts` (`rulesFor`, `rulesBlock`, `withRules`, `similarRule`,
+  `rulesProblem`). **One door:** `getProvider` / `requireProvider(scope, feature, { rules: area })` wraps the provider
+  (`followRules`, `ai/provider.ts`): every `structured` / `runAgent` call gets the block after its `system`, and
+  `write` gets it through `WriteRequest.rules` (added by the server; a client's is stripped by the route's schema), which
+  `writePrompt` appends. The block is "Rules this space has set. Follow them, unless the person's request here says
+  otherwise:" and the rules numbered, oldest first; `provider.rulesFollowed` is the count, returned as `rules` on the
+  writer's `done` event, the assistant's result, the script job's result, `BeatPlan`, `CutPlan` and `LookResult`.
+  Areas: writer route, idea and recording scripts → writing; graphics plan → graphics; cut of a recording → cutting;
+  drawn scenes and pictures over footage → drawings; the AI's look → check; the assistant → every rule that is on.
+  Not given rules: the framing look, stock checks, the operator's shared media library, "Word it as a rule". The
+  assistant's tool `offer_rule` saves nothing: its offers come back as `AssistantResult.offers`, cards the person
+  presses. Bounds: 30 rules a space, 240 characters a rule, 2,000 characters for the rules that are on together
+  (refused on saving or turning one on, never cut in silence). The web: "Save as a rule" (`shell/rules/SaveRule.tsx`)
+  beside the rewrite box, each assistant message, the brief's notes and Voice Studio's writer; Settings → Rules for the
+  AI (`shell/rules/RulesSettings.tsx`); "Followed this space's N rules"; Help → What Producer remembers.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

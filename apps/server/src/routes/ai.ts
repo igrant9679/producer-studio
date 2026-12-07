@@ -230,14 +230,16 @@ aiRoutes.post('/write', async (c) => {
   const u = requireUser(c)
   const b = await body(c, z.object({ kind: z.enum(['voiceover', 'script', 'headline', 'caption', 'rewrite']), prompt: z.string().min(1).max(20000), context: z.string().max(50000).optional(), maxWords: z.number().int().min(1).max(5000).optional(), workspaceId: z.string().max(100).optional() }))
   const scope = await writerScope(u.id, b.workspaceId)
-  const provider = await requireProvider(scope, 'writer')
+  // the space's writing rules: the scope's space, or on the desktop (no scope) the space the writer was opened in
+  if (!scope && b.workspaceId) await requireRole(u.id, b.workspaceId, 'editor')
+  const provider = await requireProvider(scope, 'writer', { rules: 'writing', space: scope ?? b.workspaceId })
   await limitAi(u.id, scope)
   return streamSSE(c, async (stream) => {
     const ac = new AbortController()
     stream.onAbort(() => ac.abort())
     try {
       const text = await provider.write(b, (d) => void stream.writeSSE({ event: 'delta', data: JSON.stringify({ text: d }) }), ac.signal)
-      await stream.writeSSE({ event: 'done', data: JSON.stringify({ text }) })
+      await stream.writeSSE({ event: 'done', data: JSON.stringify({ text, ...(provider.rulesFollowed ? { rules: provider.rulesFollowed } : {}) }) })
     } catch (err) {
       if (!ac.signal.aborted) {
         const e = err instanceof HttpError ? { error: err.message, code: err.code } : { error: 'AI request failed', code: 'server' }
@@ -402,7 +404,7 @@ aiRoutes.post('/assistant', async (c) => {
   )
   const row = await loadProjectRow(b.projectId)
   await requireRole(u.id, row.workspaceId, 'editor')
-  const provider = await requireProvider(row.workspaceId, 'assistant')
+  const provider = await requireProvider(row.workspaceId, 'assistant', { rules: 'all' })
   await limitAi(u.id, row.workspaceId)
   const wsId = row.workspaceId
   const req = b as unknown as AssistantRequest

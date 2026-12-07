@@ -212,7 +212,7 @@ export async function recordingGraphicsPlan(jc: JobContext, i: RecordingGraphics
   }
   let provider
   try {
-    provider = await getProvider(i.workspaceId, 'script')
+    provider = await getProvider(i.workspaceId, 'script', { rules: 'graphics' })
     const s = await provider.status()
     if (!s.available) return fallback(`Your AI isn’t available (${s.detail.replace(/\.$/, '')}).`)
   } catch (err) {
@@ -223,7 +223,8 @@ export async function recordingGraphicsPlan(jc: JobContext, i: RecordingGraphics
     const out = await provider.structured({ system: GRAPHICS_SYSTEM, prompt: graphicsPrompt(lines), images: [], schema: BeatsSchema, signal: jc.signal, onActivity: () => jc.progress(0.6, 'Your AI is picking the moments'), effort: 'low' })
     const beats = spaceBeats(beatsFromAnswer(lines, out.beats), { from: i.from })
     jc.progress(0.9, `${beats.filter((b) => b.on).length} graphics`)
-    return beats.length ? { beats } : { beats, note: 'Your AI found nothing in this recording that a graphic would add to. You can still mark a moment yourself.' }
+    const rules = provider.rulesFollowed ? { rules: provider.rulesFollowed } : {}
+    return beats.length ? { beats, ...rules } : { beats, ...rules, note: 'Your AI found nothing in this recording that a graphic would add to. You can still mark a moment yourself.' }
   } catch (err) {
     if (jc.signal.aborted || err instanceof CancelledError) throw err
     log.warn('recording graphics: the AI could not pick the moments; offering what code found', { err })
