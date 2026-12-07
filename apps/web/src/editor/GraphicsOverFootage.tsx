@@ -4,10 +4,12 @@
 // without one, the numbers and spoken lists code finds). Step 1 shows the moments, each with what it would show and
 // why: switch any off, change its kind or its words, or add one at the playhead. Step 2 shows each graphic finished on
 // the person's own frame, drawn by the editor's own renderer: keep or drop it, move it to the other side, or make it a
-// band. Step 3 puts every kept graphic on at once, as ordinary shapes and text on their own tracks, each with a soft
-// sound as it appears: one change, so one undo takes it all off.
-import type { Beat, BeatGraphic, BeatKind, BeatLine, BeatPlan, BrandKitDoc, GraphicLayout, GraphicSide, GraphicSound, Palette, PlacedBeat, Project, TranscriptWord } from '@producer/core'
-import { BEAT_KINDS, BEAT_KIND_NAMES, StageRenderer, applyGraphics, brandPalette, changeBeatKind, editable, findItem, graphicIsUsable, graphicItems, placeBeats, recordingEnd, recordingItemIds, recordingWords, wordLines } from '@producer/core'
+// band or the whole screen. Step 3 puts every kept graphic on at once, as ordinary shapes and text on their own tracks,
+// each with a soft sound as it appears: one change, so one undo takes it all off. Part 2b: the server also says where
+// the person is in the frame (the space's AI looks once at the recording's filmstrip, else a guess from the picture),
+// so side panels start on the free side, and a still that would cover the face says so.
+import type { Beat, BeatGraphic, BeatKind, BeatLine, BeatPlan, BrandKitDoc, Framing, GraphicLayout, GraphicSide, GraphicSound, Palette, PersonBox, PlacedBeat, Project, TranscriptWord } from '@producer/core'
+import { BEAT_KINDS, BEAT_KIND_NAMES, COVER_LIMIT, StageRenderer, applyGraphics, brandPalette, changeBeatKind, editable, faceCovered, findItem, graphicBox, graphicIsUsable, graphicItems, placeBeats, recordingEnd, recordingItemIds, recordingWords, sideFor, wordLines } from '@producer/core'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { api, waitForJob } from '../lib/api'
@@ -41,9 +43,13 @@ interface GraphicsState {
   note?: string
   sounds: GraphicSound[]
   sound: boolean
+  /** Where the person is in the recording's frame (null: not known, panels go on the right). */
+  framing: Framing | null
+  /** The recording file that was looked at, to tell whether it fills the canvas. */
+  lookedAt?: string
 }
 
-export const useGraphics = create<GraphicsState>(() => ({ open: false, session: 0, phase: { step: 'beats' }, assetIds: [], words: [], lines: [], from: 0, until: 0, beats: [], sounds: [], sound: true }))
+export const useGraphics = create<GraphicsState>(() => ({ open: false, session: 0, phase: { step: 'beats' }, assetIds: [], words: [], lines: [], from: 0, until: 0, beats: [], sounds: [], sound: true, framing: null }))
 const G = () => useGraphics.getState()
 const S = () => useEditor.getState()
 
@@ -85,7 +91,7 @@ export async function openGraphics(o: { itemId?: string; assetIds?: string[] }) 
   }
   if (!assetIds.length || !recordingItemIds(p, assetIds).length) return toast('The recording isn’t on the timeline')
   const session = G().session + 1
-  useGraphics.setState({ open: true, session, assetIds, beats: [], note: undefined, sounds: [], sound: true, phase: { step: 'working', progress: 0, message: 'Starting' } })
+  useGraphics.setState({ open: true, session, assetIds, beats: [], note: undefined, sounds: [], sound: true, framing: null, lookedAt: undefined, phase: { step: 'working', progress: 0, message: 'Starting' } })
   const mine = () => G().session === session && G().open
   const say = (message: string, progress = -1, jobId?: string) => mine() && useGraphics.setState({ phase: { step: 'working', progress, message, jobId } })
   try {
@@ -98,14 +104,21 @@ export async function openGraphics(o: { itemId?: string; assetIds?: string[] }) 
     const ids = recordingItemIds(project, assetIds)
     const from = Math.min(...project.tracks.flatMap((t) => t.items).filter((i) => ids.includes(i.id)).map((i) => i.start))
     const until = recordingEnd(project, ids)
-    useGraphics.setState({ words, lines, from, until })
-    const job = await api.recordingGraphicsPlan({ projectId: project.id, from, lines, sound: true })
+    // the picture to look at for where the person is: the first video clip of the recording
+    const look = project.tracks
+      .flatMap((t) => t.items)
+      .filter((i) => ids.includes(i.id))
+      .sort((a, b) => a.start - b.start)
+      .map((i) => ('assetId' in i ? project.assets[i.assetId] : undefined))
+      .find((a) => a?.kind === 'video')
+    useGraphics.setState({ words, lines, from, until, lookedAt: look?.id })
+    const job = await api.recordingGraphicsPlan({ projectId: project.id, from, lines, sound: true, ...(look ? { look: { assetId: look.id } } : {}) })
     if (!mine()) return void api.cancelJob(job.id).catch(() => undefined)
     say(job.message ?? 'Waiting to start', job.progress, job.id)
-    const done = await waitForJob<{ plan: BeatPlan; sounds: GraphicSound[] }>(job.id, (j) => say(j.message ?? '', j.progress, job.id))
+    const done = await waitForJob<{ plan: BeatPlan; sounds: GraphicSound[]; framing?: Framing | null }>(job.id, (j) => say(j.message ?? '', j.progress, job.id))
     if (!mine()) return
     if (!done.result?.plan) throw new Error('The moments didn’t come back')
-    useGraphics.setState({ beats: done.result.plan.beats, note: done.result.plan.note, sounds: done.result.sounds ?? [], sound: (done.result.sounds ?? []).length > 0, phase: { step: 'beats' } })
+    useGraphics.setState({ beats: done.result.plan.beats, note: done.result.plan.note, sounds: done.result.sounds ?? [], sound: (done.result.sounds ?? []).length > 0, framing: done.result.framing ?? null, phase: { step: 'beats' } })
   } catch (e) {
     if (!mine()) return
     const message = e instanceof Error ? e.message : 'It failed'
@@ -117,7 +130,7 @@ export async function openGraphics(o: { itemId?: string; assetIds?: string[] }) 
 export function closeGraphics() {
   const { phase } = G()
   if (phase.step === 'working' && phase.jobId) void api.cancelJob(phase.jobId).catch(() => undefined)
-  useGraphics.setState((st) => ({ open: false, session: st.session + 1, beats: [], words: [], lines: [], sounds: [] }))
+  useGraphics.setState((st) => ({ open: false, session: st.session + 1, beats: [], words: [], lines: [], sounds: [], framing: null, lookedAt: undefined }))
 }
 
 const setBeat = (id: string, patch: Partial<Beat>) => useGraphics.setState((st) => ({ beats: st.beats.map((b) => (b.id === id ? { ...b, ...patch } : b)) }))
@@ -133,7 +146,7 @@ export function addBeatAtPlayhead() {
   if (!line) return toast('Move the playhead to where something is said')
   const text = line.text.split(/\s+/).slice(0, 6).join(' ').replace(/[,.;:]+$/, '')
   const id = `p${Date.now().toString(36)}`
-  const added: Beat = { id, start: line.start, end: line.end, graphic: { kind: 'term', text }, why: 'added by you', on: true, from: 'person', layout: 'band' }
+  const added: Beat = { id, start: line.start, end: line.end, graphic: { kind: 'term', text }, why: 'added by you', on: true, from: 'person', layout: 'band', side: sideFor(G().framing) }
   useGraphics.setState({ beats: [...beats, added].sort((a, b) => a.start - b.start) })
 }
 
@@ -407,6 +420,25 @@ function usePlaced(): PlacedBeat[] {
 }
 
 /** Step 2: each graphic finished on the person's own frame. */
+/**
+ * The person's box on the canvas, when the recording looked at fills it (the same shape; Edit my recording makes the
+ * project the recording's own size). Otherwise the covering check is left out: the box would be in the wrong place.
+ */
+export function personOnCanvas(project: Project, framing: Framing | null, assetId: string | undefined): PersonBox | null {
+  const a = assetId ? project.assets[assetId] : undefined
+  if (!framing?.person || !a?.width || !a.height) return null
+  return Math.abs(a.width / a.height - project.width / project.height) < 0.02 ? framing.person : null
+}
+
+/** One sentence on where the person is and what that means for the graphics. */
+export function framingNote(f: Framing | null): string | null {
+  if (!f?.person) return null
+  const mid = (f.person.left + f.person.right) / 2
+  const where = mid < 0.4 ? 'on the left of the frame' : mid > 0.6 ? 'on the right of the frame' : 'in the middle of the frame'
+  const then = f.free === 'neither' ? 'so the graphics go in a lower band, below your face' : `so side panels go on the ${f.free}`
+  return f.from === 'ai' ? `Your AI looked at the recording: you are ${where}, ${then}.` : `A guess from the picture (your AI didn’t look at it): you seem to be ${where}, ${then}. Check each still.`
+}
+
 function Stills({ pal }: { pal: Palette | null }) {
   const placed = usePlaced()
   const wanted = useGraphics((s) => s.beats.filter((b) => b.on && graphicIsUsable(b.graphic)).length)
@@ -414,6 +446,9 @@ function Stills({ pal }: { pal: Palette | null }) {
   const sounds = useGraphics((s) => s.sounds)
   const sound = useGraphics((s) => s.sound)
   const project = useEditor((s) => s.project)
+  const framing = useGraphics((s) => s.framing)
+  const lookedAt = useGraphics((s) => s.lookedAt)
+  const person = personOnCanvas(project, framing, lookedAt)
   const landscape = project.width >= project.height
   const apply = () => {
     if (!pal || !placed.length) return
@@ -425,7 +460,8 @@ function Stills({ pal }: { pal: Palette | null }) {
     <>
       <div className="ed-cleanup-body">
         <p className="ed-cleanup-step">Step 2 of 3: the stills</p>
-        <p>Each graphic on your own frame, finished. Drop any you don’t want, move one to the other side, or make it a band across the lower part.</p>
+        <p>Each graphic on your own frame, finished. Drop any you don’t want, move one to the other side, or make it a band across the lower part or the whole screen.</p>
+        {framingNote(framing) && <p className="muted">{framingNote(framing)}</p>}
         {left > 0 && (
           <p className="ed-cleanup-note">
             {left === 1 ? '1 graphic is' : `${left} graphics are`} left out: {left === 1 ? 'it' : 'each'} would be on screen for less than a second and a half before the next one starts. Go back and switch one of the two off, or add it further along.
@@ -440,13 +476,27 @@ function Stills({ pal }: { pal: Palette | null }) {
             {placed.map((pb) => (
               <li key={pb.beat.id}>
                 <GraphicStill project={project} pb={pb} pal={pal} />
+                {pb.layout !== 'screen' && faceCovered(graphicBox(project, pb.layout, pb.side), project, person) > COVER_LIMIT && (
+                  <p className="ed-cleanup-note" role="note">
+                    This covers your face: move it to the other side, or make it a band or the whole screen.
+                  </p>
+                )}
                 <div className="ed-gfx-still-ctl">
                   <span>
                     <b>{clock(pb.start)}</b> {BEAT_KIND_NAMES[pb.beat.graphic.kind]}: {summary(pb.beat.graphic)}
                   </span>
                   <div className="ed-gfx-row">
-                    <SegButtons label="Where" value={pb.layout} options={[{ value: 'panel', label: 'Side panel' }, { value: 'band', label: 'Lower band' }]} onChange={(v) => setBeat(pb.beat.id, { layout: v as GraphicLayout })} />
-                    {landscape && <SegButtons label="Side" value={pb.side} options={[{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]} onChange={(v) => setBeat(pb.beat.id, { side: v as GraphicSide })} />}
+                    <SegButtons
+                      label="Where"
+                      value={pb.layout}
+                      options={[
+                        { value: 'panel', label: 'Side panel' },
+                        { value: 'band', label: 'Lower band' },
+                        { value: 'screen', label: 'Whole screen' },
+                      ]}
+                      onChange={(v) => setBeat(pb.beat.id, { layout: v as GraphicLayout })}
+                    />
+                    {landscape && pb.layout !== 'screen' && <SegButtons label="Side" value={pb.side} options={[{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]} onChange={(v) => setBeat(pb.beat.id, { side: v as GraphicSide })} />}
                     <button type="button" className="btn sm ghost" onClick={() => setBeat(pb.beat.id, { on: false })}>
                       Drop
                     </button>

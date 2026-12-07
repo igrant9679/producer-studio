@@ -97,10 +97,12 @@ describe('what a graphic is drawn from', () => {
       { kind: 'timeline', title: 'How we got here', items: [1, 2, 3, 4, 5].map((v) => ({ label: `Year ${v} label`, detail: 'Something happened that year too' })) },
     ]
     for (const canvas of [W, V, { width: 1280, height: 720 }])
+      for (const layout of ['panel', 'screen'] as const)
       for (const g of most) {
-        const [pb] = placeBeats([b('k', 5, 9, g)], [], 30)
-        const box = graphicBox(canvas, 'panel', 'right')
-        const u = Math.min(canvas.width, canvas.height) / 1080
+        const [pb] = placeBeats([{ ...b('k', 5, 9, g), layout }], [], 30)
+        const box = graphicBox(canvas, layout, 'right')
+        // the whole screen's text is larger: its floor too
+        const u = (Math.min(canvas.width, canvas.height) / 1080) * (layout === 'screen' ? 1.45 : 1)
         for (const p of graphicItems(pb, canvas, HOUSE_PALETTE).slice(1)) {
           const it = p.item as { transform: { x: number; y: number }; width?: number; height?: number; text?: string; style?: { fontSize: number; boxWidth?: number; lineHeight: number; uppercase?: boolean; letterSpacing: number } }
           const w = it.style ? (it.style.boxWidth ?? 0) : (it.width ?? 0)
@@ -108,13 +110,28 @@ describe('what a graphic is drawn from', () => {
           const st = it.style
           const lines = st ? (it.text ?? '').split('\n').reduce((n, para) => n + Math.max(1, Math.ceil((para.length * (st.fontSize * (st.uppercase ? 0.72 : 0.56) + Math.max(0, st.letterSpacing))) / (st.boxWidth ?? 1))), 0) : 0
           const h = it.style ? lines * it.style.fontSize * it.style.lineHeight : (it.height ?? 0)
-          const where = `${canvas.width}x${canvas.height} ${g.kind} ${p.item.name}`
+          const where = `${canvas.width}x${canvas.height} ${layout} ${g.kind} ${p.item.name}`
           expect(Math.abs(it.transform.x - box.x) + w / 2, where).toBeLessThanOrEqual(box.w / 2 + 1)
           expect(Math.abs(it.transform.y - box.y) + h / 2, where).toBeLessThanOrEqual(box.h / 2 + 1)
           // never smaller than three quarters of 30 at 1080p: the smallest size, shrunk as far as fitting may go
           if (it.style) expect(it.style.fontSize, where).toBeGreaterThanOrEqual(Math.floor(30 * u * 0.75))
         }
       }
+  })
+
+  it('the whole screen: an opaque card over all of the footage, the same rows larger, a term among them', () => {
+    const g: Beat['graphic'] = { kind: 'list', title: 'How we work', items: ['Plan', 'Build', 'Ship'] }
+    const [panel] = placeBeats([b('p', 5, 9, g)], [], 30)
+    const [screen] = placeBeats([{ ...b('s', 5, 9, g), layout: 'screen' }], [], 30)
+    expect(graphicBox(W, 'screen')).toEqual({ x: 0, y: 0, w: W.width, h: W.height })
+    const sp = graphicItems(screen, W, HOUSE_PALETTE)
+    const cardItem = sp[0].item as { width: number; height: number; opacity: number; transform: { x: number; y: number } }
+    expect([cardItem.width, cardItem.height, cardItem.opacity, cardItem.transform.x, cardItem.transform.y]).toEqual([W.width, W.height, 1, 0, 0])
+    const size = (parts: ReturnType<typeof graphicItems>, s: string) => (parts.find((p) => p.layer === 'text' && (p.item as { text?: string }).text?.includes(s))!.item as { style: { fontSize: number } }).style.fontSize
+    expect(size(sp, 'Build')).toBeGreaterThan(size(graphicItems(panel, W, HOUSE_PALETTE), 'Build') * 1.3)
+    // a term on the whole screen is rows (centred words), not a band
+    const [term] = placeBeats([{ ...b('t', 5, 9, { kind: 'term', text: 'Retrieval-augmented generation' }), layout: 'screen' }], [], 30)
+    expect(graphicItems(term, W, HOUSE_PALETTE).map((p) => p.item.name)).not.toContain('Accent bar')
   })
 
   it('every kind can be drawn in a panel and a band, on both shapes of canvas', () => {
@@ -128,7 +145,7 @@ describe('what a graphic is drawn from', () => {
     ]
     for (const canvas of [W, V])
       for (const g of kinds)
-        for (const layout of ['panel', 'band'] as const) {
+        for (const layout of ['panel', 'band', 'screen'] as const) {
           const [pb] = placeBeats([{ ...b('k', 5, 8, g), layout }], words('one two three four', 5), 30)
           expect(graphicItems(pb, canvas, HOUSE_PALETTE).length).toBeGreaterThan(1)
         }

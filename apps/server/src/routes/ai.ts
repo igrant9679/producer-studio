@@ -98,6 +98,7 @@ aiRoutes.post('/recording/graphics-plan', async (c) => {
       from: z.number().min(0),
       sound: z.boolean().optional(),
       lines: z.array(z.object({ start: z.number().min(0), end: z.number().min(0), text: z.string().max(600) })).max(3000),
+      look: z.object({ assetId: z.string().min(1).max(80) }).optional(),
     }),
   )
   const row = await loadProjectRow(b.projectId)

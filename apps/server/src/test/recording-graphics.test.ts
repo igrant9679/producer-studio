@@ -1,12 +1,18 @@
 // Graphics over footage (roadmap step 2, part 2a): the route takes the recording's lines as they play on the timeline,
 // the job asks the space's AI for the moments (from text only) and cleans its answer, keeps graphics spaced, falls back
 // to what code finds without a usable AI, and hands back the space's copies of the graphics' sound (made once).
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { type BeatLine, type BeatPlan, type GraphicSound, type ProjectDocResponse } from '@producer/core'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { type BeatLine, type BeatPlan, type Framing, type GraphicSound, type ProjectDocResponse } from '@producer/core'
 import { type AiProvider, setProvider } from '../ai/provider'
-import { GRAPHICS_SYSTEM, recordingGraphicsJob } from '../ai/graphics'
+import { FRAMING_SYSTEM, GRAPHICS_SYSTEM, recordingGraphicsJob } from '../ai/graphics'
 import { getJob } from '../jobs/queue'
 import { inlineContext } from '../jobs/worker'
+import { ffmpeg } from '../media/proc'
+import { processAsset } from '../media/process'
+import { createAssetFromFile, loadAsset } from '../services/assets'
 import { type Client, setup, signup } from './helpers'
 
 let client: Client
@@ -28,7 +34,7 @@ async function newProject(c = client, ws = workspaceId): Promise<string> {
   return r.body.project.id
 }
 
-async function plan(body: Record<string, unknown>): Promise<{ plan: BeatPlan; sounds: GraphicSound[] }> {
+async function plan(body: Record<string, unknown>): Promise<{ plan: BeatPlan; sounds: GraphicSound[]; framing: Framing | null }> {
   const r = await client.json<{ id: string }>('POST', '/api/ai/recording/graphics-plan', body)
   expect(r.status, JSON.stringify(r.body)).toBe(200)
   const job = (await getJob(r.body.id))!
@@ -36,14 +42,14 @@ async function plan(body: Record<string, unknown>): Promise<{ plan: BeatPlan; so
   return recordingGraphicsJob(inlineContext({ id: job.id, kind: 'ai.recording.graphics', workspaceId: job.workspaceId, userId: job.userId, projectId: job.projectId, input: job.input }))
 }
 
-function fakeAi(answer: (req: { system: string; prompt: string }) => unknown, available = true) {
-  const asked: Array<{ system: string; prompt: string }> = []
+function fakeAi(answer: (req: { system: string; prompt: string; images: unknown[] }) => unknown, available = true) {
+  const asked: Array<{ system: string; prompt: string; images: unknown[] }> = []
   setProvider({
     id: 'anthropic-key',
     status: async () => (available ? { available: true, detail: 'fake', model: 'fake' } : { available: false, detail: 'No AI key is set.', model: '' }),
     write: async () => '',
     runAgent: async () => ({ text: '' }),
-    structured: (async (req: { system: string; prompt: string }) => {
+    structured: (async (req: { system: string; prompt: string; images: unknown[] }) => {
       asked.push(req)
       return answer(req)
     }) as AiProvider['structured'],
@@ -51,13 +57,21 @@ function fakeAi(answer: (req: { system: string; prompt: string }) => unknown, av
   return asked
 }
 
+let userId = ''
+let otherWorkspace = ''
+let dir = ''
 beforeAll(async () => {
   const t = await setup()
   const u = await signup(t.app, 'Graphics')
   client = u.client
   workspaceId = u.workspaceId
-  other = (await signup(t.app, 'Someone else')).client
+  userId = (await client.json<{ user: { id: string } }>('GET', '/api/auth/me')).body.user.id
+  const o = await signup(t.app, 'Someone else')
+  other = o.client
+  otherWorkspace = o.workspaceId
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gfx-'))
 })
+afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
 afterEach(() => setProvider(undefined))
 
 describe('Graphics over footage: the moments', () => {
@@ -144,4 +158,73 @@ describe('Graphics over footage: the moments', () => {
     const stranger = await other.json('POST', '/api/ai/recording/graphics-plan', { projectId, from: 0, lines: LINES })
     expect(stranger.status).toBe(404)
   })
+})
+
+/**
+ * A recording, made here: a flat wall with "the person" (a moving, detailed picture) on the right of the frame, run
+ * through upload processing so it has its filmstrip like any upload.
+ */
+async function recording(ws = workspaceId): Promise<string> {
+  const file = path.join(dir, `talk-${Math.random().toString(36).slice(2, 7)}.mp4`)
+  await ffmpeg(['-f', 'lavfi', '-i', 'color=c=0x707070:s=320x180:d=4:r=15', '-f', 'lavfi', '-i', 'testsrc2=s=90x150:d=4:r=15', '-filter_complex', '[0][1]overlay=x=205+8*sin(t*3):y=24', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', file])
+  const a = await createAssetFromFile({ workspaceId: ws, userId, filePath: file, name: 'talk.mp4', mime: 'video/mp4', kind: 'video', origin: 'upload' })
+  await processAsset(a.id, { ...inlineContext({ id: 'gfx-proc', kind: 'asset.process', workspaceId: ws, userId, projectId: null, input: {} }) })
+  return a.id
+}
+
+describe('Graphics over footage: where the person is (part 2b)', () => {
+  it('without an AI, a guess from the picture: the person on the right, so panels go on the left; kept with the recording', async () => {
+    fakeAi(() => ({ beats: [] }), false)
+    const assetId = await recording()
+    const out = await plan({ projectId: await newProject(), from: 0, lines: LINES, sound: false, look: { assetId } })
+    expect(out.framing).toMatchObject({ from: 'picture', free: 'left' })
+    expect(out.framing!.person!.left).toBeGreaterThan(0.5)
+    expect(out.plan.beats.length).toBeGreaterThan(0)
+    expect(out.plan.beats.every((b) => b.side === 'left')).toBe(true)
+    expect((await loadAsset(assetId)).meta?.framing).toEqual(out.framing)
+  }, 60_000)
+
+  it('the space’s AI looks once at the frames; its answer is kept and used the next time without asking again', async () => {
+    const asked = fakeAi((req) =>
+      req.images.length
+        ? { person_visible: true, left: 0.05, right: 0.4, top: 0.1, bottom: 1 }
+        : {
+            beats: [
+              { from: 3, to: 5, kind: 'list', why: 'a list', items: ['Plan', 'Build', 'Ship'], whole_screen: true },
+              // a second whole screen within two minutes, and a number, stay beside the speaker
+              { from: 6, to: 6, kind: 'compare', why: 'a comparison', left: { title: 'Old', points: ['slow'] }, right: { title: 'New', points: ['fast'] }, whole_screen: true },
+              { from: 2, to: 2, kind: 'stat', why: 'a number', value: '40%', label: 'growth', whole_screen: true },
+            ],
+          },
+    )
+    const assetId = await recording()
+    const projectId = await newProject()
+    const out = await plan({ projectId, from: 0, lines: LINES, sound: false, look: { assetId } })
+    const looks = asked.filter((a) => a.images.length)
+    expect(looks).toHaveLength(1)
+    expect(looks[0].system).toBe(FRAMING_SYSTEM)
+    expect(out.framing).toEqual({ person: { left: 0.05, right: 0.4, top: 0.1, bottom: 1 }, free: 'right', from: 'ai' })
+    const byKind = Object.fromEntries(out.plan.beats.map((b) => [b.graphic.kind, b]))
+    expect(byKind.list.layout).toBe('screen')
+    expect(byKind.compare.layout).toBeUndefined()
+    expect(byKind.stat.layout).toBeUndefined()
+    expect(byKind.stat.side).toBe('right')
+    await plan({ projectId, from: 0, lines: LINES, sound: false, look: { assetId } })
+    expect(asked.filter((a) => a.images.length)).toHaveLength(1)
+  }, 60_000)
+
+  it('an AI that can’t look at pictures falls back to the guess; another space’s file, or none, gives no framing', async () => {
+    fakeAi((req) => {
+      if (req.images.length) throw new Error('this model reads text only')
+      return { beats: [{ from: 2, to: 2, kind: 'stat', why: 'a number', value: '40%', label: 'growth' }] }
+    })
+    const assetId = await recording()
+    const out = await plan({ projectId: await newProject(), from: 0, lines: LINES, sound: false, look: { assetId } })
+    expect(out.framing).toMatchObject({ from: 'picture', free: 'left' })
+    const theirs = await recording(otherWorkspace)
+    expect((await plan({ projectId: await newProject(), from: 0, lines: LINES, sound: false, look: { assetId: theirs } })).framing).toBeNull()
+    const none = await plan({ projectId: await newProject(), from: 0, lines: LINES, sound: false })
+    expect(none.framing).toBeNull()
+    expect(none.plan.beats[0].side).toBeUndefined()
+  }, 90_000)
 })

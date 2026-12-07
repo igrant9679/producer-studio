@@ -19,8 +19,11 @@ export type BeatKind = BeatGraphic['kind']
 export const BEAT_KINDS: BeatKind[] = ['stat', 'list', 'compare', 'bars', 'timeline', 'term']
 export const BEAT_KIND_NAMES: Record<BeatKind, string> = { stat: 'A number', list: 'A list', compare: 'A comparison', bars: 'Bars', timeline: 'A timeline', term: 'A term or name' }
 
-/** Where a graphic sits: a panel in the free side of the frame, or a band across the lower part. */
-export type GraphicLayout = 'panel' | 'band'
+/**
+ * Where a graphic sits: a panel in the free side of the frame, a band across the lower part, or the whole screen (the
+ * footage steps aside for a few seconds, for a graphic that needs the room).
+ */
+export type GraphicLayout = 'panel' | 'band' | 'screen'
 export type GraphicSide = 'left' | 'right'
 
 export interface Beat {

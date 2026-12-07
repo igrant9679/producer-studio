@@ -28,6 +28,7 @@ export function graphicBox(canvas: { width: number; height: number }, layout: Gr
   const m = Math.min(W, H) * 0.05
   const dir = side === 'left' ? -1 : 1
   const vertical = H > W
+  if (layout === 'screen') return { x: 0, y: 0, w: W, h: H }
   if (layout === 'band') {
     const w = vertical ? W * 0.9 : W * 0.56
     const h = vertical ? H * 0.1 : H * 0.16
@@ -89,7 +90,7 @@ function shift(parts: Placed[], dx: number, dy: number): Placed[] {
   return parts
 }
 
-function card(name: string, start: number, duration: number, box: GraphicBox, pal: Palette, radius: number, anim: ItemAnimations): Placed {
+function card(name: string, start: number, duration: number, box: GraphicBox, pal: Palette, radius: number, anim: ItemAnimations, opacity = 0.92): Placed {
   return {
     layer: 'shape',
     item: createShapeItem(0, {
@@ -101,7 +102,7 @@ function card(name: string, start: number, duration: number, box: GraphicBox, pa
       height: Math.round(box.h),
       fill: pal.canvas,
       radius: Math.round(radius),
-      opacity: 0.92,
+      opacity,
       transform: { x: round(box.x, 1), y: round(box.y, 1), scale: 1, rotation: 0 },
       animations: anim,
     }),
@@ -121,7 +122,7 @@ export function graphicItems(pb: PlacedBeat, canvas: { width: number; height: nu
   const { start, duration } = pb
   const g = pb.beat.graphic
   const label = (pb.beat.graphic.kind === 'term' ? pb.beat.graphic.text : pb.beat.graphic.kind === 'stat' ? pb.beat.graphic.value : ('title' in g && g.title) || pb.beat.why).slice(0, 30)
-  if (pb.layout === 'band' || g.kind === 'term') {
+  if (pb.layout === 'band' || (g.kind === 'term' && pb.layout !== 'screen')) {
     // a band: a card with an accent bar, the main words large and a second line under them
     const S = Math.min(canvas.width, canvas.height) / 1080
     const main = g.kind === 'term' ? g.text : g.kind === 'stat' ? `${g.value} ${g.label}`.trim() : ('title' in g && g.title) || ('items' in g ? g.items.map((i) => (typeof i === 'string' ? i : i.label)).join(' · ') : `${g.left.title} vs ${g.right.title}`)
@@ -154,11 +155,18 @@ export function graphicItems(pb: PlacedBeat, canvas: { width: number; height: nu
     return out
   }
   // a panel: a card and, inside it, the graphic as rows stacked from the top, each appearing as its words are said
-  const out: Placed[] = [card(`Graphic · ${label}`, start, duration, box, pal, 28 * Math.min(box.w, box.h) / 1080, { in: { preset: 'fade', duration: 0.35 }, out: fadeOut })]
+  // on the whole screen: an opaque card over the footage (the voice goes on), the rows larger in a centred column
+  const screen = pb.layout === 'screen'
+  const out: Placed[] = [
+    screen
+      ? card(`Graphic · ${label}`, start, duration, box, pal, 0, { in: { preset: 'fade', duration: 0.4 }, out: { preset: 'fade', duration: 0.4 } }, 1)
+      : card(`Graphic · ${label}`, start, duration, box, pal, (28 * Math.min(box.w, box.h)) / 1080, { in: { preset: 'fade', duration: 0.35 }, out: fadeOut }),
+  ]
   const pad = Math.max(24, Math.min(box.w, box.h) * 0.07)
-  const inner: GraphicBox = { x: box.x, y: box.y, w: box.w - pad * 2, h: box.h - pad * 2 }
+  const portrait = canvas.height > canvas.width
+  const inner: GraphicBox = screen ? { x: 0, y: 0, w: canvas.width * (portrait ? 0.84 : 0.62), h: canvas.height * (portrait ? 0.62 : 0.78) } : { x: box.x, y: box.y, w: box.w - pad * 2, h: box.h - pad * 2 }
   const frame: SceneFrame = { start, duration, voiceStart: start, voiceDuration: duration, words: pb.words.map((w) => ({ w: w.w, start: round(w.start - start, 3) })), width: Math.round(inner.w), height: Math.round(inner.h), pal }
-  const u = Math.min(canvas.width, canvas.height) / 1080
+  const u = (Math.min(canvas.width, canvas.height) / 1080) * (screen ? SCREEN_SCALE : 1)
   // laid out at full size, then smaller only as far as it must be to fit the box (never below three quarters)
   let rows = panelRows(g, inner, pal, u, frame)
   const need = rows.height
@@ -175,6 +183,9 @@ export function graphicItems(pb: PlacedBeat, canvas: { width: number; height: nu
   out.push(...rows.parts)
   return out
 }
+
+/** Text on the whole screen is this much larger than in a side panel. */
+const SCREEN_SCALE = 1.45
 
 /** About how tall a text block is: its lines (from the characters that fit the box) times the line height. */
 function textHeight(value: string, style: TextStyle): number {

@@ -602,6 +602,18 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   moved from the server so both use it, times each row to its words), a side panel (a third of a
   landscape frame, either side) or a band low down, shown from just before its words for 4–12 s and never into the
   next; a sound track lands each take on a graphic's arrival. The editor's Help has a "Graphics over footage" tab.
+
+  **Part 2b, where the person is** (6 Dec 2026): the editor sends the recording's first video file (`look.assetId`);
+  the job asks the space's AI once, with the file's filmstrip (ten frames from across it, made on upload), where the
+  person is (`FramingSchema`: head-and-shoulders box as fractions of one frame) and keeps the answer on the asset
+  (`meta.framing`, no migration: the JSON column). Without an AI, or one that can't read pictures (OpenRouter is text
+  only), `core/framing.ts framingFromFrames` guesses from the filmstrip in grey: detail plus change between frames, so
+  a still bookshelf loses to a moving person; a 'picture' guess is redone each time, an 'ai' answer reused.
+  `beatsForFraming` puts side panels on the free side (`freeSideOf`; neither free: a lower band); the stills say where
+  the person is and flag one covering the head (`faceCovered` over `headOf`, the upper 55 % of the box, more than
+  `COVER_LIMIT` 15 %; only when the recording has the canvas's shape). A third layout, **whole screen**: an opaque card
+  over the footage with the same rows 1.45× larger in a centred column; the AI may set `whole_screen` for a graphic with
+  parts (never a number or a term), at most one in two minutes (`SCREEN_GAP`), and the person can pick it on any still.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

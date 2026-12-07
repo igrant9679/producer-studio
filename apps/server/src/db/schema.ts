@@ -116,6 +116,8 @@ export interface AssetMeta {
   waveformFull?: boolean
   transcript?: import('@producer/core').Transcript
   silences?: Array<{ start: number; end: number }>
+  /** Graphics over footage (part 2b): where the person is in this recording, from the space's AI or the picture. */
+  framing?: import('@producer/core').Framing
   tts?: { text: string; voice: string; speed: number; /** How it was said (VoiceStudio voices, see TtsInput.emotion). */ emotion?: string }
   codec?: string
   /** Made for a scene of a video made from an idea: what was asked for (re-assembling reuses it while that's unchanged). */

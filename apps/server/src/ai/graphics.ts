@@ -6,11 +6,16 @@
 // also hands back the space's copies of the sound a graphic makes as it appears. Nothing here changes the project:
 // the editor shows the beat map and the stills, and puts the graphics on on a yes.
 import fs from 'node:fs'
-import { type Beat, type BeatLine, type BeatPlan, type GraphicSound, BEAT_KINDS, beatCandidates, beatsFromCandidates, normalizeGraphic, sfxKitFor, spaceBeats } from '@producer/core'
+import path from 'node:path'
+import { type Beat, type BeatLine, type BeatPlan, type Framing, type GraphicSound, BEAT_KINDS, beatCandidates, beatsForFraming, beatsFromCandidates, cleanPersonBox, framingFromFrames, freeSideOf, normalizeGraphic, sfxKitFor, spaceBeats } from '@producer/core'
+import { and, eq } from 'drizzle-orm'
 import * as z from 'zod/v4'
+import { ctx } from '../context'
+import { assets } from '../db/schema'
 import { CancelledError, type JobContext } from '../jobs/worker'
 import { log } from '../log'
-import { tmpDir } from '../services/assets'
+import { ffmpeg } from '../media/proc'
+import { localSource, mergeAssetMeta, tmpDir } from '../services/assets'
 import { getProvider } from './provider'
 import { sfxAsset, sfxManifest } from './soundtrack'
 
@@ -23,6 +28,8 @@ export interface RecordingGraphicsInput {
   from: number
   /** Ask for the graphics' sound too. */
   sound?: boolean
+  /** The recording's file, for where the person is in the frame (part 2b); absent: graphics go on the right. */
+  look?: { assetId: string }
 }
 
 const Side = z.object({ title: z.string().max(60), points: z.array(z.string().max(80)).max(3) })
@@ -53,6 +60,7 @@ const BeatsSchema = z.object({
           .describe('timeline: 2 to 5 dates or stages, in order'),
         text: z.string().max(60).optional().describe('term: the term or name as written'),
         sub: z.string().max(70).optional().describe('term: a short second line (what it means, or a role), or none'),
+        whole_screen: z.boolean().optional().describe('true only for the biggest moment that needs the room (a list, bars, a comparison or a timeline with many parts); the footage steps aside for it'),
       }),
     )
     .max(80),
@@ -72,6 +80,7 @@ Rules:
 - Never decoration. If in doubt, leave it out. About one graphic a minute at most; never two within 15 seconds.
 - Use only what is said. Never invent numbers, items or names. Keep the speaker's own words, shortened.
 - Words on screen are a few, not a sentence: list items up to six words, a stat's label up to eight.
+- A graphic sits beside the speaker. Only for the biggest moment that needs the room (a list, bars, a comparison or a timeline with many parts) set whole_screen: the footage steps aside for it. Rarely: at most one in two minutes, and none in a short recording.
 - A program has marked some candidate moments; use them when they are good, skip them when not, and add moments it missed.
 - Answer with the line numbers (L1, L2 …) the graphic belongs to: from the line where it starts being said to the line where it ends.`
 
@@ -98,9 +107,88 @@ export function beatsFromAnswer(lines: BeatLine[], answer: AiBeat[]): Beat[] {
     if (a.kind === 'timeline') raw.items = a.events
     const graphic = normalizeGraphic(a.kind, raw)
     if (!graphic || !lines[from]) continue
-    out.push({ id: `b${out.length + 1}`, start: lines[from].start, end: lines[Math.max(from, to)].end, graphic, why: a.why.trim().slice(0, 120) || graphic.kind, on: true, from: 'ai' })
+    const start = lines[from].start
+    // the whole screen only for a graphic with parts, and never two within two minutes of each other
+    const screen = a.whole_screen === true && graphic.kind !== 'stat' && graphic.kind !== 'term' && !out.some((b) => b.layout === 'screen' && Math.abs(b.start - start) < SCREEN_GAP)
+    out.push({ id: `b${out.length + 1}`, start, end: lines[Math.max(from, to)].end, graphic, why: a.why.trim().slice(0, 120) || graphic.kind, on: true, from: 'ai', ...(screen ? { layout: 'screen' as const } : {}) })
   }
   return out
+}
+
+/** Whole-screen graphics are at least this far apart (seconds). */
+const SCREEN_GAP = 120
+
+const FramingSchema = z.object({
+  person_visible: z.boolean().describe('true when a person (the speaker) is in the frames'),
+  left: z.number().describe('the left edge of the person (head and shoulders) as a fraction of one frame’s width, 0 to 1'),
+  right: z.number().describe('the right edge of the person, 0 to 1'),
+  top: z.number().describe('the top of the person’s head, as a fraction of the frame’s height, 0 to 1'),
+  bottom: z.number().describe('the bottom of the person in the frame, 0 to 1'),
+})
+
+export const FRAMING_SYSTEM =
+  'You help place graphics beside a person talking in a video. You are shown frames from across the recording, side by side, left to right. Say where the person is within ONE frame (all frames are the same shot), as fractions of that single frame, covering their head and shoulders and where they move to across the frames.'
+
+/** The test hook for reading the recording's frames (a filmstrip sprite: frames side by side) into grey pixels. */
+export const FRAMES = {
+  async grey(strip: string, frames: number, work: string, signal: AbortSignal): Promise<Uint8Array[]> {
+    const out = path.join(work, 'strip.gray')
+    await ffmpeg(['-v', 'error', '-i', strip, '-vf', `scale=${64 * frames}:36,format=gray`, '-f', 'rawvideo', out], { signal })
+    const buf = fs.readFileSync(out)
+    const fw = 64
+    return Array.from({ length: frames }, (_, k) => {
+      const f = new Uint8Array(fw * 36)
+      for (let y = 0; y < 36; y++) f.set(buf.subarray(y * fw * frames + k * fw, y * fw * frames + (k + 1) * fw), y * fw)
+      return f
+    })
+  },
+}
+
+/**
+ * Where the person is in the recording: kept from the AI's earlier look, else the space's AI looks once at the
+ * recording's filmstrip (ten frames from across it), else a guess from the picture. Null for a sound-only file or
+ * one this space can't read; the graphics then go on the right as before.
+ */
+export async function recordingFraming(jc: JobContext, i: RecordingGraphicsInput): Promise<Framing | null> {
+  if (!i.look?.assetId) return null
+  const row = (await ctx().db.select().from(assets).where(and(eq(assets.id, i.look.assetId), eq(assets.workspaceId, i.workspaceId))).limit(1))[0]
+  if (!row) return null
+  if (row.meta?.framing?.from === 'ai') return row.meta.framing
+  const strip = row.meta?.filmstrip
+  if (!row.filmstripKey || !strip?.frames) return null
+  jc.progress(0.02, 'Looking at where you are in the frame')
+  const work = tmpDir('graphic-framing')
+  try {
+    const file = await localSource(row, work, row.filmstripKey)
+    let framing: Framing | null = null
+    try {
+      const provider = await getProvider(i.workspaceId, 'script')
+      if ((await provider.status()).available) {
+        const out = await provider.structured({
+          system: FRAMING_SYSTEM,
+          prompt: `${strip.frames} frames from across the recording, each ${strip.frameWidth}×${strip.frameHeight}, side by side. Where is the person within one frame?`,
+          images: [{ label: 'Frames from the recording:', mediaType: 'image/jpeg', data: fs.readFileSync(file).toString('base64') }],
+          schema: FramingSchema,
+          signal: jc.signal,
+          effort: 'low',
+        })
+        const person = out.person_visible ? cleanPersonBox(out) : null
+        framing = { person, free: freeSideOf(person), from: 'ai' }
+      }
+    } catch (err) {
+      if (jc.signal.aborted || err instanceof CancelledError) throw err
+      log.warn('recording graphics: the AI could not look at the frames; guessing from the picture', { err })
+    }
+    if (!framing) framing = framingFromFrames(await FRAMES.grey(file, strip.frames, work, jc.signal), 64, 36)
+    await mergeAssetMeta(row.id, { framing }).catch((err) => log.warn('recording graphics: the framing could not be kept', { err }))
+    return framing
+  } catch (err) {
+    if (jc.signal.aborted || err instanceof CancelledError) throw err
+    log.warn('recording graphics: where the person is could not be worked out', { err })
+    return null
+  } finally {
+    fs.rm(work, { recursive: true, force: true }, () => undefined)
+  }
 }
 
 /** The beat map for the lines (the job's work, also callable inline in tests). */
@@ -157,9 +245,11 @@ export async function graphicSounds(jc: JobContext, i: RecordingGraphicsInput): 
 }
 
 /** The 'ai.recording.graphics' job. */
-export async function recordingGraphicsJob(jc: JobContext): Promise<{ plan: BeatPlan; sounds: GraphicSound[] }> {
+export async function recordingGraphicsJob(jc: JobContext): Promise<{ plan: BeatPlan; sounds: GraphicSound[]; framing: Framing | null }> {
   const i = jc.job.input as unknown as RecordingGraphicsInput
-  const plan = await recordingGraphicsPlan(jc, i)
+  const framing = await recordingFraming(jc, i)
+  const found = await recordingGraphicsPlan(jc, i)
+  const plan = { ...found, beats: beatsForFraming(found.beats, framing) }
   let sounds: GraphicSound[] = []
   if (i.sound !== false && plan.beats.length) {
     try {
@@ -170,5 +260,5 @@ export async function recordingGraphicsJob(jc: JobContext): Promise<{ plan: Beat
     }
   }
   jc.progress(1, 'Beat map ready')
-  return { plan, sounds }
+  return { plan, sounds, framing }
 }

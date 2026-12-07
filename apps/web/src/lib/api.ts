@@ -13,6 +13,7 @@ import type {
   BeatPlan,
   CutPlan,
   GraphicSound,
+  Framing,
   DeleteExportResult,
   EmptyTrashResult,
   SearchResults,
@@ -378,7 +379,7 @@ export const api = {
   // ai
   /** Edit my recording: plan the cuts for one clip of someone talking (the job's result is the plan; nothing changes yet). */
   recordingCutPlan: (body: { projectId: string; itemId: string; assetId: string; start: number; end: number }) => reqOnce<Job<{ plan: CutPlan }>>('POST', '/ai/recording/cut-plan', body),
-  recordingGraphicsPlan: (body: { projectId: string; from: number; lines: BeatLine[]; sound?: boolean }) => reqOnce<Job<{ plan: BeatPlan; sounds: GraphicSound[] }>>('POST', '/ai/recording/graphics-plan', body),
+  recordingGraphicsPlan: (body: { projectId: string; from: number; lines: BeatLine[]; sound?: boolean; look?: { assetId: string } }) => reqOnce<Job<{ plan: BeatPlan; sounds: GraphicSound[]; framing?: Framing | null }>>('POST', '/ai/recording/graphics-plan', body),
   /** The look this space last chose for its recordings (a filter id), offered first next time. */
   recordingLook: (workspaceId: string) => req<{ look: string | null }>('GET', `/ai/recording/look?workspaceId=${encodeURIComponent(workspaceId)}`),
   setRecordingLook: (workspaceId: string, look: string | null) => req<{ look: string | null }>('PUT', '/ai/recording/look', { workspaceId, look }),

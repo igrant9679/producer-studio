@@ -2,12 +2,12 @@
 // moments the server found, lets them be switched off, edited or added, shows a still of each on the person's frame
 // in the brand's colours, and puts the kept ones on as one undo step, each with its sound.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { addAsset, addItem, createProject, createVideoItem, cutSourceRanges, type Asset, type AssetRecord, type Beat, type BeatPlan, type GraphicSound, type Job, type Project, type Transcript, type TranscriptWord } from '@producer/core'
+import { addAsset, addItem, createProject, createVideoItem, cutSourceRanges, type Asset, type AssetRecord, type Beat, type BeatPlan, type Framing, type GraphicSound, type Job, type Project, type Transcript, type TranscriptWord } from '@producer/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import { useSession } from '../../lib/session'
 import { useToasts } from '../../lib/toast'
-import { GraphicsHost, openGraphics, useGraphics } from '../GraphicsOverFootage'
+import { GraphicsHost, addBeatAtPlayhead, openGraphics, useGraphics } from '../GraphicsOverFootage'
 import { RecordingCleanupHost, useRecordingCleanup } from '../RecordingCleanup'
 import { useEditor } from '../store'
 
@@ -45,7 +45,7 @@ const beatsOf = (lines: Array<{ start: number; end: number; text: string }>): Be
   ]
 }
 
-function mockPlan(opts: { note?: string; sounds?: GraphicSound[]; beats?: (lines: Array<{ start: number; end: number; text: string }>) => Beat[] } = {}) {
+function mockPlan(opts: { note?: string; sounds?: GraphicSound[]; beats?: (lines: Array<{ start: number; end: number; text: string }>) => Beat[]; framing?: Framing | null } = {}) {
   let sent: { lines: Array<{ start: number; end: number; text: string }> } | null = null
   const call = vi.spyOn(api, 'recordingGraphicsPlan').mockImplementation(async (body) => {
     sent = body
@@ -53,7 +53,7 @@ function mockPlan(opts: { note?: string; sounds?: GraphicSound[]; beats?: (lines
   })
   vi.spyOn(api, 'job').mockImplementation(async () => {
     const plan: BeatPlan = { beats: (opts.beats ?? beatsOf)(sent!.lines), ...(opts.note ? { note: opts.note } : {}) }
-    return { id: 'jg', status: 'done', progress: 1, result: { plan, sounds: opts.sounds ?? [{ asset: pop, sync: 0.008, volume: 0.3 }] } } as unknown as Job as never
+    return { id: 'jg', status: 'done', progress: 1, result: { plan, sounds: opts.sounds ?? [{ asset: pop, sync: 0.008, volume: 0.3 }], framing: opts.framing ?? null } } as unknown as Job as never
   })
   vi.spyOn(api, 'brand').mockResolvedValue(KIT as never)
   return call
@@ -118,6 +118,39 @@ describe('Graphics over footage', () => {
     expect(S().project.tracks.find((t) => t.name === 'Graphic sounds 1')!.items).toHaveLength(2)
     act(() => S().undo())
     expect(trackNames().some((n) => /^Graphic/.test(n ?? ''))).toBe(false)
+  })
+
+  it('part 2b: says where the person is, warns when a still covers the face, and a graphic can take the whole screen', async () => {
+    // the person on the right; the server put the list on the free (left) side, the number on the right by hand
+    const call = mockPlan({
+      framing: { person: { left: 0.55, right: 0.9, top: 0.1, bottom: 1 }, free: 'left', from: 'ai' },
+      beats: (lines) => beatsOf(lines).map((b) => (b.id === 'b1' ? { ...b, side: 'right' } : { ...b, side: 'left' })),
+    })
+    render(<GraphicsHost />)
+    await act(() => openGraphics({ itemId: 'va' }))
+    expect(call.mock.calls[0][0].look).toEqual({ assetId: 'a' })
+    const dialog = await screen.findByRole('dialog', { name: 'Graphics over footage' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'See the stills' }))
+    within(dialog).getByText('Your AI looked at the recording: you are on the right of the frame, so side panels go on the left.')
+    const stills = within(dialog).getByRole('list', { name: 'The stills' })
+    const [first, second] = within(stills).getAllByRole('listitem')
+    // the number on the right covers the face; the list on the left does not
+    within(first).getByRole('note')
+    expect(within(second).queryByRole('note')).toBeNull()
+    fireEvent.click(within(within(first).getByRole('group', { name: 'Side' })).getByRole('button', { name: 'Left' }))
+    await waitFor(() => expect(within(first).queryByRole('note')).toBeNull())
+    // the list takes the whole screen: no side to choose, and on the timeline its card covers the frame
+    fireEvent.click(within(within(second).getByRole('group', { name: 'Where' })).getByRole('button', { name: 'Whole screen' }))
+    await waitFor(() => expect(within(second).queryByRole('group', { name: 'Side' })).toBeNull())
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Put 2 graphics on' }))
+    const cards = S().project.tracks.flatMap((t) => t.items).filter((i) => i.name?.startsWith('Graphic · '))
+    expect(cards.map((c) => [(c as { width: number }).width, (c as { opacity: number }).opacity])).toEqual([
+      [expect.any(Number), 0.92],
+      [1920, 1],
+    ])
+    // a moment added at the playhead starts on the free side
+    act(() => addBeatAtPlayhead())
+    expect(useGraphics.getState().beats.find((b) => b.from === 'person')?.side).toBe('left')
   })
 
   it('a moment switched off is left out, a kind and its words can be changed, and one can be added at the playhead', async () => {

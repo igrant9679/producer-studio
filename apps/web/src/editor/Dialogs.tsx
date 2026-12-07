@@ -694,12 +694,16 @@ function GraphicsHelp() {
           <b>The moments.</b> Your AI reads what is said and picks the moments worth a graphic: a number, a list, a comparison, bars, a timeline, or a term or name worth seeing written, each with a few words saying why. Graphics are kept at least 15 seconds apart. Switch any off, change what it shows or its words, or add one where the playhead is. Without an AI, the numbers and spoken lists a program can find are offered.
         </li>
         <li>
-          <b>The stills.</b> Each graphic finished on your own frame, in your brand kit’s fonts and colours. Drop any, move one to the other side, or make it a band across the lower part.
+          <b>The stills.</b> Each graphic finished on your own frame, in your brand kit’s fonts and colours. Drop any, move one to the other side, or make it a band across the lower part or the whole screen (the footage steps aside for a few seconds while your voice goes on). A still that would cover your face says so.
         </li>
         <li>
           <b>On the timeline.</b> Every graphic you kept goes on at once, on its own tracks above the footage, with a soft sound as each one appears (a switch in step 1 turns the sound off).
         </li>
       </ol>
+      <div className="eyebrow">Keeping clear of your face</div>
+      <p>
+        Your AI looks once at frames from across the recording to see where you are, and side panels start on the free side. With neither side free they go in a lower band, below your face. Without an AI, Producer guesses from the picture; check each still. The answer is kept with the recording, so it is asked once.
+      </p>
       <p>The graphics are ordinary shapes and text: change a word, move one or change its timing by hand. One Undo takes them all off.</p>
     </div>
   )
