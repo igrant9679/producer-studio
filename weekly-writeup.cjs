@@ -33,6 +33,7 @@ const AT_A_GLANCE = [
   ['6 Dec', '“Clean up this recording” (Edit my recording, part 1 of 3: the cut)', 'Live 6 Dec'],
   ['6 Dec', '“Polish the voice” (Edit my recording, part 2 of 3: the sound)', 'Live 6 Dec'],
   ['6 Dec', 'The look, captions, and New video → Edit my recording (part 3 of 3)', 'Live 6 Dec'],
+  ['6 Dec', 'Plan for “Graphics over footage” (roadmap step 2)', 'Waiting for your approval'],
 ]
 
 const SECTIONS = [
@@ -216,6 +217,18 @@ const SECTIONS = [
     ],
   },
   {
+    title: '“Graphics over footage”: the plan (waiting for your approval)',
+    intro: 'Step 2 of the roadmap. The full plan is on GitHub beside this document: plans/graphics-over-footage.md on the reports branch. Nothing is built.',
+    bullets: [
+      ['What it is: ', 'on a recording of someone talking, Producer finds the moments worth a graphic (a number, a list, a comparison, a term) and lays animated graphics beside the person, appearing as the words are said, each with a soft sound.'],
+      ['Three steps, each with a yes: ', 'a beat map (the moments marked in the transcript, each with what it would show and why); stills of each graphic on the person’s own frame; then everything on the timeline at once, as ordinary editable text and shapes. One undo takes it all off.'],
+      ['Cheap by design: ', 'the AI reads text only to pick the moments (cents), and looks at one still once to find which side of the frame is free. The graphics themselves are built from text and shapes in the brand’s fonts and colours: no rendering and no AI cost.'],
+      ['Built on what exists: ', 'Producer’s full-screen diagrams (steps, bars, compare, timeline, a big number), its entrance animations and its sound effects on graphics; the new part is drawing them in a panel beside the speaker.'],
+      ['AI-drawn graphics later: ', 'pictures that text and shapes can’t make, drawn with a transparent background, as a separate part, off by default and priced per moment (a full-screen 3D drawn scene cost about $4.35 on 14 November).'],
+      ['Size: ', '2a, the beat map and text-and-shape graphics (large); 2b, never covering the face and a whole-screen layout (medium); 2c, AI-drawn graphics (large).'],
+    ],
+  },
+  {
     title: 'Housekeeping',
     bullets: [
       ['Release workflow: ', 'the desktop release workflow uses current GitHub actions.'],
@@ -225,6 +238,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Approve the plan for “Graphics over footage”, or change it. ', 'Five decisions at the end of plans/graphics-over-footage.md, each with my recommendation: where it starts, how many graphics, sound on each graphic, whether to build AI-drawn graphics later, and test recordings with numbers and lists in them.'],
   ['Try “Edit my recording” on the live site, all four steps. ', 'New video → Edit my recording, with a recording of yourself talking. Tell me what it got wrong: a cut it should not make, a stumble it missed, a voice that sounds worse after polishing (Play before and Play after make it easy to hear), looks that don’t suit you, or captions in the wrong style.'],
   ['Send two or three real recordings with mistakes in them. ', 'Yours or a member’s, with stumbles and repeated lines. Real speech is what the retake finder has to be tested on; I will tune it on what they show.'],
   ['Point MEMBERSHIP_URL at the membership page. ', 'On Railway (Producer Studio service) it is set to https://www.meyousocial.com, the home page, so the sign-up page and “Get a membership” send people there. Set it to https://www.meyousocial.com/membership/ (no #join on the end).'],
@@ -250,6 +264,7 @@ const HISTORY = [
   ['6 Dec 2026', 'Part 2 (“Polish the voice”) built and tested, waiting for your go-ahead to deploy.'],
   ['6 Dec 2026', '“Polish the voice” deployed (“deploy”) and checked on the live site. Next: part 3 (the look, captions, the New video screen) when you say so.'],
   ['6 Dec 2026', 'Part 3 (the look, captions, New video → Edit my recording) built, tested and deployed (“deploy when it’s done”), checked on the live site. “Edit my recording” is complete; next on the roadmap: graphics over footage, when you say so.'],
+  ['6 Dec 2026', 'Added the plan for “Graphics over footage” (roadmap step 2), waiting for your approval.'],
 ]
 
 // ---------------------------------------------------------------- layout
