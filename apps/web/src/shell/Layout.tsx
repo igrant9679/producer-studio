@@ -49,13 +49,14 @@ import { DESKTOP_DOWNLOAD_URL, useSyncPolling, useSystem } from './system'
 import { isActive, liveBus, uploadFiles, uploadsIn, useJobs, useUploads } from './stores'
 import { StorageBanner } from './StorageBanner'
 import { useJobNotices } from './jobNotices'
-import { CircleUser, ShieldCheck } from 'lucide-react'
+import { CircleUser, Scissors, ShieldCheck } from 'lucide-react'
+import { EditRecordingModal } from './EditRecording'
 import { GlobalSearch } from './palette/CommandPalette'
 import { QueueNote } from './components/QueueNote'
 import { Avatar, Logo, MenuList, Popover, Progress, SkipLink, Spinner, focusables, spaceColor, useClickOutside, useEditGate, useEscapeLayer, useFilePicker } from './ui'
 import { JOB_LABELS, formatDuration, relativeTime } from './util'
 
-type ModalKind = 'aspect' | 'space' | 'invite' | 'help' | 'rename-space' | 'delete-space' | undefined
+type ModalKind = 'aspect' | 'recording' | 'space' | 'invite' | 'help' | 'rename-space' | 'delete-space' | undefined
 
 function NavItem({ to, icon, label, end, badge }: { to: string; icon: ReactNode; label: string; end?: boolean; badge?: string }) {
   return (
@@ -156,6 +157,7 @@ function CreateMenu({ openModal }: { openModal: (m: ModalKind) => void }) {
           label="Create new"
           items={[
             { label: 'New video', sub: 'Blank project — pick an aspect ratio', icon: <Clapperboard size={16} />, onClick: () => openModal('aspect') },
+            { label: 'Edit my recording', sub: 'Your own voice and face: cut, polished, captioned', icon: <Scissors size={16} />, onClick: () => openModal('recording') },
             { label: 'New from recording', sub: 'Producer AI writes, narrates & cuts it', icon: <Sparkles size={16} />, onClick: () => navigate('/producer/new') },
             { label: 'Voiceover', sub: 'Text to speech in Voice Studio', icon: <AudioLines size={16} />, onClick: () => navigate('/voice') },
             { sep: true, label: '' },
@@ -504,6 +506,7 @@ export function Layout({ children }: { children: ReactNode }) {
       </div>
 
       <DictationController />
+      {modal === 'recording' && <EditRecordingModal onClose={close} />}
       {modal === 'aspect' && <AspectPickerModal onClose={close} busy={creating} onPick={(a) => void create({ width: a.width, height: a.height, name: a.name })} />}
       {modal === 'space' && <CreateSpaceModal onClose={close} />}
       {modal === 'rename-space' && currentWs && <RenameSpaceModal ws={currentWs} onClose={close} />}

@@ -2,7 +2,7 @@
 import type { ExportPreviewResult, ExportRecord, ExportRequest, Job, Project } from '@producer/core'
 import { EXPORT_FPS, EXPORT_PRESETS, EXPORT_RESOLUTIONS, CLIP_LIBRARY, MUSIC_LIBRARY, StageRenderer, aspectOf, filledCaptionTracks, isAudioFormat, presetCanvasSize, projectDuration, projectForExport, selectionRange } from '@producer/core'
 import clsx from 'clsx'
-import { AudioLines, Captions, Check, Clapperboard, Copy, Download, Film, Keyboard, Loader2, Music, Play, Plus, Replace, TriangleAlert, Wand2, X } from 'lucide-react'
+import { AudioLines, Captions, Check, Clapperboard, Copy, Download, Film, Keyboard, Loader2, Music, Play, Plus, Replace, Scissors, TriangleAlert, Wand2, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, waitForJob } from '../lib/api'
 import { toast, toastError } from '../lib/toast'
@@ -583,9 +583,9 @@ const SHORTCUTS: Array<[string, Array<[string, string]>]> = [
   ['Panels and menus', [['Tab, Enter (first stops)', 'Skip to the canvas or the timeline'], ['← / → on a Properties tab', 'Previous / next tab'], ['Tab in a popover (transition, freeze, track sound)', 'Next control (Shift: back); Esc closes'], ['Tab in a menu', 'Close it without choosing']]],
 ]
 
-type HelpTab = 'keys' | 'library'
+type HelpTab = 'keys' | 'library' | 'recording'
 
-/** The editor's Help (? or the Help buttons): every shortcut, and how to use the media library (music and clips). */
+/** The editor's Help (? or the Help buttons): every shortcut, how to use the media library (music and clips), and how to edit a recording of yourself. */
 export function HelpDialog() {
   const [tab, setTab] = useState<HelpTab>('keys')
   const close = () => useEditor.setState({ shortcutsOpen: false })
@@ -603,6 +603,7 @@ export function HelpDialog() {
           tabs={[
             { id: 'keys', label: 'Keyboard shortcuts', icon: <Keyboard size={13} /> },
             { id: 'library', label: 'Media library', icon: <Clapperboard size={13} /> },
+            { id: 'recording', label: 'Edit a recording', icon: <Scissors size={13} /> },
           ]}
         />
       </div>
@@ -621,11 +622,51 @@ export function HelpDialog() {
               </div>
             ))}
           </div>
-        ) : (
+        ) : tab === 'library' ? (
           <MediaLibraryHelp onOpenMusic={openMusic} onOpenClips={openClips} />
+        ) : (
+          <EditRecordingHelp />
         )}
       </TabPanel>
     </EditorDialog>
+  )
+}
+
+/** Edit my recording (RecordingCleanup.tsx; New video → Edit my recording, or a clip's right-click menu). */
+function EditRecordingHelp() {
+  return (
+    <div className="ed-help">
+      <p>
+        For a recording of you talking: Producer keeps your own voice and face, and makes it clean in four steps. Each step shows what it will do and waits for your yes; anything you say no to is left as it was.
+      </p>
+      <div className="eyebrow">Where it starts</div>
+      <ul>
+        <li>
+          <b>Create new → Edit my recording</b> (also a choice under <b>New from recording</b>): upload the recording or pick it from your library. A project the recording’s size opens with it on the timeline, and the steps start.
+        </li>
+        <li>
+          Or right-click a video or sound clip already on the timeline and choose <b>Clean up this recording…</b>
+        </li>
+      </ul>
+      <div className="eyebrow">The four steps</div>
+      <ol>
+        <li>
+          <b>The cut.</b> Repeated lines (your AI picks the take to keep), false starts, pauses of half a second or more, and filler words such as “um”, each listed with its reason. Switch any off, press <b>Hear it</b> to listen, then apply.
+        </li>
+        <li>
+          <b>The sound.</b> <b>Polish the voice</b> removes background noise when there is some, evens out loud and quiet words and sets the level to the online standard. Play before and after at the same loudness, then keep it or the original.
+        </li>
+        <li>
+          <b>The look.</b> Three stills of your own frame in three looks (the one your space chose last time comes first). The one you pick goes on one adjustment layer over the recording.
+        </li>
+        <li>
+          <b>Captions.</b> From what you said, in your brand kit’s caption look and body font.
+        </li>
+      </ol>
+      <p>
+        At the end it lists what was done. It is an ordinary project from then on: each step is one Undo, the look is an adjustment layer you can change or delete, and the captions are edited in the Captions tab. The original recording is never changed.
+      </p>
+    </div>
   )
 }
 

@@ -24,3 +24,8 @@
 .ed-cleanup-step { margin: 0 0 8px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); }
 .ed-cleanup-report { margin: 0 0 12px; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .ed-cleanup-ab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ed-cleanup-looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin-top: 10px; }
+.ed-cleanup-looks button { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 2px solid var(--border); border-radius: var(--radius); background: transparent; color: inherit; cursor: pointer; text-align: left; font: inherit; }
+.ed-cleanup-looks button.on { border-color: var(--accent-fill); }
+.ed-cleanup-looks img, .ed-cleanup-nostill { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: calc(var(--radius) - 2px); background: linear-gradient(135deg, #c9a27e, #6b8fb3); }
+.ed-cleanup-looks small { color: var(--text-3); }

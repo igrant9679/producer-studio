@@ -161,7 +161,7 @@
 }
 
 /* start: recordings or an idea */
-.ps-source { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 24px; }
+.ps-source { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 24px; }
 .ps-source-opt {
   display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px 18px; border-radius: 14px; text-align: left; cursor: pointer;
   background: var(--bg-2); border: 1.5px solid var(--border); color: var(--text-2); transition: border-color .12s, background .12s;

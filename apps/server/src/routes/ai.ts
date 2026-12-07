@@ -3,7 +3,7 @@ import path from 'node:path'
 import { Hono } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import * as z from 'zod/v4'
-import { AI_LOOKS, CAPTION_PRESETS, DRAWING_STYLES, FONTS, MAX_AI_CLIPS_FULL_MOTION, MUSIC_LIBRARY, MUSIC_STYLES, PRODUCE_LIMITS, VOICES, isProfileVoice, profileIdOf, uid, type AssistantRequest, type ProduceCapabilities, type Project } from '@producer/core'
+import { AI_LOOKS, CAPTION_PRESETS, DRAWING_STYLES, FILTERS, FONTS, MAX_AI_CLIPS_FULL_MOTION, MUSIC_LIBRARY, MUSIC_STYLES, PRODUCE_LIMITS, VOICES, isProfileVoice, profileIdOf, uid, type AssistantRequest, type ProduceCapabilities, type Project } from '@producer/core'
 import { type AppEnv, requireUser } from '../auth'
 import { ctx } from '../context'
 import { jobDto } from '../dto'
@@ -15,6 +15,7 @@ import { assertQueueRoom, limitAi } from '../limits'
 import { inlineContext } from '../jobs/worker'
 import { log } from '../log'
 import { loadAsset } from '../services/assets'
+import { getSpaceSettings, patchSpaceSettings } from '../services/settings'
 import { assertProjectInWorkspace, insertProject, loadProjectRow, withFreshIds } from '../services/projects'
 import { runAssistant } from '../ai/assistant'
 import { requireProvider } from '../ai/provider'
@@ -64,6 +65,24 @@ aiRoutes.post('/recording/cut-plan', async (c) => {
   await limitAi(u.id, row.workspaceId)
   const j = await enqueue('ai.recording.cut', { ...b, workspaceId: row.workspaceId }, { workspaceId: row.workspaceId, userId: u.id, projectId: row.id, message: `Planning the cut of ${a.name}` })
   return c.json(jobDto(j))
+})
+
+// The look a space last chose for its recordings (Edit my recording, part 1c), offered first next time. Kept in the
+// space's settings document (space_settings.doc.recordingLook): a filter id, or absent.
+aiRoutes.get('/recording/look', async (c) => {
+  const u = requireUser(c)
+  const workspaceId = c.req.query('workspaceId') ?? ''
+  await requireRole(u.id, workspaceId, 'viewer')
+  const v = (await getSpaceSettings(workspaceId)).recordingLook
+  return c.json({ look: typeof v === 'string' && FILTERS.some((f) => f.id === v) ? v : null })
+})
+
+aiRoutes.put('/recording/look', async (c) => {
+  const u = requireUser(c)
+  const b = await body(c, z.object({ workspaceId: z.string().min(1), look: z.enum(FILTERS.map((f) => f.id) as [string, ...string[]]).nullable() }))
+  await requireRole(u.id, b.workspaceId, 'editor')
+  await patchSpaceSettings(b.workspaceId, { recordingLook: b.look ?? undefined })
+  return c.json({ look: b.look })
 })
 
 // What transcription here can do: the language picker's choices and the sentence saying which model is installed (P-20).

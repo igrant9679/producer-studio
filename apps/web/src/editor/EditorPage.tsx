@@ -8,7 +8,7 @@ import { Canvas } from './Canvas'
 import { ExportDialog, HelpDialog } from './Dialogs'
 import { ReplaceMediaHost } from './clipMedia'
 import { PasteAttributesHost } from './PasteAttributes'
-import { RecordingCleanupHost } from './RecordingCleanup'
+import { RecordingCleanupHost, startRecordingEdit } from './RecordingCleanup'
 import { SmoothJobsHost } from './SpeedPanel'
 import './editor.css'
 import { StorageBanner } from '../shell/StorageBanner'
@@ -51,13 +51,25 @@ export function EditorPage({ demo = false }: { demo?: boolean }) {
   }, [id, demo])
 
   // Deep links from the shell (All tools, Home cards): /edit/:id?tab=captions opens that panel.
-  const [search] = useSearchParams()
+  const [search, setSearch] = useSearchParams()
   const tabParam = search.get('tab')
   // ?export=1 (the Library's "Export this project first" before a share link) opens the export dialog
   const exportParam = search.get('export') === '1'
+  // ?recording=<assetId> (New video → Edit my recording): the recording goes on the timeline and the four steps start
+  const recordingParam = search.get('recording')
   useEffect(() => {
     if (loaded && exportParam && !isReadOnly()) useEditor.setState({ exportOpen: true, playing: false })
   }, [loaded, exportParam])
+  useEffect(() => {
+    if (!loaded || !recordingParam || demo || isReadOnly()) return
+    // once: a reload mustn't add the recording again
+    setSearch((cur) => {
+      const next = new URLSearchParams(cur)
+      next.delete('recording')
+      return next
+    }, { replace: true })
+    void startRecordingEdit(recordingParam)
+  }, [loaded, recordingParam, demo, setSearch])
   useEffect(() => {
     if (!loaded || !tabParam) return
     const tabs: LeftTab[] = ['media', 'audio', 'text', 'captions', 'transcript', 'effects', 'transitions', 'filters', 'brand', 'ai', 'comments']

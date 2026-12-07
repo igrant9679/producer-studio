@@ -1,0 +1,15 @@
+/* New video → Edit my recording (EditRecording.tsx); the shell loads it, so it can't lean on producer.css */
+.ps-er-drop {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 34px 20px;
+  border: 1.5px dashed var(--border-strong); border-radius: 16px; background: radial-gradient(500px 200px at 50% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%), var(--bg-2);
+  transition: border-color .15s, background .15s;
+}
+.ps-er-drop.over { border-color: var(--cyan); background: var(--cyan-soft); }
+.ps-er-drop-icon { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); margin-bottom: 6px; }
+.ps-er-drop strong { font: 700 1rem/1.2 var(--font-display); }
+.ps-er-pick { display: flex; flex-direction: column; gap: 6px; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; color: var(--text); }
+.ps-er-pick .ps-thumb { box-shadow: 0 0 0 1px var(--border); transition: box-shadow .12s; }
+.ps-er-pick:hover .ps-thumb { box-shadow: 0 0 0 1px var(--border-strong); }
+.ps-er-pick.on .ps-thumb { box-shadow: 0 0 0 2px var(--cyan); }
+.ps-er-pick-name { font-size: 0.7812rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-er-pick-check { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; background: var(--cyan); color: var(--on-cyan); }

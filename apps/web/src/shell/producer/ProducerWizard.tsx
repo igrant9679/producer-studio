@@ -21,6 +21,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Scissors,
   Sparkles,
   Square,
   Trash2,
@@ -98,6 +99,7 @@ import { NarratorControl, ScriptVersionsButton } from './sceneTools'
 import { brandApi } from '../../lib/brandApi'
 import { toast } from '../../lib/toast'
 import { loadSaved, useTtsDraft } from '../voicestudio/ttsDraft'
+import { EditRecordingModal } from '../EditRecording'
 import './producer.css'
 
 const ORDER: StepId[] = STEPS.map((s) => s.id)
@@ -512,6 +514,7 @@ function StartStep({ s, workspaceId }: { s: WizardState; workspaceId: string }) 
   // once a script exists, its scenes belong to one source
   const locked = s.scenes.length > 0
   const choose = (source: 'recordings' | 'idea') => patch((st) => ({ brief: { ...st.brief, source } }))
+  const [own, setOwn] = useState(false)
   return (
     <div className="ps-wz-body">
       <div className="ps-source" role="radiogroup" aria-label="Make the video from">
@@ -525,7 +528,13 @@ function StartStep({ s, workspaceId }: { s: WizardState; workspaceId: string }) 
           <strong>From an idea, clips or images</strong>
           <span>Describe it or paste a script. Producer animates it with text, diagrams and moving illustrations, your own clips and photos, free stock footage and photos, and AI images.</span>
         </button>
+        <button className="ps-source-opt" disabled={locked} onClick={() => setOwn(true)}>
+          <Scissors size={22} />
+          <strong>Edit my recording</strong>
+          <span>Keep your own voice and face. Producer cuts the mistakes and pauses, polishes the voice, gives it a look and adds captions, with a yes from you at each step.</span>
+        </button>
       </div>
+      {own && <EditRecordingModal onClose={() => setOwn(false)} />}
       {idea ? <IdeaPanel s={s} workspaceId={workspaceId} /> : <UploadStep s={s} workspaceId={workspaceId} />}
     </div>
   )

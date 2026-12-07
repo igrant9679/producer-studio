@@ -2,12 +2,12 @@
 // the recording, lists every cut with its reason, lets a kind or a single cut be switched off, and applies the rest as
 // one undo step. A clip that changed meanwhile is left alone.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { addAsset, addItem, buildCutPlan, createProject, createVideoItem, itemEnd, planCutSeconds, type Asset, type AssetRecord, type CutPlan, type Job, type Project, type SmartJobResult, type Transcript, type TranscriptWord } from '@producer/core'
+import { NEUTRAL_ADJUST, addAsset, addItem, adjustToFilter, buildCutPlan, createAudioItem, createProject, createVideoItem, itemEnd, planCutSeconds, type Asset, type AssetRecord, type CutPlan, type Job, type Project, type SmartJobResult, type Transcript, type TranscriptWord } from '@producer/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import { useSession } from '../../lib/session'
 import { useToasts } from '../../lib/toast'
-import { RecordingCleanupHost, openRecordingCleanup, useRecordingCleanup } from '../RecordingCleanup'
+import { RecordingCleanupHost, openRecordingCleanup, startRecordingEdit, useRecordingCleanup } from '../RecordingCleanup'
 import { useEditor } from '../store'
 
 const S = () => useEditor.getState()
@@ -77,7 +77,7 @@ describe('Clean up this recording', () => {
     const before = clipEnd()
     fireEvent.click(apply)
     // on to the second step
-    await screen.findByText('Step 2 of 2: the sound')
+    await screen.findByText('Step 2 of 4: the sound')
     expect(S().history.past.at(-1)?.label).toBe('Clean up recording')
     expect(clipEnd()).toBeCloseTo(before - planCutSeconds(plan), 2)
     expect(toasts().at(-1)).toMatch(/^Cut \d+ stretches, .* in all\. Undo puts them back\.$/)
@@ -98,7 +98,7 @@ describe('Clean up this recording', () => {
     expect(within(dialog).getByText(/^Cuts .* of 10 s/).textContent).toContain(`${planCutSeconds(plan, rest).toFixed(1)} s`)
     const before = clipEnd()
     fireEvent.click(within(dialog).getByRole('button', { name: `Apply ${rest.size} cuts` }))
-    await screen.findByText('Step 2 of 2: the sound')
+    await screen.findByText('Step 2 of 4: the sound')
     expect(clipEnd()).toBeCloseTo(before - planCutSeconds(plan, rest), 2)
   })
 
@@ -156,7 +156,8 @@ describe('the sound', () => {
     const pieces = assetsOnTimeline().length
     expect(pieces).toBeGreaterThan(1)
     fireEvent.click(screen.getByRole('button', { name: 'Use the polished voice' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    // on to the look
+    await screen.findByText('Step 3 of 4: the look')
     expect(S().history.past.at(-1)?.label).toBe('Polish the voice')
     expect(assetsOnTimeline()).toEqual(Array(pieces).fill('a2'))
     expect(toasts().at(-1)).toBe(`Voice polished on ${pieces} clips. Undo puts the original sound back.`)
@@ -172,7 +173,7 @@ describe('the sound', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Skip to the sound' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Polish the voice' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Keep the original' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await screen.findByText('Step 3 of 4: the look')
     expect(S().history.past).toHaveLength(0)
     expect(assetsOnTimeline()).toEqual(['a'])
   })
@@ -185,5 +186,106 @@ describe('the sound', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Next: the sound' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Polish the voice' }))
     expect(await screen.findByText('A quiet room (silent in the pauses): no noise to remove.')).toBeTruthy()
+  })
+})
+
+describe('the look, captions and the note of what was done', () => {
+  const copy: Asset = { id: 'a2', kind: 'video', name: 'me (voice polished).mp4', src: '/demo/me2.mp4', duration: DURATION, width: 1920, height: 1080, hasAudio: true }
+  const result: SmartJobResult = {
+    tool: 'voice',
+    asset: { asset: copy, workspaceId: 'w1', status: 'ready', origin: 'smart', createdAt: 1 } as AssetRecord,
+    offset: 0,
+    sourceAssetId: 'a',
+    voice: { noiseDb: -50, cleaned: true, beforeLufs: -22, afterLufs: -16, preview: { from: 0, to: 6 } },
+  }
+  function mockAll(plan: CutPlan, last: string | null = null) {
+    vi.spyOn(api, 'recordingCutPlan').mockResolvedValue({ id: 'j1', status: 'queued', progress: 0, message: 'Queued' } as never)
+    vi.spyOn(api, 'smartTool').mockResolvedValue({ id: 'j2', status: 'queued', progress: 0, message: 'Queued' } as never)
+    vi.spyOn(api, 'job').mockImplementation(async (id: string) => ({ id, status: 'done', progress: 1, result: id === 'j1' ? { plan } : result }) as unknown as Job as never)
+    vi.spyOn(api, 'recordingLook').mockResolvedValue({ look: last })
+    const save = vi.spyOn(api, 'setRecordingLook').mockResolvedValue({ look: null })
+    vi.spyOn(api, 'brand').mockResolvedValue({ name: 'Acme', colors: [], fonts: { headline: 'Montserrat', body: 'Poppins' }, captionPreset: 'boxed' })
+    // the server's record of the polished copy: no words on it yet
+    vi.spyOn(api, 'asset').mockImplementation(async (id: string) => ({ asset: id === 'a2' ? copy : project().assets.a, workspaceId: 'w1', status: 'ready', origin: 'upload', createdAt: 1 }) as AssetRecord as never)
+    return save
+  }
+  const items = () => S().project.tracks.flatMap((t) => t.items)
+
+  it('offers three looks with the space’s last one first, adds the one picked over the recording, and remembers it', async () => {
+    const save = mockAll({ ...thePlan(), groups: [], cuts: [] }, 'noir')
+    render(<RecordingCleanupHost />)
+    await act(() => openRecordingCleanup('va'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Next: the sound' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Skip to the look' }))
+    const looks = await screen.findByRole('radiogroup', { name: 'Look' })
+    await waitFor(() => expect(within(looks).getByRole('radio', { name: /Noir · your last look/ }).getAttribute('aria-checked')).toBe('true'))
+    expect(within(looks).getAllByRole('radio').map((r) => r.textContent)).toEqual(['No look', 'Noir · your last look', 'Clean Pop', 'Soft Skin'])
+    // each still is the recording's own frame through the look's filter, as the preview draws it
+    const stills = [...looks.querySelectorAll('img')]
+    expect(stills.map((i) => i.getAttribute('src'))).toEqual(Array(4).fill('/api/media/a/thumb'))
+    expect(stills[0].style.filter).toBe('')
+    expect(stills[1].style.filter).toBe(adjustToFilter(NEUTRAL_ADJUST, 'noir', 80).filter)
+    fireEvent.click(within(looks).getByRole('radio', { name: 'Clean Pop' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Use Clean Pop' }))
+    await screen.findByText('Step 4 of 4: captions')
+    expect(S().history.past.at(-1)?.label).toBe('Look: Clean Pop')
+    const layer = items().find((i) => i.type === 'adjustment')
+    expect(layer && 'filter' in layer && layer.filter).toEqual({ id: 'clean-pop', intensity: 80 })
+    expect(save).toHaveBeenCalledWith('w1', 'clean-pop')
+  })
+
+  it('adds captions in the brand kit’s look to the polished recording, then says what was done', async () => {
+    mockAll(thePlan())
+    render(<RecordingCleanupHost />)
+    await act(() => openRecordingCleanup('va'))
+    const dialog = await screen.findByRole('dialog', { name: 'Clean up this recording' })
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Apply \d+ cuts$/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Polish the voice' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Use the polished voice' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Skip to captions' }))
+    expect(await screen.findByText(/in your brand kit’s caption look: Boxed, in Poppins/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Add captions' }))
+    const done = await screen.findByRole('list', { name: 'What was done' })
+    expect(S().history.past.at(-1)?.label).toBe('Captions')
+    const track = S().project.tracks.find((t) => t.kind === 'caption')!
+    expect(track.captionStyle?.preset).toBe('boxed')
+    expect(track.captionStyle?.style.fontFamily).toBe('Poppins')
+    // the polished copy had no words on the server: the recording's, which line up exactly, were used
+    expect(S().project.assets.a2.transcript).toEqual(transcript)
+    const n = track.items.length
+    expect(n).toBeGreaterThan(0)
+    const lines = within(done).getAllByRole('listitem').map((li) => li.textContent)
+    expect(lines[0]).toMatch(/^The cut: \d+ stretches cut/)
+    expect(lines.slice(1)).toEqual([
+      'The sound: voice polished, background noise removed, level set to -16 LUFS.',
+      'The look: none.',
+      `Captions: ${n} lines in your brand’s Boxed look.`,
+    ])
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1)!)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('a sound recording has no look: the sound goes straight on to captions', async () => {
+    mockAll({ ...thePlan(), groups: [], cuts: [] })
+    const voice: Asset = { id: 'v1', kind: 'audio', name: 'voice.wav', src: '/v.wav', duration: 10, transcript }
+    const p = addItem(addAsset(createProject({ id: 'p1' }), voice), createAudioItem(voice, 0, { id: 'au', duration: 10 }))
+    act(() => S().load({ project: p, version: 1, projectId: 'p1', demo: false, workspaceId: 'w1' }))
+    render(<RecordingCleanupHost />)
+    await act(() => openRecordingCleanup('au'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Next: the sound' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Skip to the look' }))
+    expect(await screen.findByText('Step 4 of 4: captions')).toBeTruthy()
+  })
+
+  it('New video → Edit my recording puts the recording on the empty timeline and starts the steps on it', async () => {
+    mockAll(thePlan())
+    const call = vi.mocked(api.recordingCutPlan)
+    act(() => S().load({ project: { ...project(), tracks: project().tracks.map((t) => ({ ...t, items: [] })) }, version: 1, projectId: 'p1', demo: false, workspaceId: 'w1' }))
+    render(<RecordingCleanupHost />)
+    await act(() => startRecordingEdit('a'))
+    expect(await screen.findByText('Step 1 of 4: the cut')).toBeTruthy()
+    const clip = items().find((i) => 'assetId' in i && i.assetId === 'a')!
+    expect(clip.start).toBe(0)
+    expect(call).toHaveBeenCalledWith(expect.objectContaining({ itemId: clip.id, assetId: 'a' }))
   })
 })

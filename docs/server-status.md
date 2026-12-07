@@ -35,7 +35,8 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Events | `GET /api/events?workspaceId=` SSE: `job`, `asset`, `project`, `workspace` (rename, delete, `members: true`), plus `: keepalive` every 20 s. Access is re-checked every 20 s and after every `workspace` event (membership, session, device token); the stream closes when it's gone. At most 20 streams per user; a reader 2,000 events behind is dropped | ✅🧪 |
 | Transcribe | `POST /api/ai/transcribe` → Job `{assetId, transcript}` (whisper.cpp, word timings) | ✅ |
 | Clean up a recording | `POST /api/ai/recording/cut-plan {projectId, itemId, assetId, start, end}` → Job `ai.recording.cut` `{plan: CutPlan}` (editor role; no text AI needed) | ✅🧪 |
-| Polish the voice | `POST /api/assets/:id/voice {}` → Job `media.voice` `SmartJobResult` with `voice: VoiceReport` (the whole file; editor role; 501 when ffmpeg lacks the filters) | 🧪 |
+| Polish the voice | `POST /api/assets/:id/voice {}` → Job `media.voice` `SmartJobResult` with `voice: VoiceReport` (the whole file; editor role; 501 when ffmpeg lacks the filters) | ✅🧪 |
+| A space's recording look | `GET /api/ai/recording/look?workspaceId=` → `{look: string \| null}` (viewer) · `PUT /api/ai/recording/look {workspaceId, look: filterId \| null}` (editor; 400 for a look that doesn't exist) | 🧪 |
 | TTS | `POST /api/ai/tts` → Job `{asset, duration}`; `GET /api/ai/voices`; `GET /api/ai/voices/:id/sample` (cached WAV) | ✅ |
 | AI writer | `POST /api/ai/write` SSE `delta`/`done`/`error` | ⚠️ 503 without a key (verified) |
 | Producer | `POST /api/ai/produce/script` (⚠️ AI key; `assetIds` may be empty when `brief.source = 'idea'`), `POST /api/ai/produce/assemble` (✅ no text AI needed; idea scenes may make images/clips on the space's own key), `GET /api/ai/produce/capabilities?workspaceId=` → `ProduceCapabilities` | 🧪 |
@@ -571,6 +572,17 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   six seconds with the most words); the dialog plays that stretch before and after at the same loudness
   (`matchedVolumes` turns the louder one down) and "Use the polished voice" puts the copy into every clip of that
   recording (`applyWholeFileCopy`; locked clips keep the original; one undo).
+  **The look and captions** (part 1c, 6 Dec 2026): steps 3 and 4 of the same dialog, then a list of what was done.
+  The look offers three of the editor's filters on stills of the recording's own frame (its `thumb`, through the same
+  CSS filter the preview draws): the space's last choice first (`space_settings.doc.recordingLook`, no migration),
+  then Clean Pop, Soft Skin and Warm Gold (`core/recordingLook.ts lookChoices`). The one picked goes on one adjustment
+  layer at 80 % over the span of the recording's clips, nothing past it (`applyRecordingLook`). A sound recording skips
+  the look. Captions are `generateCaptions` on the recording's clips in the brand kit's caption preset and body font
+  (`brandCaptionStyle`); a polished copy with no words yet gets the recording's (they line up exactly).
+  **New video → Edit my recording** (Create new menu, and a third choice under New from recording): the recording is
+  uploaded or picked, a project its own size is made (`EditRecording.tsx`), and `/edit/:id?recording=<assetId>`
+  puts it at 0 on the main track and starts step 1 (`startRecordingEdit`); the parameter is dropped so a reload
+  doesn't add it again. The editor's Help has an "Edit a recording" tab.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.
