@@ -151,7 +151,8 @@ export function beatsForFraming(beats: Beat[], framing: Framing | null | undefin
   if (!framing) return beats
   return beats.map((b) => {
     const layout = b.layout ?? defaultLayout(b.graphic)
-    if (framing.free === 'neither' && layout === 'panel') return { ...b, layout: 'band' }
+    // with neither side free a panel would cover the face: a band below it, or the whole screen for a picture (too big for a band)
+    if (framing.free === 'neither' && layout === 'panel') return { ...b, layout: b.graphic.kind === 'picture' ? 'screen' : 'band' }
     return b.side ? b : { ...b, side: sideFor(framing) }
   })
 }

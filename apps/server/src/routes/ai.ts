@@ -3,7 +3,7 @@ import path from 'node:path'
 import { Hono } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import * as z from 'zod/v4'
-import { AI_LOOKS, CAPTION_PRESETS, DRAWING_STYLES, FILTERS, FONTS, MAX_AI_CLIPS_FULL_MOTION, MUSIC_LIBRARY, MUSIC_STYLES, PRODUCE_LIMITS, VOICES, isProfileVoice, profileIdOf, uid, type AssistantRequest, type ProduceCapabilities, type Project } from '@producer/core'
+import { AI_LOOKS, CAPTION_PRESETS, DRAWING_STYLES, FILTERS, FONTS, MAX_AI_CLIPS_FULL_MOTION, MUSIC_LIBRARY, MUSIC_STYLES, PICTURE_MAX, PRODUCE_LIMITS, VOICES, isProfileVoice, profileIdOf, uid, type AssistantRequest, type ProduceCapabilities, type Project } from '@producer/core'
 import { type AppEnv, requireUser } from '../auth'
 import { ctx } from '../context'
 import { jobDto } from '../dto'
@@ -17,6 +17,7 @@ import { log } from '../log'
 import { loadAsset } from '../services/assets'
 import { getSpaceSettings, patchSpaceSettings } from '../services/settings'
 import { assertProjectInWorkspace, insertProject, loadProjectRow, withFreshIds } from '../services/projects'
+import { PICTURE_JOB, PICTURE_RENDER_JOB } from '../ai/graphicPicture'
 import { runAssistant } from '../ai/assistant'
 import { requireProvider } from '../ai/provider'
 import { ensureTranscript, synthesizeToAsset } from '../ai/speech'
@@ -107,6 +108,40 @@ aiRoutes.post('/recording/graphics-plan', async (c) => {
   await assertQueueRoom(row.workspaceId)
   await limitAi(u.id, row.workspaceId)
   const j = await enqueue('ai.recording.graphics', { ...b, workspaceId: row.workspaceId }, { workspaceId: row.workspaceId, userId: u.id, projectId: row.id, message: 'Finding the moments for graphics' })
+  return c.json(jobDto(j))
+})
+
+// Graphics over footage, part 2c: a picture over the footage, drawn by the space's AI. Two steps, each on the person's
+// yes because the drawing costs real money: the still (the drawing written once, one frame of it back), then the
+// animation rendered as a transparent video at the length the graphic is on screen. The drawing's code stays with the
+// still's job; the render reads it from there (only this space's job).
+aiRoutes.post('/recording/graphics-picture', async (c) => {
+  const u = requireUser(c)
+  const b = await body(
+    c,
+    z.object({
+      projectId: z.string().min(1),
+      description: z.string().trim().min(3).max(PICTURE_MAX),
+      words: z.array(z.object({ w: z.string().max(60), start: z.number().min(0), end: z.number().min(0).optional() })).max(400),
+      duration: z.number().min(1).max(60),
+      size: z.object({ width: z.number().int().min(32).max(1080), height: z.number().int().min(32).max(1080) }),
+    }),
+  )
+  const row = await loadProjectRow(b.projectId)
+  await requireRole(u.id, row.workspaceId, 'editor')
+  await assertQueueRoom(row.workspaceId)
+  await limitAi(u.id, row.workspaceId)
+  const j = await enqueue(PICTURE_JOB, { ...b, workspaceId: row.workspaceId }, { workspaceId: row.workspaceId, userId: u.id, projectId: row.id, message: 'Drawing the picture' })
+  return c.json(jobDto(j))
+})
+
+aiRoutes.post('/recording/graphics-picture/render', async (c) => {
+  const u = requireUser(c)
+  const b = await body(c, z.object({ projectId: z.string().min(1), stillJobId: z.string().min(1).max(80), duration: z.number().min(1).max(60), name: z.string().max(120).optional() }))
+  const row = await loadProjectRow(b.projectId)
+  await requireRole(u.id, row.workspaceId, 'editor')
+  await assertQueueRoom(row.workspaceId)
+  const j = await enqueue(PICTURE_RENDER_JOB, { ...b, workspaceId: row.workspaceId }, { workspaceId: row.workspaceId, userId: u.id, projectId: row.id, message: 'Rendering the picture' })
   return c.json(jobDto(j))
 })
 

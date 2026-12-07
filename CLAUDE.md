@@ -40,7 +40,7 @@ with Wan on fal.ai" there. On 11 Nov: an animation model setting, more review ro
 right-click menu (repeated lines, false starts, pauses, fillers; the space's AI picks the take; `core/retakes.ts`,
 `ai/recording.ts`, `editor/RecordingCleanup.tsx`), part 1a of "Edit my recording" — "Clean up this recording" in
 docs/server-status.md; its step 2, Polish the voice (`media/voice.ts`, part 1b) — "Polish the voice" there; steps 3 and 4, the look and captions,
-and New video → Edit my recording (`core/recordingLook.ts`, `shell/EditRecording.tsx`, part 1c) — "The look and captions" there; then graphics over footage, roadmap step 2 part 2a (`core/beats.ts`, `core/overlays.ts`, `ai/graphics.ts`, `editor/GraphicsOverFootage.tsx`; the scene layout now lives in `core/sceneLayout.ts`) — "Graphics over footage" there; part 2b, where the person is and the whole-screen layout (`core/framing.ts`) — "Part 2b" there. Work on branches or worktrees off `main`; the
+and New video → Edit my recording (`core/recordingLook.ts`, `shell/EditRecording.tsx`, part 1c) — "The look and captions" there; then graphics over footage, roadmap step 2 part 2a (`core/beats.ts`, `core/overlays.ts`, `ai/graphics.ts`, `editor/GraphicsOverFootage.tsx`; the scene layout now lives in `core/sceneLayout.ts`) — "Graphics over footage" there; part 2b, where the person is and the whole-screen layout (`core/framing.ts`) — "Part 2b" there; part 2c, pictures the AI draws over the footage (`ai/graphicPicture.ts`, transparent drawings in `media/drawing.ts`) — "Part 2c" there. Work on branches or worktrees off `main`; the
 `p5-*` and older feature branches are history, all merged.
 
 The phase 5 planning docs are in **`docs/phase5/`** (recovered on 2026-10-30 from an old session

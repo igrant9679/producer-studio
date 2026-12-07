@@ -60,6 +60,7 @@ const BeatsSchema = z.object({
           .describe('timeline: 2 to 5 dates or stages, in order'),
         text: z.string().max(60).optional().describe('term: the term or name as written'),
         sub: z.string().max(70).optional().describe('term: a short second line (what it means, or a role), or none'),
+        picture: z.string().max(300).optional().describe('picture: what to draw, in one or two sentences: the thing described, and what it does while it is spoken about'),
         whole_screen: z.boolean().optional().describe('true only for the biggest moment that needs the room (a list, bars, a comparison or a timeline with many parts); the footage steps aside for it'),
       }),
     )
@@ -75,6 +76,7 @@ A graphic only where it adds something the words alone don't:
 - bars: two to six values compared that were actually said.
 - timeline: dates or stages said in order.
 - term: a name, a product, or a term worth seeing written (with a short second line, or none).
+- picture: something the speaker describes that can be pictured but not written: an object, a process with things in it, a small scene. An AI animator draws it beside them, and that costs money, so at most two in a recording and only where seeing it really helps; never for a number, a list or a name (the kinds above do those for free). Describe what to draw: the thing itself and what it does, not a style.
 
 Rules:
 - Never decoration. If in doubt, leave it out. About one graphic a minute at most; never two within 15 seconds.
@@ -105,15 +107,22 @@ export function beatsFromAnswer(lines: BeatLine[], answer: AiBeat[]): Beat[] {
     const raw: Record<string, unknown> = { ...a }
     if (a.kind === 'bars') raw.items = a.bars
     if (a.kind === 'timeline') raw.items = a.events
+    if (a.kind === 'picture') raw.description = a.picture
     const graphic = normalizeGraphic(a.kind, raw)
     if (!graphic || !lines[from]) continue
     const start = lines[from].start
     // the whole screen only for a graphic with parts, and never two within two minutes of each other
     const screen = a.whole_screen === true && graphic.kind !== 'stat' && graphic.kind !== 'term' && !out.some((b) => b.layout === 'screen' && Math.abs(b.start - start) < SCREEN_GAP)
-    out.push({ id: `b${out.length + 1}`, start, end: lines[Math.max(from, to)].end, graphic, why: a.why.trim().slice(0, 120) || graphic.kind, on: true, from: 'ai', ...(screen ? { layout: 'screen' as const } : {}) })
+    // a picture is drawn by the AI at a price: offered switched off, for the person to choose
+    const picture = graphic.kind === 'picture'
+    if (picture && out.filter((b) => b.graphic.kind === 'picture').length >= MAX_PICTURES) continue
+    out.push({ id: `b${out.length + 1}`, start, end: lines[Math.max(from, to)].end, graphic, why: a.why.trim().slice(0, 120) || graphic.kind, on: !picture, from: 'ai', ...(screen ? { layout: 'screen' as const } : {}) })
   }
   return out
 }
+
+/** The most pictures the AI may offer in one recording (each is drawn at a price). */
+const MAX_PICTURES = 2
 
 /** Whole-screen graphics are at least this far apart (seconds). */
 const SCREEN_GAP = 120

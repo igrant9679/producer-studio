@@ -63,7 +63,21 @@ export interface DrawingEnv {
   fonts: { headline: string; body: string }
   /** Pictures the code may read with env.image(name): data: URLs (PNG or JPEG), decoded before the first frame. */
   images?: Record<string, string>
+  /**
+   * A drawing laid over footage (graphics over footage, part 2c): the canvas starts clear, not filled, and the render is
+   * a transparent video. The frames the model looks at are shown on grey, standing in for the video behind it.
+   */
+  transparent?: boolean
 }
+
+/** What a frame is made into: nothing (only run), a JPEG to look at, a PNG with its transparency, or a small still. */
+type FrameOut = false | 'jpeg' | 'png' | 'still'
+
+/** The grey a transparent drawing's frames are looked at on (a mid-tone, like most footage). */
+const BEHIND = '#7c7f86'
+
+/** The widest a still is (the stills screen shows it a few hundred pixels wide). */
+const STILL_MAX_W = 520
 
 /** The drawing code failed: a compile error, an error thrown at `t`, or a frame that never finished. */
 export class DrawingError extends Error {
@@ -334,7 +348,7 @@ function page(code: string, env: DrawingEnv, fonts: string): string {
   return `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'">
 <style>${fonts}
-html,body{margin:0;padding:0;overflow:hidden;background:${/^#[0-9a-f]{3,8}$/i.test(env.palette.canvas) ? env.palette.canvas : '#000'}}canvas{display:block}</style></head>
+html,body{margin:0;padding:0;overflow:hidden;background:${env.transparent ? 'transparent' : /^#[0-9a-f]{3,8}$/i.test(env.palette.canvas) ? env.palette.canvas : '#000'}}canvas{display:block}</style></head>
 <body><canvas id="c" width="${env.width}" height="${env.height}"></canvas>
 <script>${rough()}</script>
 <script>${anidoodle()}</script>
@@ -386,7 +400,13 @@ ${withPeeps ? peepsJs() : ''}
     img.src = String(src).startsWith('data:image/') ? src : '';
   }));
   window.__ready = Promise.all([...pictures, ...[ENV.fonts.headline, ENV.fonts.body].map((f) => Promise.all([400, 700, 900].map((w) => document.fonts.load(w + ' 40px "' + f + '"').catch(() => null))))]).then(() => true);
-  window.__frame = (t, jpeg) => {
+  // a transparent drawing's frames are looked at on grey (the video behind it), and its still is a small copy
+  const look = ENV.transparent ? document.createElement('canvas') : null;
+  if (look) { look.width = ENV.width; look.height = ENV.height; }
+  const small = document.createElement('canvas');
+  const shrink = Math.min(1, ${STILL_MAX_W} / ENV.width);
+  small.width = Math.max(2, Math.round(ENV.width * shrink)); small.height = Math.max(2, Math.round(ENV.height * shrink));
+  window.__frame = (t, out) => {
     if (window.__compileError) return 'error:' + window.__compileError;
     now = t;
     // the same random numbers every frame (the code asks env.rand for anything that should change)
@@ -396,8 +416,8 @@ ${withPeeps ? peepsJs() : ''}
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
     g.filter = 'none';
-    g.fillStyle = ENV.palette.canvas;
-    g.fillRect(0, 0, ENV.width, ENV.height);
+    if (ENV.transparent) g.clearRect(0, 0, ENV.width, ENV.height);
+    else { g.fillStyle = ENV.palette.canvas; g.fillRect(0, 0, ENV.width, ENV.height); }
     g.save();
     try {
       draw(g, t, env);
@@ -406,7 +426,21 @@ ${withPeeps ? peepsJs() : ''}
       return 'error:' + String((e && e.message) || e);
     }
     g.restore();
-    return jpeg ? canvas.toDataURL('image/jpeg', 0.92) : 'ok';
+    if (out === 'png') return canvas.toDataURL('image/png');
+    if (out === 'still') {
+      const s = small.getContext('2d');
+      s.clearRect(0, 0, small.width, small.height);
+      s.drawImage(canvas, 0, 0, small.width, small.height);
+      return small.toDataURL('image/webp', 0.9);
+    }
+    if (out === 'jpeg' && look) {
+      const l = look.getContext('2d');
+      l.fillStyle = '${BEHIND}';
+      l.fillRect(0, 0, look.width, look.height);
+      l.drawImage(canvas, 0, 0);
+      return look.toDataURL('image/jpeg', 0.92);
+    }
+    return out === 'jpeg' ? canvas.toDataURL('image/jpeg', 0.92) : 'ok';
   };
 })();
 </script></body></html>`
@@ -466,16 +500,16 @@ async function close(browser: Browser) {
   if (proc && proc.exitCode === null) proc.kill('SIGKILL')
 }
 
-async function frame(p: Page, t: number, jpeg: boolean, limitMs = FRAME_TIMEOUT_MS): Promise<Buffer | null> {
+async function frame(p: Page, t: number, as: FrameOut, limitMs = FRAME_TIMEOUT_MS): Promise<Buffer | null> {
   let out: string
   try {
-    out = (await p.evaluate((tt: number, j: boolean) => (window as unknown as { __frame: (t: number, j: boolean) => string }).__frame(tt, j), t, jpeg)) as string
+    out = (await p.evaluate((tt: number, j: FrameOut) => (window as unknown as { __frame: (t: number, j: FrameOut) => string }).__frame(tt, j), t, as)) as string
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     throw new DrawingError(/timed out/i.test(msg) ? `A frame took longer than ${limitMs / 1000} s to draw (an endless loop?)` : msg.slice(0, 300), t)
   }
   if (out.startsWith('error:')) throw new DrawingError(out.slice(6).slice(0, 400), t)
-  return jpeg ? Buffer.from(out.slice(out.indexOf(',') + 1), 'base64') : null
+  return as ? Buffer.from(out.slice(out.indexOf(',') + 1), 'base64') : null
 }
 
 /**
@@ -508,7 +542,7 @@ export async function testDrawing(
     let first = 0
     for (let i = 0; i <= last; i++) {
       if (signal?.aborted) throw new CancelledError()
-      const shot = await frame(p, i * step, want.has(i), frameTimeout(code))
+      const shot = await frame(p, i * step, want.has(i) && 'jpeg', frameTimeout(code))
       if (shot) shots.set(i, shot)
       const spent = Date.now() - began
       if (i === 0) first = spent
@@ -537,7 +571,32 @@ export async function testDrawing(
   }
 }
 
-/** Render the whole drawing to an H.264 mp4 at env.fps (opaque, the canvas colour behind it). */
+/**
+ * One frame of a transparent drawing as a small WebP that keeps its transparency (the still of a picture over footage,
+ * part 2c), at `t` seconds. Throws DrawingError when the frame fails.
+ */
+export async function stillOfDrawing(code: string, env: DrawingEnv, t: number, signal?: AbortSignal): Promise<Buffer> {
+  const work = tmpDir('drawing')
+  const { browser, page: p } = await open(code, env, work)
+  const onAbort = () => void close(browser)
+  signal?.addEventListener('abort', onAbort, { once: true })
+  try {
+    if (signal?.aborted) throw new CancelledError()
+    return (await frame(p, Math.max(0, Math.min(t, env.duration)), 'still', frameTimeout(code)))!
+  } finally {
+    signal?.removeEventListener('abort', onAbort)
+    await close(browser)
+    fs.rm(work, { recursive: true, force: true }, () => undefined)
+  }
+}
+
+/** VP9 with alpha in WebM: what a transparent drawing is rendered to (the editor plays it, the export reads its alpha). */
+const ALPHA_VIDEO = ['-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '28', '-deadline', 'good', '-cpu-used', '4', '-row-mt', '1', '-auto-alt-ref', '0']
+
+/**
+ * Render the whole drawing at env.fps: an H.264 mp4 (opaque, the canvas colour behind it), or for a transparent
+ * drawing (env.transparent) a VP9 WebM with alpha (`outFile` should end in .webm).
+ */
 export async function renderDrawing(code: string, env: DrawingEnv, outFile: string, opts: { signal?: AbortSignal; onProgress?: (f: number) => void } = {}): Promise<void> {
   const work = tmpDir('drawing')
   const { browser, page: p } = await open(code, env, work)
@@ -552,15 +611,20 @@ export async function renderDrawing(code: string, env: DrawingEnv, outFile: stri
   // how far it is, said every 15 frames and at least every few seconds (slow frames are not a stalled job)
   let said = 0
   const frames = Math.max(1, Math.ceil(env.duration * env.fps))
-  // frames go straight to ffmpeg as a stream of JPEGs
-  const enc = spawn(ctx().config.ffmpegPath, ['-hide_banner', '-nostdin', '-y', '-f', 'image2pipe', '-framerate', String(env.fps), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', outFile], { stdio: ['pipe', 'ignore', 'pipe'] })
+  // frames go straight to ffmpeg as a stream of JPEGs (PNGs, keeping their transparency, for a transparent drawing)
+  const clear = !!env.transparent
+  const enc = spawn(
+    ctx().config.ffmpegPath,
+    ['-hide_banner', '-nostdin', '-y', '-f', 'image2pipe', '-framerate', String(env.fps), '-c:v', clear ? 'png' : 'mjpeg', '-i', '-', ...(clear ? ALPHA_VIDEO : ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart']), '-an', outFile],
+    { stdio: ['pipe', 'ignore', 'pipe'] },
+  )
   let stderr = ''
   enc.stderr.on('data', (d: Buffer) => (stderr = (stderr + d.toString()).slice(-2000)))
   const done = new Promise<number>((resolve) => enc.on('close', (c) => resolve(c ?? 1)))
   try {
     for (let i = 0; i < frames; i++) {
       if (opts.signal?.aborted) throw new CancelledError()
-      const jpg = (await frame(p, i / env.fps, true, frameTimeout(code)))!
+      const jpg = (await frame(p, i / env.fps, clear ? 'png' : 'jpeg', frameTimeout(code)))!
       if (!enc.stdin.write(jpg)) await new Promise((r) => enc.stdin.once('drain', r))
       if (i % 15 === 0 || Date.now() - said > 5_000) {
         said = Date.now()

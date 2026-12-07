@@ -614,6 +614,23 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   `COVER_LIMIT` 15 %; only when the recording has the canvas's shape). A third layout, **whole screen**: an opaque card
   over the footage with the same rows 1.45× larger in a centred column; the AI may set `whole_screen` for a graphic with
   parts (never a number or a term), at most one in two minutes (`SCREEN_GAP`), and the person can pick it on any still.
+
+  **Part 2c, pictures drawn by the AI** (7 Dec 2026): a beat kind `picture` (`{description}`) for something you can
+  picture but not write. The beat-map AI may suggest two at most (`MAX_PICTURES`), offered **off** (they cost money);
+  the person can also make any moment one. On the stills, "Draw it" posts `/api/ai/recording/graphics-picture`
+  (`ai/graphicPicture.ts`, job `ai.recording.picture`): the space's **animation** model writes the drawing with
+  `writeDrawing(..., { overlay: true })` (`OVERLAY_GUIDE`: the canvas is clear, no background, a sticker's halo so it
+  reads over any picture, no headline or caption bands) on `env.transparent` (`media/drawing.ts`: the canvas is cleared,
+  not filled; the frames the model looks at are composited on grey), at `core pictureSize` (its box's shape, ≤ 1080),
+  and `stillOfDrawing` returns one frame at 82 % as a small WebP that keeps its alpha. The code and environment stay in
+  the job's result (`dto.ts jobDto` leaves them out for this kind). Putting the graphics on posts
+  `/graphics-picture/render` (job `ai.recording.picture.render`): the still job's drawing (this space's only, else
+  "draw its still again") rendered at the graphic's length to **VP9 with alpha** (`renderDrawing` on a transparent env
+  pipes PNG frames, `yuva420p`), made a project asset (`meta.generated.kind 'drawn'`, `meta.alpha` from processing) and
+  placed by `core/overlays.ts pictureItems`: a silent video item fitted into `pictureBox` straight over the footage in
+  a side panel, on an opaque card on the whole screen (never a band: `layoutsFor`; neither side free: the whole screen).
+  The price shown is `drawnTokens('clean')` on the space's animation model (an estimate; overlay drawings are unmeasured).
+  The sandbox needs the export's Chrome; without it the still job fails with the usual 503.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

@@ -704,7 +704,11 @@ function GraphicsHelp() {
       <p>
         Your AI looks once at frames from across the recording to see where you are, and side panels start on the free side. With neither side free they go in a lower band, below your face. Without an AI, Producer guesses from the picture; check each still. The answer is kept with the recording, so it is asked once.
       </p>
-      <p>The graphics are ordinary shapes and text: change a word, move one or change its timing by hand. One Undo takes them all off.</p>
+      <div className="eyebrow">Pictures drawn by your AI</div>
+      <p>
+        For something you can picture but not write (an object, a process with things in it), a moment can be a picture: your AI draws it beside you, or over the whole screen. Drawing costs your AI’s credit (the price is shown), so the pictures your AI suggests start switched off. On the stills, press Draw it: your AI draws it once, in a few minutes, and shows you the still over your own frame. The animation is made when you put the graphics on. In a side panel it sits straight over the video, with no card behind it.
+      </p>
+      <p>The graphics are ordinary shapes and text (a picture is a drawn video): change a word, move one or change its timing by hand. One Undo takes them all off.</p>
     </div>
   )
 }

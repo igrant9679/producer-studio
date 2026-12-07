@@ -2,7 +2,7 @@
 // moments the server found, lets them be switched off, edited or added, shows a still of each on the person's frame
 // in the brand's colours, and puts the kept ones on as one undo step, each with its sound.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { addAsset, addItem, createProject, createVideoItem, cutSourceRanges, type Asset, type AssetRecord, type Beat, type BeatPlan, type Framing, type GraphicSound, type Job, type Project, type Transcript, type TranscriptWord } from '@producer/core'
+import { addAsset, addItem, createProject, createVideoItem, cutSourceRanges, pictureSize, type Asset, type AssetRecord, type Beat, type BeatPlan, type Framing, type GraphicSound, type Job, type Project, type Transcript, type TranscriptWord } from '@producer/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import { useSession } from '../../lib/session'
@@ -10,6 +10,7 @@ import { useToasts } from '../../lib/toast'
 import { GraphicsHost, addBeatAtPlayhead, openGraphics, useGraphics } from '../GraphicsOverFootage'
 import { RecordingCleanupHost, useRecordingCleanup } from '../RecordingCleanup'
 import { useEditor } from '../store'
+import { systemApi } from '../../shell/system'
 
 const S = () => useEditor.getState()
 
@@ -151,6 +152,59 @@ describe('Graphics over footage', () => {
     // a moment added at the playhead starts on the free side
     act(() => addBeatAtPlayhead())
     expect(useGraphics.getState().beats.find((b) => b.from === 'person')?.side).toBe('left')
+  })
+
+  it('part 2c: a picture is offered off with its price, drawn as a still on a press, and its animation rendered when the graphics go on', async () => {
+    vi.spyOn(systemApi, 'aiSettings').mockResolvedValue({ effective: { animation: { provider: 'anthropic-api', model: 'claude-opus-5-5' } } } as never)
+    mockPlan({
+      beats: (lines) => {
+        const plan = lines.find((l) => l.text.startsWith('First'))!
+        return [beatsOf(lines)[0], { id: 'pic', start: plan.start, end: plan.end, graphic: { kind: 'picture', description: 'A conveyor belt carrying a box from plan to ship' }, why: 'a picture: the weekly line', on: false, from: 'ai' }]
+      },
+    })
+    render(<GraphicsHost />)
+    await act(() => openGraphics({ itemId: 'va' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Graphics over footage' })
+    // offered switched off, with what drawing one costs
+    await within(dialog).findByText(/A picture is drawn by your AI, after you have seen its still: roughly \$1\.2 each/)
+    const list = within(dialog).getByRole('list', { name: 'The moments' })
+    const row = within(list).getAllByRole('listitem')[1]
+    within(row).getByText('A picture (AI-drawn):')
+    fireEvent.click(within(row).getByRole('checkbox'))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'See the stills' }))
+    const stills = within(dialog).getByRole('list', { name: 'The stills' })
+    const pic = within(stills).getAllByRole('listitem')[1]
+    within(pic).getByText('Not drawn yet')
+    // no band for a picture
+    expect(within(within(pic).getByRole('group', { name: 'Where' })).queryByRole('button', { name: 'Lower band' })).toBeNull()
+    expect(within(dialog).getByRole('button', { name: 'Put 2 graphics on' })).toHaveProperty('disabled', true)
+    within(dialog).getByText('Draw the picture’s still first, or drop it.')
+    // the still: drawn by the server, the picture's words timed from when it appears
+    const still = 'data:image/webp;base64,UklGRg=='
+    const drawnAsset: Asset = { id: 'drawn', kind: 'video', name: 'belt (drawn)', src: '/d.webm', duration: 6, width: 690, height: 842 }
+    const draw = vi.spyOn(api, 'recordingGraphicsPicture').mockResolvedValue({ id: 'jp', status: 'queued', progress: 0, message: 'Queued' } as never)
+    const renderCall = vi.spyOn(api, 'recordingGraphicsPictureRender').mockResolvedValue({ id: 'jr', status: 'queued', progress: 0, message: 'Queued' } as never)
+    vi.spyOn(api, 'job').mockImplementation(async (id: string) =>
+      (id === 'jp' ? { id, status: 'done', progress: 1, result: { still, plan: 'a belt', description: 'A conveyor belt carrying a box from plan to ship' } } : { id, status: 'done', progress: 1, result: { asset: drawnAsset } }) as never,
+    )
+    fireEvent.click(await within(pic).findByRole('button', { name: 'Draw it (roughly $1.2)' }))
+    await waitFor(() => expect(pic.querySelector('.ed-gfx-drawn img')?.getAttribute('src')).toBe(still))
+    const sent = draw.mock.calls[0][0]
+    expect(sent.description).toBe('A conveyor belt carrying a box from plan to ship')
+    expect(sent.size).toEqual(pictureSize(S().project, 'panel'))
+    expect(sent.words[0].start).toBeGreaterThanOrEqual(0)
+    expect(sent.words[0].start).toBeLessThan(0.5)
+    within(pic).getByRole('button', { name: 'Draw it again (roughly $1.2)' })
+    // put on: the animation rendered from that still's drawing at the graphic's length, then everything at once
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Put 2 graphics on' }))
+    await within(dialog).findByText(/the picture is a drawn video/)
+    const r = renderCall.mock.calls[0][0]
+    expect(r.stillJobId).toBe('jp')
+    expect(r.duration).toBeGreaterThan(3)
+    const video = S().project.tracks.flatMap((t) => t.items).find((i) => i.type === 'video' && i.assetId === 'drawn')
+    expect(video).toBeTruthy()
+    expect(S().project.assets.drawn).toBeTruthy()
+    expect(S().history.past.at(-1)?.label).toBe('Graphics')
   })
 
   it('a moment switched off is left out, a kind and its words can be changed, and one can be added at the playhead', async () => {

@@ -87,6 +87,8 @@ export const JOB_LABELS: Record<JobKind, string> = {
   'ai.recording.cut': 'Planning the cut',
   'media.voice': 'Polishing the voice',
   'ai.recording.graphics': 'Finding the moments for graphics',
+  'ai.recording.picture': 'Drawing a picture',
+  'ai.recording.picture.render': 'Rendering a picture',
 }
 
 export function initials(name: string | undefined): string {

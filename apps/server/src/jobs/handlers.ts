@@ -17,6 +17,7 @@ import { customizeLibraryJob, makeLibraryJob } from '../services/media-library'
 import { projectMusicJob } from '../services/project-music'
 import { recordingCutJob } from '../ai/recording'
 import { recordingGraphicsJob } from '../ai/graphics'
+import { recordingPictureJob, recordingPictureRenderJob } from '../ai/graphicPicture'
 import { limitMessage, registerHandler, stopReason } from './worker'
 
 let done = false
@@ -64,4 +65,6 @@ export function registerHandlers() {
   registerHandler('project.music', projectMusicJob)
   registerHandler('ai.recording.cut', recordingCutJob)
   registerHandler('ai.recording.graphics', recordingGraphicsJob)
+  registerHandler('ai.recording.picture', recordingPictureJob)
+  registerHandler('ai.recording.picture.render', recordingPictureRenderJob)
 }

@@ -102,6 +102,13 @@ export function assetEditable(a: typeof assets.$inferSelect) {
   return { name: a.name, transcript: t ? transcriptRev(t) : null }
 }
 
+/** A picture's still job without its drawing (code and environment), which stays on the server (graphics over footage, part 2c). */
+function shownPictureResult(r: unknown): unknown {
+  if (!r || typeof r !== 'object') return r
+  const { code: _code, env: _env, ...shown } = r as Record<string, unknown>
+  return shown
+}
+
 export function jobDto(j: typeof jobs.$inferSelect): Job {
   return {
     id: j.id,
@@ -112,7 +119,8 @@ export function jobDto(j: typeof jobs.$inferSelect): Job {
     projectId: j.projectId ?? undefined,
     workspaceId: j.workspaceId,
     ...(j.kind === 'asset.process' && typeof (j.input as { assetId?: unknown })?.assetId === 'string' ? { assetId: (j.input as { assetId: string }).assetId } : {}),
-    result: j.result ?? undefined,
+    // a picture's drawing code stays on the server (graphics over footage, part 2c)
+    result: (j.kind === 'ai.recording.picture' ? shownPictureResult(j.result) : j.result) ?? undefined,
     error: j.error ? shownJobError(j.kind, j.error) : undefined,
     ...(j.startedAt != null ? { startedAt: j.startedAt } : {}),
     createdAt: j.createdAt,

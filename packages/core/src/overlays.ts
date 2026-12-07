@@ -6,7 +6,7 @@
 // adds few tracks.
 import type { Beat, BeatGraphic, GraphicLayout, GraphicSide } from './beats'
 import { defaultLayout } from './beats'
-import { createAudioItem, createShapeItem, createTextItem, createTrack } from './factory'
+import { createAudioItem, createShapeItem, createTextItem, createTrack, createVideoItem } from './factory'
 import { clone, itemEnd, projectDuration } from './ops'
 import { type Placed, type SceneFrame, revealTimes, slotIndex } from './sceneLayout'
 import { type Palette, headlineStyle, labelStyle, onColor } from './sceneStyle'
@@ -45,6 +45,25 @@ export function graphicBox(canvas: { width: number; height: number }, layout: Gr
   return { x: dir * (W / 2 - w / 2 - m), y: -H * 0.02, w, h }
 }
 
+/**
+ * Where a picture's drawing goes (part 2c): inside its side panel's box with a small margin, or a centred area of the
+ * whole screen. The drawing is fitted inside, keeping its shape.
+ */
+export function pictureBox(canvas: { width: number; height: number }, layout: GraphicLayout, side: GraphicSide = 'right'): GraphicBox {
+  const screen = layout === 'screen'
+  const box = graphicBox(canvas, screen ? 'screen' : 'panel', side)
+  const pad = screen ? Math.min(canvas.width, canvas.height) * 0.08 : Math.max(16, Math.min(box.w, box.h) * 0.04)
+  return { x: box.x, y: box.y, w: box.w - pad * 2, h: box.h - pad * 2 }
+}
+
+/** The size a picture is drawn at: its box's shape, at most 1080 on the longer side, in whole even pixels (for the video). */
+export function pictureSize(canvas: { width: number; height: number }, layout: GraphicLayout): { width: number; height: number } {
+  const b = pictureBox(canvas, layout)
+  const k = Math.min(1, 1080 / Math.max(b.w, b.h))
+  const even = (v: number) => Math.max(2, 2 * Math.round((v * k) / 2))
+  return { width: even(b.w), height: even(b.h) }
+}
+
 /** A graphic as it will play: on screen from `start` for `duration`, its parts revealed on `words`. */
 export interface PlacedBeat {
   beat: Beat
@@ -75,7 +94,9 @@ export function placeBeats(beats: Beat[], words: TranscriptWord[], until: number
     if (next) end = Math.min(end, next.start - 0.4)
     end = Math.min(end, until)
     if (end - start < 1.5) return []
-    return [{ beat: b, start, duration: round(end - start, 3), words: ws, layout: b.layout ?? defaultLayout(b.graphic), side: b.side ?? 'right' }]
+    const layout = b.layout ?? defaultLayout(b.graphic)
+    // a picture is never a band (too low and narrow to draw in): a side panel instead
+    return [{ beat: b, start, duration: round(end - start, 3), words: ws, layout: b.graphic.kind === 'picture' && layout === 'band' ? 'panel' : layout, side: b.side ?? 'right' }]
   })
 }
 
@@ -121,7 +142,8 @@ export function graphicItems(pb: PlacedBeat, canvas: { width: number; height: nu
   const box = graphicBox(canvas, pb.layout, pb.side)
   const { start, duration } = pb
   const g = pb.beat.graphic
-  const label = (pb.beat.graphic.kind === 'term' ? pb.beat.graphic.text : pb.beat.graphic.kind === 'stat' ? pb.beat.graphic.value : ('title' in g && g.title) || pb.beat.why).slice(0, 30)
+  const label = (g.kind === 'term' ? g.text : g.kind === 'stat' ? g.value : g.kind === 'picture' ? g.description : ('title' in g && g.title) || pb.beat.why).slice(0, 30)
+  if (g.kind === 'picture') return pictureItems(pb, canvas, pal, label)
   if (pb.layout === 'band' || (g.kind === 'term' && pb.layout !== 'screen')) {
     // a band: a card with an accent bar, the main words large and a second line under them
     const S = Math.min(canvas.width, canvas.height) / 1080
@@ -181,6 +203,35 @@ export function graphicItems(pb: PlacedBeat, canvas: { width: number; height: nu
     t.y = round(top + t.y, 1)
   }
   out.push(...rows.parts)
+  return out
+}
+
+/**
+ * A picture (part 2c): its drawing, a transparent video, fitted inside its box. In a side panel it sits straight over
+ * the footage (drawn like a sticker, so it reads over any picture); on the whole screen on an opaque card, the footage
+ * stepping aside. Before the animation is rendered there is no video yet: only the whole screen's card (the stills
+ * show the drawing's still over it).
+ */
+function pictureItems(pb: PlacedBeat, canvas: { width: number; height: number }, pal: Palette, label: string): Placed[] {
+  const { start, duration } = pb
+  const screen = pb.layout === 'screen'
+  const out: Placed[] = screen ? [card(`Graphic · ${label}`, start, duration, graphicBox(canvas, 'screen'), pal, 0, { in: { preset: 'fade', duration: 0.4 }, out: { preset: 'fade', duration: 0.4 } }, 1)] : []
+  const asset = pb.beat.drawing?.asset
+  if (!asset?.width || !asset.height) return out
+  const box = pictureBox(canvas, pb.layout, pb.side)
+  // a video is fitted inside the canvas first (contain), then scaled: here, into the box
+  const fit = Math.min(canvas.width / asset.width, canvas.height / asset.height)
+  const scale = Math.min(box.w / (asset.width * fit), box.h / (asset.height * fit))
+  out.push({
+    layer: 'shape',
+    item: createVideoItem(asset, start, {
+      name: `Picture · ${label}`,
+      duration: round(Math.min(duration, asset.duration ?? duration), 3),
+      volume: 0,
+      transform: { x: round(box.x, 1), y: round(box.y, 1), scale: round(scale, 4), rotation: 0 },
+      animations: { in: { preset: 'fade', duration: 0.3 }, out: fadeOut },
+    }),
+  })
   return out
 }
 
@@ -308,6 +359,9 @@ function panelRows(g: BeatGraphic, inner: GraphicBox, pal: Palette, u: number, f
       y += put(settle, g.text, left, head(56, W, { align: 'center' }))
       if (g.sub) y += 16 * u + put(settle + 0.3, g.sub, left, ink(36, W, { align: 'center' }), { in: { preset: 'fade', duration: 0.45 }, out: fadeOut })
       break
+    case 'picture':
+      // drawn, not laid out in rows (pictureItems)
+      break
   }
   return { parts, height: y }
 }
@@ -327,6 +381,8 @@ export interface GraphicSound {
 export function applyGraphics(p0: Project, placed: PlacedBeat[], pal: Palette, sounds: GraphicSound[] = []): { project: Project; count: number } {
   if (!placed.length) return { project: p0, count: 0 }
   const p = clone(p0)
+  // the pictures' drawings are media of the project
+  for (const pb of placed) if (pb.beat.drawing?.asset) p.assets[pb.beat.drawing.asset.id] = pb.beat.drawing.asset
   const all = placed.flatMap((pb) => graphicItems(pb, p, pal))
   const slots = slotIndex(all)
   const shapes: Track[] = []

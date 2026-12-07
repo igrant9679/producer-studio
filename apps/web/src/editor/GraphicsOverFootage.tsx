@@ -7,12 +7,17 @@
 // band or the whole screen. Step 3 puts every kept graphic on at once, as ordinary shapes and text on their own tracks,
 // each with a soft sound as it appears: one change, so one undo takes it all off. Part 2b: the server also says where
 // the person is in the frame (the space's AI looks once at the recording's filmstrip, else a guess from the picture),
-// so side panels start on the free side, and a still that would cover the face says so.
+// so side panels start on the free side, and a still that would cover the face says so. Part 2c: a picture, for
+// something you can picture that text and shapes can't show, drawn by the space's AI: off by default and priced, its
+// still drawn on a press (the AI writes the drawing once, the code stays on the server), its animation rendered as a
+// transparent video only when the graphics are put on.
 import type { Beat, BeatGraphic, BeatKind, BeatLine, BeatPlan, BrandKitDoc, Framing, GraphicLayout, GraphicSide, GraphicSound, Palette, PersonBox, PlacedBeat, Project, TranscriptWord } from '@producer/core'
-import { BEAT_KINDS, BEAT_KIND_NAMES, COVER_LIMIT, StageRenderer, applyGraphics, brandPalette, changeBeatKind, editable, faceCovered, findItem, graphicBox, graphicIsUsable, graphicItems, placeBeats, recordingEnd, recordingItemIds, recordingWords, sideFor, wordLines } from '@producer/core'
+import { BEAT_KINDS, BEAT_KIND_NAMES, COVER_LIMIT, PICTURE_MAX, StageRenderer, applyGraphics, brandPalette, changeBeatKind, editable, estimateCost, faceCovered, findItem, graphicBox, graphicIsUsable, graphicItems, layoutsFor, pictureBox, pictureDrawn, pictureSize, placeBeats, recordingEnd, recordingItemIds, recordingWords, sideFor, wordLines } from '@producer/core'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { api, waitForJob } from '../lib/api'
+import { drawnTokens } from '../shell/producer/estimates'
+import { systemApi, useIsDesktop } from '../shell/system'
 import { toast } from '../lib/toast'
 import './graphics.css'
 import { LOCKED_NOTE, demoBlocked } from './actions'
@@ -23,10 +28,10 @@ import { useEditor } from './store'
 
 type Phase =
   | { step: 'working'; progress: number; message: string; jobId?: string }
-  | { step: 'failed'; message: string }
+  | { step: 'failed'; message: string; back?: 'stills' }
   | { step: 'beats' }
   | { step: 'stills' }
-  | { step: 'done'; count: number }
+  | { step: 'done'; count: number; pictures?: number }
 
 interface GraphicsState {
   open: boolean
@@ -47,9 +52,18 @@ interface GraphicsState {
   framing: Framing | null
   /** The recording file that was looked at, to tell whether it fills the canvas. */
   lookedAt?: string
+  /** Pictures whose still is being drawn (by beat id): the job, and what it says. */
+  drawing: Record<string, PictureWork>
 }
 
-export const useGraphics = create<GraphicsState>(() => ({ open: false, session: 0, phase: { step: 'beats' }, assetIds: [], words: [], lines: [], from: 0, until: 0, beats: [], sounds: [], sound: true, framing: null }))
+interface PictureWork {
+  jobId?: string
+  progress: number
+  message: string
+  error?: string
+}
+
+export const useGraphics = create<GraphicsState>(() => ({ open: false, session: 0, phase: { step: 'beats' }, assetIds: [], words: [], lines: [], from: 0, until: 0, beats: [], sounds: [], sound: true, framing: null, drawing: {} }))
 const G = () => useGraphics.getState()
 const S = () => useEditor.getState()
 
@@ -91,7 +105,7 @@ export async function openGraphics(o: { itemId?: string; assetIds?: string[] }) 
   }
   if (!assetIds.length || !recordingItemIds(p, assetIds).length) return toast('The recording isn’t on the timeline')
   const session = G().session + 1
-  useGraphics.setState({ open: true, session, assetIds, beats: [], note: undefined, sounds: [], sound: true, framing: null, lookedAt: undefined, phase: { step: 'working', progress: 0, message: 'Starting' } })
+  useGraphics.setState({ open: true, session, assetIds, beats: [], note: undefined, sounds: [], sound: true, framing: null, lookedAt: undefined, drawing: {}, phase: { step: 'working', progress: 0, message: 'Starting' } })
   const mine = () => G().session === session && G().open
   const say = (message: string, progress = -1, jobId?: string) => mine() && useGraphics.setState({ phase: { step: 'working', progress, message, jobId } })
   try {
@@ -123,14 +137,121 @@ export async function openGraphics(o: { itemId?: string; assetIds?: string[] }) 
     if (!mine()) return
     const message = e instanceof Error ? e.message : 'It failed'
     if (/cancelled/i.test(message)) return closeGraphics()
-    useGraphics.setState({ phase: { step: 'failed', message } })
+    useGraphics.setState({ phase: { step: 'failed', message: `Couldn’t find the moments: ${message}` } })
   }
 }
 
 export function closeGraphics() {
-  const { phase } = G()
+  const { phase, drawing } = G()
   if (phase.step === 'working' && phase.jobId) void api.cancelJob(phase.jobId).catch(() => undefined)
-  useGraphics.setState((st) => ({ open: false, session: st.session + 1, beats: [], words: [], lines: [], sounds: [], framing: null, lookedAt: undefined }))
+  // pictures still being drawn are stopped too: nobody will see them
+  for (const w of Object.values(drawing)) if (w.jobId && !w.error) void api.cancelJob(w.jobId).catch(() => undefined)
+  useGraphics.setState((st) => ({ open: false, session: st.session + 1, beats: [], words: [], lines: [], sounds: [], framing: null, lookedAt: undefined, drawing: {} }))
+}
+
+const setWork = (id: string, w: PictureWork | null) =>
+  useGraphics.setState((st) => {
+    const drawing = { ...st.drawing }
+    if (w) drawing[id] = w
+    else delete drawing[id]
+    return { drawing }
+  })
+
+/** The words said while a graphic shows, from when it appears (a picture's drawing is timed to them). */
+const wordsFrom = (pb: PlacedBeat) => pb.words.map((w) => ({ w: w.w, start: Math.max(0, Math.round((w.start - pb.start) * 1000) / 1000), end: Math.max(0, Math.round((w.end - pb.start) * 1000) / 1000) }))
+
+/**
+ * Draw a picture's still: the space's AI writes the drawing once (a few minutes), and one frame of it comes back. The
+ * code stays on the server with the job; the animation is rendered from it when the graphics are put on.
+ */
+export async function drawPicture(pb: PlacedBeat) {
+  const g = pb.beat.graphic
+  const already = G().drawing[pb.beat.id]
+  if (g.kind !== 'picture' || (already && !already.error)) return
+  const session = G().session
+  const mine = () => G().session === session && G().open
+  const id = pb.beat.id
+  setWork(id, { progress: -1, message: 'Starting' })
+  try {
+    const project = S().project
+    const job = await api.recordingGraphicsPicture({ projectId: project.id, description: g.description, words: wordsFrom(pb), duration: pb.duration, size: pictureSize(project, pb.layout) })
+    if (!mine()) return void api.cancelJob(job.id).catch(() => undefined)
+    setWork(id, { jobId: job.id, progress: job.progress, message: job.message ?? 'Waiting to start' })
+    const done = await waitForJob<{ still: string; description: string }>(job.id, (j) => mine() && setWork(id, { jobId: job.id, progress: j.progress, message: j.message ?? '' }))
+    if (!mine()) return
+    if (!done.result?.still) throw new Error('The still didn’t come back')
+    setBeat(id, { drawing: { jobId: job.id, still: done.result.still, description: done.result.description ?? g.description } })
+    setWork(id, null)
+  } catch (e) {
+    if (!mine()) return
+    const message = e instanceof Error ? e.message : 'It failed'
+    if (/cancelled/i.test(message)) return setWork(id, null)
+    setWork(id, { progress: 0, message: '', error: message })
+  }
+}
+
+/**
+ * Put the graphics on: the pictures' animations rendered first (each a transparent video at the length its graphic is
+ * on screen), then everything at once in one change, so one undo takes it all off.
+ */
+async function putGraphicsOn(pal: Palette) {
+  const session = G().session
+  const mine = () => G().session === session && G().open
+  const placedNow = () => placeBeats(G().beats.filter((b) => graphicIsUsable(b.graphic)), G().words, G().until)
+  const todo = placedNow().filter((pb) => pb.beat.graphic.kind === 'picture' && pb.beat.drawing && (!pb.beat.drawing.asset || pb.beat.drawing.rendered !== pb.duration))
+  try {
+    for (const [k, pb] of todo.entries()) {
+      const d = pb.beat.drawing!
+      const what = `Rendering the animation${todo.length > 1 ? ` (${k + 1} of ${todo.length})` : ''}`
+      useGraphics.setState({ phase: { step: 'working', progress: 0, message: what } })
+      const job = await api.recordingGraphicsPictureRender({ projectId: S().project.id, stillJobId: d.jobId, duration: pb.duration, name: d.description.slice(0, 120) })
+      if (!mine()) return void api.cancelJob(job.id).catch(() => undefined)
+      useGraphics.setState({ phase: { step: 'working', progress: job.progress, message: what, jobId: job.id } })
+      const done = await waitForJob<{ asset: NonNullable<Beat['drawing']>['asset'] }>(job.id, (j) => mine() && useGraphics.setState({ phase: { step: 'working', progress: j.progress, message: `${what}: ${j.message ?? ''}`, jobId: job.id } }))
+      if (!mine()) return
+      if (!done.result?.asset) throw new Error('The animation didn’t come back')
+      setBeat(pb.beat.id, { drawing: { ...d, asset: done.result.asset, rendered: pb.duration } })
+    }
+    if (!mine()) return
+    const placed = placedNow()
+    const r = applyGraphics(S().project, placed, pal, G().sound ? G().sounds : [])
+    S().commit(r.project, r.count === 1 ? 'Graphic' : 'Graphics')
+    useGraphics.setState({ phase: { step: 'done', count: r.count, pictures: placed.filter((pb) => pb.beat.graphic.kind === 'picture').length } })
+  } catch (e) {
+    if (!mine()) return
+    const message = e instanceof Error ? e.message : 'It failed'
+    if (/cancelled/i.test(message)) return useGraphics.setState({ phase: { step: 'stills' } })
+    useGraphics.setState({ phase: { step: 'failed', message: `Couldn’t render the picture: ${message}`, back: 'stills' } })
+  }
+}
+
+/** The space's animation model, for a picture's price (absent: not known, or a plan with no price). */
+function usePictureAi(): { provider: string; model?: string } | undefined {
+  const desktop = useIsDesktop()
+  const ws = useEditor((s) => s.workspaceId)
+  const demo = useEditor((s) => s.demo)
+  const [ai, setAi] = useState<{ provider: string; model?: string }>()
+  useEffect(() => {
+    if (demo || (!desktop && !ws)) return
+    let alive = true
+    systemApi
+      .aiSettings(desktop ? undefined : (ws ?? undefined))
+      .then((x) => alive && setAi(x.effective.animation))
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [demo, desktop, ws])
+  return ai
+}
+
+/** Roughly what drawing one picture costs on this model, as words ("roughly $0.90"), or null when there is no price. */
+export function picturePrice(ai: { provider: string; model?: string } | undefined): string | null {
+  if (!ai?.model) return null
+  const t = drawnTokens('clean')
+  const usd = estimateCost(ai.provider, ai.model, t.input, t.output)
+  if (!(usd > 0)) return null
+  return `roughly $${usd < 1 ? usd.toFixed(2) : usd.toFixed(usd < 10 ? 1 : 0)}`
 }
 
 const setBeat = (id: string, patch: Partial<Beat>) => useGraphics.setState((st) => ({ beats: st.beats.map((b) => (b.id === id ? { ...b, ...patch } : b)) }))
@@ -197,9 +318,14 @@ function GraphicsDialog() {
       {phase.step === 'failed' && (
         <>
           <div className="ed-cleanup-body">
-            <p role="alert">Couldn’t find the moments: {phase.message}</p>
+            <p role="alert">{phase.message}</p>
           </div>
           <footer>
+            {phase.back && (
+              <button type="button" className="btn sm" onClick={() => useGraphics.setState({ phase: { step: 'stills' } })}>
+                Back
+              </button>
+            )}
             <button type="button" className="btn sm" onClick={closeGraphics}>
               Close
             </button>
@@ -213,7 +339,7 @@ function GraphicsDialog() {
           <div className="ed-cleanup-body">
             <p className="ed-cleanup-step">Done</p>
             <p>
-              {phase.count} {phase.count === 1 ? 'graphic' : 'graphics'} added on their own tracks above the footage. They are ordinary shapes and text: change a word, move one or change its timing by hand.
+              {phase.count} {phase.count === 1 ? 'graphic' : 'graphics'} added on their own tracks above the footage. They are ordinary shapes and text{phase.pictures ? ` (${phase.pictures === 1 ? 'the picture is a drawn video' : 'the pictures are drawn videos'})` : ''}: change a word, move one or change its timing by hand.
             </p>
             <p className="muted">One Undo takes them all off again.</p>
           </div>
@@ -241,6 +367,8 @@ function BeatMap() {
   const ready = on.filter((b) => graphicIsUsable(b.graphic))
   const length = Math.max(0, until - from)
   const every = on.length ? length / on.length : 0
+  const price = picturePrice(usePictureAi())
+  const pictures = beats.some((b) => b.graphic.kind === 'picture')
   return (
     <>
       <div className="ed-cleanup-body">
@@ -282,6 +410,11 @@ function BeatMap() {
             ))}
           </ul>
         )}
+        {pictures && (
+          <p className="muted" role="note">
+            A picture is drawn by your AI, after you have seen its still: {price ? `${price} each` : 'it uses your AI’s credit'}, and a few minutes. The pictures your AI suggests start switched off.
+          </p>
+        )}
         <div className="ed-gfx-row">
           <button type="button" className="btn sm" onClick={addBeatAtPlayhead}>
             Add one at the playhead
@@ -318,6 +451,8 @@ export function summary(g: BeatGraphic): string {
       return `${g.title ? `${g.title}: ` : ''}${g.items.map((i) => i.label).join(' → ')}`
     case 'term':
       return g.sub ? `${g.text} (${g.sub})` : g.text
+    case 'picture':
+      return g.description
   }
 }
 
@@ -396,6 +531,12 @@ function BeatEditor({ beat }: { beat: Beat }) {
           </label>
         </>
       )}
+      {g.kind === 'picture' && (
+        <label>
+          What to draw (the thing itself, and what it does while you talk about it)
+          <textarea rows={3} defaultValue={g.description} maxLength={PICTURE_MAX} onChange={(e) => set({ kind: 'picture', description: e.target.value })} />
+        </label>
+      )}
       {g.kind === 'compare' && (
         <>
           {(['left', 'right'] as const).map((side) => (
@@ -443,18 +584,19 @@ function Stills({ pal }: { pal: Palette | null }) {
   const placed = usePlaced()
   const wanted = useGraphics((s) => s.beats.filter((b) => b.on && graphicIsUsable(b.graphic)).length)
   const left = wanted - placed.length
-  const sounds = useGraphics((s) => s.sounds)
-  const sound = useGraphics((s) => s.sound)
   const project = useEditor((s) => s.project)
   const framing = useGraphics((s) => s.framing)
   const lookedAt = useGraphics((s) => s.lookedAt)
   const person = personOnCanvas(project, framing, lookedAt)
   const landscape = project.width >= project.height
+  const drawing = useGraphics((s) => s.drawing)
+  const price = picturePrice(usePictureAi())
+  // every picture needs its still before the graphics go on (the still is the person's yes to its price)
+  const undrawn = placed.filter((pb) => !pictureDrawn(pb.beat)).length
+  const busy = Object.values(drawing).some((w) => !w.error)
   const apply = () => {
-    if (!pal || !placed.length) return
-    const r = applyGraphics(S().project, placed, pal, sound ? sounds : [])
-    S().commit(r.project, r.count === 1 ? 'Graphic' : 'Graphics')
-    useGraphics.setState({ phase: { step: 'done', count: r.count } })
+    if (!pal || !placed.length || undrawn || busy) return
+    void putGraphicsOn(pal)
   }
   return (
     <>
@@ -476,6 +618,7 @@ function Stills({ pal }: { pal: Palette | null }) {
             {placed.map((pb) => (
               <li key={pb.beat.id}>
                 <GraphicStill project={project} pb={pb} pal={pal} />
+                {pb.beat.graphic.kind === 'picture' && <PictureControls pb={pb} work={drawing[pb.beat.id]} price={price} />}
                 {pb.layout !== 'screen' && faceCovered(graphicBox(project, pb.layout, pb.side), project, person) > COVER_LIMIT && (
                   <p className="ed-cleanup-note" role="note">
                     This covers your face: move it to the other side, or make it a band or the whole screen.
@@ -486,16 +629,7 @@ function Stills({ pal }: { pal: Palette | null }) {
                     <b>{clock(pb.start)}</b> {BEAT_KIND_NAMES[pb.beat.graphic.kind]}: {summary(pb.beat.graphic)}
                   </span>
                   <div className="ed-gfx-row">
-                    <SegButtons
-                      label="Where"
-                      value={pb.layout}
-                      options={[
-                        { value: 'panel', label: 'Side panel' },
-                        { value: 'band', label: 'Lower band' },
-                        { value: 'screen', label: 'Whole screen' },
-                      ]}
-                      onChange={(v) => setBeat(pb.beat.id, { layout: v as GraphicLayout })}
-                    />
+                    <SegButtons label="Where" value={pb.layout} options={layoutsFor(pb.beat.graphic).map((l) => ({ value: l, label: LAYOUT_NAMES[l] }))} onChange={(v) => setBeat(pb.beat.id, { layout: v as GraphicLayout })} />
                     {landscape && pb.layout !== 'screen' && <SegButtons label="Side" value={pb.side} options={[{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]} onChange={(v) => setBeat(pb.beat.id, { side: v as GraphicSide })} />}
                     <button type="button" className="btn sm ghost" onClick={() => setBeat(pb.beat.id, { on: false })}>
                       Drop
@@ -508,14 +642,43 @@ function Stills({ pal }: { pal: Palette | null }) {
         )}
       </div>
       <footer>
+        {undrawn > 0 && (
+          <span className="muted" role="note">
+            Draw {undrawn === 1 ? 'the picture’s still' : 'each picture’s still'} first, or drop {undrawn === 1 ? 'it' : 'them'}.
+          </span>
+        )}
         <button type="button" className="btn sm" onClick={() => useGraphics.setState({ phase: { step: 'beats' } })}>
           Back
         </button>
-        <button type="button" className="btn sm primary" disabled={!pal || !placed.length} onClick={apply}>
+        <button type="button" className="btn sm primary" disabled={!pal || !placed.length || undrawn > 0 || busy} onClick={apply}>
           {placed.length === 1 ? 'Put the graphic on' : `Put ${placed.length} graphics on`}
         </button>
       </footer>
     </>
+  )
+}
+
+const LAYOUT_NAMES: Record<GraphicLayout, string> = { panel: 'Side panel', band: 'Lower band', screen: 'Whole screen' }
+
+/** Under a picture's still: draw it (with its price), what the drawing is doing, or why it failed. */
+function PictureControls({ pb, work, price }: { pb: PlacedBeat; work?: PictureWork; price: string | null }) {
+  const drawn = pictureDrawn(pb.beat)
+  if (work && !work.error)
+    return (
+      <div className="ed-gfx-picture" role="status">
+        <p>Your AI is drawing it: {work.message || 'starting'}. It takes a few minutes; you can set the other graphics meanwhile.</p>
+        <progress max={1} value={work.progress >= 0 ? work.progress : undefined} aria-label="Drawing the picture" />
+      </div>
+    )
+  return (
+    <div className="ed-gfx-picture">
+      {work?.error && <p role="alert">Couldn’t draw it: {work.error}</p>}
+      {!drawn && <p className="muted">{pb.beat.drawing ? 'Its description changed since it was drawn.' : 'Not drawn yet.'} Your AI draws it once and shows you the still; the animation is made when you put the graphics on.</p>}
+      <button type="button" className={drawn ? 'btn sm ghost' : 'btn sm'} onClick={() => void drawPicture(pb)}>
+        {drawn || pb.beat.drawing ? 'Draw it again' : 'Draw it'}
+        {price ? ` (${price})` : ''}
+      </button>
+    </div>
   )
 }
 
@@ -543,7 +706,10 @@ export function stillTime(pb: PlacedBeat, project: Project, pal: Palette): numbe
 /** One frame of the project with this graphic on it, drawn by the preview renderer at still size. */
 function GraphicStill({ project, pb, pal }: { project: Project; pb: PlacedBeat; pal: Palette }) {
   const ref = useRef<HTMLDivElement>(null)
-  const doc = useMemo(() => applyGraphics(project, [pb], pal).project, [project, pb, pal])
+  // a picture is shown by its still (over the frame, below), not its rendered video
+  const drawingOf = pb.beat.drawing
+  const shown = useMemo(() => (drawingOf?.asset ? { ...pb, beat: { ...pb.beat, drawing: { ...drawingOf, asset: undefined } } } : pb), [pb, drawingOf])
+  const doc = useMemo(() => applyGraphics(project, [shown], pal).project, [project, shown, pal])
   const t = useMemo(() => stillTime(pb, project, pal), [pb, project, pal])
   const scale = STILL_W / project.width
   useEffect(() => {
@@ -556,9 +722,20 @@ function GraphicStill({ project, pb, pal }: { project: Project; pb: PlacedBeat; 
       r.destroy()
     }
   }, [doc, t])
+  const picture = pb.beat.graphic.kind === 'picture'
+  const box = picture ? pictureBox(project, pb.layout, pb.side) : null
+  const drawn = picture && pictureDrawn(pb.beat)
   return (
     <div className="ed-cover ed-gfx-still" style={{ width: STILL_W, height: Math.round(project.height * scale) }} role="img" aria-label={`Still at ${clock(t)}: ${summary(pb.beat.graphic)}`}>
       <div ref={ref} className="ed-cover-stage" style={{ width: project.width, height: project.height, background: project.background, transform: `scale(${scale})` }} />
+      {box && (
+        <div
+          className={drawn ? 'ed-gfx-drawn' : 'ed-gfx-undrawn'}
+          style={{ left: (project.width / 2 + box.x - box.w / 2) * scale, top: (project.height / 2 + box.y - box.h / 2) * scale, width: box.w * scale, height: box.h * scale }}
+        >
+          {drawn ? <img src={pb.beat.drawing!.still} alt="" /> : <span>Not drawn yet</span>}
+        </div>
+      )}
     </div>
   )
 }

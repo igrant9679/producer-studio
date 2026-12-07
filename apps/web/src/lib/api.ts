@@ -1,5 +1,6 @@
 // Typed client for the Producer Studio API (contract: packages/core/src/api.ts).
 import type {
+  Asset,
   AuthOptions,
   ApiError,
   AssetRecord,
@@ -380,6 +381,10 @@ export const api = {
   /** Edit my recording: plan the cuts for one clip of someone talking (the job's result is the plan; nothing changes yet). */
   recordingCutPlan: (body: { projectId: string; itemId: string; assetId: string; start: number; end: number }) => reqOnce<Job<{ plan: CutPlan }>>('POST', '/ai/recording/cut-plan', body),
   recordingGraphicsPlan: (body: { projectId: string; from: number; lines: BeatLine[]; sound?: boolean; look?: { assetId: string } }) => reqOnce<Job<{ plan: BeatPlan; sounds: GraphicSound[]; framing?: Framing | null }>>('POST', '/ai/recording/graphics-plan', body),
+  /** Graphics over footage, part 2c: a picture's still (the space's AI writes the drawing once; the code stays on the server). */
+  recordingGraphicsPicture: (body: { projectId: string; description: string; words: Array<{ w: string; start: number; end?: number }>; duration: number; size: { width: number; height: number } }) => reqOnce<Job<{ still: string; plan: string; description: string }>>('POST', '/ai/recording/graphics-picture', body),
+  /** …and its animation, rendered from that still's drawing as a transparent video of the project. */
+  recordingGraphicsPictureRender: (body: { projectId: string; stillJobId: string; duration: number; name?: string }) => reqOnce<Job<{ asset: Asset }>>('POST', '/ai/recording/graphics-picture/render', body),
   /** The look this space last chose for its recordings (a filter id), offered first next time. */
   recordingLook: (workspaceId: string) => req<{ look: string | null }>('GET', `/ai/recording/look?workspaceId=${encodeURIComponent(workspaceId)}`),
   setRecordingLook: (workspaceId: string, look: string | null) => req<{ look: string | null }>('PUT', '/ai/recording/look', { workspaceId, look }),

@@ -269,7 +269,18 @@ export function guidesFor(style: DrawingStyleId | undefined): string {
 /** The most of an earlier scene's code a later scene is shown (its builders come first; a scene's code is rarely longer). */
 export const MAX_REFERENCE_CHARS = 16_000
 
-export function buildDrawingPrompt(o: { description: string; narration: string; headline: string; env: DrawingEnv; silent?: boolean; noWords?: boolean; style?: DrawingStyleId; reference?: string }): string {
+/**
+ * What a drawing laid over footage is told (graphics over footage, part 2c), in place of the headline line: the canvas
+ * is clear, the video shows through, nothing covers it, and it has to read over any picture.
+ */
+export const OVERLAY_GUIDE = `OVER FOOTAGE: this drawing is not a scene of its own. It is laid over a video of a person talking to camera, beside them (or over the whole screen while the video steps aside), while they say the words below; it shows what they are describing.
+- The canvas is CLEAR (transparent) when draw is called, not filled with env.palette.canvas. Paint no background: no ground, no sky, no room, no frame, no backdrop shapes. Draw only the subject; everything you leave transparent shows the video.
+- It has to read over any footage, light or dark: solid fills, a bold outline in env.palette.ink, and a halo of env.palette.canvas a few pixels wide around the main shapes (like a sticker's edge). No thin lines alone, no pale shapes alone.
+- Nothing covers it: no headline band and no captions, so the whole canvas is yours. Keep a small margin, and fill most of it: the subject is the drawing.
+- Text is rare: at most a label of one to three words when it is essential; the person is already saying it.
+- Short and calm: it enters on the word that names it, moves meaningfully while it is spoken, and settles; no flashes. It ends on a settled frame (the graphic fades out over the video).`
+
+export function buildDrawingPrompt(o: { description: string; narration: string; headline: string; env: DrawingEnv; silent?: boolean; noWords?: boolean; style?: DrawingStyleId; reference?: string; overlay?: boolean }): string {
   const words = o.env.words.map((w) => `${w.w}@${w.start.toFixed(2)}`).join(' ')
   const style = o.style && o.style !== 'clean' ? DRAWING_STYLES.find((s) => s.id === o.style) : undefined
   return `Draw this scene.
@@ -280,10 +291,10 @@ ${style ? `\nDRAWING STYLE: ${style.label}. ${DRAWING_RECIPES[style.id].recipe}\
 ${o.silent ? `WHAT HAPPENS IN THIS SCENE (nobody speaks: the drawing has to tell it alone, so leave nothing to a voice)` : `THE NARRATION OF THIS SCENE (what the voice says while it plays)`}
 ${o.narration.trim()}
 
-${o.noWords ? 'NO WORDS: this video shows no text at all, so draw no text, labels or numbers. The whole frame is yours, and nothing is added over it.' : `HEADLINE SHOWN ABOVE IT: ${o.headline || '(none)'}`}
+${o.overlay ? OVERLAY_GUIDE : o.noWords ? 'NO WORDS: this video shows no text at all, so draw no text, labels or numbers. The whole frame is yours, and nothing is added over it.' : `HEADLINE SHOWN ABOVE IT: ${o.headline || '(none)'}`}
 
-FRAME: ${o.env.width} x ${o.env.height} px (${o.env.height > o.env.width ? 'vertical' : 'landscape'}), ${o.env.duration.toFixed(1)} s, ${o.env.fps} fps
-PALETTE: canvas ${o.env.palette.canvas}, ink ${o.env.palette.ink}, accent ${o.env.palette.accent}
+FRAME: ${o.env.width} x ${o.env.height} px (${o.env.height > o.env.width ? 'vertical' : 'landscape'}), ${o.env.duration.toFixed(1)} s, ${o.env.fps} fps${o.overlay ? ', clear (transparent)' : ''}
+PALETTE: canvas ${o.env.palette.canvas}${o.overlay ? ' (only for the halo: the canvas itself is clear)' : ''}, ink ${o.env.palette.ink}, accent ${o.env.palette.accent}
 FONTS: headline "${o.env.fonts.headline}", body "${o.env.fonts.body}"
 WORD TIMES (word@seconds from the scene's start): ${words || '(no timings: spread the beats over the scene)'}
 ${
@@ -430,6 +441,8 @@ export async function writeDrawing(
     onWorking?: (code: string) => void
     /** Other time limits than DRAWING_LIMITS (tests). */
     limits?: Partial<typeof DRAWING_LIMITS>
+    /** Laid over footage on a clear canvas (graphics over footage, part 2c): env.transparent should be set too. */
+    overlay?: boolean
   },
 ): Promise<{ code: string; plan: string; frames: Buffer[] }> {
   const times = LOOK_AT.map((k) => k * o.env.duration)
@@ -538,7 +551,7 @@ Fix it and return the plan and the full code.`,
 THE CODE YOU WROTE${look ? ` (after ${look} round${look > 1 ? 's' : ''} of your own fixes)` : ''}
 ${code}
 
-The images that follow are frames of it at ${times.map((t) => `${t.toFixed(1)} s`).join(', ')}. Look at them as a viewer and as a demanding art director: is the scene clear, does it show the director's note, does something meaningful move between them, does it look finished and polished (composition, depth, colour, line and shape quality, nothing crude or placeholder-like), is anything cut off, cluttered, unreadable or inside the top 22% headline band or the bottom 16% caption band? If anything can be clearly better, fix it in the code; otherwise return the code unchanged with changed = false.`,
+The images that follow are frames of it at ${times.map((t) => `${t.toFixed(1)} s`).join(', ')}.${o.overlay ? ' They are shown on plain grey, standing in for the video the clear drawing is laid over.' : ''} Look at them as a viewer and as a demanding art director: is the scene clear, does it show the director's note, does something meaningful move between them, does it look finished and polished (composition, depth, colour, line and shape quality, nothing crude or placeholder-like), is anything cut off, cluttered, unreadable${o.overlay ? ', is there any background painted (there must be none), would it read over a light picture and a dark one' : ' or inside the top 22% headline band or the bottom 16% caption band'}? If anything can be clearly better, fix it in the code; otherwise return the code unchanged with changed = false.`,
           images,
           schema: ReviewSchema,
           effort: DRAWING_EFFORT,

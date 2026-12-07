@@ -3,7 +3,7 @@
 // Code finds the candidates in what is said; the space's AI picks which get a graphic and writes its few words
 // (server ai/graphics.ts); code keeps them spaced. Everything here is in TIMELINE seconds, from the words as they now
 // play (cuts already made), so a graphic can never belong to words that were cut.
-import type { Project, TranscriptWord } from './types'
+import type { Asset, Project, TranscriptWord } from './types'
 import { itemEnd, itemWords } from './ops'
 import { recordingItemIds } from './recordingLook'
 
@@ -14,10 +14,30 @@ export type BeatGraphic =
   | { kind: 'bars'; title?: string; items: Array<{ label: string; value: number }>; unit?: string }
   | { kind: 'timeline'; title?: string; items: Array<{ label: string; detail?: string }> }
   | { kind: 'term'; text: string; sub?: string }
+  /** Part 2c: something you can picture that text and shapes can't show, drawn by the space's AI (priced, off by default). */
+  | { kind: 'picture'; description: string }
 
 export type BeatKind = BeatGraphic['kind']
-export const BEAT_KINDS: BeatKind[] = ['stat', 'list', 'compare', 'bars', 'timeline', 'term']
-export const BEAT_KIND_NAMES: Record<BeatKind, string> = { stat: 'A number', list: 'A list', compare: 'A comparison', bars: 'Bars', timeline: 'A timeline', term: 'A term or name' }
+export const BEAT_KINDS: BeatKind[] = ['stat', 'list', 'compare', 'bars', 'timeline', 'term', 'picture']
+export const BEAT_KIND_NAMES: Record<BeatKind, string> = { stat: 'A number', list: 'A list', compare: 'A comparison', bars: 'Bars', timeline: 'A timeline', term: 'A term or name', picture: 'A picture (AI-drawn)' }
+
+/**
+ * A picture's drawing (part 2c). The space's AI writes the drawing once, on a clear background, when the person asks
+ * for its still; the server keeps the code with the job, and the animation is rendered (a transparent video) only when
+ * the graphics are put on.
+ */
+export interface BeatDrawing {
+  /** The job that drew the still: the server keeps its drawing code there. */
+  jobId: string
+  /** One frame of it, transparent (a data: URL), shown over the person's own frame on the stills. */
+  still: string
+  /** What it was drawn from: a description changed since needs drawing again. */
+  description: string
+  /** The animation, once rendered: a transparent video in the project's media. */
+  asset?: Asset
+  /** The length it was rendered at (seconds): a graphic whose time on screen changed is rendered again. */
+  rendered?: number
+}
 
 /**
  * Where a graphic sits: a panel in the free side of the frame, a band across the lower part, or the whole screen (the
@@ -39,6 +59,13 @@ export interface Beat {
   from: 'ai' | 'found' | 'person'
   layout?: GraphicLayout
   side?: GraphicSide
+  /** A picture's drawing, once its still has been drawn. */
+  drawing?: BeatDrawing
+}
+
+/** A picture whose still is drawn from its current description (other graphics need no drawing). */
+export function pictureDrawn(b: Pick<Beat, 'graphic' | 'drawing'>): boolean {
+  return b.graphic.kind !== 'picture' || (!!b.drawing?.still && b.drawing.description === b.graphic.description)
 }
 
 export interface BeatLine {
@@ -310,11 +337,17 @@ export function normalizeGraphic(kind: string, raw: Record<string, unknown>): Be
     case 'term':
       g = { kind, text: words(raw.text, 7, 56), ...(clip(raw.sub, 60) ? { sub: words(raw.sub, 8, 60) } : {}) }
       break
+    case 'picture':
+      g = { kind, description: clip(raw.description, PICTURE_MAX) }
+      break
   }
   return g && graphicIsUsable(g) ? g : null
 }
 
-/** Enough to draw: a value, two list items or bars, a point on each side, a term. */
+/** The longest description of a picture kept (a sentence or two for the animator). */
+export const PICTURE_MAX = 300
+
+/** Enough to draw: a value, two list items or bars, a point on each side, a term, a picture described. */
 export function graphicIsUsable(g: BeatGraphic): boolean {
   switch (g.kind) {
     case 'stat':
@@ -329,6 +362,8 @@ export function graphicIsUsable(g: BeatGraphic): boolean {
       return g.items.length >= 2
     case 'term':
       return !!g.text
+    case 'picture':
+      return g.description.trim().length >= 3
   }
 }
 
@@ -360,11 +395,28 @@ export function defaultLayout(g: BeatGraphic): GraphicLayout {
   return g.kind === 'term' ? 'band' : 'panel'
 }
 
+/** The layouts a graphic can have: a picture is a side panel or the whole screen (a band is too low and narrow to draw in). */
+export function layoutsFor(g: BeatGraphic): GraphicLayout[] {
+  return g.kind === 'picture' ? ['panel', 'screen'] : ['panel', 'band', 'screen']
+}
+
 /** The beat's kind changed by the person: its words carried over where they fit. */
 export function changeBeatKind(b: Beat, kind: BeatKind): Beat {
   const g = b.graphic
   const texts: string[] =
-    g.kind === 'list' ? g.items : g.kind === 'timeline' ? g.items.map((i) => i.label) : g.kind === 'bars' ? g.items.map((i) => i.label) : g.kind === 'compare' ? [g.left.title, g.right.title] : g.kind === 'stat' ? [g.value, g.label] : [g.text, g.sub ?? '']
+    g.kind === 'list'
+      ? g.items
+      : g.kind === 'timeline'
+        ? g.items.map((i) => i.label)
+        : g.kind === 'bars'
+          ? g.items.map((i) => i.label)
+          : g.kind === 'compare'
+            ? [g.left.title, g.right.title]
+            : g.kind === 'stat'
+              ? [g.value, g.label]
+              : g.kind === 'picture'
+                ? [g.description.split(/\s+/).slice(0, 6).join(' ')]
+                : [g.text, g.sub ?? '']
   const t = texts.filter(Boolean)
   const title = 'title' in g ? g.title : undefined
   let next: BeatGraphic
@@ -386,6 +438,9 @@ export function changeBeatKind(b: Beat, kind: BeatKind): Beat {
       break
     case 'term':
       next = { kind, text: title ?? t[0] ?? 'A term', ...(t[1] ? { sub: t[1] } : {}) }
+      break
+    case 'picture':
+      next = { kind, description: [title, ...t].filter(Boolean).join(': ').slice(0, PICTURE_MAX) || b.why }
       break
   }
   return { ...b, graphic: next, layout: defaultLayout(next) }
