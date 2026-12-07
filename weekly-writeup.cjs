@@ -40,6 +40,7 @@ const AT_A_GLANCE = [
   ['7 Dec', 'Plan for “A finish check” (roadmap step 3)', 'Approved 7 Dec'],
   ['7 Dec', 'A finish check, part 3a (of 3): the checks by code and their fixes', 'Live 7 Dec'],
   ['7 Dec', 'A finish check, part 3b (of 3): your AI looks at the frames, priced and asked for per check', 'Live 7 Dec'],
+  ['7 Dec', 'Plan for “Memory” (roadmap step 4): rules for the space, and a graphics library', 'Waiting for your approval'],
 ]
 
 const SECTIONS = [
@@ -300,6 +301,18 @@ const SECTIONS = [
     ],
   },
   {
+    title: '“Memory”: the plan (waiting for your approval)',
+    intro: 'Step 4 of the roadmap. The full plan is on GitHub beside this document: plans/memory.md on the reports branch. Nothing is built.',
+    bullets: [
+      ['What it is: ', 'Producer remembers what a space has taught it. A correction (“no jargon”, “always write Data 360”, “cut every ‘basically’”) can be saved as a rule that every AI in the space then follows: the script writer, the rewrite box, the assistant, the cut of a recording, the graphics, the drawings and the finish check. And every graphic you put over your footage is kept in the space’s graphics library and offered first next time.'],
+      ['Why: ', 'nothing you teach the AI is kept today. The assistant’s chat is gone on reload, the rewrite box’s instruction is used once, and turning a graphic off or changing it never reaches the server. Only Voice Studio’s pronunciation dictionary is remembered; this step does the same for everything else.'],
+      ['Rules: ', '“Save as a rule” beside the rewrite box, each message to the assistant, the brief’s notes and Voice Studio’s writer; the assistant can offer one, saved only on your press. A Settings page lists them with who saved each and where, to edit, switch off or delete. Each AI result says how many rules it followed. Your words in a request still win over a rule. Cost: at most about a quarter of a cent more per AI call.'],
+      ['The graphics library: ', 'kept by putting graphics on. A moment that matches a saved graphic is offered “From your library”; a saved picture costs nothing instead of about $1.20 to draw again, and cards are redrawn in the brand’s current colours. A Graphics tab in the editor and on the Library page.'],
+      ['Size: ', 'three parts that ship separately: the rules (medium), the graphics library (medium), and rules suggested from repeated corrections (small, later).'],
+      ['Five decisions for you: ', 'who can save a rule (any editor, recommended, or only owners); where a rule applies (you choose, everywhere by default, recommended, or always everywhere); the AI tidying a rule’s words for a fraction of a cent (recommended) or your words only; every graphic put on is kept (recommended) or only starred ones; and rules suggested from corrections later (recommended) or now.'],
+    ],
+  },
+  {
     title: 'Housekeeping',
     bullets: [
       ['Release workflow: ', 'the desktop release workflow uses current GitHub actions.'],
@@ -309,6 +322,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Approve the plan for “Memory”, or change it. ', 'Step 4 of the roadmap, in plans/memory.md beside this document. Five decisions at its end; my recommendation is marked on each. Nothing is built until you say so.'],
   ['Try the finish check on the live site, with the AI’s look. ', 'Export a video (or use one on the Exports page), press “Check this video”, then “Have the AI look at the frames”. Tell me what it found, anything it should have found and didn’t, and what the Usage page says the look cost.'],
   ['Try “Add graphics” on the live site. ', 'Right-click a recording of yourself talking (one with numbers or a list in it) and choose “Add graphics…”. Tell me which moments it should have picked or skipped, whether the panels went on the side away from you, and how the graphics look beside you and on the whole screen: size, colours, the sound.'],
   ['Draw one picture on the live site. ', 'In “Add graphics…”, switch on a picture (or make a moment one with Edit) and press Draw it on its still. It uses your AI’s credit (roughly $1.20 on Claude Opus 5.5). Tell me how it looks over your video and what the Usage page says it cost, so the price shown can be measured instead of estimated.'],
@@ -344,6 +358,7 @@ const HISTORY = [
   ['7 Dec 2026', 'Added the plan for “A finish check” (roadmap step 3), waiting for your approval.'],
   ['7 Dec 2026', 'Plan approved (“approved, start 3a”). Part 3a (the checks by code and their fixes) built, tested and deployed (“ok, deploy when it’s done”), checked on the live site.'],
   ['7 Dec 2026', 'Part 3b (your AI looks at the frames, priced) built, tested and deployed (“start 3b, deploy when it’s done”), checked on the live site.'],
+  ['7 Dec 2026', 'Added the plan for “Memory” (roadmap step 4), waiting for your approval. Part 3c waits until whole exports prove slow, as you chose.'],
 ]
 
 // ---------------------------------------------------------------- layout
