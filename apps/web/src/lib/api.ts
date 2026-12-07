@@ -61,7 +61,7 @@ import type {
   Workspace,
   WriteRequest,
 } from '@producer/core'
-import type { FinishCheckResult, LibraryClip, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
+import type { FinishCheckResult, LibraryClip, LookResult, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
 import { MULTIPART_FROM_BYTES, rememberUpload, resumeKey, savedUpload, sendParts, UploadPausedError, xhrTransport } from './multipartUpload'
 
 export class HttpError extends Error {
@@ -446,6 +446,7 @@ export const api = {
   exports: (projectId: string) => req<ExportRecord[]>('GET', `/exports${qs({ projectId })}`),
   /** The finish check (roadmap step 3): watch an export for faults the timeline doesn't explain. */
   checkExport: (exportId: string) => reqOnce<Job<FinishCheckResult>>('POST', `/exports/${encodeURIComponent(exportId)}/check`),
+  lookExport: (exportId: string) => reqOnce<Job<LookResult>>('POST', `/exports/${encodeURIComponent(exportId)}/look`),
   /** Every export of a space, newest first, a page at a time (A-19). */
   spaceExports: (workspaceId: string, opts: { q?: string; format?: string; cursor?: string; limit?: number } = {}) =>
     req<Page<SpaceExport>>('GET', `/exports${qs({ workspaceId, q: opts.q || undefined, format: opts.format || undefined, cursor: opts.cursor, limit: opts.limit })}`),

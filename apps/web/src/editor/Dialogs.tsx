@@ -755,7 +755,11 @@ function FinishCheckHelp() {
           <b>In the exported file</b>, in a minute or two: black or frozen picture and missing sound where the timeline shows a clip, clipping, and a mix far too quiet or loud. A fade to black, a freeze frame or a pause in the speech is meant, and isn’t listed; neither is a clip that is itself dark or still there.
         </li>
       </ul>
-      <p>“Worth a look” marks what code can’t be sure of. It is free: no AI is used.</p>
+      <p>“Worth a look” marks what code can’t be sure of. These checks are free: no AI is used.</p>
+      <div className="eyebrow">The AI’s look</div>
+      <p>
+        On an exported video, <b>Have the AI look at the frames</b> sends one frame every two seconds, nine to a sheet, to your space’s AI, with what is said. It looks for what code can’t judge: text you can’t read over the picture, a word misspelt on screen, a picture that looks broken, a jarring jump in colour between clips. The button shows roughly what it costs on your AI before you press it (about 30 cents for a ten-minute video on Claude Opus 5.5), and it is counted on the Usage page. A misspelt word on one title or caption comes with its fix; the rest have Show me.
+      </p>
       <div className="eyebrow">Fixing</div>
       <ol>
         <li>

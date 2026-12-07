@@ -3,7 +3,7 @@
 // timeline doesn't explain them.
 import { describe, expect, it } from 'vitest'
 import { addItem, createAudioItem, createCaptionItem, createProject, createShapeItem, createTextItem, createTrack, createVideoItem, findItem, generateCaptions, itemEnd } from './index'
-import { type Finding, type FileScan, applyFixes, checkProject, exportTime, fileFindings } from './finishCheck'
+import { type Finding, type FileScan, LOOK_MAX_SHEETS, applyFixes, checkProject, exportTime, fileFindings, lookFindings, lookFixed, lookPlan, lookPrice } from './finishCheck'
 import type { Asset, Item, Project, TranscriptWord } from './types'
 
 /** Words every half second, each 0.4 s long, except in the pauses given. */
@@ -350,5 +350,103 @@ describe('the exported file', () => {
     expect(kinds(on.findings)).toEqual(['clipping'])
     expect(on.findings[0].sure).toBe('check')
     expect(fileFindings(clip(), scan({ peakDb: -3, lufs: -15 }), { format: 'mp4' }).findings).toEqual([])
+  })
+})
+
+describe('the AI’s look (part 3b)', () => {
+  it('a frame every two seconds, from the middle of the first two, nine to a sheet', () => {
+    const plan = lookPlan(20)
+    expect(plan.every).toBe(2)
+    expect(plan.sheets.flat()).toEqual([1, 3, 5, 7, 9, 11, 13, 15, 17, 19])
+    expect(plan.sheets.map((s) => s.length)).toEqual([9, 1])
+    // a very short file still has one frame
+    expect(lookPlan(0.6).sheets).toEqual([[0.3]])
+  })
+
+  it('a long video spreads its frames to fit on the most sheets', () => {
+    const plan = lookPlan(60 * 60)
+    expect(plan.sheets.length).toBeLessThanOrEqual(LOOK_MAX_SHEETS)
+    expect(plan.every).toBe(10)
+    expect(lookPlan(10 * 60).sheets.length).toBe(34)
+  })
+
+  it('priced on the model: under 40 cents for ten minutes on Opus 5.5, nothing on the person’s own plan', () => {
+    const usd = lookPrice('anthropic-key', 'claude-opus-5-5', 10 * 60)
+    expect(usd).toBeGreaterThan(0.1)
+    expect(usd).toBeLessThan(0.4)
+    expect(lookPrice('anthropic-key', 'claude-opus-5-5', 60)).toBeLessThan(usd)
+    expect(lookPrice('claude-cli', 'claude-opus-5-5', 600)).toBe(0)
+    expect(lookPrice('anthropic-key', undefined, 600)).toBe(0)
+  })
+
+  /** A talking head with a title "Retreival" up from 2 to 6 s. */
+  function titled(): Project {
+    let p = talkingHead()
+    p = addItem(p, createTextItem(2, 'heading', { id: 'T', duration: 4, text: 'Retreival matters' }, p))
+    return p
+  }
+
+  it('a word misspelt on a title gets its fix; Undo-able as an ordinary edit, and listed no more once made', () => {
+    const p = titled()
+    const fs = lookFindings(p, [{ at: 3, kind: 'spelling', what: 'The title says “Retreival”.', sure: true, wrong: 'Retreival', right: 'Retrieval' }], { duration: 20 })
+    expect(fs).toHaveLength(1)
+    expect(fs[0]).toMatchObject({ kind: 'look-spelling', from: 'look', t: 3, sure: 'fault', itemIds: ['T'] })
+    expect(fs[0].fix?.label).toBe('Change “Retreival” to “Retrieval”')
+    const after = applyFixes(p, fs)
+    expect((findItem(after, 'T')!.item as { text: string }).text).toBe('Retrieval matters')
+    expect(others(after, ['T'])).toEqual(others(p, ['T']))
+    expect(lookFixed(p, fs[0])).toBe(false)
+    expect(lookFixed(after, fs[0])).toBe(true)
+  })
+
+  it('a misspelt word in a caption is changed in the caption', () => {
+    let p = talkingHead()
+    const cap = p.tracks.find((t) => t.kind === 'caption')!
+    const first = cap.items[0] as { id: string; text: string; start: number }
+    p = { ...p, tracks: p.tracks.map((t) => (t === cap ? { ...t, items: t.items.map((i) => (i.id === first.id ? { ...i, text: 'teh w1 w2' } : i)) } : t)) }
+    const fs = lookFindings(p, [{ at: first.start + 0.2, kind: 'spelling', what: 'A caption says “teh”.', sure: true, wrong: 'teh', right: 'the' }], { duration: 20 })
+    expect(fs[0].fix?.ops[0]).toMatchObject({ type: 'caption-text', itemId: first.id })
+    expect((findItem(applyFixes(p, fs), first.id)!.item as { text: string }).text).toBe('the w1 w2')
+  })
+
+  it('no fix when the word isn’t on screen then, is only part of a word, or shows in two places', () => {
+    const p = titled()
+    const at = (t: number, wrong: string) => lookFindings(p, [{ at: t, kind: 'spelling', what: 'x', sure: true, wrong, right: 'Retrieval' }], { duration: 20 })[0]
+    expect(at(15, 'Retreival').fix).toBeUndefined()
+    expect(at(3, 'Retre').fix).toBeUndefined()
+    const two = addItem(p, createTextItem(2, 'heading', { id: 'T2', duration: 4, text: 'Retreival again' }, p))
+    expect(lookFindings(two, [{ at: 3, kind: 'spelling', what: 'x', sure: true, wrong: 'Retreival', right: 'Retrieval' }], { duration: 20 })[0].fix).toBeUndefined()
+  })
+
+  it('a hidden or locked text track isn’t changed', () => {
+    const p = titled()
+    const tr = p.tracks.find((t) => t.items.some((i) => i.id === 'T'))!
+    tr.locked = true
+    expect(lookFindings(p, [{ at: 3, kind: 'spelling', what: 'x', sure: true, wrong: 'Retreival', right: 'Retrieval' }], { duration: 20 })[0].fix).toBeUndefined()
+    tr.locked = false
+    tr.hidden = true
+    expect(lookFindings(p, [{ at: 3, kind: 'spelling', what: 'x', sure: true, wrong: 'Retreival', right: 'Retrieval' }], { duration: 20 })[0].fix).toBeUndefined()
+  })
+
+  it('shifted by the export’s range; unsure is worth a look; the same thing twice once; past the end dropped', () => {
+    const p = titled()
+    const fs = lookFindings(
+      p,
+      [
+        { at: 1, kind: 'picture', what: 'The picture looks stretched.', sure: false },
+        { at: 1.2, kind: 'picture', what: 'Stretched again.', sure: false },
+        { at: 40, kind: 'other', what: 'Past the end.', sure: true },
+        { at: 2, kind: 'unreadable', what: 'The title can’t be read over the picture.', sure: true },
+      ],
+      { range: { from: 1, to: 11 }, duration: 10 },
+    )
+    expect(fs.map((f) => [f.kind, f.t, f.sure])).toEqual([
+      ['look-picture', 2, 'check'],
+      ['look-unreadable', 3, 'fault'],
+    ])
+    // the picture there is the recording; the unreadable text is the title
+    expect(fs[0].itemIds).toEqual([p.tracks[0].items[0].id])
+    expect(fs[1].itemIds).toEqual(['T'])
+    expect(fs.every((f) => !f.fix && f.from === 'look')).toBe(true)
   })
 })

@@ -2,14 +2,15 @@
 // the server's check comes back, in time order; Show me folds it into the top bar with the editor at that second;
 // the ticked fixes go on as one undo step and their findings go away; Export again makes the same export, with the
 // loudness set when that was ticked, and checks it when it's done.
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { addAsset, createCaptionItem, createProject, createTrack, createVideoItem, type Asset, type FinishCheckResult, type Job, type Project } from '@producer/core'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { addAsset, addItem, createCaptionItem, createProject, createTextItem, createTrack, createVideoItem, type Asset, type FinishCheckResult, type Job, type LookResult, type Project } from '@producer/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import { useSession } from '../../lib/session'
 import { useToasts } from '../../lib/toast'
+import { systemApi } from '../../shell/system'
 import * as exportJobs from '../exportJobs'
-import { FinishCheckButton, FinishCheckHost, closeFinishCheck, openFinishCheck, useFinishCheck } from '../FinishCheck'
+import { FinishCheckButton, FinishCheckHost, closeFinishCheck, openFinishCheck, useFinishCheck, usableScriptAi } from '../FinishCheck'
 import * as persistence from '../persistence'
 import { useEditor } from '../store'
 
@@ -139,5 +140,97 @@ describe('the finish check', () => {
     within(dialog).getByText(/Export it to check the file too/)
     within(dialog).getByText('2 things to look at, 2 with a fix.')
     expect(call).not.toHaveBeenCalled()
+  })
+
+  describe('the AI’s look (part 3b)', () => {
+    const LOOK: LookResult = {
+      exportId: 'ex1',
+      findings: [{ id: 'look-spelling:T:3', kind: 'look-spelling', from: 'look', t: 3, what: 'The title says “Retreival”.', sure: 'fault', itemIds: ['T'], fix: { label: 'Change “Retreival” to “Retrieval”', ops: [{ type: 'text', itemId: 'T', text: 'Retrieval' }] } }],
+      frames: 9,
+      sheets: 1,
+      every: 2,
+      checkedAt: 1,
+    }
+    /** The project with a title "Retreival" from 2 to 6 s. */
+    const titled = () => S().load({ project: addItem(project(), createTextItem(2, 'heading', { id: 'T', duration: 4, text: 'Retreival' })), version: 1, projectId: 'p1', demo: false, workspaceId: 'w1' })
+    const ai = (script: { provider: string; model?: string }) => vi.spyOn(systemApi, 'aiSettings').mockResolvedValue({ effective: { script } } as never)
+    function mockBoth(look: LookResult | Error = LOOK) {
+      vi.spyOn(api, 'checkExport').mockResolvedValue({ id: 'jc', status: 'queued', progress: 0 } as Job as never)
+      const asked = vi.spyOn(api, 'lookExport').mockResolvedValue({ id: 'jl', status: 'queued', progress: 0 } as Job as never)
+      vi.spyOn(api, 'job').mockImplementation(async (id: string) => {
+        if (id === 'jc') return { id, status: 'done', progress: 1, result: { ...RESULT, findings: [] } } as never
+        if (look instanceof Error) return { id, status: 'error', progress: 1, error: look.message, message: look.message } as never
+        return { id, status: 'done', progress: 1, result: look } as never
+      })
+      return asked
+    }
+
+    it('shows its price first; what the AI saw joins the list, and its spelling fix goes on and comes off with Undo', async () => {
+      titled()
+      ai({ provider: 'anthropic-key', model: 'claude-opus-5-5' })
+      const asked = mockBoth()
+      render(<FinishCheckHost />)
+      await act(() => openFinishCheck({ export: { exportId: 'ex1', name: 'My video', url: '/x' } }))
+      const dialog = await screen.findByRole('dialog', { name: 'Finish check' })
+      await within(dialog).findByText(/^roughly \$0\.\d\d\. It looks for text you can’t read/)
+      expect(asked).not.toHaveBeenCalled()
+      await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Have the AI look at the frames' })))
+      expect(asked).toHaveBeenCalledWith('ex1')
+      await within(dialog).findByText('The AI looked at 9 frames: 1 thing below.')
+      const row = within(within(dialog).getByRole('list', { name: 'What to look at' })).getAllByRole('listitem').find((r) => r.textContent?.includes('Retreival'))!
+      within(row).getByText('The AI saw')
+      within(row).getByText('Fix: Change “Retreival” to “Retrieval”.')
+      fireEvent.click(within(row).getByRole('checkbox'))
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Fix the ticked one' }))
+      expect((S().project.tracks.flatMap((t) => t.items).find((i) => i.id === 'T') as { text: string }).text).toBe('Retrieval')
+      await waitFor(() => expect(within(dialog).queryByText('The title says “Retreival”.')).toBeNull())
+      act(() => S().undo())
+      await within(dialog).findByText('The title says “Retreival”.')
+    })
+
+    it('the server’s own AI named but without a key is no AI; the shared OpenRouter key counts only when it is set', () => {
+      const off = { id: 'anthropic-api' as const, available: false, detail: '' }
+      expect(usableScriptAi({ effective: { script: { provider: 'anthropic-api', model: 'claude-opus-5' } } as never, builtin: off })).toEqual({ provider: 'none' })
+      expect(usableScriptAi({ effective: { script: { provider: 'anthropic-api', model: 'claude-opus-5' } } as never, builtin: { ...off, available: true } })).toEqual({ provider: 'anthropic-api', model: 'claude-opus-5' })
+      expect(usableScriptAi({ effective: { script: { provider: 'openrouter-api', model: 'x' } } as never, builtin: off })).toEqual({ provider: 'none' })
+      expect(usableScriptAi({ effective: { script: { provider: 'openrouter-api', model: 'x' } } as never, builtin: off, openrouterShared: { available: true, detail: '', model: 'x' } }).provider).toBe('openrouter-api')
+      expect(usableScriptAi({ effective: { script: { provider: 'anthropic-key', model: 'claude-opus-5-5' } } as never, builtin: off }).provider).toBe('anthropic-key')
+    })
+
+    it('without an AI, it says how to have one; on the person’s own Claude plan, it says so', async () => {
+      ai({ provider: 'none' })
+      mockBoth()
+      render(<FinishCheckHost />)
+      await act(() => openFinishCheck({ export: { exportId: 'ex1', name: 'My video', url: '/x' } }))
+      const dialog = await screen.findByRole('dialog', { name: 'Finish check' })
+      await within(dialog).findByText(/Set up an AI in Settings → AI to have it look at the frames too/)
+      expect(within(dialog).queryByRole('button', { name: 'Have the AI look at the frames' })).toBeNull()
+      act(() => closeFinishCheck())
+      cleanup()
+      ai({ provider: 'claude-cli', model: 'claude-opus-5-5' })
+      render(<FinishCheckHost />)
+      await act(() => openFinishCheck({ export: { exportId: 'ex1', name: 'My video', url: '/x' } }))
+      await within(await screen.findByRole('dialog', { name: 'Finish check' })).findByText(/^on your own Claude plan\. /)
+    })
+
+    it('the AI failing says so plainly, and it can be asked again', async () => {
+      ai({ provider: 'anthropic-key', model: 'claude-opus-5-5' })
+      mockBoth(new Error('The AI is busy'))
+      render(<FinishCheckHost />)
+      await act(() => openFinishCheck({ export: { exportId: 'ex1', name: 'My video', url: '/x' } }))
+      const dialog = await screen.findByRole('dialog', { name: 'Finish check' })
+      await act(async () => fireEvent.click(await within(dialog).findByRole('button', { name: 'Have the AI look at the frames' })))
+      await within(dialog).findByRole('alert')
+      expect(within(dialog).getByRole('alert').textContent).toMatch(/^The AI couldn’t look: .*The other checks are complete\.$/)
+      within(dialog).getByRole('button', { name: 'Ask the AI again' })
+    })
+
+    it('the timeline alone, before any export: no AI look offered', async () => {
+      ai({ provider: 'anthropic-key', model: 'claude-opus-5-5' })
+      render(<FinishCheckHost />)
+      await act(() => openFinishCheck())
+      const dialog = await screen.findByRole('dialog', { name: 'Finish check' })
+      expect(within(dialog).queryByRole('button', { name: 'Have the AI look at the frames' })).toBeNull()
+    })
   })
 })

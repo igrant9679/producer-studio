@@ -44,6 +44,7 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Assistant | `POST /api/ai/assistant` SSE `text`/`tool`/`done`/`error` | ⚠️ tools 🧪 |
 | Export | `POST /api/projects/:id/export` → Job `ExportResult`; `GET /api/exports?projectId=` | ✅🧪 |
 | Finish check | `POST /api/exports/:id/check` (editor) → Job `FinishCheckResult` (`export.check`) | ✅🧪 |
+| Finish check: the AI's look | `POST /api/exports/:id/look` (editor; 503 without a usable script AI, 400 for a sound file) → Job `LookResult` (`export.look`) | ✅🧪 |
 | Share | `POST /api/projects/:id/share {exportId?}` → `ShareLink` (that export or the latest; reuses its link; 409 before any export); `GET /api/projects/:id/shares`; `DELETE /api/share/:token` (editor: stop sharing); `GET /api/share/:token` → `SharedVideo` (public: name, size, duration only) and `/api/share/:token/video` (public, Range). Links made before 26 Oct are pinned to their export on first view | ✅🧪 |
 | Templates | `GET /api/templates?workspaceId=` (8 built-in `tpl:<look>` + workspace templates); `GET /api/templates/tpl:<id>/preview` (PNG) | ✅🧪 |
 | Devices | `POST /api/devices {name}` (session cookie, or `{name, email, password}`; a device token can't create another) → `{deviceId, token}`; `GET`; `DELETE /:id`. A token unused for 90 days stops working | ✅🧪 |
@@ -659,6 +660,21 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   Producer's "Open and check it" → `?check=timeline`, the timeline alone); a reframed export's placement findings are
   measured in its shape and have no fix. Not in 3a: the AI's look (3b), rendering only the changed seconds (3c), sound
   effects louder than the voice.
+  **Part 3b, the AI's look** (7 Dec 2026): `POST /api/exports/:id/look` → job **`export.look`** (`render/finishLook.ts`).
+  `core lookPlan`: a frame every 2 s from 1 s in (spread further on a long video to fit 40 sheets), nine to a sheet;
+  one ffmpeg pass (`-ss every/2`, `fps=1/every`, each frame fitted in a 480×270 box (a tall one 270×480, square
+  360×360), `tile=3x3`) makes the sheets, each labelled with its frames' seconds. They go to the space's **script** AI
+  (`requireProvider(ws,'script')`, metered in Usage like every call; `effort: 'low'`) with what is said by the second,
+  what `checkProject` already found ("don't report these"), and a fixed answer (`LookAnswerSchema`: second, kind
+  unreadable / spelling / picture / colour / other, one sentence, sure, and for spelling the word as shown and as it
+  should be). `core lookFindings` shifts by the export's range, keeps a thing said twice at one second once, drops one
+  past the end, and gives a misspelt word found as a whole word in exactly one shown text or caption on screen then
+  its fix (a `text` / `caption-text` op); unsure = "worth a look". Price: `core lookPrice` (tokens from the sheet
+  count, ~1,600 a sheet; about $0.28 for ten minutes on Opus 5.5, $0.08 for one), shown on the button; the web treats
+  the space's script AI as usable only when its provider can run (`usableScriptAi`: the server's own AI named without a
+  key isn't). The dialog's "Have the AI look at the frames" row, its progress, "The AI looked at N frames", a failure
+  said plainly with "Ask the AI again"; a fixed look finding is hidden until Undo (`lookFixed`). Not on a sound file or
+  the timeline alone.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

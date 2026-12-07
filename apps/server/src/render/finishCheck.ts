@@ -93,7 +93,7 @@ async function sourceIsSo(file: string, c: SourceCheck, signal: AbortSignal): Pr
 }
 
 /** The export's request: from the job that made it, else what its row records. */
-function requestOf(ex: typeof exportsTable.$inferSelect, input: unknown): ExportRequest {
+export function requestOf(ex: typeof exportsTable.$inferSelect, input: unknown): ExportRequest {
   const i = (input && typeof input === 'object' ? input : {}) as Partial<ExportRequest> & { projectId?: string }
   const { projectId: _p, preview: _pr, ...rest } = i
   return {

@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono'
 import crypto from 'node:crypto'
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import { ASPECT_RATIOS, SHARE_PASSWORD_MAX, SHARE_PASSWORD_MIN, type ShareLinkDetails, type ShareLinkSettings, type SharedPage } from '@producer/core'
+import { ASPECT_RATIOS, isAudioFormat, SHARE_PASSWORD_MAX, SHARE_PASSWORD_MIN, type ShareLinkDetails, type ShareLinkSettings, type SharedPage } from '@producer/core'
 import { type AppEnv, clientIp, hashPassword, requireUser, verifyPassword } from '../auth'
 import { ctx } from '../context'
 import { assets, exportsTable, jobs, projects, shareLinks, users } from '../db/schema'
@@ -11,7 +11,8 @@ import { exportDto, jobDto, projectSummary } from '../dto'
 import { HttpError, body, invalid, notFound, requireRole } from '../http'
 import { randomToken } from '../ids'
 import { enqueue } from '../jobs/queue'
-import { assertQueueRoom, hit } from '../limits'
+import { assertQueueRoom, hit, limitAi } from '../limits'
+import { requireProvider } from '../ai/provider'
 import { serveObject } from '../media/serve'
 import { recordActivity } from '../services/activity'
 import { loadAsset } from '../services/assets'
@@ -209,6 +210,21 @@ exportRoutes.post('/:id/check', async (c) => {
   await loadProjectRow(ex.projectId)
   await assertQueueRoom(ex.workspaceId)
   const j = await enqueue('export.check', { exportId: ex.id }, { workspaceId: ex.workspaceId, userId: u.id, projectId: ex.projectId, message: 'Waiting to check the export' })
+  return c.json(jobDto(j))
+})
+
+/** The finish check's AI look (part 3b): the space's AI looks at the export's frames (job export.look, priced, asked for per check). */
+exportRoutes.post('/:id/look', async (c) => {
+  const u = requireUser(c)
+  const ex = (await ctx().db.select().from(exportsTable).where(eq(exportsTable.id, c.req.param('id'))).limit(1))[0]
+  if (!ex) throw notFound('Export not found')
+  await requireRole(u.id, ex.workspaceId, 'editor')
+  await loadProjectRow(ex.projectId)
+  if (isAudioFormat(ex.format as Parameters<typeof isAudioFormat>[0])) throw new HttpError(400, 'invalid', 'A sound file has no picture to look at')
+  await requireProvider(ex.workspaceId, 'script')
+  await assertQueueRoom(ex.workspaceId)
+  await limitAi(u.id, ex.workspaceId)
+  const j = await enqueue('export.look', { exportId: ex.id }, { workspaceId: ex.workspaceId, userId: u.id, projectId: ex.projectId, message: 'Waiting for the AI to look at the export' })
   return c.json(jobDto(j))
 })
 

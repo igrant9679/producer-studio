@@ -7,6 +7,9 @@
 //   graphic, a scene that stands in with text for a picture or clip that wasn't made.
 // - fileFindings: what ffmpeg found in the exported file (black or frozen picture, missing sound, clipping, loudness),
 //   kept only where the timeline doesn't explain it (a fade to black, a freeze frame, a pause in the speech).
+// - lookFindings (part 3b): what the space's AI saw on contact sheets of the export's frames, for what code can't
+//   judge (text that can't be read over the picture, a word misspelt on screen, a picture that looks broken, a jump in
+//   colour between clips); priced (lookPrice) and asked for per check.
 //
 // Every fix is an ordinary edit (a trim, a caption kept up longer, a title moved inside), and applyFixes makes the
 // ticked ones in one go, so the editor commits them as one Undo. Times on a finding are timeline seconds; an export of
@@ -18,6 +21,7 @@ import { COVER_LIMIT, type Framing, faceCovered } from './framing'
 import { glyphReport } from './glyphs'
 import { deleteItems, findItem, itemEnd, itemWords, projectDuration, trimItem, updateItem, updateTrack } from './ops'
 import { type SafeBox, verticalSafeRect } from './safeZones'
+import { estimateCost } from './usage'
 import { sourceRange } from './speed'
 import type { CaptionItem, FrameLayer, Item, Project, TextItem, Track, TranscriptWord } from './types'
 import { round } from './util'
@@ -40,6 +44,11 @@ export type FindingKind =
   | 'silence'
   | 'clipping'
   | 'loudness'
+  | 'look-unreadable'
+  | 'look-spelling'
+  | 'look-picture'
+  | 'look-colour'
+  | 'look-other'
 
 /** One edit a fix makes; a fix's ops run in order. */
 export type FixOp =
@@ -61,8 +70,8 @@ export interface Finding {
   /** Stable for the same fault (its kind, its items and its second), so a tick survives the list being worked out again. */
   id: string
   kind: FindingKind
-  /** Found on the timeline, or in the exported file. */
-  from: 'project' | 'file'
+  /** Found on the timeline, in the exported file, or by the AI looking at the export's frames. */
+  from: 'project' | 'file' | 'look'
   /** Timeline seconds where it is (Show me goes there); absent when it has no one place (the loudness of the whole). */
   t?: number
   until?: number
@@ -240,7 +249,7 @@ function closeGapOps(p: Project, prev: Item | undefined, next: Item | undefined,
 }
 
 /** The words of every clip heard on the timeline (not muted, not silent), in timeline seconds. */
-function heardWords(p: Project): Array<TranscriptWord & { itemId: string }> {
+export function heardWords(p: Project): Array<TranscriptWord & { itemId: string }> {
   const out: Array<TranscriptWord & { itemId: string }> = []
   for (const t of p.tracks) {
     if (t.muted || t.kind === 'caption') continue
@@ -849,6 +858,152 @@ export function fileFindings(p: Project, scan: FileScan, ex: FileExport): { find
       reexport: { loudness: sound },
     })
   return { findings, sourceChecks }
+}
+
+// ---------- the AI's look (part 3b) ----------
+
+/** Frames on a contact sheet (columns × rows), one every LOOK_EVERY seconds, at most LOOK_MAX_SHEETS sheets. */
+export const LOOK_COLS = 3
+export const LOOK_ROWS = 3
+export const LOOK_EVERY = 2
+export const LOOK_MAX_SHEETS = 40
+/** A frame's box on a sheet, in pixels (a landscape frame; a tall one is turned round): big enough to read a caption's
+ * words, which a spelling check needs (at 320 a caption on a 1080p video is 9 px high). */
+export const LOOK_FRAME = { w: 480, h: 270 }
+
+export interface LookPlan {
+  /** Seconds between frames. */
+  every: number
+  /** Each sheet's frames, as seconds into the file (left to right, then top to bottom). */
+  sheets: number[][]
+}
+
+/**
+ * Which frames of a file of this length are looked at: one every two seconds, from the middle of the first two (a
+ * fade in from black isn't a frame), spread further apart on a long video so it fits on LOOK_MAX_SHEETS sheets.
+ */
+export function lookPlan(duration: number): LookPlan {
+  const per = LOOK_COLS * LOOK_ROWS
+  const every = Math.max(LOOK_EVERY, Math.ceil(duration / (LOOK_MAX_SHEETS * per)))
+  const times: number[] = []
+  for (let t = every / 2; t < duration; t += every) times.push(round(t, 2))
+  if (!times.length && duration > 0) times.push(round(duration / 2, 2))
+  const sheets: number[][] = []
+  for (let i = 0; i < times.length; i += per) sheets.push(times.slice(i, i + per))
+  return { every, sheets }
+}
+
+/** Roughly the tokens the AI's look at a file of this length takes: the sheets (a 1440 by 810 picture is some 1,600),
+ * the transcript and the question in; a short answer out (with a little thinking). */
+export function lookTokens(duration: number): { input: number; output: number } {
+  const sheets = lookPlan(duration).sheets.length
+  const sheetTokens = Math.ceil((LOOK_FRAME.w * LOOK_COLS * LOOK_FRAME.h * LOOK_ROWS) / 750) + 40
+  const words = Math.min(duration, LOOK_MAX_SHEETS * LOOK_COLS * LOOK_ROWS * LOOK_EVERY * 4) * 2.5
+  return { input: 1200 + sheets * sheetTokens + Math.ceil(words * 1.5), output: 2500 }
+}
+
+/** Roughly what the AI's look costs in US dollars on this provider and model (0: no price known, or the person's own plan). */
+export function lookPrice(provider: string, model: string | undefined, duration: number): number {
+  if (!model) return 0
+  const t = lookTokens(duration)
+  return estimateCost(provider, model, t.input, t.output)
+}
+
+/** One thing the AI saw, as it answers (lookFindings turns these into findings). */
+export interface LookSeen {
+  /** Seconds into the file, from the sheet's labels. */
+  at: number
+  kind: 'unreadable' | 'spelling' | 'picture' | 'colour' | 'other'
+  what: string
+  /** Plainly a fault (else worth a look). */
+  sure: boolean
+  /** spelling: the word as it shows, and as it should be. */
+  wrong?: string
+  right?: string
+}
+
+const LOOK_KIND: Record<LookSeen['kind'], FindingKind> = { unreadable: 'look-unreadable', spelling: 'look-spelling', picture: 'look-picture', colour: 'look-colour', other: 'look-other' }
+
+/** The text and caption items on screen around a moment (tracks that are shown). */
+function wordsOnScreen(p: Project, t: number, slack: number): Array<TextItem | CaptionItem> {
+  const out: Array<TextItem | CaptionItem> = []
+  for (const tr of p.tracks) {
+    if (tr.hidden) continue
+    for (const it of tr.items) if ((it.type === 'text' || it.type === 'caption') && it.start <= t + slack && itemEnd(it) >= t - slack) out.push(it)
+  }
+  return out
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** A word as a whole word (letters and digits on either side don't count as its edge). */
+const wholeWord = (w: string) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(w)}(?![\\p{L}\\p{N}])`, 'gu')
+
+/**
+ * What the AI saw, as findings at timeline seconds (an export of part of the timeline is shifted by its range): a
+ * misspelt word in exactly one text or caption on screen then gets its fix (the word changed); the rest are Show me
+ * only. A thing said twice at the same second is kept once; one past the end of the file is dropped.
+ */
+export function lookFindings(p: Project, seen: LookSeen[], ex: { range?: { from: number; to: number }; duration: number }): Finding[] {
+  const off = ex.range?.from ?? 0
+  const out: Finding[] = []
+  const said = new Set<string>()
+  for (const s of seen) {
+    if (!(s.at >= 0) || s.at > ex.duration + 1) continue
+    const kind = LOOK_KIND[s.kind] ?? 'look-other'
+    const t = round(s.at + off, 2)
+    const key = `${kind}:${Math.round(t)}`
+    if (said.has(key)) continue
+    said.add(key)
+    const f: Finding = { id: '', kind, from: 'look', t, what: s.what.replace(/\s+/g, ' ').trim().slice(0, 300), sure: s.sure ? 'fault' : 'check' }
+    if (kind === 'look-spelling' && s.wrong?.trim() && s.right?.trim() && s.wrong.trim() !== s.right.trim()) {
+      const wrong = s.wrong.trim()
+      const right = s.right.trim()
+      const hits = wordsOnScreen(p, t, 1.5).filter((it) => wholeWord(wrong).test(it.text))
+      if (hits.length === 1) {
+        const it = hits[0]
+        const text = it.text.replace(wholeWord(wrong), right)
+        f.itemIds = [it.id]
+        f.fix = { label: `Change “${wrong}” to “${right}”`, ops: [it.type === 'caption' ? { type: 'caption-text', itemId: it.id, text } : { type: 'text', itemId: it.id, text }] }
+      }
+    } else if (kind === 'look-unreadable') {
+      // a title over a busy picture is the usual one; captions only when no title is up
+      const on = wordsOnScreen(p, t, 0.5)
+      const titles = on.filter((it) => it.type === 'text')
+      const which = titles.length ? titles : on
+      if (which.length === 1) f.itemIds = [which[0].id]
+    } else if (kind === 'look-picture' || kind === 'look-colour') {
+      const pic = mainPicture(p, t)
+      if (pic) f.itemIds = [pic.itemId]
+    }
+    f.id = fid(kind, f.itemIds?.[0] ?? 'look', t)
+    // a fix that changes nothing (a locked track) isn't offered
+    if (f.fix && applyFixes(p, [f]) === p) f.fix = undefined
+    out.push(f)
+  }
+  return out.sort((a, b) => (a.t ?? 0) - (b.t ?? 0))
+}
+
+/** A look finding whose fix is already made (the word is changed on the timeline): it isn't listed until Undo brings it back. */
+export function lookFixed(p: Project, f: Finding): boolean {
+  if (f.from !== 'look' || !f.fix) return false
+  return f.fix.ops.every((op) => {
+    if (op.type !== 'text' && op.type !== 'caption-text') return false
+    const it = findItem(p, op.itemId)?.item
+    return !it || ((it.type === 'text' || it.type === 'caption') && it.text === op.text)
+  })
+}
+
+/** export.look's result: what the AI saw on the export's frames. */
+export interface LookResult {
+  exportId: string
+  findings: Finding[]
+  /** How many frames on how many sheets it looked at, one every `every` seconds. */
+  frames: number
+  sheets: number
+  every: number
+  /** The model that looked, when the provider says. */
+  model?: string
+  checkedAt: number
 }
 
 // ---------- what the check returns ----------

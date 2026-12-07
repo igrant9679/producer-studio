@@ -19,6 +19,7 @@ import { recordingCutJob } from '../ai/recording'
 import { recordingGraphicsJob } from '../ai/graphics'
 import { recordingPictureJob, recordingPictureRenderJob } from '../ai/graphicPicture'
 import { exportCheckJob } from '../render/finishCheck'
+import { exportLookJob } from '../render/finishLook'
 import { limitMessage, registerHandler, stopReason } from './worker'
 
 let done = false
@@ -69,4 +70,5 @@ export function registerHandlers() {
   registerHandler('ai.recording.picture', recordingPictureJob)
   registerHandler('ai.recording.picture.render', recordingPictureRenderJob)
   registerHandler('export.check', exportCheckJob)
+  registerHandler('export.look', exportLookJob)
 }

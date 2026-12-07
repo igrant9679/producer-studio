@@ -6,12 +6,15 @@
 // fix for that second only, its still before and after; the ticked fixes go on as one Undo, then Export again makes
 // the same export and checks it. Opened from Export ready, a tick box in the export dialog, the Exports page
 // (/edit/:id?check=<exportId>) and the end of Producer's make-a-video (the timeline alone, before any export).
-import type { ExportRecord, ExportRequest, Finding, FinishCheckResult, Project } from '@producer/core'
-import { StageRenderer, applyFixes, aspectOf, checkProject, editable, exportTime, findItem, findingClock, presetCanvasSize, setAspect } from '@producer/core'
+// Part 3b: "Have the AI look at the frames", its price shown first (core lookPrice on the space's script AI), asks the
+// server's export.look job; what the AI saw joins the list, a misspelt word with its fix.
+import type { AiSettings, ExportRecord, ExportRequest, Finding, FinishCheckResult, LookResult, Project } from '@producer/core'
+import { StageRenderer, applyFixes, aspectOf, checkProject, editable, exportTime, findItem, findingClock, isAudioFormat, lookFixed, lookPrice, presetCanvasSize, projectDuration, setAspect } from '@producer/core'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { api, waitForJob } from '../lib/api'
 import { toast, toastError } from '../lib/toast'
+import { systemApi, useIsDesktop } from '../shell/system'
 import './finish.css'
 import { demoBlocked } from './actions'
 import { EditorDialog } from './Dialogs'
@@ -26,18 +29,25 @@ type FileState =
   | { step: 'ready'; result: FinishCheckResult }
   | { step: 'failed'; message: string }
 
+type LookState =
+  | { step: 'none' }
+  | { step: 'working'; progress: number; message: string; jobId?: string }
+  | { step: 'ready'; result: LookResult }
+  | { step: 'failed'; message: string }
+
 interface Checked {
   exportId: string
   name: string
   url: string
 }
 
-export const useFinishCheck = create<{ open: boolean; hidden: boolean; session: number; checked: Checked | null; file: FileState; ticked: string[] }>(() => ({
+export const useFinishCheck = create<{ open: boolean; hidden: boolean; session: number; checked: Checked | null; file: FileState; look: LookState; ticked: string[] }>(() => ({
   open: false,
   hidden: false,
   session: 0,
   checked: null,
   file: { step: 'none' },
+  look: { step: 'none' },
   ticked: [],
 }))
 
@@ -50,8 +60,9 @@ export async function openFinishCheck(o: { export?: Checked } = {}) {
   const prev = F()
   if (prev.open && prev.checked?.exportId === o.export?.exportId && prev.file.step !== 'failed') return useFinishCheck.setState({ hidden: false })
   if (prev.file.step === 'working' && prev.file.jobId) void api.cancelJob(prev.file.jobId).catch(() => undefined)
+  if (prev.look.step === 'working' && prev.look.jobId) void api.cancelJob(prev.look.jobId).catch(() => undefined)
   const session = prev.session + 1
-  useFinishCheck.setState({ open: true, hidden: false, session, checked: o.export ?? null, ticked: [], file: o.export ? { step: 'working', progress: 0, message: 'Starting' } : { step: 'none' } })
+  useFinishCheck.setState({ open: true, hidden: false, session, checked: o.export ?? null, ticked: [], look: { step: 'none' }, file: o.export ? { step: 'working', progress: 0, message: 'Starting' } : { step: 'none' } })
   useEditor.setState({ exportOpen: false })
   S().setPlaying(false)
   if (!o.export) return
@@ -71,6 +82,26 @@ export async function openFinishCheck(o: { export?: Checked } = {}) {
   }
 }
 
+/** The AI's look at the checked export's frames (part 3b): priced and asked for by the person, per check. */
+export async function askLook() {
+  const { checked, session, look } = F()
+  if (!checked || look.step === 'working') return
+  const mine = () => F().session === session && F().checked?.exportId === checked.exportId
+  useFinishCheck.setState({ look: { step: 'working', progress: 0, message: 'Starting' } })
+  try {
+    const job = await api.lookExport(checked.exportId)
+    if (!mine()) return void api.cancelJob(job.id).catch(() => undefined)
+    useFinishCheck.setState({ look: { step: 'working', progress: job.progress, message: job.message ?? 'Waiting to start', jobId: job.id } })
+    const done = await waitForJob<LookResult>(job.id, (j) => mine() && useFinishCheck.setState({ look: { step: 'working', progress: j.progress, message: j.message ?? '', jobId: job.id } }))
+    if (!mine()) return
+    if (!done.result) throw new Error('The AI’s look didn’t come back')
+    useFinishCheck.setState({ look: { step: 'ready', result: done.result } })
+  } catch (e) {
+    if (!mine()) return
+    useFinishCheck.setState({ look: { step: 'failed', message: e instanceof Error ? e.message : 'It failed' } })
+  }
+}
+
 /** Check an export of the open project by its id (the Exports page's Check), or 'timeline': the timeline alone (the
  * end of Producer's make-a-video, before any export). */
 export async function openFinishCheckFor(exportId: string) {
@@ -87,7 +118,8 @@ export async function openFinishCheckFor(exportId: string) {
 export function closeFinishCheck() {
   const f = F()
   if (f.file.step === 'working' && f.file.jobId) void api.cancelJob(f.file.jobId).catch(() => undefined)
-  useFinishCheck.setState({ open: false, hidden: false, checked: null, file: { step: 'none' }, ticked: [], session: f.session + 1 })
+  if (f.look.step === 'working' && f.look.jobId) void api.cancelJob(f.look.jobId).catch(() => undefined)
+  useFinishCheck.setState({ open: false, hidden: false, checked: null, file: { step: 'none' }, look: { step: 'none' }, ticked: [], session: f.session + 1 })
 }
 
 /** Placement findings measure the shape the export was made in; their fixes move things in the project's own shape. */
@@ -110,6 +142,42 @@ export function projectFindings(project: Project, result: FinishCheckResult | nu
     return [...own.filter((f) => !PLACEMENT.has(f.kind)), ...placed].sort((a, b) => (a.t ?? Infinity) - (b.t ?? Infinity))
   }
   return own
+}
+
+/** The space's script AI when it can be used, else 'none' (the settings name the server's own AI even when it has no
+ * key, so its being named isn't enough). */
+export function usableScriptAi(x: Pick<AiSettings, 'effective' | 'builtin' | 'openrouterShared'>): { provider: string; model?: string } {
+  const eff = x.effective.script
+  const usable = eff.provider === 'none' ? false : eff.provider === x.builtin?.id ? x.builtin.available : eff.provider === 'openrouter-api' ? !!x.openrouterShared?.available : true
+  return usable ? eff : { provider: 'none' }
+}
+
+/** The space's AI for the look (its script AI), or undefined while it is read. */
+function useLookAi(): { provider: string; model?: string } | undefined {
+  const desktop = useIsDesktop()
+  const ws = useEditor((s) => s.workspaceId)
+  const demo = useEditor((s) => s.demo)
+  const [ai, setAi] = useState<{ provider: string; model?: string }>()
+  useEffect(() => {
+    if (demo || (!desktop && !ws)) return
+    let alive = true
+    systemApi
+      .aiSettings(desktop ? undefined : (ws ?? undefined))
+      .then((x) => alive && setAi(usableScriptAi(x)))
+      .catch(() => alive && setAi({ provider: 'none' }))
+    return () => {
+      alive = false
+    }
+  }, [demo, desktop, ws])
+  return ai
+}
+
+/** The look's price in words for a video this long ("roughly $0.28", "on your own Claude plan"), '' when no price is known. */
+export function lookPriceWords(ai: { provider: string; model?: string }, seconds: number): string {
+  if (ai.provider === 'claude-cli') return 'on your own Claude plan'
+  const usd = lookPrice(ai.provider, ai.model, seconds)
+  if (!(usd > 0)) return ''
+  return `roughly $${usd < 1 ? usd.toFixed(2) : usd.toFixed(usd < 10 ? 1 : 0)}`
 }
 
 /** The folded check, in the top bar while the person looks at a finding in the editor. */
@@ -146,18 +214,26 @@ const KIND_NAMES: Partial<Record<Finding['kind'], string>> = {
   silence: 'Sound',
   clipping: 'Sound',
   loudness: 'Sound',
+  'look-unreadable': 'Text',
+  'look-spelling': 'Spelling',
+  'look-picture': 'Picture',
+  'look-colour': 'Colour',
+  'look-other': 'Other',
 }
 
 /** Fixes worth seeing as a still before and after. */
-const STILL_KINDS = new Set<Finding['kind']>(['flash-gap', 'flash-sliver', 'text-outside', 'text-unsafe', 'caption-unsafe', 'missing-glyph', 'face-covered'])
+const STILL_KINDS = new Set<Finding['kind']>(['flash-gap', 'flash-sliver', 'text-outside', 'text-unsafe', 'caption-unsafe', 'missing-glyph', 'face-covered', 'look-spelling'])
 
 function FinishCheckDialog() {
   const project = useEditor((s) => s.project)
   const projectId = useEditor((s) => s.projectId)
-  const { checked, file, ticked } = useFinishCheck()
+  const { checked, file, look, ticked } = useFinishCheck()
   const result = file.step === 'ready' ? file.result : null
+  const looked = look.step === 'ready' ? look.result : null
   const own = useMemo(() => projectFindings(project, result), [project, result])
-  const all = useMemo(() => [...own, ...(result?.findings ?? [])].sort((a, b) => (a.t ?? Infinity) - (b.t ?? Infinity)), [own, result])
+  // what the AI saw stays as it said, except a fix already made (the word changed) until Undo brings it back
+  const seen = useMemo(() => (looked?.findings ?? []).filter((f) => !lookFixed(project, f)), [looked, project])
+  const all = useMemo(() => [...own, ...(result?.findings ?? []), ...seen].sort((a, b) => (a.t ?? Infinity) - (b.t ?? Infinity)), [own, result, seen])
   const tick = new Set(ticked.filter((id) => all.some((f) => f.id === id)))
   const fixable = all.filter((f) => f.fix || f.reexport?.loudness)
   const range = result?.request.range
@@ -223,6 +299,7 @@ function FinishCheckDialog() {
         {file.step === 'failed' && <p className="ed-cleanup-note" role="alert">The export file couldn’t be checked: {file.message}. The timeline’s findings below are complete.</p>}
         {result?.changedSince && <p className="ed-cleanup-note">The project has changed since this export: what the file shows may already be fixed. Export again to check the latest.</p>}
         {result && all.length > 0 && !result.findings.length && <p className="muted ed-finish-note">The file itself is fine: no black or frozen picture, missing sound or clipping.</p>}
+        {checked && !(result && isAudioFormat(result.request.format)) && <LookRow look={look} seconds={range ? range.to - range.from : projectDuration(project)} />}
         {result?.notes.map((n) => (
           <p key={n} className="muted ed-finish-note">
             {n}
@@ -281,6 +358,7 @@ function FindingRow({ f, project, ticked, onTick, onShow, exportUrl, range }: { 
           <span className="ed-finish-kind">{KIND_NAMES[f.kind] ?? 'Other'}</span>
           {f.sure === 'check' && <span className="ed-finish-badge">Worth a look</span>}
           {f.from === 'file' && <span className="ed-finish-badge">In the file</span>}
+          {f.from === 'look' && <span className="ed-finish-badge">The AI saw</span>}
         </div>
         <p>{f.what}</p>
         {f.fix && <p className="ed-finish-fix">Fix: {f.fix.label}.</p>}
@@ -300,8 +378,49 @@ function FindingRow({ f, project, ticked, onTick, onShow, exportUrl, range }: { 
         </div>
         {stills && <FixStills project={project} f={f} />}
       </div>
-      {f.from === 'file' && exportUrl && at !== undefined && <video className="ed-finish-frame" src={`${exportUrl}#t=${at}`} preload="metadata" muted playsInline aria-label={`The export at ${findingClock(at)}`} />}
+      {f.from !== 'project' && exportUrl && at !== undefined && <video className="ed-finish-frame" src={`${exportUrl}#t=${at}`} preload="metadata" muted playsInline aria-label={`The export at ${findingClock(at)}`} />}
     </li>
+  )
+}
+
+/** The AI's look: its button with the price, its progress, how it went. */
+function LookRow({ look, seconds }: { look: LookState; seconds: number }) {
+  const ai = useLookAi()
+  if (look.step === 'working')
+    return (
+      <div className="ed-finish-file" role="status">
+        <span>{look.message || 'The AI is looking'}</span>
+        <progress max={1} value={look.progress >= 0 ? look.progress : undefined} aria-label="The AI looking at the export" />
+      </div>
+    )
+  if (look.step === 'ready') {
+    const n = look.result.findings.length
+    return (
+      <p className="muted ed-finish-note">
+        The AI looked at {look.result.frames} frames{n ? `: ${n === 1 ? '1 thing' : `${n} things`} below.` : ' and saw nothing wrong.'}
+      </p>
+    )
+  }
+  if (!ai) return null
+  if (ai.provider === 'none')
+    return <p className="muted ed-finish-note">Set up an AI in Settings → AI to have it look at the frames too: text you can’t read, a word misspelt on screen, a picture that looks broken.</p>
+  const price = lookPriceWords(ai, seconds)
+  return (
+    <div className="ed-finish-look">
+      {look.step === 'failed' && (
+        <p className="ed-cleanup-note" role="alert">
+          The AI couldn’t look: {look.message}. The other checks are complete.
+        </p>
+      )}
+      <div className="ed-finish-look-row">
+        <button type="button" className="btn sm" onClick={() => void askLook()}>
+          {look.step === 'failed' ? 'Ask the AI again' : 'Have the AI look at the frames'}
+        </button>
+        <span className="muted">
+          {price ? `${price}. ` : ''}It looks for text you can’t read, a word misspelt on screen, a picture that looks broken.
+        </span>
+      </div>
+    </div>
   )
 }
 

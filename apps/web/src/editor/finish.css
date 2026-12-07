@@ -24,3 +24,7 @@ button.ed-finish-at:hover { border-color: var(--accent-fill); }
 .ed-finish-stills figure { margin: 0; display: flex; flex-direction: column; gap: 4px; }
 .ed-finish-stills figcaption { font-size: 0.75rem; color: var(--text-3); }
 .ed-finish-still { position: relative; overflow: hidden; border-radius: 4px; }
+.ed-finish-look { display: flex; flex-direction: column; gap: 6px; }
+.ed-finish-look-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ed-finish-look-row .btn { flex-shrink: 0; }
+.ed-finish-look-row > span { flex: 1; min-width: 14em; }

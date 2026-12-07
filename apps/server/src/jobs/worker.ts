@@ -107,6 +107,7 @@ const WHAT: Partial<Record<JobKind, string>> = {
   'ai.recording.picture': 'Drawing a picture',
   'ai.recording.picture.render': 'Rendering a picture',
   'export.check': 'Checking the export',
+  'export.look': 'The AI looking at the export',
 }
 
 /**

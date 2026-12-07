@@ -90,6 +90,7 @@ export const JOB_LABELS: Record<JobKind, string> = {
   'ai.recording.picture': 'Drawing a picture',
   'ai.recording.picture.render': 'Rendering a picture',
   'export.check': 'Checking the export',
+  'export.look': 'The AI looking at the export',
 }
 
 export function initials(name: string | undefined): string {
