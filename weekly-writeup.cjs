@@ -39,6 +39,7 @@ const AT_A_GLANCE = [
   ['7 Dec', 'Graphics over footage, part 2c (of 3): pictures your AI draws over the footage, priced and off by default', 'Live 7 Dec'],
   ['7 Dec', 'Plan for “A finish check” (roadmap step 3)', 'Approved 7 Dec'],
   ['7 Dec', 'A finish check, part 3a (of 3): the checks by code and their fixes', 'Live 7 Dec'],
+  ['7 Dec', 'A finish check, part 3b (of 3): your AI looks at the frames, priced and asked for per check', 'Live 7 Dec'],
 ]
 
 const SECTIONS = [
@@ -283,7 +284,19 @@ const SECTIONS = [
       ['The fixes: ', 'each finding comes with its fix for that second (trim the gap, remove the sliver, move the cut to the edge of the word, keep the caption up longer, move the text inside, move a graphic off the face, lift the captions). You tick the ones you want and they go on at once as one Undo. “Show me” puts the editor at that second with the clip selected; text and graphic fixes show a still before and after. Faults in the file are fixed by exporting again (with the loudness set when that was ticked), and the new export is checked when it’s done.'],
       ['Changed from the plan: ', 'caption words are compared with the transcripts of the clips heard on the timeline, not a new transcript of the export: free, instant, and it catches captions of words that were cut. “Sound effects louder than the voice” is not in 3a. A fault in the file means exporting the whole video again; rendering only the changed seconds (part 3c) waits until whole exports prove slow, as you chose.'],
       ['Tested: ', '32 new tests: the rules on the timeline, the fixes and that each lands, a real file made with a black second, a still stretch and a silent second (each found where it was put, and none reported when the clip itself is black, still and silent there), only an editor of the space can ask, and the dialog (findings in time order, fixes as one Undo, Show me, Export again, and saying when the file itself is fine). Every rule was broken on purpose and a test caught each. In the editor here, on a project with faults planted (a cut inside a word, a two-frame sliver, a caption up for 0.3 s, a title off the edge): all four were found with their fixes, the exported file was reported fine, two fixes went on together (removing the sliver also cleared the two cuts at its edges), Undo took them off, and Show me went to the second.'],
-      ['Not yet: ', 'the AI’s look at the frames (part 3b, priced per check), and rendering only the changed seconds (part 3c, if needed).'],
+      ['Not yet: ', 'rendering only the changed seconds (part 3c), built only if whole exports prove slow, as you chose.'],
+    ],
+  },
+  {
+    title: '“A finish check”, part 3b: your AI looks at the frames (live)',
+    intro: 'For what code can’t judge. You asked for it to be priced and offered per check; it is never run on its own.',
+    bullets: [
+      ['The button: ', 'in the finish check of an exported video, “Have the AI look at the frames”, with roughly what it costs on your space’s AI beside it before you press it: about 8 cents for a one-minute video and 28 cents for ten minutes on Claude Opus 5.5 (an estimate until real runs measure it). On the desktop with your own Claude it says “on your own Claude plan”. A space with no AI is told where to set one up instead. It is counted on the Usage page like every AI call.'],
+      ['What it sends: ', 'one frame every two seconds, nine to a sheet (a ten-minute video is 34 sheets; a long one spreads its frames to fit 40), each frame big enough to read a caption’s words, with what is said at each second and what the code’s checks already found, so it doesn’t repeat them.'],
+      ['What it looks for: ', 'text you can’t read over the picture, a word misspelt on screen, a picture that looks broken (stretched, upside down, black bars, a glitched frame), a jarring jump in colour between two clips. Each comes back at its second in the list, marked “The AI saw”, and what it isn’t sure of is marked “worth a look”.'],
+      ['Its fixes: ', 'a misspelt word on one title or caption on screen at that second comes with its fix (“Change ‘Retreival’ to ‘Retrieval’”), ticked and made like the others, with one Undo; the rest have Show me. If the AI can’t look (a busy or rejected key), it says so plainly, and the other checks stand on their own.'],
+      ['Tested: ', '18 new tests: which frames go on which sheet, the price, a real file laid out on sheets by ffmpeg and checked for size, a stand-in AI answering with a misspelt title (found with its fix), the AI failing, no AI, and someone outside the space refused; and in the editor, the price, the list, the fix and Undo, and the failure message. Every new rule was broken on purpose and a test caught each. In the editor here: with no AI it says where to set one up, with a key the price shows beside the button, and a rejected key gives a plain message with “Ask the AI again”.'],
+      ['Not tested yet: ', 'a real AI looking at a real export: this computer has no AI key. The first look on the live site will show how good it is and what it really costs.'],
     ],
   },
   {
@@ -296,7 +309,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
-  ['Try the finish check on the live site. ', 'Export a video (or use one on the Exports page) and press “Check this video”. Tell me what it found, and anything it should have found and didn’t.'],
+  ['Try the finish check on the live site, with the AI’s look. ', 'Export a video (or use one on the Exports page), press “Check this video”, then “Have the AI look at the frames”. Tell me what it found, anything it should have found and didn’t, and what the Usage page says the look cost.'],
   ['Try “Add graphics” on the live site. ', 'Right-click a recording of yourself talking (one with numbers or a list in it) and choose “Add graphics…”. Tell me which moments it should have picked or skipped, whether the panels went on the side away from you, and how the graphics look beside you and on the whole screen: size, colours, the sound.'],
   ['Draw one picture on the live site. ', 'In “Add graphics…”, switch on a picture (or make a moment one with Edit) and press Draw it on its still. It uses your AI’s credit (roughly $1.20 on Claude Opus 5.5). Tell me how it looks over your video and what the Usage page says it cost, so the price shown can be measured instead of estimated.'],
   ['Try “Edit my recording” on the live site, all four steps. ', 'New video → Edit my recording, with a recording of yourself talking. Tell me what it got wrong: a cut it should not make, a stumble it missed, a voice that sounds worse after polishing (Play before and Play after make it easy to hear), looks that don’t suit you, or captions in the wrong style.'],
@@ -330,6 +343,7 @@ const HISTORY = [
   ['7 Dec 2026', 'Part 2c (pictures your AI draws over the footage) built, tested and deployed (“start 2c, deploy when it’s done”), checked on the live site. Graphics over footage is complete.'],
   ['7 Dec 2026', 'Added the plan for “A finish check” (roadmap step 3), waiting for your approval.'],
   ['7 Dec 2026', 'Plan approved (“approved, start 3a”). Part 3a (the checks by code and their fixes) built, tested and deployed (“ok, deploy when it’s done”), checked on the live site.'],
+  ['7 Dec 2026', 'Part 3b (your AI looks at the frames, priced) built, tested and deployed (“start 3b, deploy when it’s done”), checked on the live site.'],
 ]
 
 // ---------------------------------------------------------------- layout
