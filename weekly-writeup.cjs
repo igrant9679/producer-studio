@@ -7,7 +7,7 @@ const {
   Table, TableCell, TableRow, TextRun, WidthType,
 } = require('docx')
 
-const UPDATED = '6 December 2026'
+const UPDATED = '7 December 2026'
 const PERIOD = '20 November to 6 December 2026'
 
 // ---------------------------------------------------------------- content
@@ -36,6 +36,7 @@ const AT_A_GLANCE = [
   ['6 Dec', 'Plan for “Graphics over footage” (roadmap step 2)', 'Approved 6 Dec'],
   ['6 Dec', 'Graphics over footage, part 2a (of 3): the moments and graphics beside the speaker', 'Live 6 Dec'],
   ['6 Dec', 'Graphics over footage, part 2b (of 3): where you are in the frame, never covering your face, the whole screen', 'Live 6 Dec'],
+  ['7 Dec', 'Graphics over footage, part 2c (of 3): pictures your AI draws over the footage, priced and off by default', 'Live 7 Dec'],
 ]
 
 const SECTIONS = [
@@ -220,7 +221,7 @@ const SECTIONS = [
   },
   {
     title: '“Graphics over footage”: the plan (approved 6 Dec)',
-    intro: 'Step 2 of the roadmap. The full plan is on GitHub beside this document: plans/graphics-over-footage.md on the reports branch. You approved it with all five recommendations (“approved, start 2a”); parts 2a and 2b are live, below.',
+    intro: 'Step 2 of the roadmap. The full plan is on GitHub beside this document: plans/graphics-over-footage.md on the reports branch. You approved it with all five recommendations (“approved, start 2a”); all three parts are live, below.',
     bullets: [
       ['What it is: ', 'on a recording of someone talking, Producer finds the moments worth a graphic (a number, a list, a comparison, a term) and lays animated graphics beside the person, appearing as the words are said, each with a soft sound.'],
       ['Three steps, each with a yes: ', 'a beat map (the moments marked in the transcript, each with what it would show and why); stills of each graphic on the person’s own frame; then everything on the timeline at once, as ordinary editable text and shapes. One undo takes it all off.'],
@@ -255,7 +256,19 @@ const SECTIONS = [
       ['The whole screen: ', 'a third choice on each still beside Side panel and Lower band: the graphic fills the screen for its moment while your voice goes on, with larger text. Your AI suggests it rarely (at most one every two minutes), for a list or comparison that needs the room.'],
       ['Tested: ', 'new tests for reading where the person is from frames (left, right, the middle, a still bookshelf, an empty picture), the free side, the face check, the whole-screen card and its text size, and the server step: the picture guess kept on the recording, the AI asked once and its answer reused, an AI that cannot see pictures falling back to the guess, and another space’s file refused. All of Producer Studio’s tests pass. Tried in a local copy with a test recording: a grey wall with a moving test pattern on the right as the “person”. The stills said “A guess from the picture… you seem to be on the right of the frame, so side panels go on the left”, both panels started on the left, moving one to the right showed the face warning (gone again when moved back), Whole screen filled the frame with larger text, both went on the timeline, and one Undo took them off.'],
       ['Not tested yet: ', 'the AI’s look on a real key (the local copy has no AI key, so only the picture guess ran) and real recordings of you. The face check assumes the recording fills the video’s frame; if it doesn’t (a recording placed small, or a different shape), the check is left out.'],
-      ['Next: ', '2c (AI-drawn graphics: pictures that text and shapes can’t make) when you say so, off by default and priced per moment.'],
+    ],
+  },
+  {
+    title: 'Live: “Graphics over footage”, part 2c (of 3)',
+    intro: 'Pictures your AI draws over the footage, for what text and shapes can’t show. Deployed on 7 December (you said “start 2c, deploy when it’s done”) while no jobs were running. Graphics over footage is now complete.',
+    bullets: [
+      ['What it is: ', 'a new kind of moment, “A picture (AI-drawn)”: something you describe that can be pictured but not written, such as an object or a process with things in it. Your AI suggests at most two in a recording, and they start switched off, because drawing costs money. Any moment can be made a picture with Edit, by describing what to draw.'],
+      ['The price first: ', 'the list says what one picture costs on your space’s animation model (on Claude Opus 5.5, roughly $1.20 each; an estimate, since drawings over footage are shorter than a drawn scene and not yet measured), and that it takes a few minutes.'],
+      ['The still, on a press: ', 'on the stills, a picture shows where it will go and a “Draw it” button with the price. Your AI writes the drawing once, checks its own frames, and the still appears over your own frame, so you see exactly how it sits beside you. Nothing else is spent until you put the graphics on; “Draw it again” makes a new one.'],
+      ['Over the footage, not in a box: ', 'in a side panel the drawing sits straight over the video, with no card behind it: it is drawn on a clear background, like a sticker with an outline, so it reads over light and dark pictures. On the whole screen it sits on a solid card. A picture is never a lower band (too small to draw in); with neither side of the frame free it takes the whole screen.'],
+      ['On the timeline: ', 'when you put the graphics on, each picture’s animation is made at the length it is on screen (a transparent video), then everything goes on at once; one Undo takes it all off. The drawing’s code stays on the server; the editor only gets the still and the finished video.'],
+      ['Tested: ', 'new tests for what a picture is, where it may go, how its video is fitted in its box, the price shown, drawing the still and rendering the animation in a real browser here (a transparent still and a transparent video came out, and the code was not sent to the editor), another space being refused its drawing, and the AI’s pictures arriving switched off. Four rules were broken on purpose and a test caught each. All of Producer Studio’s tests pass. In the editor here: making a moment a picture shows the price, its still says “Not drawn yet” where it will go, “Put the graphic on” waits until it is drawn, a lower band isn’t offered for it, and Draw it without an AI key says plainly why it couldn’t.'],
+      ['Not tested yet: ', 'a picture drawn by a real AI: the local copy has no AI key, so the drawing steps ran with a stand-in that always draws the same boat. The first real picture on the live site will show how good the drawings over footage are and what one really costs; the price shown is an estimate until then.'],
     ],
   },
   {
@@ -269,6 +282,7 @@ const SECTIONS = [
 
 const WAITING = [
   ['Try “Add graphics” on the live site. ', 'Right-click a recording of yourself talking (one with numbers or a list in it) and choose “Add graphics…”. Tell me which moments it should have picked or skipped, whether the panels went on the side away from you, and how the graphics look beside you and on the whole screen: size, colours, the sound.'],
+  ['Draw one picture on the live site. ', 'In “Add graphics…”, switch on a picture (or make a moment one with Edit) and press Draw it on its still. It uses your AI’s credit (roughly $1.20 on Claude Opus 5.5). Tell me how it looks over your video and what the Usage page says it cost, so the price shown can be measured instead of estimated.'],
   ['Try “Edit my recording” on the live site, all four steps. ', 'New video → Edit my recording, with a recording of yourself talking. Tell me what it got wrong: a cut it should not make, a stumble it missed, a voice that sounds worse after polishing (Play before and Play after make it easy to hear), looks that don’t suit you, or captions in the wrong style.'],
   ['Send two or three real recordings with mistakes in them. ', 'Yours or a member’s, with stumbles and repeated lines. Real speech is what the retake finder has to be tested on; I will tune it on what they show.'],
   ['Point MEMBERSHIP_URL at the membership page. ', 'On Railway (Producer Studio service) it is set to https://www.meyousocial.com, the home page, so the sign-up page and “Get a membership” send people there. Set it to https://www.meyousocial.com/membership/ (no #join on the end).'],
@@ -297,6 +311,7 @@ const HISTORY = [
   ['6 Dec 2026', 'Added the plan for “Graphics over footage” (roadmap step 2), waiting for your approval.'],
   ['6 Dec 2026', 'Plan approved (“approved, start 2a”). Part 2a (the moments and graphics beside the speaker) built, tested and deployed (“deploy when it’s done”), checked on the live site.'],
   ['6 Dec 2026', 'Part 2b (where you are in the frame, never covering your face, the whole screen) built, tested and deployed (“start 2b, deploy when it’s done”), checked on the live site.'],
+  ['7 Dec 2026', 'Part 2c (pictures your AI draws over the footage) built, tested and deployed (“start 2c, deploy when it’s done”), checked on the live site. Graphics over footage is complete.'],
 ]
 
 // ---------------------------------------------------------------- layout
