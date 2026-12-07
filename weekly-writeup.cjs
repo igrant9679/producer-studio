@@ -42,6 +42,7 @@ const AT_A_GLANCE = [
   ['7 Dec', 'A finish check, part 3b (of 3): your AI looks at the frames, priced and asked for per check', 'Live 7 Dec'],
   ['7 Dec', 'Plan for “Memory” (roadmap step 4): rules for the space, and a graphics library', 'Approved 7 Dec'],
   ['7 Dec', 'Memory, part 4a (of 3): rules for the space, followed by every AI', 'Live 7 Dec'],
+  ['7 Dec', 'Memory, part 4b (of 3): the graphics library, every graphic put on kept and offered first', 'Live 7 Dec'],
 ]
 
 const SECTIONS = [
@@ -315,6 +316,18 @@ const SECTIONS = [
     ],
   },
   {
+    title: '“Memory”, part 4b: the graphics library (live)',
+    intro: 'Every graphic you put over your footage is now kept, and offered first the next time a video needs one like it. Rules suggested from corrections (4c) come later, as you chose.',
+    bullets: [
+      ['Kept by putting on: ', '“Put the graphics on” in Add graphics keeps each graphic in the space’s library: a number, a list, a comparison, a term, an AI-drawn picture, with how it was laid out and the video it came from. Putting the same one on again counts a use; it is never kept twice. The last step says what was kept (“1 new in your space’s graphics library”).'],
+      ['Offered first: ', 'when Add graphics plans a new video, a moment that says the same thing as a saved graphic (the same number and words, the same term, a picture of the same thing) gets it, marked “From your library: saved 3 Dec”. Your AI is also shown the space’s 40 most used graphics and may pick one, but a pick is only reused when it fits what is said there (a saved “40%” is not used where “45%” is said). “Make a new one” takes a moment back to a graphic of its own.'],
+      ['A picture from the library is free: ', 'it is not drawn again (about $1.20 saved each time on Claude Opus 5.5). At another length it is rendered again from its kept drawing, which needs no AI. Cards are drawn in your brand’s current colours, so a new brand changes old cards too.'],
+      ['Browsing: ', 'Media → Graphics in the editor lists the space’s graphics, most used first and searchable; + puts one at the playhead. Library → Graphics lists them too, where an owner, or whoever kept one, can rename or remove it. Videos that use a removed graphic keep it. Up to 500 a space; past that the editor says what wasn’t kept.'],
+      ['Tested: ', '16 new tests: keeping once and counting uses, who may keep, rename and remove, the 500 limit, a picture kept with its animation and drawing (and another space’s file refused), the graphics plan offering the saved graphic with and without an AI, a pick that doesn’t fit refused, and a saved picture rendered again at a new length by the real renderer with no AI asked; in the browser, the library marks, “Make a new one”, what is kept, the editor’s Graphics list and the Library tab. Every new rule was broken on purpose 36 ways and a test caught each (two got past at first; tests were added for them). On this computer: a price graphic put on, offered back from the library on the next plan, put on again from Media → Graphics, and removed from the Library tab.'],
+      ['Not tested yet: ', 'a real AI picking a saved graphic, and a saved picture reused on the live site: this computer has no AI key.'],
+    ],
+  },
+  {
     title: 'Housekeeping',
     bullets: [
       ['Release workflow: ', 'the desktop release workflow uses current GitHub actions.'],
@@ -324,6 +337,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Try the graphics library on the live site. ', 'Put graphics on one recording with Add graphics, then open Add graphics on another recording that says some of the same things (the same figure, the same product name). Tell me whether they were offered “From your library”, and look at Media → Graphics in the editor and Library → Graphics.'],
   ['Try a rule on the live site. ', 'In Producer, rewrite a scene with your own words (“no jargon”, say) and press “Save as a rule” beside it, or add one in Settings → Rules for the AI. Then write the next script or plan graphics, and tell me whether it was followed (the result says “Followed this space’s N rules”).'],
   ['Try the finish check on the live site, with the AI’s look. ', 'Export a video (or use one on the Exports page), press “Check this video”, then “Have the AI look at the frames”. Tell me what it found, anything it should have found and didn’t, and what the Usage page says the look cost.'],
   ['Try “Add graphics” on the live site. ', 'Right-click a recording of yourself talking (one with numbers or a list in it) and choose “Add graphics…”. Tell me which moments it should have picked or skipped, whether the panels went on the side away from you, and how the graphics look beside you and on the whole screen: size, colours, the sound.'],
@@ -362,6 +376,7 @@ const HISTORY = [
   ['7 Dec 2026', 'Part 3b (your AI looks at the frames, priced) built, tested and deployed (“start 3b, deploy when it’s done”), checked on the live site.'],
   ['7 Dec 2026', 'Added the plan for “Memory” (roadmap step 4), waiting for your approval. Part 3c waits until whole exports prove slow, as you chose.'],
   ['7 Dec 2026', 'Memory plan approved with all five recommendations (“approved, start 4a, deploy when it’s done”). Part 4a (rules for the space) built, tested and deployed, checked on the live site.'],
+  ['7 Dec 2026', 'Part 4b (the graphics library) built, tested and deployed (“start 4b, deploy when it’s done”), checked on the live site.'],
 ]
 
 // ---------------------------------------------------------------- layout
