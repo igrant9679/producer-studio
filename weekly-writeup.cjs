@@ -35,6 +35,7 @@ const AT_A_GLANCE = [
   ['6 Dec', 'The look, captions, and New video → Edit my recording (part 3 of 3)', 'Live 6 Dec'],
   ['6 Dec', 'Plan for “Graphics over footage” (roadmap step 2)', 'Approved 6 Dec'],
   ['6 Dec', 'Graphics over footage, part 2a (of 3): the moments and graphics beside the speaker', 'Live 6 Dec'],
+  ['6 Dec', 'Graphics over footage, part 2b (of 3): where you are in the frame, never covering your face, the whole screen', 'Live 6 Dec'],
 ]
 
 const SECTIONS = [
@@ -219,7 +220,7 @@ const SECTIONS = [
   },
   {
     title: '“Graphics over footage”: the plan (approved 6 Dec)',
-    intro: 'Step 2 of the roadmap. The full plan is on GitHub beside this document: plans/graphics-over-footage.md on the reports branch. You approved it with all five recommendations (“approved, start 2a”); part 2a is live, below.',
+    intro: 'Step 2 of the roadmap. The full plan is on GitHub beside this document: plans/graphics-over-footage.md on the reports branch. You approved it with all five recommendations (“approved, start 2a”); parts 2a and 2b are live, below.',
     bullets: [
       ['What it is: ', 'on a recording of someone talking, Producer finds the moments worth a graphic (a number, a list, a comparison, a term) and lays animated graphics beside the person, appearing as the words are said, each with a soft sound.'],
       ['Three steps, each with a yes: ', 'a beat map (the moments marked in the transcript, each with what it would show and why); stills of each graphic on the person’s own frame; then everything on the timeline at once, as ordinary editable text and shapes. One undo takes it all off.'],
@@ -241,8 +242,20 @@ const SECTIONS = [
       ['Fixed before it shipped: ', 'in the local check the first graphics drew Producer’s full-screen diagrams shrunk into the panel, and their smallest words came out 12 pixels high on a 720p video, too small for a phone. The panel now has its own layout: the smallest text is 30 pixels at 1080p (about twice as big as before), and each line is one piece of text, so a list adds about half as many tracks.'],
       ['Tested: ', 'new tests for finding the moments, cleaning the AI’s answer, spacing, where graphics sit and when they show, the most a graphic may hold staying inside its card at a readable size on wide, tall and 720p videos, the server step (with a stand-in AI, no AI and a failing AI) and the dialog. All of Producer Studio’s tests pass. Tried in a local copy: the moments found $90 and $99 (the second switched off for spacing), a number and a list on the stills, both put on with their sounds, and one Undo took everything off.'],
       ['Not tested yet: ', 'real recordings with numbers and lists in them (your test footage), and how the AI picks moments on a real key: the local copy had no AI key, so only the program’s fallback ran.'],
-      ['Not in 2a: ', 'finding the free side of the frame by itself. A panel goes on the right unless you move it on the stills, so check that it does not cover your face; that check is part 2b.'],
-      ['Next: ', '2b (never covering the face, and a whole-screen layout) when you say so; 2c (AI-drawn graphics) later, off by default and priced per moment.'],
+      ['Not in 2a: ', 'finding the free side of the frame by itself; that came in part 2b, below.'],
+    ],
+  },
+  {
+    title: 'Live: “Graphics over footage”, part 2b (of 3)',
+    intro: 'Where you are in the frame, never covering your face, and a whole-screen layout. Deployed on 6 December (you said “start 2b, deploy when it’s done”) while no jobs were running.',
+    bullets: [
+      ['Where you are: ', 'when you choose “Add graphics…”, your space’s AI looks once at the recording (the ten small frames Producer already keeps for the timeline) and says where you are in the frame. The answer is kept with the recording, so it is never asked twice. Without an AI that can see pictures, Producer guesses from the picture itself: the part of the frame that is detailed and moving is you, a still bookshelf behind you is not.'],
+      ['The free side: ', 'side panels start on the side away from you. If you fill the middle of the frame, the graphics go in a lower band instead, below your face. The stills say which it was: “Your AI looked at the recording…” or “A guess from the picture… Check each still.”'],
+      ['Never covering your face: ', 'a still whose graphic would cover your face says so under it (“This covers your face: move it to the other side, or make it a band or the whole screen”), and the note goes away when you move it.'],
+      ['The whole screen: ', 'a third choice on each still beside Side panel and Lower band: the graphic fills the screen for its moment while your voice goes on, with larger text. Your AI suggests it rarely (at most one every two minutes), for a list or comparison that needs the room.'],
+      ['Tested: ', 'new tests for reading where the person is from frames (left, right, the middle, a still bookshelf, an empty picture), the free side, the face check, the whole-screen card and its text size, and the server step: the picture guess kept on the recording, the AI asked once and its answer reused, an AI that cannot see pictures falling back to the guess, and another space’s file refused. All of Producer Studio’s tests pass. Tried in a local copy with a test recording: a grey wall with a moving test pattern on the right as the “person”. The stills said “A guess from the picture… you seem to be on the right of the frame, so side panels go on the left”, both panels started on the left, moving one to the right showed the face warning (gone again when moved back), Whole screen filled the frame with larger text, both went on the timeline, and one Undo took them off.'],
+      ['Not tested yet: ', 'the AI’s look on a real key (the local copy has no AI key, so only the picture guess ran) and real recordings of you. The face check assumes the recording fills the video’s frame; if it doesn’t (a recording placed small, or a different shape), the check is left out.'],
+      ['Next: ', '2c (AI-drawn graphics: pictures that text and shapes can’t make) when you say so, off by default and priced per moment.'],
     ],
   },
   {
@@ -255,7 +268,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
-  ['Try “Add graphics” on the live site. ', 'Right-click a recording of yourself talking (one with numbers or a list in it) and choose “Add graphics…”. Tell me which moments it should have picked or skipped, and how the graphics look beside you: size, side, colours, the sound.'],
+  ['Try “Add graphics” on the live site. ', 'Right-click a recording of yourself talking (one with numbers or a list in it) and choose “Add graphics…”. Tell me which moments it should have picked or skipped, whether the panels went on the side away from you, and how the graphics look beside you and on the whole screen: size, colours, the sound.'],
   ['Try “Edit my recording” on the live site, all four steps. ', 'New video → Edit my recording, with a recording of yourself talking. Tell me what it got wrong: a cut it should not make, a stumble it missed, a voice that sounds worse after polishing (Play before and Play after make it easy to hear), looks that don’t suit you, or captions in the wrong style.'],
   ['Send two or three real recordings with mistakes in them. ', 'Yours or a member’s, with stumbles and repeated lines. Real speech is what the retake finder has to be tested on; I will tune it on what they show.'],
   ['Point MEMBERSHIP_URL at the membership page. ', 'On Railway (Producer Studio service) it is set to https://www.meyousocial.com, the home page, so the sign-up page and “Get a membership” send people there. Set it to https://www.meyousocial.com/membership/ (no #join on the end).'],
@@ -283,6 +296,7 @@ const HISTORY = [
   ['6 Dec 2026', 'Part 3 (the look, captions, New video → Edit my recording) built, tested and deployed (“deploy when it’s done”), checked on the live site. “Edit my recording” is complete; next on the roadmap: graphics over footage, when you say so.'],
   ['6 Dec 2026', 'Added the plan for “Graphics over footage” (roadmap step 2), waiting for your approval.'],
   ['6 Dec 2026', 'Plan approved (“approved, start 2a”). Part 2a (the moments and graphics beside the speaker) built, tested and deployed (“deploy when it’s done”), checked on the live site.'],
+  ['6 Dec 2026', 'Part 2b (where you are in the frame, never covering your face, the whole screen) built, tested and deployed (“start 2b, deploy when it’s done”), checked on the live site.'],
 ]
 
 // ---------------------------------------------------------------- layout
