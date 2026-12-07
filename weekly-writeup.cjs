@@ -32,6 +32,7 @@ const AT_A_GLANCE = [
   ['6 Dec', 'Plan for “Edit my recording”', 'Approved 6 Dec'],
   ['6 Dec', '“Clean up this recording” (Edit my recording, part 1 of 3: the cut)', 'Live 6 Dec'],
   ['6 Dec', '“Polish the voice” (Edit my recording, part 2 of 3: the sound)', 'Live 6 Dec'],
+  ['6 Dec', 'The look, captions, and New video → Edit my recording (part 3 of 3)', 'Live 6 Dec'],
 ]
 
 const SECTIONS = [
@@ -179,7 +180,7 @@ const SECTIONS = [
     title: 'Live: “Clean up this recording” (part 1 of 3)',
     intro: 'The cut, the first of the three parts. Deployed on 6 December (“deploy”) while no jobs were running; the live site has the new menu entry and the planning step.',
     bullets: [
-      ['Where: ', 'right-click a video or sound clip in the editor and choose “Clean up this recording…”. (The New video entry comes with part 3.)'],
+      ['Where: ', 'right-click a video or sound clip in the editor and choose “Clean up this recording…”. (Since part 3, also New video → Edit my recording.)'],
       ['What it finds: ', 'a line said again (your AI picks which take stays, or keeps both when the repeat was meant), a few words said twice in a row, pauses of half a second or more (a short breath is kept at each side), and filler words such as “um”.'],
       ['How you check it: ', 'every cut is listed with its reason (“said again at 0:10”, “pause, 2.4 s”). Switch off a whole kind or a single cut, press “Hear it” to play from just before a cut to just after it, and see how long the clip will be. Apply makes every cut as one change: one undo puts it all back.'],
       ['Without an AI: ', 'it still works; every repeated line keeps its last take and the dialog says to check those before applying.'],
@@ -202,6 +203,19 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Live: the look, captions and New video → Edit my recording (part 3 of 3)',
+    intro: 'The last part of “Edit my recording”. Deployed on 6 December (you said “deploy when it’s done”) while no jobs were running; the live site has the new steps, the New video entry and the route that remembers a space’s look.',
+    bullets: [
+      ['Where it starts: ', 'New video → “Edit my recording” (also a third card in the Producer wizard). Upload a recording or pick one from the library; Producer makes a project the recording’s own size, puts the recording on it and opens the editor on the four steps. Right-clicking a clip still works too.'],
+      ['Step 3, the look: ', 'four stills of your own frame: no look, and three looks (Clean Pop, Soft Skin, Warm Gold to start). The look you chose last time in this space comes first, marked “your last look”. The look goes on one adjustment layer over the recording only, so footage after it is not tinted, and you can change or delete it like any layer.'],
+      ['Step 4, captions: ', 'captions from what is said, in your brand kit’s caption look and body font, on the recording only. They use the transcript even after the voice was polished. A sound-only recording skips the look and goes straight to captions.'],
+      ['The end: ', 'a list of what was done (“The cut: 9 stretches cut, 16 s in all”, “The look: Clean Pop…”, “Captions: 8 lines…”). It is an ordinary project from then on; Undo takes back each step.'],
+      ['Help: ', 'the editor’s Help has a new “Edit a recording” tab explaining where it starts and the four steps.'],
+      ['Tested: ', 'new tests for the looks offered, the layer covering the recording and nothing after it, the brand caption look, the remembered look per space (members only), and the dialog’s steps 3 and 4. All of Producer Studio’s tests pass. Tried end to end in a local copy: New video → From library → the editor on step 1 → 9 cuts → voice polished → Clean Pop → captions → the list of what was done → one undo removed the captions and kept the rest.'],
+      ['Not tested yet: ', 'real recordings, and how the three looks suit real faces and rooms. The stills make a poor fit easy to see; tell me which looks to offer instead.'],
+    ],
+  },
+  {
     title: 'Housekeeping',
     bullets: [
       ['Release workflow: ', 'the desktop release workflow uses current GitHub actions.'],
@@ -211,7 +225,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
-  ['Try “Clean up this recording” on the live site, both steps. ', 'Right-click a clip of yourself talking in the editor. Tell me what it got wrong: a cut it should not make, a stumble it missed, or a voice that sounds worse after polishing (Play before and Play after make it easy to hear).'],
+  ['Try “Edit my recording” on the live site, all four steps. ', 'New video → Edit my recording, with a recording of yourself talking. Tell me what it got wrong: a cut it should not make, a stumble it missed, a voice that sounds worse after polishing (Play before and Play after make it easy to hear), looks that don’t suit you, or captions in the wrong style.'],
   ['Send two or three real recordings with mistakes in them. ', 'Yours or a member’s, with stumbles and repeated lines. Real speech is what the retake finder has to be tested on; I will tune it on what they show.'],
   ['Point MEMBERSHIP_URL at the membership page. ', 'On Railway (Producer Studio service) it is set to https://www.meyousocial.com, the home page, so the sign-up page and “Get a membership” send people there. Set it to https://www.meyousocial.com/membership/ (no #join on the end).'],
   ['Add your OpenRouter key when you’re ready. ', 'Paste it into Railway as OPENROUTER_API_KEY on the Producer Studio service; until then OpenRouter works only with a space’s own key. Switching the server’s AI to OpenRouter (Operator → AI) is a separate choice for later.'],
@@ -235,6 +249,7 @@ const HISTORY = [
   ['6 Dec 2026', '“Clean up this recording” deployed (“deploy”) and checked on the live site. Next: part 2, the sound.'],
   ['6 Dec 2026', 'Part 2 (“Polish the voice”) built and tested, waiting for your go-ahead to deploy.'],
   ['6 Dec 2026', '“Polish the voice” deployed (“deploy”) and checked on the live site. Next: part 3 (the look, captions, the New video screen) when you say so.'],
+  ['6 Dec 2026', 'Part 3 (the look, captions, New video → Edit my recording) built, tested and deployed (“deploy when it’s done”), checked on the live site. “Edit my recording” is complete; next on the roadmap: graphics over footage, when you say so.'],
 ]
 
 // ---------------------------------------------------------------- layout
