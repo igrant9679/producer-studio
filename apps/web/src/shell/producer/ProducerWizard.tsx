@@ -1,4 +1,4 @@
-import { AI_LOOKS, CAPTION_PLACES, CAPTION_PRESETS, CAPTION_SIZES, DRAWING_STYLES, FONTS, MUSIC_STYLES, PRODUCE_LIMITS, SFX_PREVIEW_ROLES, aiLookOf, captionStyleFromPreset, sfxKitFor, drawingStyleOf, is3dDrawingStyle, isBlenderStyle, isLibraryMusic, libraryClipAbout, libraryKitFor, librarySongFor, musicChoice, musicStyleFor, videoParts, type LibraryClip, type LibraryEntry, type AnimationStyle, type AssetRecord, type DiagramType, type ProduceCapabilities, type SceneVisual, type ScriptScene, type SystemInfo, type TemplateSummary, type VisualKind, type Voice } from '@producer/core'
+import { AI_LOOKS, CAPTION_PLACES, CAPTION_PRESETS, CAPTION_SIZES, DRAWING_STYLES, FONTS, MUSIC_STYLES, PRODUCE_LIMITS, SFX_PREVIEW_ROLES, aiLookOf, captionStyleFromPreset, sfxKitFor, drawingStyleOf, is3dDrawingStyle, isBlenderStyle, isLibraryMusic, libraryClipAbout, libraryKitFor, librarySongFor, musicChoice, musicStyleFor, videoParts, type LibraryClip, type LibraryEntry, type AnimationStyle, type AssetRecord, type DiagramType, type ProduceCapabilities, type RuleSuggestion, type SceneVisual, type ScriptScene, type SystemInfo, type TemplateSummary, type VisualKind, type Voice } from '@producer/core'
 import clsx from 'clsx'
 import {
   AlertTriangle,
@@ -102,6 +102,7 @@ import { toast } from '../../lib/toast'
 import { loadSaved, useTtsDraft } from '../voicestudio/ttsDraft'
 import { EditRecordingModal } from '../EditRecording'
 import { RulesFollowed, SaveRuleButton } from '../rules/SaveRule'
+import { noteCorrection, RuleSuggestionCard } from '../rules/SuggestRule'
 import './producer.css'
 
 const ORDER: StepId[] = STEPS.map((s) => s.id)
@@ -991,7 +992,16 @@ function GenerateStep({ s, onRun }: { s: WizardState; onRun: () => void }) {
 }
 
 // ---------------- ④ review ----------------
-function RewriteButton({ scene, brief, workspaceId, onText, onBusy }: { scene: ScriptScene; brief: Brief; workspaceId?: string; onText: (t: string) => void; onBusy: (b: boolean) => void }) {
+/** Part 4c: the quick rewrites, and the rule each would be if the person keeps asking for it. */
+const QUICK_REWRITES: Array<[label: string, rule: string]> = [
+  ['Shorter', 'Keep the narration short.'],
+  ['Punchier', 'Write punchy narration.'],
+  ['Friendlier', 'Write the narration in a friendly voice.'],
+  ['Simpler words', 'Use simple words in the narration.'],
+  ['More detail', 'Give more detail in the narration.'],
+]
+
+function RewriteButton({ scene, brief, workspaceId, projectId, onText, onBusy, onSuggest }: { scene: ScriptScene; brief: Brief; workspaceId?: string; projectId?: string; onText: (t: string) => void; onBusy: (b: boolean) => void; onSuggest?: (s: RuleSuggestion | undefined) => void }) {
   const [instr, setInstr] = useState('')
   const [busy, setBusy] = useState(false)
   // what the person typed for the last rewrite (offered as a rule), and how many of the space's rules it followed
@@ -999,8 +1009,10 @@ function RewriteButton({ scene, brief, workspaceId, onText, onBusy }: { scene: S
   const [rules, setRules] = useState<number>()
   const ctrl = useRef<AbortController>()
   useEffect(() => () => ctrl.current?.abort(), [])
-  async function go(instruction: string, close: () => void, typed = false) {
+  /** `correction`: what the person asked for, kept in the space (part 4c) — a typed instruction, or a quick one's rule. */
+  async function go(instruction: string, close: () => void, typed = false, correction?: string) {
     close()
+    onSuggest?.(undefined)
     const original = scene.narration
     setBusy(true)
     onBusy(true)
@@ -1026,6 +1038,9 @@ function RewriteButton({ scene, brief, workspaceId, onText, onBusy }: { scene: S
       else {
         setRules(out?.rules)
         if (typed && instruction) setAsked(instruction)
+        const said = correction ?? (typed ? instruction : '')
+        // the same correction on this scene again is trying again; on another scene or video, a habit
+        if (said) void noteCorrection(workspaceId, { kind: 'note', text: said, where: 'writing', occasion: `${projectId ?? brief.title}|${scene.id}`, from: { source: 'rewrite', ...(projectId ? { projectId } : {}), ...(brief.title ? { projectName: brief.title } : {}) } }).then((sg) => sg && onSuggest?.(sg))
       }
     } catch (e) {
       onText(original)
@@ -1052,8 +1067,8 @@ function RewriteButton({ scene, brief, workspaceId, onText, onBusy }: { scene: S
         <div>
           <div className="eyebrow" style={{ marginBottom: 8 }}>Rewrite narration</div>
           <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
-            {['Shorter', 'Punchier', 'Friendlier', 'Simpler words', 'More detail'].map((c) => (
-              <button key={c} className="chip" onClick={() => go(`Rewrite this narration: ${c.toLowerCase()}.`, close)}>{c}</button>
+            {QUICK_REWRITES.map(([c, rule]) => (
+              <button key={c} className="chip" onClick={() => go(`Rewrite this narration: ${c.toLowerCase()}.`, close, false, rule)}>{c}</button>
             ))}
           </div>
           <form
@@ -1309,6 +1324,8 @@ function SceneCard({ scene, index, total, s, kinds, caps, voices, onChange, onMo
   const [confirmDel, setConfirmDel] = useState(false)
   // the footage window being picked on its video
   const [picking, setPicking] = useState<number>()
+  // part 4c: a rule suggested by a correction the person made here again
+  const [suggest, setSuggest] = useState<RuleSuggestion>()
   const assetName = (id: string) => s.assets.find((a) => a.assetId === id)?.name ?? 'Recording'
   const ready = s.assets.filter((a) => a.status === 'ready' && a.assetId)
   const secs = narrationSeconds(scene.narration)
@@ -1328,7 +1345,7 @@ function SceneCard({ scene, index, total, s, kinds, caps, voices, onChange, onMo
         <div className="ps-scene-top">
           <input className="ps-scene-title" value={scene.title} onChange={(e) => onChange({ title: e.target.value })} aria-label={`Scene ${index + 1} title`} placeholder="Scene title" />
           <span className="spacer" />
-          {parts.narration && <RewriteButton scene={scene} brief={s.brief} workspaceId={s.workspaceId} onText={(t) => onChange({ narration: t })} onBusy={setBusy} />}
+          {parts.narration && <RewriteButton scene={scene} brief={s.brief} workspaceId={s.workspaceId} projectId={s.projectId} onText={(t) => onChange({ narration: t })} onBusy={setBusy} onSuggest={setSuggest} />}
           {parts.narration && <NarratorControl scene={scene} voices={voices} briefVoice={s.brief.voice} assembled={!!scene.voice} onChange={(narrator) => onChange({ narrator })} onRenarrate={onRenarrate} />}
           {confirmDel ? (
             <span className="row" style={{ gap: 6 }}>
@@ -1343,6 +1360,7 @@ function SceneCard({ scene, index, total, s, kinds, caps, voices, onChange, onMo
         {parts.onScreenText && <input id={`hl-${scene.id}`} className="input" value={scene.headline} onChange={(e) => onChange({ headline: e.target.value })} placeholder="Short title shown on screen" />}
         <label className="label" htmlFor={`nar-${scene.id}`} style={{ marginTop: parts.onScreenText ? 12 : 0 }}>{parts.narration ? 'Narration' : 'What happens (not spoken)'}</label>
         <textarea id={`nar-${scene.id}`} className={clsx('input ps-narration', busy && 'streaming')} rows={3} maxLength={PRODUCE_LIMITS.narrationChars} value={scene.narration} onChange={(e) => onChange({ narration: e.target.value })} readOnly={busy} placeholder="What the narrator says during this scene" />
+        {suggest && !busy && <RuleSuggestionCard compact suggestion={suggest} workspaceId={s.workspaceId} onDone={() => setSuggest(undefined)} />}
         <div className="ps-scene-stats">
           <span>{sceneWords(scene.narration)} words</span>
           <span>≈ {formatDuration(secs)} {parts.narration ? 'spoken' : 'on screen'}</span>
@@ -1472,6 +1490,7 @@ function ReviewStep({ s, onRewrite, onRenarrate }: { s: WizardState; onRewrite: 
       {s.run.message && s.run.phase === 'script' && s.run.status === 'done' && (
         <div className="ps-alert info" style={{ marginBottom: 14 }}><Sparkles size={15} /> {s.run.message}</div>
       )}
+      {s.notesSuggestion && <RuleSuggestionCard suggestion={s.notesSuggestion} workspaceId={s.workspaceId} onDone={() => patch({ notesSuggestion: undefined })} />}
       <StaleScript s={s} onRewrite={onRewrite} />
       <div className="ps-scenes">
         {s.scenes.map((sc, i) => (

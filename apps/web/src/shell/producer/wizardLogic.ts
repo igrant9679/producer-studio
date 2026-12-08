@@ -1,5 +1,5 @@
 // Pure state logic for the Producer AI wizard (no React, no network) — unit-tested in __tests__.
-import { videoParts, PRODUCE_LIMITS, type ProducerMeta, type ProjectDocResponse, type ScriptScene } from '@producer/core'
+import { videoParts, PRODUCE_LIMITS, type ProducerMeta, type ProjectDocResponse, type RuleSuggestion, type ScriptScene } from '@producer/core'
 
 export type Brief = NonNullable<ProducerMeta['brief']>
 export type StepId = 'upload' | 'brief' | 'generate' | 'review' | 'assemble'
@@ -35,6 +35,8 @@ export interface WizardState {
   scenes: ScriptScene[]
   /** The brief the script was written from: changing what only the writer reads leaves the script stale. */
   scriptBrief?: Brief
+  /** Part 4c: the rule suggested when this brief's notes were given again (shown on the review step). */
+  notesSuggestion?: RuleSuggestion
   /** The idea text the tone was last picked from (toneForIdea): the same idea isn't asked twice, so a tone chosen by hand stays. */
   toneFor?: string
   /** Asset ids already transcribed for this project. */

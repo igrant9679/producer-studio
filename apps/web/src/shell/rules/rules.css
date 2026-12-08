@@ -22,3 +22,13 @@
 .ps-rule-add { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
 .ps-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .ps-label-row .label { margin-bottom: 0; }
+
+/* Part 4c: a rule suggested from corrections (SuggestRule.tsx). */
+.ps-rule-suggest { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft, var(--surface-3)); border: 1px solid var(--border); margin-top: 8px; text-align: left; }
+.ps-rule-suggest-icon { flex-shrink: 0; margin-top: 2px; color: var(--accent, var(--text-2)); }
+.ps-rule-suggest-main { flex: 1; min-width: 0; }
+.ps-rule-suggest-why { margin: 0; font-size: 0.8125rem; }
+.ps-rule-suggest-text { margin: 4px 0 0; font-size: 0.875rem; font-weight: 600; overflow-wrap: anywhere; }
+.ps-rule-suggest-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.ps-rule-suggest.compact { padding: 8px 10px; }
+.ps-rule-suggestions { margin: 0 0 14px; }

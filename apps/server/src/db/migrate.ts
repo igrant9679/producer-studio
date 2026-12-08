@@ -1,5 +1,5 @@
 // Idempotent schema creation + a schema_version table for later migrations. Runs identically on PGlite and Postgres.
-export const SCHEMA_VERSION = 24
+export const SCHEMA_VERSION = 25
 
 export const DDL_V1 = `
 CREATE TABLE IF NOT EXISTS schema_version (id integer PRIMARY KEY, version integer NOT NULL, updated_at double precision NOT NULL);
@@ -802,6 +802,27 @@ CREATE INDEX IF NOT EXISTS space_graphics_workspace_idx ON space_graphics(worksp
 CREATE UNIQUE INDEX IF NOT EXISTS space_graphics_key_idx ON space_graphics(workspace_id, key);
 `
 
+/**
+ * v25 — "Memory", part 4c: the corrections a space's people make (core/spaceCorrections.ts): what they typed in the
+ * rewrite box, Voice Studio's writer and a brief's notes, and the kinds of graphic they turned off. A correction that
+ * comes back is offered as a rule. `dismissed`: put aside ("Not now", or saved as a rule). Not synced.
+ */
+export const DDL_V25 = `
+CREATE TABLE IF NOT EXISTS space_corrections (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL,
+  kind text NOT NULL,
+  text text NOT NULL,
+  "where" text NOT NULL,
+  occasion text NOT NULL DEFAULT '',
+  source jsonb,
+  dismissed boolean NOT NULL DEFAULT false,
+  created_by text NOT NULL,
+  created_at double precision NOT NULL
+);
+CREATE INDEX IF NOT EXISTS space_corrections_workspace_idx ON space_corrections(workspace_id, created_at);
+`
+
 /** Namespace (high 16 bits) of the advisory lock keys in DDL_V8: 'PS'. */
 export const CHANGE_LOCK_NS = 20563
 
@@ -830,4 +851,5 @@ export const MIGRATIONS: Array<[number, string]> = [
   [22, DDL_V22],
   [23, DDL_V23],
   [24, DDL_V24],
+  [25, DDL_V25],
 ]

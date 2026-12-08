@@ -27,7 +27,7 @@ export function RuleWhereChoice({ value, onChange, idPrefix }: { value: RuleWher
 }
 
 /** The box: the words, "Word it as a rule", where it applies, Save. */
-export function SaveRuleModal({ text, from, where: initialWhere = 'everywhere', onClose, onSaved, workspaceId }: { text: string; from: RuleFrom; where?: RuleWhere; onClose: () => void; onSaved?: (r: SpaceRule) => void; workspaceId?: string }) {
+export function SaveRuleModal({ text, from, where: initialWhere = 'everywhere', onClose, onSaved, workspaceId, corrections }: { text: string; from: RuleFrom; where?: RuleWhere; onClose: () => void; onSaved?: (r: SpaceRule) => void; workspaceId?: string; corrections?: string[] }) {
   const current = useSession((s) => s.workspaceId)
   const ws = workspaceId ?? current
   const [words, setWords] = useState(text.trim().slice(0, RULE_TEXT_MAX))
@@ -55,7 +55,7 @@ export function SaveRuleModal({ text, from, where: initialWhere = 'everywhere', 
     if (!ws || words.trim().length < 2) return
     setBusy('save')
     try {
-      const r = await rulesApi.add(ws, { text: words.trim(), where, from })
+      const r = await rulesApi.add(ws, { text: words.trim(), where, from, ...(corrections?.length ? { corrections } : {}) })
       setSaved(true)
       onSaved?.(r.rule)
     } catch (e) {

@@ -491,6 +491,20 @@ export const spaceGraphics = pgTable('space_graphics', {
   createdAt: ms('created_at').notNull(),
 })
 
+/** v25: the corrections a space's people make, offered back as rules when they recur ("Memory", part 4c; core/spaceCorrections.ts). Not synced. */
+export const spaceCorrections = pgTable('space_corrections', {
+  id: text('id').primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  kind: text('kind').notNull(),
+  text: text('text').notNull(),
+  where: text('where').notNull(),
+  occasion: text('occasion').notNull().default(''),
+  source: jsonb('source').$type<{ source: string; projectId?: string; projectName?: string }>(),
+  dismissed: boolean('dismissed').notNull().default(false),
+  createdBy: text('created_by').notNull(),
+  createdAt: ms('created_at').notNull(),
+})
+
 /** v15: request counts per key in a time window (limits.ts), shared by every replica. */
 export const rateWindows = pgTable('rate_windows', {
   key: text('key').primaryKey(),
@@ -613,4 +627,4 @@ export const aiKeyShares = pgTable(
   (t) => [primaryKey({ columns: [t.toWorkspaceId, t.provider] })],
 )
 
-export const schema = { users, sessions, workspaces, memberships, invites, projects, assets, jobs, exportsTable, shareLinks, comments, activity, brandKits, voiceProfiles, tombstones, devices, workspaceAiSettings, aiKeys, aiKeyShares, userPreferences, projectVersions, idempotencyKeys, rateWindows, usageDaily, workspaceUsageSettings, extraBrandKits, brandFonts, spaceSettings, spaceRules, spaceGraphics, memberSettings, authTokens, syncHorizon, auditLog, presenceRows, uploadSessions }
+export const schema = { users, sessions, workspaces, memberships, invites, projects, assets, jobs, exportsTable, shareLinks, comments, activity, brandKits, voiceProfiles, tombstones, devices, workspaceAiSettings, aiKeys, aiKeyShares, userPreferences, projectVersions, idempotencyKeys, rateWindows, usageDaily, workspaceUsageSettings, extraBrandKits, brandFonts, spaceSettings, spaceRules, spaceGraphics, spaceCorrections, memberSettings, authTokens, syncHorizon, auditLog, presenceRows, uploadSessions }

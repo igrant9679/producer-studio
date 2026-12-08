@@ -4,6 +4,7 @@
 import type { AssetRecord, Job } from '@producer/core'
 import { create } from 'zustand'
 import { api, HttpError, waitForJob } from '../../lib/api'
+import { noteCorrection } from '../../lib/rulesApi'
 import { onUserReset } from '../../lib/session'
 import { useJobs, waitForAssetReady } from '../stores'
 import { aspectFor, ssSet } from '../util'
@@ -317,6 +318,13 @@ export async function runGenerate(workspaceId: string, onProjectCreated?: (id: s
     const rules = job.result?.rules
     const followed = rules ? `, following this space’s ${rules === 1 ? 'rule' : `${rules} rules`}` : ''
     patch({ scenes, scriptBrief: s.brief, step: 'review', run: { status: 'done', phase: 'script', message: `Script ready — ${scenes.length} scenes${followed}` } })
+    // part 4c: the brief's notes kept as a correction; given again for another video, a rule is suggested
+    const notes = s.brief.notes?.trim()
+    const pid = s.projectId
+    if (notes && pid)
+      void noteCorrection(s.workspaceId, { kind: 'note', text: notes, where: 'writing', occasion: pid, from: { source: 'brief', projectId: pid, ...(s.brief.title ? { projectName: s.brief.title } : {}) } }).then((sg) => {
+        if (sg && get().projectId === pid) patch({ notesSuggestion: sg })
+      })
   } catch (e) {
     if (abort?.signal !== signal) return // superseded by a newer run, which reports for itself
     if (e instanceof DOMException && e.name === 'AbortError') patch((st) => ({ run: { ...st.run, status: 'idle', message: 'Stopped', jobId: undefined, interrupted: false } }))

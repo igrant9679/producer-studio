@@ -12,8 +12,9 @@
 // still drawn on a press (the AI writes the drawing once, the code stays on the server), its animation rendered as a
 // transparent video only when the graphics are put on. Part 4b ("Memory"): every graphic put on is kept in the space's
 // graphics library, and a moment that matches a saved one is offered it first ("From your library"), a picture for free.
+import type { RuleSuggestion } from '@producer/core'
 import type { Beat, BeatGraphic, BeatKind, BeatLine, BeatPlan, BrandKitDoc, Framing, GraphicLayout, GraphicSide, GraphicSound, KeepGraphic, Palette, PersonBox, PlacedBeat, Project, TranscriptWord } from '@producer/core'
-import { BEAT_KINDS, BEAT_KIND_NAMES, COVER_LIMIT, PICTURE_MAX, StageRenderer, applyGraphics, brandPalette, changeBeatKind, editable, estimateCost, faceCovered, findItem, graphicBox, graphicIsUsable, graphicItems, graphicSummary, layoutsFor, pictureBox, pictureDrawn, pictureSize, placeBeats, recordingEnd, recordingItemIds, recordingWords, sideFor, unSaved, wordLines } from '@producer/core'
+import { BEAT_KINDS, BEAT_KIND_NAMES, COVER_LIMIT, PICTURE_MAX, StageRenderer, applyGraphics, brandPalette, changeBeatKind, editable, estimateCost, faceCovered, findItem, graphicBox, graphicIsUsable, graphicItems, graphicSummary, kindsTurnedOff, layoutsFor, pictureBox, pictureDrawn, pictureSize, placeBeats, recordingEnd, recordingItemIds, recordingWords, sideFor, unSaved, wordLines } from '@producer/core'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { api, waitForJob } from '../lib/api'
@@ -28,13 +29,14 @@ import { makeResolver } from './media'
 import { canCleanUp } from './RecordingCleanup'
 import { useEditor } from './store'
 import { RulesFollowed } from '../shell/rules/SaveRule'
+import { noteCorrection, RuleSuggestionCard } from '../shell/rules/SuggestRule'
 
 type Phase =
   | { step: 'working'; progress: number; message: string; jobId?: string }
   | { step: 'failed'; message: string; back?: 'stills' }
   | { step: 'beats' }
   | { step: 'stills' }
-  | { step: 'done'; count: number; pictures?: number; kept?: string }
+  | { step: 'done'; count: number; pictures?: number; kept?: string; suggest?: RuleSuggestion }
 
 interface GraphicsState {
   open: boolean
@@ -230,8 +232,15 @@ async function putGraphicsOn(pal: Palette) {
     useGraphics.setState({ phase: done })
     // kept in the space's library meanwhile; the last step says so when it's done
     void keepInLibrary(placed).then((kept) => {
-      if (kept && mine() && G().phase.step === 'done') useGraphics.setState({ phase: { ...done, kept } })
+      if (kept && mine() && G().phase.step === 'done') useGraphics.setState((st) => ({ phase: { ...(st.phase as typeof done), kept } }))
     })
+    // part 4c: a kind of graphic turned off every time it was offered, kept as a correction; in a third video, a rule
+    const off = kindsTurnedOff(G().beats)
+    const { workspaceId, demo, project } = S()
+    if (off.length && !demo)
+      void noteCorrection(workspaceId, { kind: 'graphic-off', graphics: off, occasion: project.id, from: { projectId: project.id, projectName: project.name } }).then((suggest) => {
+        if (suggest && mine() && G().phase.step === 'done') useGraphics.setState((st) => ({ phase: { ...(st.phase as typeof done), suggest } }))
+      })
   } catch (e) {
     if (!mine()) return
     const message = e instanceof Error ? e.message : 'It failed'
@@ -386,6 +395,7 @@ function GraphicsDialog() {
             </p>
             {phase.kept && <p>{phase.kept}</p>}
             <p className="muted">One Undo takes them all off again.</p>
+            {phase.suggest && <RuleSuggestionCard suggestion={phase.suggest} workspaceId={useEditor.getState().workspaceId ?? undefined} onDone={() => useGraphics.setState((st) => ({ phase: { ...st.phase, suggest: undefined } as GraphicsState['phase'] }))} />}
           </div>
           <footer>
             <button type="button" className="btn sm primary" data-autofocus onClick={closeGraphics}>

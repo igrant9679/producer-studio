@@ -736,7 +736,7 @@ function RemembersHelp() {
   return (
     <div className="ed-help">
       <p>
-        Producer remembers what you teach its AI, once you say so. Nothing is kept without a click, and everything kept can be seen and taken back.
+        Producer remembers what you teach its AI. Nothing becomes a rule without a click, and everything kept can be seen and taken back.
       </p>
       <div className="eyebrow">Rules for the space</div>
       <p>
@@ -776,6 +776,21 @@ function RemembersHelp() {
         </li>
         <li>
           <b>Library → Graphics</b> lists them too: an owner, or whoever kept one, can rename or remove it. Videos that use a removed graphic keep it.
+        </li>
+      </ul>
+      <div className="eyebrow">Rules suggested from your corrections</div>
+      <p>
+        Producer notices a correction you keep making and offers it as a rule, right where you made it. Nothing is saved until you press <b>Save as a rule…</b>; <b>Not now</b> means that one isn’t suggested again.
+      </p>
+      <ul>
+        <li>
+          <b>Something you ask for again:</b> the same words in the rewrite box (or the same quick rewrite, like Shorter) on another scene or video, the same request to Voice Studio’s writer on another script, or the same notes for the writer in another video’s brief. Asking again on the same scene is trying again, so it counts once.
+        </li>
+        <li>
+          <b>A kind of graphic you turn off:</b> when you turn off every list card (or every number card, or every picture) Add graphics offers, in three videos, it suggests “Don’t put list cards over the footage.”
+        </li>
+        <li>
+          Suggestions waiting are also listed on <b>Settings → Rules for the AI</b>. They are found by Producer itself, with no AI and no cost, from the space’s last 300 corrections in the last 90 days. A viewer is offered none.
         </li>
       </ul>
     </div>

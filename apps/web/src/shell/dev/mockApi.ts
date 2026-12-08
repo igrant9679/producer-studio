@@ -29,7 +29,7 @@ import type {
   User,
   Workspace,
 } from '@producer/core'
-import { INVITE_TTL_MS, CLIP_LIBRARY, MUSIC_LIBRARY, VOICES, createProject as coreCreateProject, graphicKey, normalizeTags, savedName, searchSnippet, searchWords, type KeepGraphic, type SavedGraphic, type SearchHit } from '@producer/core'
+import { INVITE_TTL_MS, CLIP_LIBRARY, MUSIC_LIBRARY, VOICES, createProject as coreCreateProject, graphicKey, normalizeTags, savedName, searchSnippet, searchWords, suggestRules, type Correction, type RuleFrom, type RuleWhere, type KeepGraphic, type SavedGraphic, type SearchHit } from '@producer/core'
 import { registerR3cMocks } from './mockR3c'
 import { installAccountMocks, mockMail } from './mockAccount'
 import { isMockOperator, registerOpsMocks } from './mockOps'
@@ -569,8 +569,10 @@ on('POST', '/api/workspaces/([^/]+)/rules', async (m, _q, b) => {
   await delay(200)
   const denied = editorOnly(m[1])
   if (denied) return denied
-  const body = b as { text: string; where?: SpaceRule['where']; from?: SpaceRule['from'] }
+  const body = b as { text: string; where?: SpaceRule['where']; from?: SpaceRule['from']; corrections?: string[] }
   const at = Date.now()
+  const put = new Set(body.corrections ?? [])
+  for (const c of mockCorrections[m[1]] ?? []) if (put.has(c.id)) c.dismissed = true
   const rule: SpaceRule = { id: `rl_${at.toString(36)}`, text: body.text.trim(), where: body.where ?? 'everywhere', on: true, ...(body.from ? { from: body.from } : {}), createdBy: demoUser.id, createdAt: at, updatedAt: at }
   ;(mockRules[m[1]] ??= []).push(rule)
   return json({ rule: { ...rule, createdByName: demoUser.name } })
@@ -588,6 +590,27 @@ on('DELETE', '/api/workspaces/([^/]+)/rules/([^/]+)', (m) => {
   const denied = editorOnly(m[1])
   if (denied) return denied
   mockRules[m[1]] = (mockRules[m[1]] ?? []).filter((r) => r.id !== m[2])
+  return json({ ok: true })
+})
+// "Memory", part 4c: corrections kept, rules suggested from them (server routes/rules.ts)
+const mockCorrections: Record<string, Correction[]> = {}
+on('POST', '/api/workspaces/([^/]+)/rules/corrections', (m, _q, b) => {
+  const denied = editorOnly(m[1])
+  if (denied) return denied
+  const body = b as { kind: 'note'; text: string; where?: RuleWhere; occasion?: string; from?: RuleFrom } | { kind: 'graphic-off'; graphics: string[]; occasion?: string; from?: { projectId?: string; projectName?: string } }
+  const at = Date.now()
+  const made: Correction[] =
+    body.kind === 'note'
+      ? [{ id: `cr_${at.toString(36)}`, kind: 'note', text: body.text.trim(), where: body.where ?? 'writing', occasion: body.occasion ?? '', ...(body.from ? { from: body.from } : {}), dismissed: false, createdBy: demoUser.id, createdAt: at }]
+      : body.graphics.map((g, i) => ({ id: `cr_${at.toString(36)}${i}`, kind: 'graphic-off' as const, text: g, where: 'graphics' as const, occasion: body.occasion ?? '', ...(body.from ? { from: { source: 'suggestion' as const, ...body.from } } : {}), dismissed: false, createdBy: demoUser.id, createdAt: at }))
+  ;(mockCorrections[m[1]] ??= []).push(...made)
+  const suggestion = suggestRules(mockCorrections[m[1]], mockRules[m[1]] ?? []).find((sg) => sg.ids.some((id) => made.some((c) => c.id === id)))
+  return json({ kept: made.length, ...(suggestion ? { suggestion } : {}) })
+})
+on('GET', '/api/workspaces/([^/]+)/rules/suggestions', (m) => json({ suggestions: editorOnly(m[1]) ? [] : suggestRules(mockCorrections[m[1]] ?? [], mockRules[m[1]] ?? []) }))
+on('POST', '/api/workspaces/([^/]+)/rules/suggestions/dismiss', (m, _q, b) => {
+  const ids = new Set((b as { ids: string[] }).ids)
+  for (const c of mockCorrections[m[1]] ?? []) if (ids.has(c.id)) c.dismissed = true
   return json({ ok: true })
 })
 // "Memory", part 4b: the space's graphics library (server routes/spaceGraphics.ts)

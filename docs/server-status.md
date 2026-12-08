@@ -45,7 +45,7 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Export | `POST /api/projects/:id/export` → Job `ExportResult`; `GET /api/exports?projectId=` | ✅🧪 |
 | Finish check | `POST /api/exports/:id/check` (editor) → Job `FinishCheckResult` (`export.check`) | ✅🧪 |
 | Finish check: the AI's look | `POST /api/exports/:id/look` (editor; 503 without a usable script AI, 400 for a sound file) → Job `LookResult` (`export.look`) | ✅🧪 |
-| Rules for the AI ("Memory") | `GET /api/workspaces/:id/rules` (viewer) → `{rules, canAdd}`; `POST` `{text, where?, from?}` (editor); `PATCH /:ruleId {text?, where?, on?}` and `DELETE /:ruleId` (an owner, or whoever saved it); `POST /rules/word {text}` → `{text}` (editor; the writer AI, metered). 409 past 30 rules or 2,000 characters for the rules that are on | ✅🧪 |
+| Rules for the AI ("Memory") | `GET /api/workspaces/:id/rules` (viewer) → `{rules, canAdd}`; `POST` `{text, where?, from?}` (editor); `PATCH /:ruleId {text?, where?, on?}` and `DELETE /:ruleId` (an owner, or whoever saved it); `POST /rules/word {text}` → `{text}` (editor; the writer AI, metered). 409 past 30 rules or 2,000 characters for the rules that are on. Part 4c: `POST /rules/corrections` `{kind:'note', text, where?, occasion?, from?}` or `{kind:'graphic-off', graphics, occasion?, from?}` → `{kept, suggestion?}` (editor); `GET /rules/suggestions` → `{suggestions}` (none for a viewer); `POST /rules/suggestions/dismiss {ids}` (editor); `POST /rules` takes `corrections` (ids put aside) | ✅🧪 |
 | Graphics library ("Memory") | `GET /api/workspaces/:id/graphics` (viewer) → `{graphics, canAdd}` (a picture with its `asset` while the file is there, `canRender` when its drawing was kept; never the code); `POST /graphics/keep {projectId?, projectName?, graphics: KeepGraphic[]}` → `{added, used, full}` (editor); `PATCH /:graphicId {name}` and `DELETE /:graphicId` (an owner, or whoever kept it). `POST /api/ai/recording/graphics-picture/render` also takes `savedId` in place of `stillJobId` | ✅🧪 |
 | Share | `POST /api/projects/:id/share {exportId?}` → `ShareLink` (that export or the latest; reuses its link; 409 before any export); `GET /api/projects/:id/shares`; `DELETE /api/share/:token` (editor: stop sharing); `GET /api/share/:token` → `SharedVideo` (public: name, size, duration only) and `/api/share/:token/video` (public, Range). Links made before 26 Oct are pinned to their export on first view | ✅🧪 |
 | Templates | `GET /api/templates?workspaceId=` (8 built-in `tpl:<look>` + workspace templates); `GET /api/templates/tpl:<id>/preview` (PNG) | ✅🧪 |
@@ -711,6 +711,20 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   the Done step says what was kept; Media → Graphics in the editor (`editor/LibraryGraphics.tsx`, + puts one at the
   playhead); Library → Graphics (`shell/library/GraphicsTab.tsx`, rename and remove). Rules and graphics are removed
   with their space (`purgeWorkspace`).
+- **Rules suggested from corrections ("Memory", part 4c, 7 Dec 2026)**: migration **v25** `space_corrections` (`kind`
+  `note` | `graphic-off`, `text` = the words as typed (≤ 500) or the graphic kind, `where`, `occasion` = what was
+  corrected, `source`, `dismissed`); `services/spaceCorrections.ts`, routes in `routes/rules.ts`, pure parts in
+  `core/spaceCorrections.ts`. Kept by the web where a person corrects the AI: the rewrite box (typed words, and the quick
+  rewrites as ready-worded rules; occasion = project + scene), Voice Studio's writer (occasion = the script, new after
+  Clear), a brief's notes when the script is written (occasion = the project), and in Add graphics a kind of graphic
+  every one of which was turned off (occasion = the project). `suggestRules` groups them by code (no AI): a note given
+  on 2 different occasions (`sameNote`: the words that say what is asked, "less"/"more"/"not" kept with the word they
+  turn), a graphic kind turned off on 3; the last 90 days of the space's last 300; never a group with one put aside
+  (`dismissed`: "Not now", or a rule saved from it with `corrections` ids) or like a rule already there, on or off.
+  `POST /rules/corrections` answers with the suggestion the correction belongs to, shown where it was made
+  (`shell/rules/SuggestRule.tsx`); `GET /rules/suggestions` lists them for Settings → Rules for the AI (none for a
+  viewer). The assistant's messages are not kept (most are edits, not corrections); it still offers a rule itself when
+  asked to remember, or on a repeat in the conversation (4a). Removed with the space.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

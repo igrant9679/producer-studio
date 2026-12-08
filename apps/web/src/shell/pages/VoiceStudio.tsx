@@ -1,4 +1,4 @@
-import type { AssetRecord } from '@producer/core'
+import type { AssetRecord, RuleSuggestion } from '@producer/core'
 import { addAsset, addItem, createAudioItem, isProfileVoice, scriptSeconds } from '@producer/core'
 import clsx from 'clsx'
 import { AudioLines, BookA, BookOpen, Columns3, FileSpreadsheet, Layers, Library, Users, ChevronRight, Clapperboard, Cpu, Download, History, Languages, Mic, MoreHorizontal, Pause, Pencil, Play, Search, SlidersHorizontal, Sparkles, Trash2, Wand2 } from 'lucide-react'
@@ -26,6 +26,7 @@ const EnginePanel = lazy(() => import('../voicestudio/EnginePanel'))
 const LicenceAsk = lazy(() => import('../voicestudio/ModelLicences').then((m) => ({ default: m.LicenceAsk })))
 import { downloadUrl, formatDuration, relativeTime } from '../util'
 import { RulesFollowed, SaveRuleButton } from '../rules/SaveRule'
+import { noteCorrection, RuleSuggestionCard } from '../rules/SuggestRule'
 
 const EXAMPLES: Array<{ label: string; text: string }> = [
   { label: 'Podcast intro', text: "Welcome back to the show. I'm your host, and this week we're digging into the small habits that make remote teams feel close — even when they're oceans apart. Grab a coffee; let's get into it." },
@@ -233,6 +234,10 @@ function TextToSpeech({ voice, setVoice, onOpenVoices, onOpenTab }: { voice: str
   const [writing, setWriting] = useState(false)
   // the writer's last typed request (offered as a rule) and the space's rules it followed ("Memory")
   const [asked, setAsked] = useState('')
+  // part 4c: a rule suggested when a correction comes back; `occasion` is this script (a new one after Clear), so asking
+  // again on the same script is trying again, and asking on another is a habit
+  const [suggest, setSuggest] = useState<RuleSuggestion>()
+  const occasion = useRef(`vs-${Date.now().toString(36)}`)
   const [rulesN, setRulesN] = useState<number>()
   const [tool, setTool] = useState<'dict' | 'batch' | 'compare'>()
   // each space keeps its own draft: switching spaces puts this one away and brings that one's back
@@ -311,6 +316,7 @@ function TextToSpeech({ voice, setVoice, onOpenVoices, onOpenTab }: { voice: str
     }
     setWriting(true)
     setAsked('')
+    setSuggest(undefined)
     writeCtrl.current = new AbortController()
     let acc = ''
     try {
@@ -325,7 +331,10 @@ function TextToSpeech({ voice, setVoice, onOpenVoices, onOpenTab }: { voice: str
       if (!acc) setText(original)
       else {
         setRulesN(out?.rules)
-        if (prompt) setAsked(prompt)
+        if (prompt) {
+          setAsked(prompt)
+          void noteCorrection(useSession.getState().workspaceId, { kind: 'note', text: prompt, where: 'writing', occasion: occasion.current, from: { source: 'voice-studio' } }).then((sg) => sg && setSuggest(sg))
+        }
       }
     } catch (e) {
       setText(original)
@@ -384,7 +393,16 @@ function TextToSpeech({ voice, setVoice, onOpenVoices, onOpenTab }: { voice: str
                   </button>
                   {writing && <button className="btn ghost sm" onClick={() => writeCtrl.current?.abort()}>Stop</button>}
                   <MarkupButtons taRef={taRef} text={text} setText={setText} disabled={writing} />
-                  <button className="btn ghost sm" onClick={() => setText('')} disabled={writing}>Clear</button>
+                  <button
+                    className="btn ghost sm"
+                    onClick={() => {
+                      setText('')
+                      occasion.current = `vs-${Date.now().toString(36)}`
+                    }}
+                    disabled={writing}
+                  >
+                    Clear
+                  </button>
                 </>
               )}
               <span className="spacer" />
@@ -402,6 +420,7 @@ function TextToSpeech({ voice, setVoice, onOpenVoices, onOpenTab }: { voice: str
             <button className="btn ghost sm" onClick={() => setTool('compare')}><Columns3 size={13} /> Compare voices</button>
             <button className="btn ghost sm" onClick={() => setTool('batch')} {...gate.props}><FileSpreadsheet size={13} /> Batch from CSV</button>
           </div>
+          {suggest && !writing && <RuleSuggestionCard suggestion={suggest} onDone={() => setSuggest(undefined)} />}
           {tool === 'dict' && <PronunciationsModal onClose={() => setTool(undefined)} />}
           {tool === 'batch' && <BatchCsvModal voices={voices} defaultVoice={voice} speed={speed} onClose={() => setTool(undefined)} />}
           {tool === 'compare' && (

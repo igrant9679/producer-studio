@@ -10,6 +10,7 @@ import { toastError } from '../../lib/toast'
 import { ConfirmDialog, Spinner, useAsync } from '../ui'
 import { relativeTime } from '../util'
 import { RuleWhereChoice } from './SaveRule'
+import { RuleSuggestions } from './SuggestRule'
 import './rules.css'
 
 function fromWords(r: SpaceRule): string {
@@ -149,6 +150,7 @@ export function RulesSettings() {
     )
   return (
     <div className="ps-rules">
+      {data?.canAdd && <RuleSuggestions onSaved={(r) => setData((d) => ({ rules: [...(d?.rules ?? []), r], canAdd: d?.canAdd ?? true }))} />}
       {rules.length ? (
         <ul className="ps-rule-list">
           {rules.map((r) => (
