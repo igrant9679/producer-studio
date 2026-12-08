@@ -1,6 +1,6 @@
 # Plan: "Memory"
 
-*Step 4 of the video-editing roadmap (7 December 2026). Status: approved 7 Dec with all five recommendations; part 4a (rules for the space) live 7 Dec (23e65f7); part 4b (the graphics library) live 7 Dec (40211b7); 4c later.*
+*Step 4 of the video-editing roadmap (7 December 2026). Status: approved 7 Dec with all five recommendations; part 4a (rules for the space) live 7 Dec (23e65f7); part 4b (the graphics library) live 7 Dec (40211b7); part 4c (rules suggested from corrections) live 7 Dec (c4731ac). Complete.*
 
 ## What it is
 

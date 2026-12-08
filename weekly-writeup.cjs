@@ -43,6 +43,7 @@ const AT_A_GLANCE = [
   ['7 Dec', 'Plan for “Memory” (roadmap step 4): rules for the space, and a graphics library', 'Approved 7 Dec'],
   ['7 Dec', 'Memory, part 4a (of 3): rules for the space, followed by every AI', 'Live 7 Dec'],
   ['7 Dec', 'Memory, part 4b (of 3): the graphics library, every graphic put on kept and offered first', 'Live 7 Dec'],
+  ['7 Dec', 'Memory, part 4c (of 3): rules suggested from corrections you make again', 'Live 7 Dec'],
 ]
 
 const SECTIONS = [
@@ -317,7 +318,7 @@ const SECTIONS = [
   },
   {
     title: '“Memory”, part 4b: the graphics library (live)',
-    intro: 'Every graphic you put over your footage is now kept, and offered first the next time a video needs one like it. Rules suggested from corrections (4c) come later, as you chose.',
+    intro: 'Every graphic you put over your footage is now kept, and offered first the next time a video needs one like it.',
     bullets: [
       ['Kept by putting on: ', '“Put the graphics on” in Add graphics keeps each graphic in the space’s library: a number, a list, a comparison, a term, an AI-drawn picture, with how it was laid out and the video it came from. Putting the same one on again counts a use; it is never kept twice. The last step says what was kept (“1 new in your space’s graphics library”).'],
       ['Offered first: ', 'when Add graphics plans a new video, a moment that says the same thing as a saved graphic (the same number and words, the same term, a picture of the same thing) gets it, marked “From your library: saved 3 Dec”. Your AI is also shown the space’s 40 most used graphics and may pick one, but a pick is only reused when it fits what is said there (a saved “40%” is not used where “45%” is said). “Make a new one” takes a moment back to a graphic of its own.'],
@@ -325,6 +326,17 @@ const SECTIONS = [
       ['Browsing: ', 'Media → Graphics in the editor lists the space’s graphics, most used first and searchable; + puts one at the playhead. Library → Graphics lists them too, where an owner, or whoever kept one, can rename or remove it. Videos that use a removed graphic keep it. Up to 500 a space; past that the editor says what wasn’t kept.'],
       ['Tested: ', '16 new tests: keeping once and counting uses, who may keep, rename and remove, the 500 limit, a picture kept with its animation and drawing (and another space’s file refused), the graphics plan offering the saved graphic with and without an AI, a pick that doesn’t fit refused, and a saved picture rendered again at a new length by the real renderer with no AI asked; in the browser, the library marks, “Make a new one”, what is kept, the editor’s Graphics list and the Library tab. Every new rule was broken on purpose 36 ways and a test caught each (two got past at first; tests were added for them). On this computer: a price graphic put on, offered back from the library on the next plan, put on again from Media → Graphics, and removed from the Library tab.'],
       ['Not tested yet: ', 'a real AI picking a saved graphic, and a saved picture reused on the live site: this computer has no AI key.'],
+    ],
+  },
+  {
+    title: '“Memory”, part 4c: rules suggested from corrections (live)',
+    intro: 'Producer now notices a correction you keep making and offers it as a rule, right where you made it. This finishes “Memory” (roadmap step 4).',
+    bullets: [
+      ['What counts: ', 'the same words in the rewrite box, or the same quick rewrite (Shorter, Punchier…), on another scene or video; the same request to Voice Studio’s writer on another script; the same notes for the writer in another video’s brief; and a kind of graphic (number cards, list cards, pictures…) turned off every time Add graphics offered it, in three videos. Asking again on the same scene is trying again, so it counts once.'],
+      ['What you see: ', 'a small card: “You’ve asked for this twice, in “Launch video”. Save it as a rule, so every AI in the space does it without being asked?” with the rule as it would be saved (“Keep the narration short.”, “Don’t put list cards over the footage.”). Save as a rule… opens the usual save box, filled in and set to the right area; Not now means that one is never suggested again. Settings → Rules for the AI lists every suggestion waiting.'],
+      ['Cost and privacy: ', 'found by Producer itself, with no AI and no cost. A space keeps its last 300 corrections and only the last 90 days count; they are deleted with the space. A viewer is offered nothing. The assistant’s messages are not kept (most are edits like “split here”, not corrections); it still offers a rule itself when you ask it to remember something.'],
+      ['Tested: ', '19 new tests: what counts as the same ask (“less formal” is not “more formal”; “don’t use jargon” is “no jargon”), the twice and three-videos thresholds, the same scene counting once, Not now and a saved rule stopping a suggestion for good, a rule already there stopping it, who may keep, see and put aside, the 300 kept, deletion with the space; in the browser, each of the four places keeping its correction and showing the card, and the rules page. Every new rule was broken on purpose 37 ways and a test caught each (three got past at first; tests were added for them). On this computer: a number card turned off in Add graphics brought the card up on the Done step (“You’ve turned off number cards in 3 videos”), saved as a graphics rule from it; on the rules page, “Not now” put the other suggestion aside.'],
+      ['Not tested yet: ', 'the rewrite box and Voice Studio’s writer on the live site with a real AI (this computer has no AI key; the tests stand in for the AI’s reply).'],
     ],
   },
   {
@@ -337,6 +349,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Try a suggested rule on the live site. ', 'In Producer, press Rewrite with AI on one scene and choose Shorter (or type your own words), then do the same on another scene. A card should offer “Keep the narration short.” as a rule under that scene. Save it, or press Not now, and tell me whether the wording reads right.'],
   ['Try the graphics library on the live site. ', 'Put graphics on one recording with Add graphics, then open Add graphics on another recording that says some of the same things (the same figure, the same product name). Tell me whether they were offered “From your library”, and look at Media → Graphics in the editor and Library → Graphics.'],
   ['Try a rule on the live site. ', 'In Producer, rewrite a scene with your own words (“no jargon”, say) and press “Save as a rule” beside it, or add one in Settings → Rules for the AI. Then write the next script or plan graphics, and tell me whether it was followed (the result says “Followed this space’s N rules”).'],
   ['Try the finish check on the live site, with the AI’s look. ', 'Export a video (or use one on the Exports page), press “Check this video”, then “Have the AI look at the frames”. Tell me what it found, anything it should have found and didn’t, and what the Usage page says the look cost.'],
@@ -377,6 +390,7 @@ const HISTORY = [
   ['7 Dec 2026', 'Added the plan for “Memory” (roadmap step 4), waiting for your approval. Part 3c waits until whole exports prove slow, as you chose.'],
   ['7 Dec 2026', 'Memory plan approved with all five recommendations (“approved, start 4a, deploy when it’s done”). Part 4a (rules for the space) built, tested and deployed, checked on the live site.'],
   ['7 Dec 2026', 'Part 4b (the graphics library) built, tested and deployed (“start 4b, deploy when it’s done”), checked on the live site.'],
+  ['7 Dec 2026', 'Part 4c (rules suggested from corrections) built, tested and deployed (“start 4c, deploy when it’s done”), checked on the live site. “Memory” is complete.'],
 ]
 
 // ---------------------------------------------------------------- layout
