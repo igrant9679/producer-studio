@@ -6,6 +6,9 @@ Writeups for the owner, kept apart from the app's code: this `reports` branch ne
   days, what is built but not live yet, and what is waiting on the owner. Updated as the owner asks for changes; the
   document's own history table says what changed and when.
 - **[plans/edit-my-recording.md](plans/edit-my-recording.md)**: the plan for "Edit my recording" (step 1 of the
-  video-editing roadmap), waiting for the owner’s approval.
+  video-editing roadmap), approved and built.
+- **[plans/motion-breadth.md](plans/motion-breadth.md)**: the plan for "Motion-graphics breadth" (step 5 of the
+  roadmap: named shots, glow and depth of field for 3D, reveals on the music's beat, new styles), waiting for the
+  owner’s approval. The plans for steps 2 to 4 are beside it, all built.
 - `weekly-writeup.cjs` makes the document: its content is the data at the top. Edit it, then run
   `node weekly-writeup.cjs Producer-Studio-weekly.docx` with the `docx` npm package on the module path.

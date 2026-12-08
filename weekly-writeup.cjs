@@ -7,8 +7,8 @@ const {
   Table, TableCell, TableRow, TextRun, WidthType,
 } = require('docx')
 
-const UPDATED = '7 December 2026'
-const PERIOD = '20 November to 7 December 2026'
+const UPDATED = '8 December 2026'
+const PERIOD = '20 November to 8 December 2026'
 
 // ---------------------------------------------------------------- content
 
@@ -44,6 +44,7 @@ const AT_A_GLANCE = [
   ['7 Dec', 'Memory, part 4a (of 3): rules for the space, followed by every AI', 'Live 7 Dec'],
   ['7 Dec', 'Memory, part 4b (of 3): the graphics library, every graphic put on kept and offered first', 'Live 7 Dec'],
   ['7 Dec', 'Memory, part 4c (of 3): rules suggested from corrections you make again', 'Live 7 Dec'],
+  ['8 Dec', 'Plan for “Motion-graphics breadth” (roadmap step 5): named shots, glow and depth for 3D, reveals on the beat, new styles', 'Waiting for your approval'],
 ]
 
 const SECTIONS = [
@@ -340,6 +341,17 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Plan for “Motion-graphics breadth” (roadmap step 5, waiting for your approval)',
+    intro: 'Four things that make the drawn scenes and graphics look made by a motion designer. The plan is in plans/motion-breadth.md on this branch. Nothing is built yet.',
+    bullets: [
+      ['Named shots: ', 'eight shots (Push in, Pull back, Orbit, Build up, Count up, Side by side, Follow the path, Hero). The script writer picks one for each drawn scene and you can change it. Each gives the drawing AI a ready-made, smooth camera move instead of one made up each time.'],
+      ['Glow and depth of field for 3D: ', 'accents glow softly and product shots keep the subject sharp against a soft background, in the three 3D styles and in Blender. 3D is drawn on the server’s processor, so the extra render time is measured before anything ships; the target is no more than half as long again.'],
+      ['Reveals on the beat: ', 'when a video has music, a diagram’s parts, a list’s items, graphics over footage and a drawing’s entrances land on the nearest beat if it is within 0.15 s, so the words still lead. The beats come from the composer (which already works out its tempo and then throws it away) or from the music’s waveform (Producer can already detect beats). Free: no AI.'],
+      ['New styles: ', 'pixel art, neon, papercut and a 3D chart style. No fonts or images are bundled, so there are no new licences.'],
+      ['Your decisions: ', 'who picks the shot (the writer, and you can change it: recommended); how much slower 3D may get (up to half again, recommended); on the beat on by default with music (recommended); which styles; the order (5a shots, 5b glow and depth, 5c beat, 5d styles; 5c could go first).'],
+    ],
+  },
+  {
     title: 'Housekeeping',
     bullets: [
       ['Release workflow: ', 'the desktop release workflow uses current GitHub actions.'],
@@ -349,6 +361,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Approve the plan for step 5, “Motion-graphics breadth”. ', 'It is in plans/motion-breadth.md: named shots, glow and depth of field for 3D, reveals on the music’s beat, and four new styles. Say which of its five recommendations you agree with, or change any of them.'],
   ['Try a suggested rule on the live site. ', 'In Producer, press Rewrite with AI on one scene and choose Shorter (or type your own words), then do the same on another scene. A card should offer “Keep the narration short.” as a rule under that scene. Save it, or press Not now, and tell me whether the wording reads right.'],
   ['Try the graphics library on the live site. ', 'Put graphics on one recording with Add graphics, then open Add graphics on another recording that says some of the same things (the same figure, the same product name). Tell me whether they were offered “From your library”, and look at Media → Graphics in the editor and Library → Graphics.'],
   ['Try a rule on the live site. ', 'In Producer, rewrite a scene with your own words (“no jargon”, say) and press “Save as a rule” beside it, or add one in Settings → Rules for the AI. Then write the next script or plan graphics, and tell me whether it was followed (the result says “Followed this space’s N rules”).'],
@@ -391,6 +404,7 @@ const HISTORY = [
   ['7 Dec 2026', 'Memory plan approved with all five recommendations (“approved, start 4a, deploy when it’s done”). Part 4a (rules for the space) built, tested and deployed, checked on the live site.'],
   ['7 Dec 2026', 'Part 4b (the graphics library) built, tested and deployed (“start 4b, deploy when it’s done”), checked on the live site.'],
   ['7 Dec 2026', 'Part 4c (rules suggested from corrections) built, tested and deployed (“start 4c, deploy when it’s done”), checked on the live site. “Memory” is complete.'],
+  ['8 Dec 2026', 'Added the plan for “Motion-graphics breadth” (roadmap step 5), waiting for your approval.'],
 ]
 
 // ---------------------------------------------------------------- layout
