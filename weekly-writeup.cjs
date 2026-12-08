@@ -44,7 +44,8 @@ const AT_A_GLANCE = [
   ['7 Dec', 'Memory, part 4a (of 3): rules for the space, followed by every AI', 'Live 7 Dec'],
   ['7 Dec', 'Memory, part 4b (of 3): the graphics library, every graphic put on kept and offered first', 'Live 7 Dec'],
   ['7 Dec', 'Memory, part 4c (of 3): rules suggested from corrections you make again', 'Live 7 Dec'],
-  ['8 Dec', 'Plan for “Motion-graphics breadth” (roadmap step 5): named shots, glow and depth for 3D, reveals on the beat, new styles', 'Waiting for your approval'],
+  ['8 Dec', 'Plan for “Motion-graphics breadth” (roadmap step 5): named shots, glow and depth for 3D, reveals on the beat, new styles', 'Approved 8 Dec'],
+  ['8 Dec', 'Motion-graphics breadth, part 5a (of 4): named shots for AI-drawn scenes', 'Live 8 Dec'],
 ]
 
 const SECTIONS = [
@@ -341,14 +342,26 @@ const SECTIONS = [
     ],
   },
   {
-    title: 'Plan for “Motion-graphics breadth” (roadmap step 5, waiting for your approval)',
-    intro: 'Four things that make the drawn scenes and graphics look made by a motion designer. The plan is in plans/motion-breadth.md on this branch. Nothing is built yet.',
+    title: 'Plan for “Motion-graphics breadth” (roadmap step 5, approved)',
+    intro: 'Four things that make the drawn scenes and graphics look made by a motion designer. The plan is in plans/motion-breadth.md on this branch. You approved it on 8 December with all five recommendations; part 5a is live (below), 5b, 5c and 5d come next in that order.',
     bullets: [
       ['Named shots: ', 'eight shots (Push in, Pull back, Orbit, Build up, Count up, Side by side, Follow the path, Hero). The script writer picks one for each drawn scene and you can change it. Each gives the drawing AI a ready-made, smooth camera move instead of one made up each time.'],
       ['Glow and depth of field for 3D: ', 'accents glow softly and product shots keep the subject sharp against a soft background, in the three 3D styles and in Blender. 3D is drawn on the server’s processor, so the extra render time is measured before anything ships; the target is no more than half as long again.'],
       ['Reveals on the beat: ', 'when a video has music, a diagram’s parts, a list’s items, graphics over footage and a drawing’s entrances land on the nearest beat if it is within 0.15 s, so the words still lead. The beats come from the composer (which already works out its tempo and then throws it away) or from the music’s waveform (Producer can already detect beats). Free: no AI.'],
       ['New styles: ', 'pixel art, neon, papercut and a 3D chart style. No fonts or images are bundled, so there are no new licences.'],
       ['Your decisions: ', 'who picks the shot (the writer, and you can change it: recommended); how much slower 3D may get (up to half again, recommended); on the beat on by default with music (recommended); which styles; the order (5a shots, 5b glow and depth, 5c beat, 5d styles; 5c could go first).'],
+    ],
+  },
+  {
+    title: '“Motion-graphics breadth”, part 5a: named shots (live)',
+    intro: 'Each AI-drawn scene can now have a named camera shot, so its camera moves the way a motion designer’s would instead of being made up each time.',
+    bullets: [
+      ['The eight shots: ', 'Push in, Pull back, Orbit, Build up, Count up, Side by side, Follow the path and Hero. Push in, Pull back and Orbit need a camera that moves round the subject, so they are offered for the 2D, 3D and Blender styles but not for Lottie motion graphics; the other five work in every drawing style.'],
+      ['Who picks: ', 'the script writer picks one for each drawn scene from the shots its drawing style can use, and never the same shot in two scenes in a row; it may leave one to Producer when none fits. In Producer’s script, a drawn scene has a Shot choice beside “On screen”, with “Let Producer choose” and a line saying what the chosen shot does. Changing the shot means the scene is drawn again; changing only the description keeps the shot.'],
+      ['How it works: ', 'one table of camera moves runs in every drawing page (2D, 3D) and in the Blender scenes, so a shot looks the same in each. The drawing AI is told the shot and given a ready-made camera to call; a 2D camera never shows past the edge of the drawing, and a 3D camera never goes under the ground. A space’s own rules still win over a shot. Help in the editor has a Shots tab.'],
+      ['Cost: ', 'nothing extra: the shot is a few lines in the drawing request, and a scene already drawn with the same description and shot is reused.'],
+      ['Tested: ', '21 new tests: which shots each style can use, no shot twice in a row, the camera’s moves (its push in, the orbit’s pan, the hero rising from low, following a path, never showing the edge), the same moves in the Blender harness as in the drawing pages, what the drawing AI is told, a shot reaching the drawing and a new shot drawn again while an unchanged one is reused; in the browser, the Shot choice, what each shot says, and the Help tab. Every new rule was broken on purpose 40 ways and a test caught each (two got past at first; tests were added for them). On this computer: a 3D scene and a 2D scene were drawn through five of the shots and looked at frame by frame.'],
+      ['Not tested yet: ', 'a real AI drawing a scene with a shot: this computer has no AI key. Production has one, so the first video you make there will show it.'],
     ],
   },
   {
@@ -361,7 +374,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
-  ['Approve the plan for step 5, “Motion-graphics breadth”. ', 'It is in plans/motion-breadth.md: named shots, glow and depth of field for 3D, reveals on the music’s beat, and four new styles. Say which of its five recommendations you agree with, or change any of them.'],
+  ['Try a named shot on the live site. ', 'Make a video from an idea with a drawing style (3D is the clearest). On the script step, each drawn scene says its shot (“Shot: Orbit”); change one with the Shot choice, make the video, and tell me whether each camera move suits its scene and whether any frame shows something cut off.'],
   ['Try a suggested rule on the live site. ', 'In Producer, press Rewrite with AI on one scene and choose Shorter (or type your own words), then do the same on another scene. A card should offer “Keep the narration short.” as a rule under that scene. Save it, or press Not now, and tell me whether the wording reads right.'],
   ['Try the graphics library on the live site. ', 'Put graphics on one recording with Add graphics, then open Add graphics on another recording that says some of the same things (the same figure, the same product name). Tell me whether they were offered “From your library”, and look at Media → Graphics in the editor and Library → Graphics.'],
   ['Try a rule on the live site. ', 'In Producer, rewrite a scene with your own words (“no jargon”, say) and press “Save as a rule” beside it, or add one in Settings → Rules for the AI. Then write the next script or plan graphics, and tell me whether it was followed (the result says “Followed this space’s N rules”).'],
@@ -405,6 +418,7 @@ const HISTORY = [
   ['7 Dec 2026', 'Part 4b (the graphics library) built, tested and deployed (“start 4b, deploy when it’s done”), checked on the live site.'],
   ['7 Dec 2026', 'Part 4c (rules suggested from corrections) built, tested and deployed (“start 4c, deploy when it’s done”), checked on the live site. “Memory” is complete.'],
   ['8 Dec 2026', 'Added the plan for “Motion-graphics breadth” (roadmap step 5), waiting for your approval.'],
+  ['8 Dec 2026', 'You approved the step 5 plan with all its recommendations. Part 5a (named shots) built, tested and deployed (“approved, start 5a, deploy when it’s done”).'],
 ]
 
 // ---------------------------------------------------------------- layout

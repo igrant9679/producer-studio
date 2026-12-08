@@ -1,6 +1,6 @@
 # Plan: "Motion-graphics breadth"
 
-*Step 5 of the video-editing roadmap (8 December 2026). Status: waiting for the owner's approval. Nothing is built.*
+*Step 5 of the video-editing roadmap (8 December 2026). Status: approved by the owner on 8 December with all five recommendations. Part 5a (named shots) is built and live (`c97bd02`, 8 December); 5b, 5c and 5d are not started.*
 
 ## What it is
 
