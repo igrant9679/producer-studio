@@ -29,6 +29,7 @@ import { CancelledError } from '../jobs/worker'
 import { log } from '../log'
 import { buildFontFaces } from '../render/fonts'
 import { tmpDir } from '../services/assets'
+import { SHOT_JS } from './shotCamera'
 
 const require = createRequire(import.meta.url)
 
@@ -186,6 +187,8 @@ const rand = (seed) => { let s = (seed >>> 0) || 1; return () => { s = (s + 0x6d
 // a value built once per page and reused by every frame: it must depend on its key alone (never on t)
 const MEMO = new Map();
 const memo = (key, build) => { const k = String(key); if (!MEMO.has(k)) MEMO.set(k, build()); return MEMO.get(k); };
+// the named shots' 2D camera (media/shotCamera.ts): env.camera2d(t, 'push-in', { start, end, focus, path, amount })
+const camera2d = makeCamera2d(ENV.width, ENV.height, ENV.duration);
 // anidoodle (window.anidoodle, Apache-2.0): its surfaces and caches come from the host, as its contract asks
 const AD = window.anidoodle;
 const IMAGES = {};
@@ -287,12 +290,33 @@ const stage3d = (name, build, opts = {}) => memo('stage3d:' + name, () => {
     scene.add(ground);
   }
   const v = new T3.Vector3();
+  // the usual camera, where a named shot starts from (s.shot, media/shotCamera.ts)
+  const HOME_C = new T3.Vector3(0, 2.2, 9), HOME_T = new T3.Vector3(0, 0.8, 0), UP = new T3.Vector3(0, 1, 0);
+  const vec = (p, d) => !p ? d.clone() : p.isObject3D ? p.getWorldPosition(new T3.Vector3()) : Array.isArray(p) ? new T3.Vector3(+p[0] || 0, +p[1] || 0, +p[2] || 0) : new T3.Vector3(+p.x || 0, +p.y || 0, +p.z || 0);
   const stage = {
     THREE: T3, scene, camera, renderer, lights: { key, fill, rim }, ground,
     // add things that cast and catch shadows
     add: (...objs) => { for (const o of objs) { o.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } }); scene.add(o); } return objs[0]; },
     // where a 3D point (or object) is on the frame, in pixels: for 2D labels and marks over the 3D picture
     project: (p) => { if (p.isObject3D) p.getWorldPosition(v); else v.set(p.x, p.y, p.z); v.project(camera); return { x: (v.x + 1) / 2 * ENV.width, y: (1 - v.y) / 2 * ENV.height, behind: v.z > 1 }; },
+    // a named shot: poses the camera for time t, from its usual place (or o.camera) round o.target (a point or an
+    // object), or along o.path for 'follow-path', between o.start and o.end seconds
+    shot: (name, t, o = {}) => {
+      const start = Number.isFinite(o.start) ? o.start : 0;
+      const end = Number.isFinite(o.end) ? o.end : ENV.duration;
+      const k = shotK(t, start, end);
+      const pose = shotPose(name, k, o.amount);
+      const path = Array.isArray(o.path) && o.path.length ? o.path.map((p) => { const q = vec(p, HOME_T); return [q.x, q.y, q.z]; }) : null;
+      const baseT = path ? new T3.Vector3(...path[0]) : vec(o.target, HOME_T);
+      const target = path ? new T3.Vector3(...alongPath(path, shotEase(name, k))) : baseT.clone();
+      const off = vec(o.camera, HOME_C).sub(baseT).applyAxisAngle(UP, pose.yaw).multiplyScalar(pose.dist);
+      const right = new T3.Vector3(off.z, 0, -off.x);
+      if (right.lengthSq() < 1e-9) right.set(1, 0, 0); else right.normalize();
+      camera.position.copy(target).add(off).addScaledVector(right, pose.side);
+      camera.position.y = Math.max((opts.groundY ?? 0) + 0.15, camera.position.y + pose.lift);
+      camera.lookAt(target);
+      return { position: camera.position.clone(), target };
+    },
     render: (ctx) => {
       camera.aspect = ENV.width / ENV.height;
       camera.updateProjectionMatrix();
@@ -358,6 +382,7 @@ ${withPeeps ? peepsJs() : ''}
 <script>
 (() => {
   const ENV = ${json(env)};
+  ${SHOT_JS}
   ${ENV_HELPERS}
   // no WebGL for a drawing that doesn't use 3D (the browser flag alone doesn't hold in every Chrome build)
   if (!window.THREE) {
@@ -381,7 +406,7 @@ ${withPeeps ? peepsJs() : ''}
   const g = canvas.getContext('2d');
   const { images: _images, ...plain } = ENV;
   const env = Object.freeze({
-    ...plain, W: ENV.width, H: ENV.height, rough: rough.canvas(canvas), clamp, lerp, ease, progress, wordAt, rand, memo, doodle, shapes, marks,
+    ...plain, W: ENV.width, H: ENV.height, rough: rough.canvas(canvas), clamp, lerp, ease, progress, wordAt, rand, memo, doodle, shapes, marks, camera2d,
     image: (name) => IMAGES[name], surface, lib: AD, doodleEnv: DENV,
     THREE: T3, stage3d, material3d, character, motionGraphics, peep, peeps,
   });

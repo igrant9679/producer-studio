@@ -125,7 +125,7 @@ describe('choosing a library song', () => {
 
 describe('the script writer and the library', () => {
   const clips = [{ id: 'coffee-pour', title: 'Coffee Pour', kind: 'motion' as const, about: 'Slow-motion close-up of hot coffee being poured.', seconds: 8 }]
-  const blank: IdeaScriptOutput['scenes'][number]['visual'] = { kind: 'motion', points: [], diagramType: 'none', items: [], details: [], values: [], unit: '', center: '', leftTitle: '', leftPoints: [], rightTitle: '', rightPoints: [], prompt: '', query: '', mediaId: '', libraryId: '', animStyle: 'none', objects: [], labels: [] }
+  const blank: IdeaScriptOutput['scenes'][number]['visual'] = { kind: 'motion', points: [], diagramType: 'none', items: [], details: [], values: [], unit: '', center: '', leftTitle: '', leftPoints: [], rightTitle: '', rightPoints: [], prompt: '', query: '', mediaId: '', libraryId: '', shot: 'auto', animStyle: 'none', objects: [], labels: [] }
 
   it('lists the clips made, by id and in words, only when library clips may be used', () => {
     const p = buildIdeaPrompt({ brief, kinds: ['motion', 'library'], rules: 'r', example: 'e', library: clips })

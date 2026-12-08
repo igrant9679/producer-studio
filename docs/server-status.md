@@ -725,6 +725,20 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   (`shell/rules/SuggestRule.tsx`); `GET /rules/suggestions` lists them for Settings → Rules for the AI (none for a
   viewer). The assistant's messages are not kept (most are edits, not corrections); it still offers a rule itself when
   asked to remember, or on a repeat in the conversation (4a). Removed with the space.
+- **Named shots ("Motion-graphics breadth", part 5a, 8 Dec 2026)**: eight shots (`core/shots.ts` `SHOTS`: push-in,
+  pull-back, orbit, build-up, count-up, side-by-side, follow-path, hero), each for the drawing families it suits (2D,
+  the 3D stage, Blender; Lottie has no camera, so no push-in, pull-back or orbit). A drawn scene's visual carries
+  `shot` (absent: the drawing AI chooses, as before). The idea writer is shown the style's shots (`drawnGuide`) and
+  answers one per drawn scene (`shot`, caught to `auto` when missing); `varyShots` keeps them where the style can use
+  them and never the same twice in a row. The drawing prompt gets a SHOT block (`ai/drawn.ts` `shotBlock`: the shot's
+  direction and how to call its camera), none for a drawing over footage. The camera moves are ready-made and the same
+  every time: `env.camera2d(t, shot, { start, end, focus, path, amount })` (a scale and offset that never show past the
+  frame's edge) and the 3D stage's `s.shot(shot, t, { start, end, target, camera, path, amount })`, both from
+  `media/shotCamera.ts` (`SHOT_JS`, put in every drawing page); Blender's `env.shot(st.camera, shot, …)` keys the
+  camera from the same table (`blender/harness.py` `SHOT_POSES`, held equal by a test via `harness.py --shot`). A
+  drawing's `ask` (how an earlier one is found again) includes its shot when it has one, so another shot is drawn
+  again and the same one is found. Producer's script has a Shot choice per drawn scene (`ProducerWizard.tsx`
+  `VisualEditor`; `withShot` drops the drawing). No AI cost beyond a few lines of prompt.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

@@ -15,6 +15,8 @@ import {
   createVideoItem,
   defaultTextStyle,
   drawingStyleOf,
+  shotFor,
+  varyShots,
   MAX_AI_CLIPS_FULL_MOTION,
   withAiLook,
   generateCaptions,
@@ -31,6 +33,7 @@ import {
   uid,
   type Asset,
   type DrawingStyleId,
+  type ShotId,
   type Item,
   type MediaCredit,
   type ProducerMeta,
@@ -333,7 +336,8 @@ async function produceIdeaScript(jc: JobContext, input: { projectId: string; bri
   const raw = await provider.structured({ system: IDEA_SYSTEM, prompt: buildIdeaPrompt({ brief: input.brief, kinds, rules, example, media, library }), images, schema: IdeaScriptSchema, signal: jc.signal })
   const check = IdeaScriptSchema.safeParse(raw)
   if (!check.success) throw new HttpError(502, 'server', 'The AI response did not match the script format')
-  const scenes = normalizeIdeaScript(check.data, kinds, media, library)
+  // the writer's shots, where the drawing style can use them, never the same twice in a row
+  const scenes = varyShots(normalizeIdeaScript(check.data, kinds, media, library), input.brief.drawingStyle)
   // the characters that return, as the writer described them: every picture and clip of them is made from these words
   const cast = normalizeCast(check.data.cast)
   jc.check()
@@ -1392,7 +1396,7 @@ async function makeSceneVisuals(
         const made = blender ? await makeDrawn(slot(s, `Drawing ${s.id}`), opts) : await withinLimit(s, (sc) => makeDrawn(sc, opts))
         reference ??= made.code
         generated.set(s.id, made.asset)
-        s.visual = { kind: 'drawn', prompt: v.prompt, code: made.code, assetId: made.asset.id, ...(style !== 'clean' ? { style } : {}) }
+        s.visual = { kind: 'drawn', prompt: v.prompt, code: made.code, assetId: made.asset.id, ...(style !== 'clean' ? { style } : {}), ...(v.shot ? { shot: v.shot } : {}) }
         stoodIn(s, 'drawn')
         finished(s)
         return
@@ -1466,8 +1470,8 @@ async function makeSceneVisuals(
       for (const s of now) {
         const v = s.visual as Extract<SceneVisual, { kind: 'drawn' }>
         if (v.code && drawingStyleOf(v.style) === style) continue
-        const was = await earlierDrawing({ workspaceId: o.workspaceId, projectId: o.projectId, prompt: v.prompt, style })
-        if (was) s.visual = { kind: 'drawn', prompt: v.prompt, code: was.code, assetId: was.assetId, ...(style !== 'clean' ? { style } : {}) }
+        const was = await earlierDrawing({ workspaceId: o.workspaceId, projectId: o.projectId, prompt: v.prompt, style, shot: shotFor(v.shot, style) })
+        if (was) s.visual = { kind: 'drawn', prompt: v.prompt, code: was.code, assetId: was.assetId, ...(style !== 'clean' ? { style } : {}), ...(v.shot ? { shot: v.shot } : {}) }
       }
       // a scene drawn before in this style (an earlier assembly) already shows how the film's characters look
       reference = now.map((s) => s.visual).find((v): v is Extract<SceneVisual, { kind: 'drawn' }> & { code: string } => v?.kind === 'drawn' && !!v.code && drawingStyleOf(v.style) === style)?.code
@@ -1539,18 +1543,19 @@ export function sameReasonTogether(notes: string[]): string[] {
 }
 
 /** What a drawing was asked for: the director's note and the drawing style (its clip keeps the code under this). */
-const drawnAsk = (prompt: string, style: DrawingStyleId) => crypto.createHash('sha256').update(JSON.stringify([prompt.trim(), style])).digest('hex')
+// (a shot joined in 5a: a drawing made with none keeps the ask it always had)
+const drawnAsk = (prompt: string, style: DrawingStyleId, shot?: ShotId) => crypto.createHash('sha256').update(JSON.stringify(shot ? [prompt.trim(), style, shot] : [prompt.trim(), style])).digest('hex')
 
 /**
  * A drawing this project already has for this note in this style: the newest, a clip that is ready before one that
  * never finished processing (its code is as good). Clips in the trash don't count.
  */
-async function earlierDrawing(o: { workspaceId: string; projectId: string; prompt: string; style: DrawingStyleId }): Promise<{ code: string; assetId: string } | undefined> {
+async function earlierDrawing(o: { workspaceId: string; projectId: string; prompt: string; style: DrawingStyleId; shot?: ShotId }): Promise<{ code: string; assetId: string } | undefined> {
   const rows = (
     await ctx()
       .db.select()
       .from(assets)
-      .where(and(eq(assets.workspaceId, o.workspaceId), eq(assets.projectId, o.projectId), eq(assets.origin, 'ai'), isNull(assets.trashedAt), sql`${assets.meta}->'generated'->>'ask' = ${drawnAsk(o.prompt, o.style)}`))
+      .where(and(eq(assets.workspaceId, o.workspaceId), eq(assets.projectId, o.projectId), eq(assets.origin, 'ai'), isNull(assets.trashedAt), sql`${assets.meta}->'generated'->>'ask' = ${drawnAsk(o.prompt, o.style, o.shot)}`))
       .orderBy(desc(assets.createdAt))
       .limit(10)
   ).filter((r) => r.meta?.generated?.kind === 'drawn' && !!r.meta.generated.code)
@@ -1601,6 +1606,7 @@ async function makeDrawn(
     fonts: { headline: pal.headlineFont, body: pal.bodyFont },
   }
   const wordsKey = words.map((w) => `${w.w}@${w.start}`).join(' ')
+  const shot = shotFor(o.visual.shot, o.drawing.style)
   if (o.visual.code && o.visual.assetId && drawingStyleOf(o.visual.style) === o.drawing.style) {
     const prev = (await ctx().db.select().from(assets).where(and(eq(assets.id, o.visual.assetId), eq(assets.workspaceId, o.workspaceId))).limit(1))[0]
     if (prev && prev.status === 'ready' && prev.meta?.generated?.kind === 'drawn' && prev.meta.generated.prompt === drawnKey(o.visual.code, env, wordsKey)) return { asset: assetDoc(prev), code: o.visual.code }
@@ -1611,7 +1617,7 @@ async function makeDrawn(
   if (!code) {
     const ai = await requireProvider(o.workspaceId, 'animation', { rules: 'drawings' })
     provider = ai.id
-    code = (await writeDrawing(ai, { description: o.visual.prompt, narration: o.scene.narration, headline: o.scene.headline, env, silent: o.drawing.silent, noWords: o.drawing.noWords, style: o.drawing.style, signal: jc.signal, progress: (f, m) => jc.progress(f * 0.6, m), blender: o.blender, reference: o.blender ? undefined : o.reference, onWorking: o.onWorking })).code
+    code = (await writeDrawing(ai, { description: o.visual.prompt, narration: o.scene.narration, headline: o.scene.headline, env, silent: o.drawing.silent, noWords: o.drawing.noWords, style: o.drawing.style, shot, signal: jc.signal, progress: (f, m) => jc.progress(f * 0.6, m), blender: o.blender, reference: o.blender ? undefined : o.reference, onWorking: o.onWorking })).code
   }
   jc.check()
   const rendering = o.blender ? (o.blender.where === 'runpod' ? 'Rendering in Blender on the graphics card' : 'Rendering in Blender') : 'Rendering the animation'
@@ -1630,7 +1636,7 @@ async function makeDrawn(
     origin: 'ai',
     // the clip keeps the code that draws it: a later assembly of this video finds it here (earlierDrawing), whether or
     // not this run gets as far as saving the script
-    meta: { generated: { kind: 'drawn', prompt: drawnKey(code, env, wordsKey), provider, model: o.blender ? 'blender' : 'code', ask: drawnAsk(o.visual.prompt, o.drawing.style), code }, jobId: o.jobId },
+    meta: { generated: { kind: 'drawn', prompt: drawnKey(code, env, wordsKey), provider, model: o.blender ? 'blender' : 'code', ask: drawnAsk(o.visual.prompt, o.drawing.style, shot), code }, jobId: o.jobId },
   })
   jc.progress(0.92, 'Preparing it for the editor')
   const ready = await processAsset(row.id, jc)

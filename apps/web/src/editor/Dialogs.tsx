@@ -1,8 +1,8 @@
 // Export dialog and the editor's Help (keyboard shortcuts, the media library).
 import type { ExportPreviewResult, ExportRecord, ExportRequest, Job, Project } from '@producer/core'
-import { EXPORT_FPS, EXPORT_PRESETS, EXPORT_RESOLUTIONS, CLIP_LIBRARY, MUSIC_LIBRARY, StageRenderer, aspectOf, filledCaptionTracks, isAudioFormat, presetCanvasSize, projectDuration, projectForExport, selectionRange } from '@producer/core'
+import { EXPORT_FPS, EXPORT_PRESETS, EXPORT_RESOLUTIONS, CLIP_LIBRARY, MUSIC_LIBRARY, SHOTS, StageRenderer, aspectOf, filledCaptionTracks, isAudioFormat, presetCanvasSize, projectDuration, projectForExport, selectionRange } from '@producer/core'
 import clsx from 'clsx'
-import { AudioLines, BookmarkPlus, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, Keyboard, ListChecks, Loader2, Music, Play, Plus, Replace, Scissors, TriangleAlert, Wand2, X } from 'lucide-react'
+import { AudioLines, BookmarkPlus, Camera, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, Keyboard, ListChecks, Loader2, Music, Play, Plus, Replace, Scissors, TriangleAlert, Wand2, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, waitForJob } from '../lib/api'
 import { toast, toastError } from '../lib/toast'
@@ -595,7 +595,7 @@ const SHORTCUTS: Array<[string, Array<[string, string]>]> = [
   ['Panels and menus', [['Tab, Enter (first stops)', 'Skip to the canvas or the timeline'], ['← / → on a Properties tab', 'Previous / next tab'], ['Tab in a popover (transition, freeze, track sound)', 'Next control (Shift: back); Esc closes'], ['Tab in a menu', 'Close it without choosing']]],
 ]
 
-type HelpTab = 'keys' | 'library' | 'recording' | 'graphics' | 'check' | 'remembers'
+type HelpTab = 'keys' | 'library' | 'recording' | 'graphics' | 'check' | 'remembers' | 'shots'
 
 /** The editor's Help (? or the Help buttons): every shortcut, how to use the media library (music and clips), and how to edit a recording of yourself. */
 export function HelpDialog() {
@@ -619,6 +619,7 @@ export function HelpDialog() {
             { id: 'graphics', label: 'Graphics over footage', icon: <ChartColumn size={13} /> },
             { id: 'check', label: 'Finish check', icon: <ListChecks size={13} /> },
             { id: 'remembers', label: 'What Producer remembers', icon: <BookmarkPlus size={13} /> },
+            { id: 'shots', label: 'Shots', icon: <Camera size={13} /> },
           ]}
         />
       </div>
@@ -645,6 +646,8 @@ export function HelpDialog() {
           <FinishCheckHelp />
         ) : tab === 'remembers' ? (
           <RemembersHelp />
+        ) : tab === 'shots' ? (
+          <ShotsHelp />
         ) : (
           <GraphicsHelp />
         )}
@@ -727,6 +730,36 @@ function GraphicsHelp() {
         For something you can picture but not write (an object, a process with things in it), a moment can be a picture: your AI draws it beside you, or over the whole screen. Drawing costs your AI’s credit (the price is shown), so the pictures your AI suggests start switched off. On the stills, press Draw it: your AI draws it once, in a few minutes, and shows you the still over your own frame. The animation is made when you put the graphics on. In a side panel it sits straight over the video, with no card behind it.
       </p>
       <p>The graphics are ordinary shapes and text (a picture is a drawn video): change a word, move one or change its timing by hand. One Undo takes them all off.</p>
+    </div>
+  )
+}
+
+/** "Motion-graphics breadth", part 5a: named shots for AI-drawn scenes (core/shots.ts; the Shot choice in Producer's script). */
+function ShotsHelp() {
+  return (
+    <div className="ed-help">
+      <p>
+        Each AI-drawn scene can have a <b>shot</b>: how the camera tells it. The script writer picks one for each drawn scene to fit what the narration shows, and never the same shot twice in a row. The drawing then uses a ready-made camera move, smooth and the same every time, instead of one the AI makes up.
+      </p>
+      <ul>
+        {SHOTS.map((sh) => (
+          <li key={sh.id}>
+            <b>{sh.label}:</b> {sh.about.charAt(0).toLowerCase()}{sh.about.slice(1)}.
+          </li>
+        ))}
+      </ul>
+      <div className="eyebrow">Changing a shot</div>
+      <ul>
+        <li>
+          In <b>New video → Producer</b>, on the script, a drawn scene has a <b>Shot</b> choice beside “On screen”: <b>Let Producer choose</b>, or one of the shots. Changing it draws that scene again the next time the video is assembled (the drawing costs what any drawing does).
+        </li>
+        <li>
+          Motion graphics (Lottie) have no camera, so Push in, Pull back and Orbit aren’t offered for them; the other shots are told with the shapes themselves. A shot a style can’t use is left to Producer.
+        </li>
+        <li>
+          A rule of the space wins over a shot: save “no orbits” as a drawings rule, and the drawings follow it.
+        </li>
+      </ul>
     </div>
   )
 }

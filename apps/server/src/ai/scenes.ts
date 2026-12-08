@@ -4,7 +4,7 @@
 // illustrations arrive as assets (ai/generate); the person's own clips and images (`media`) are library assets already,
 // and clips from the shared media library (`library`) are copied into the space when the video is assembled.
 import * as z from 'zod/v4'
-import { AI_LOOKS, DRAWING_STYLES, MAX_AI_CLIPS_FULL_MOTION, aiLookOf, drawingStyleOf, is3dDrawingStyle, isBlenderStyle, isLottieStyle, videoParts, type AnimationStyle, type DiagramType, type SceneDiagram, type SceneVisual, type ScriptScene, type VisualKind } from '@producer/core'
+import { AI_LOOKS, DRAWING_STYLES, MAX_AI_CLIPS_FULL_MOTION, SHOT_IDS, aiLookOf, drawingStyleOf, is3dDrawingStyle, isBlenderStyle, isLottieStyle, shotOf, shotsFor, videoParts, type AnimationStyle, type DiagramType, type SceneDiagram, type SceneVisual, type ScriptScene, type VisualKind } from '@producer/core'
 import { HttpError } from '../http'
 
 export const VISUAL_KINDS: VisualKind[] = ['motion', 'diagram', 'animation', 'drawn', 'library', 'image', 'photo', 'stock', 'aiVideo']
@@ -61,6 +61,7 @@ export const VisualSchema: z.ZodType<SceneVisual> = z.union([
     code: z.string().max(60_000).optional(),
     assetId: z.string().max(80).optional(),
     style: z.enum(DRAWING_STYLES.map((s) => s.id) as [string, ...string[]]).optional(),
+    shot: z.enum(SHOT_IDS).optional(),
   }),
   z.object({ kind: z.literal('media'), assetId: z.string().min(1).max(80), start: z.number().finite().min(0).optional(), end: z.number().finite().min(0).optional() }),
   z.object({ kind: z.literal('library'), id: z.string().min(1).max(80), assetId: z.string().max(80).optional() }),
@@ -111,6 +112,8 @@ export const IdeaScriptSchema = z.object({
         labels: z.array(z.string()).describe('animation: a 1-3 word caption per object, same order, or empty strings (else empty)'),
         mediaId: z.string().describe('media: which of YOUR MEDIA to show, e.g. m2 (else empty)'),
         libraryId: z.string().describe('library: which of the LIBRARY CLIPS to show, by its id, e.g. coffee-pour (else empty)'),
+        // (caught: a reply written without it still reads, with the shot left to the drawing AI)
+        shot: z.enum(['auto', ...SHOT_IDS]).catch('auto').describe('drawn: the named shot that tells it, from SHOTS (else auto)'),
       }),
     }),
   ),
@@ -199,7 +202,9 @@ export function drawnGuide(style: unknown): string {
       : isLottieStyle(id)
         ? `a custom motion-graphics animation made for this scene, in this video’s drawing style, ${named}: flat shapes, icons, charts, arrows and lines that draw themselves, and words that slide and pop. It has no characters: show people as simple icons, and ideas with shapes`
         : `a custom animated illustration drawn in code for this scene, in this video’s drawing style, ${named}: illustrated people who act (stand, sit, walk in, point, talk, react), objects that move, a process unfolding, a map, a chart that builds, a metaphor in motion`
-  return `- drawn: ${what}. Write the director’s note in prompt: what is seen, what moves, and on which words of the narration. Describe what happens, not how it looks: don’t name an art style, a medium or 2D/3D (the drawing style is set). Best for the scenes that most need showing rather than telling; use it for up to 6 scenes.`
+  const shots = shotsFor(id)
+  return `- drawn: ${what}. Write the director’s note in prompt: what is seen, what moves, and on which words of the narration. Describe what happens, not how it looks: don’t name an art style, a medium or 2D/3D (the drawing style is set). Best for the scenes that most need showing rather than telling; use it for up to 6 scenes.
+  Give each drawn scene a shot (the camera's way of telling it), the one that fits what the narration shows, and never the same shot in two scenes in a row; auto when none fits. SHOTS: ${shots.map((s) => `${s.id} (${s.about.charAt(0).toLowerCase()}${s.about.slice(1)})`).join('; ')}.`
 }
 
 /** How the generated kinds are described when the brief sets a look, or asks for full motion. */
@@ -297,7 +302,7 @@ export function toSceneVisual(v: IdeaScriptOutput['scenes'][number]['visual'], a
     case 'image':
       return clean(v.prompt, 1000) ? { kind: 'image', prompt: clean(v.prompt, 1000) } : motion()
     case 'drawn':
-      return clean(v.prompt, 1500) ? { kind: 'drawn', prompt: clean(v.prompt, 1500) } : motion()
+      return clean(v.prompt, 1500) ? { kind: 'drawn', prompt: clean(v.prompt, 1500), ...(shotOf(v.shot) ? { shot: shotOf(v.shot) } : {}) } : motion()
     case 'aiVideo':
       return clean(v.prompt, 1000) ? { kind: 'aiVideo', prompt: clean(v.prompt, 1000) } : motion()
     case 'stock':

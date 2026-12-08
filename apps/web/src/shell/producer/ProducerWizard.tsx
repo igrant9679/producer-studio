@@ -1,4 +1,4 @@
-import { AI_LOOKS, CAPTION_PLACES, CAPTION_PRESETS, CAPTION_SIZES, DRAWING_STYLES, FONTS, MUSIC_STYLES, PRODUCE_LIMITS, SFX_PREVIEW_ROLES, aiLookOf, captionStyleFromPreset, sfxKitFor, drawingStyleOf, is3dDrawingStyle, isBlenderStyle, isLibraryMusic, libraryClipAbout, libraryKitFor, librarySongFor, musicChoice, musicStyleFor, videoParts, type LibraryClip, type LibraryEntry, type AnimationStyle, type AssetRecord, type DiagramType, type ProduceCapabilities, type RuleSuggestion, type SceneVisual, type ScriptScene, type SystemInfo, type TemplateSummary, type VisualKind, type Voice } from '@producer/core'
+import { AI_LOOKS, CAPTION_PLACES, CAPTION_PRESETS, CAPTION_SIZES, DRAWING_STYLES, FONTS, MUSIC_STYLES, PRODUCE_LIMITS, SFX_PREVIEW_ROLES, aiLookOf, captionStyleFromPreset, sfxKitFor, drawingStyleOf, is3dDrawingStyle, isBlenderStyle, shotFor, shotLabel, shotsFor, SHOTS, isLibraryMusic, libraryClipAbout, libraryKitFor, librarySongFor, musicChoice, musicStyleFor, videoParts, type LibraryClip, type LibraryEntry, type AnimationStyle, type AssetRecord, type DiagramType, type ProduceCapabilities, type RuleSuggestion, type SceneVisual, type ScriptScene, type SystemInfo, type TemplateSummary, type VisualKind, type Voice } from '@producer/core'
 import clsx from 'clsx'
 import {
   AlertTriangle,
@@ -39,7 +39,7 @@ import { filterVoices, useVoices, VoiceCard, VOICE_FILTERS, type VoiceFilter } f
 import { sysFetch, systemApi, useIsDesktop, useSystem } from '../system'
 import { Modal, Popover, Progress, RadioCards, Spinner, Thumb, useAsync, useFilePicker, usePageTitle } from '../ui'
 import { formatBytes, formatDuration, formatTime, ssGet } from '../util'
-import { ANIMATION_INFO, DIAGRAM_INFO, VISUAL_KIND_INFO, defaultVisual, diagramFromText, diagramToText, objectsFromText, objectsToText, withPrompt } from './sceneVisuals'
+import { ANIMATION_INFO, DIAGRAM_INFO, VISUAL_KIND_INFO, defaultVisual, diagramFromText, diagramToText, objectsFromText, objectsToText, withPrompt, withShot } from './sceneVisuals'
 import { useLibraryClips, useLibrarySongs } from './useLibrary'
 import { handoffSource, takeProducerHandoff } from './handoff'
 import {
@@ -1088,7 +1088,7 @@ function RewriteButton({ scene, brief, workspaceId, projectId, onText, onBusy, o
 }
 
 /** What fills the screen in a scene made from an idea: the kind, and what it shows (points, diagram, prompt, search). */
-function VisualEditor({ scene, kinds, caps, media, onChange }: { scene: ScriptScene; kinds: Array<Exclude<VisualKind, 'footage'>>; caps?: ProduceCapabilities; media: WizardAsset[]; onChange: (v: SceneVisual) => void }) {
+function VisualEditor({ scene, kinds, caps, media, drawingStyle, onChange }: { scene: ScriptScene; kinds: Array<Exclude<VisualKind, 'footage'>>; caps?: ProduceCapabilities; media: WizardAsset[]; drawingStyle?: string; onChange: (v: SceneVisual) => void }) {
   const v = scene.visual as Exclude<SceneVisual, { kind: 'footage' }>
   // raw text while typing (blank lines, half-written bars); the scene keeps what parses
   const [text, setText] = useState(() => (v.kind === 'motion' ? (v.points ?? []).join('\n') : v.kind === 'diagram' ? diagramToText(v.diagram) : v.kind === 'animation' ? objectsToText(v.objects) : ''))
@@ -1114,6 +1114,8 @@ function VisualEditor({ scene, kinds, caps, media, onChange }: { scene: ScriptSc
   // something made at assembly (your own media and library clips aren't made, they're chosen)
   const made = v.kind !== 'media' && v.kind !== 'library' && 'assetId' in v && v.assetId
   const credit = (v.kind === 'stock' || v.kind === 'photo') && v.credit && /^https:\/\//.test(v.credit.url) ? v.credit : undefined
+  // a drawn scene's named shot, where the video's drawing style can use it (else Producer chooses)
+  const shot = v.kind === 'drawn' ? shotFor(v.shot, drawingStyle) : undefined
   return (
     <div className="ps-visual">
       <div className="ps-visual-head">
@@ -1146,7 +1148,15 @@ function VisualEditor({ scene, kinds, caps, media, onChange }: { scene: ScriptSc
             ))}
           </select>
         )}
-        <span className="muted ps-visual-hint">{v.kind === 'animation' ? ANIMATION_INFO[v.style].hint : VISUAL_KIND_INFO[v.kind].hint}</span>
+        {v.kind === 'drawn' && (
+          <select className="input" aria-label="Shot" value={shot ?? ''} onChange={(e) => onChange(withShot(v, e.target.value))} title="How the camera tells this scene. Changing it draws the scene again at the next assembly.">
+            <option value="">Let Producer choose</option>
+            {shotsFor(drawingStyle).map((sh) => (
+              <option key={sh.id} value={sh.id}>{sh.label}</option>
+            ))}
+          </select>
+        )}
+        <span className="muted ps-visual-hint">{v.kind === 'animation' ? ANIMATION_INFO[v.style].hint : shot ? `${SHOTS.find((sh) => sh.id === shot)!.about}.` : VISUAL_KIND_INFO[v.kind].hint}</span>
       </div>
       {v.kind === 'motion' && (
         <textarea
@@ -1221,7 +1231,7 @@ function VisualEditor({ scene, kinds, caps, media, onChange }: { scene: ScriptSc
         <div className="ps-visual-made">
           <Thumb src={mediaUrl(made, 'thumb')} seed={made} className="ps-win-thumb" />
           <span>
-            {v.kind === 'drawn' ? 'Drawn at the last assembly; it’s kept while this description stays the same (a changed narration is drawn again to its new timing).' : 'Made at the last assembly; it’s reused while this description stays the same.'}
+            {v.kind === 'drawn' ? 'Drawn at the last assembly; it’s kept while this description and shot stay the same (a changed narration is drawn again to its new timing).' : 'Made at the last assembly; it’s reused while this description stays the same.'}
             {credit && (
               <>
                 {' '}{v.kind === 'photo' ? 'Photo' : 'Video'} by{' '}
@@ -1364,10 +1374,11 @@ function SceneCard({ scene, index, total, s, kinds, caps, voices, onChange, onMo
         <div className="ps-scene-stats">
           <span>{sceneWords(scene.narration)} words</span>
           <span>≈ {formatDuration(secs)} {parts.narration ? 'spoken' : 'on screen'}</span>
+          {scene.visual?.kind === 'drawn' && shotFor(scene.visual.shot, s.brief.drawingStyle) && <span>Shot: {shotLabel(scene.visual.shot)}</span>}
           {!visualScene && <span className={footSecs && secs > footSecs + 1 ? 'warn' : ''}>{formatDuration(footSecs)} of footage{footSecs && secs > footSecs + 1 ? ' — narration runs longer; footage will be held/extended' : ''}</span>}
         </div>
         {visualScene ? (
-          <VisualEditor key={`${scene.id}-${scene.visual!.kind}`} scene={scene} kinds={kinds} caps={caps} media={s.assets.filter((a) => a.status === 'ready' && a.assetId)} onChange={(visual) => onChange({ visual })} />
+          <VisualEditor key={`${scene.id}-${scene.visual!.kind}`} scene={scene} kinds={kinds} caps={caps} media={s.assets.filter((a) => a.status === 'ready' && a.assetId)} drawingStyle={s.brief.drawingStyle} onChange={(visual) => onChange({ visual })} />
         ) : (
         <div className="ps-footage">
           {scene.footage.map((f, i) => (

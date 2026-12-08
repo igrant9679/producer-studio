@@ -8,7 +8,7 @@
 // drawing styles' recipes are ours. The 3D styles draw with three.js (MIT, vendored in vendor/three) on a lit stage the
 // sandbox builds (env.stage3d); THREE_GUIDE below is how the model is told to use it.
 import * as z from 'zod/v4'
-import { DRAWING_STYLES, type DrawingStyleId, is3dDrawingStyle, isLottieStyle } from '@producer/core'
+import { DRAWING_STYLES, type DrawingFamily, type DrawingStyleId, SHOTS, type ShotId, drawingFamily, is3dDrawingStyle, isLottieStyle, shotFor } from '@producer/core'
 import { HttpError } from '../http'
 import { log } from '../log'
 import type { BlenderRunner } from '../media/blender'
@@ -202,6 +202,45 @@ export const LOTTIE_GUIDE = `MOTION GRAPHICS (env.motionGraphics — real Lottie
 - Animate each layer by chaining (times in seconds): .fadeIn(start, dur) · .fadeOut(start, dur) · .move(t0, [x,y], t1, [x,y], ease) · .slideIn(start, dur, dx, dy) · .pop(atWord, { from: 0, dur, ease: 'back' }) (scale on) · .scaleTo(t0, s0, t1, s1) · .spin(t0, t1, degrees) · .drawOn(t0, t1) (a stroked shape or path draws itself on, like a pen) · .at(t, { x, y, scale, rotation, opacity }, ease). Eases: 'out' (default), 'in', 'inOut', 'back', 'linear'.
 - Make things enter on their words (env.wordAt('word')): text slides or fades in, shapes pop with 'back', lines and icons draw on; move smoothly, hold, and keep it clean and uncluttered. No photos, no 3D.`
 
+/**
+ * What happens in each named shot (core/shots.ts), whatever draws it. The camera moves themselves are ready-made
+ * (media/shotCamera.ts, blender/harness.py): the model calls one (SHOT_HELPERS) instead of writing the camera by hand.
+ */
+export const SHOT_DIRECTIONS: Record<ShotId, string> = {
+  'push-in': 'The camera starts wide enough to show the setting and closes in slowly on the subject, arriving as the narration names it; the detail that matters appears or lights up as it arrives, then holds.',
+  'pull-back': 'It opens close on one telling detail, then pulls back to reveal the whole it belongs to, landing wide as the narration makes the point: the reveal is the payoff.',
+  orbit: 'The camera circles the subject slowly, so it is seen from around: one object or product in the middle, its features appearing on their words. In 2D, also turn the subject itself a little as the camera drifts (draw it from a changing angle), so it reads as going round it.',
+  'build-up': 'Parts arrive one at a time, each on the word that names it, and fit together into the whole, which holds complete at the end; the camera drifts in slowly so the growing whole stays in frame.',
+  'count-up': 'A number counts up (or bars grow) to its value on the word that says it, easing out as it lands, and the key figure ends big and clear; the camera barely moves so it can be read. Use only figures the narration says.',
+  'side-by-side': 'Two things on a split frame, the first on the left and the second on the right, each entering on its words; then the one that wins is lit up (the accent, a glow, a lift) while the other dims. The camera stays wide and drifts gently across.',
+  'follow-path': 'A line draws itself along a route or through the steps of a process and the camera travels with its tip, so each stop comes into view on its word; it ends with the path complete or arrived at its goal.',
+  hero: 'The subject lands in the middle of the frame (rises, drops in or turns to face us) with a sweep of light across it, seen from low and rising to face it: for a product, a result or a big moment. Everything else stays quiet and out of its way.',
+}
+
+/** How a drawing of each family calls a shot's camera move. */
+export function shotHelper(family: DrawingFamily, id: ShotId): string {
+  const path = id === 'follow-path'
+  if (family === '2d')
+    return `Camera: const cam = env.camera2d(t, '${id}', { start, end, focus: [x, y]${path ? ', path: [[x, y], ...]' : ''} }); then cam.apply(ctx) at the start of draw, before painting anything, so the whole picture moves together (the frame's edge never shows). start and end are seconds (default: the whole scene); focus is the pixel the camera keeps in view (the subject)${path ? '; path is the route in pixels, the same points the line is drawn through, and the camera follows along it' : ''}. With env.doodle, which owns ctx's transform, wrap the drawing in d.push(cam.x, cam.y, cam.scale, 0) ... d.pop() instead of cam.apply. cam.point([x, y]) gives where a point lands on the screen.`
+  if (family === '3d')
+    return `Camera: every frame, before s.render(ctx), call s.shot('${id}', t, { start, end, target${path ? ', path: [[x, y, z], ...]' : ''} }) instead of setting s.camera yourself. It moves the camera from its usual place round the target (a point [x, y, z] or an object; default (0, 0.8, 0))${path ? ', along path (the route, the same points as the line)' : ''}; start and end are seconds (default: the whole scene). A stage with its own usual camera (a far, high isometric view) passes camera: [x, y, z], that place.`
+  if (family === 'blender')
+    return `Camera: after env.stage(), call env.shot(st.camera, '${id}', start=..., end=..., target=(x, y, z)${path ? ', path=[(x, y, z), ...]' : ''}) once: it keys the camera's whole move from where it is, so don't key or move the camera yourself. target is a point or an object; start and end are seconds (default: the whole scene).`
+  return 'Motion graphics have no camera: tell the shot with the layers themselves (pop, slideIn, drawOn, scaleTo, move).'
+}
+
+/** The SHOT block of a drawing's prompt: the shot's direction and how to call its camera, or '' for none. */
+export function shotBlock(shot: ShotId | undefined, style: DrawingStyleId | undefined): string {
+  const id = shotFor(shot, style ?? 'clean')
+  if (!id) return ''
+  const label = SHOTS.find((s) => s.id === id)!.label
+  return `
+SHOT: ${label}. ${SHOT_DIRECTIONS[id]}
+${shotHelper(drawingFamily(style ?? 'clean'), id)}
+The note says what is seen; the shot says how the camera tells it. If one of this space's rules says otherwise, the rule wins.
+`
+}
+
 /** The 'blender' drawing style: the model writes a Blender script instead of canvas code (media/blender.ts runs it). */
 export const BlenderSchema = z.object({
   plan: z.string().describe('Two or three sentences: what is built and what happens when, in seconds and on which words'),
@@ -231,14 +270,14 @@ MAKE IT LOOK PROFESSIONAL
 - Camera: one slow, purposeful move (a dolly in, a gentle orbit around an empty, a rise), eased, never jerky; a 35 to 85 mm lens.
 - Light work: under about 80 objects, subdivision levels 2 at most, no particles, simulations or volumetrics.`
 
-export function buildBlenderPrompt(o: { description: string; narration: string; headline: string; env: DrawingEnv; silent?: boolean; noWords?: boolean }): string {
+export function buildBlenderPrompt(o: { description: string; narration: string; headline: string; env: DrawingEnv; silent?: boolean; noWords?: boolean; shot?: ShotId }): string {
   const words = o.env.words.map((w) => `${w.w}@${w.start.toFixed(2)}`).join(' ')
   const frames = Math.max(1, Math.round(o.env.duration * o.env.fps))
   return `Build this scene in Blender.
 
 WHAT TO SHOW (the director's note)
 ${o.description.trim()}
-
+${shotBlock(o.shot, 'blender')}
 ${o.silent ? `WHAT HAPPENS IN THIS SCENE (nobody speaks: the scene has to tell it alone)` : `THE NARRATION OF THIS SCENE (what the voice says while it plays)`}
 ${o.narration.trim()}
 
@@ -280,14 +319,14 @@ export const OVERLAY_GUIDE = `OVER FOOTAGE: this drawing is not a scene of its o
 - Text is rare: at most a label of one to three words when it is essential; the person is already saying it.
 - Short and calm: it enters on the word that names it, moves meaningfully while it is spoken, and settles; no flashes. It ends on a settled frame (the graphic fades out over the video).`
 
-export function buildDrawingPrompt(o: { description: string; narration: string; headline: string; env: DrawingEnv; silent?: boolean; noWords?: boolean; style?: DrawingStyleId; reference?: string; overlay?: boolean }): string {
+export function buildDrawingPrompt(o: { description: string; narration: string; headline: string; env: DrawingEnv; silent?: boolean; noWords?: boolean; style?: DrawingStyleId; shot?: ShotId; reference?: string; overlay?: boolean }): string {
   const words = o.env.words.map((w) => `${w.w}@${w.start.toFixed(2)}`).join(' ')
   const style = o.style && o.style !== 'clean' ? DRAWING_STYLES.find((s) => s.id === o.style) : undefined
   return `Draw this scene.
 
 WHAT TO DRAW (the director's note)
 ${o.description.trim()}
-${style ? `\nDRAWING STYLE: ${style.label}. ${DRAWING_RECIPES[style.id].recipe}\n` : ''}${guidesFor(o.style)}
+${style ? `\nDRAWING STYLE: ${style.label}. ${DRAWING_RECIPES[style.id].recipe}\n` : ''}${o.overlay ? '' : shotBlock(o.shot, o.style)}${guidesFor(o.style)}
 ${o.silent ? `WHAT HAPPENS IN THIS SCENE (nobody speaks: the drawing has to tell it alone, so leave nothing to a voice)` : `THE NARRATION OF THIS SCENE (what the voice says while it plays)`}
 ${o.narration.trim()}
 
@@ -432,6 +471,8 @@ export async function writeDrawing(
     silent?: boolean
     noWords?: boolean
     style?: DrawingStyleId
+    /** The named shot it is drawn with (core/shots.ts; absent, or one the style can't use: the model chooses). */
+    shot?: ShotId
     signal?: AbortSignal
     progress?: (f: number, msg: string) => void
     blender?: BlenderRunner

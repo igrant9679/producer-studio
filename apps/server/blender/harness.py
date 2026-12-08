@@ -163,6 +163,59 @@ def rgba(color, alpha=1.0):
     return (srgb_to_linear(t[0]), srgb_to_linear(t[1]), srgb_to_linear(t[2]), t[3])
 
 
+# The named shots' camera moves (core/shots.ts): the same table as the drawing sandbox's (media/shotCamera.ts,
+# SHOT_POSES), held equal by a test. A pose is how far the camera is (dist, times its usual distance), how far round
+# the subject (yaw, radians, about the up axis), how much higher (lift, metres) and how far to the side (side, metres),
+# eased from its first value to its second; `amount` scales how far it strays from the usual camera.
+SHOT_POSES = {
+    'push-in': {'dist': (1, 0.62), 'lift': (0, -0.2), 'ease': 'inOut'},
+    'pull-back': {'dist': (0.55, 1.05), 'lift': (-0.2, 0.2), 'ease': 'inOut'},
+    'orbit': {'dist': (0.85, 0.85), 'yaw': (-0.6, 0.6), 'ease': 'inOut'},
+    'build-up': {'dist': (1.1, 0.9), 'side': (0.8, 0), 'lift': (0.3, 0), 'ease': 'inOut'},
+    'count-up': {'dist': (1, 0.9), 'ease': 'inOut'},
+    'side-by-side': {'dist': (1.05, 1.05), 'side': (-0.25, 0.25), 'ease': 'inOut'},
+    'follow-path': {'dist': (0.75, 0.75), 'yaw': (0.35, 0.35), 'lift': (0.3, 0.3), 'ease': 'inOut'},
+    'hero': {'dist': (0.9, 0.72), 'yaw': (-0.35, 0), 'lift': (-1.4, 0.1), 'ease': 'out'},
+}
+
+
+def shot_ease(name, k):
+    k = min(1.0, max(0.0, float(k)))
+    if SHOT_POSES[name]['ease'] == 'out':
+        return 1 - (1 - k) ** 3
+    return 4 * k * k * k if k < 0.5 else 1 - (-2 * k + 2) ** 3 / 2
+
+
+def shot_pose(name, k, amount=1.0):
+    """The pose of shot `name` at k (0..1 through it): dist, yaw, lift, side."""
+    if name not in SHOT_POSES:
+        raise ValueError('unknown shot "%s": use one of %s' % (name, ', '.join(SHOT_POSES)))
+    p = SHOT_POSES[name]
+    e = shot_ease(name, k)
+    a = float(amount)
+
+    def part(key, rest):
+        r = p.get(key)
+        return rest + (r[0] + (r[1] - r[0]) * e - rest) * a if r else rest
+
+    return {'dist': part('dist', 1.0), 'yaw': part('yaw', 0.0), 'lift': part('lift', 0.0), 'side': part('side', 0.0)}
+
+
+def along_path(points, k):
+    """A point along a line through points, by its length: 0 the first point, 1 the last."""
+    pts = [tuple(float(v) for v in p) for p in points]
+    if len(pts) == 1:
+        return pts[0]
+    seg = [sum((b - a) ** 2 for a, b in zip(pts[i - 1], pts[i])) ** 0.5 for i in range(1, len(pts))]
+    left = min(1.0, max(0.0, float(k))) * sum(seg)
+    for i, d in enumerate(seg):
+        if left <= d or i == len(seg) - 1:
+            f = min(1.0, left / d) if d > 0 else 1.0
+            return tuple(a + (b - a) * f for a, b in zip(pts[i], pts[i + 1]))
+        left -= d
+    return pts[-1]
+
+
 class Env:
     """Everything the scene script needs: the frame, the clock, the narration's words, the palette and helpers."""
 
@@ -279,6 +332,46 @@ class Env:
             for kp in fc.keyframe_points:
                 kp.interpolation = kind
                 kp.easing = easing
+
+    def shot(self, camera, name, start=0.0, end=None, target=(0.0, 0.0, 1.0), amount=1.0, path=None):
+        """Key the camera through a named shot between `start` and `end` seconds (default: the whole scene), around
+        `target` (a point or an object), or along `path` (points) for 'follow-path'. The camera's place when called is
+        its usual place. Keys every other frame, so the move is exact; it holds before the start and after the end."""
+        import math
+        mu = self.mu_
+        end = self.duration if end is None else float(end)
+        start = float(start)
+        vec = lambda p: mu.Vector(p.location if hasattr(p, 'location') else tuple(float(v) for v in p))
+        pts = [tuple(vec(p)) for p in path] if path else None
+        base_t = mu.Vector(pts[0]) if pts else vec(target)
+        home = camera.location.copy() - base_t
+        camera.rotation_mode = 'QUATERNION'
+        f0, f1 = self.frame(start), max(self.frame(start), self.frame(end))
+        frames = list(range(f0, f1 + 1, 2))
+        if frames[-1] != f1:
+            frames.append(f1)
+        prev = None
+        for fr in frames:
+            k = (self.seconds(fr) - start) / (end - start) if end > start else 1.0
+            k = min(1.0, max(0.0, k))
+            pose = shot_pose(name, k, amount)
+            tgt = mu.Vector(along_path(pts, shot_ease(name, k))) if pts else base_t.copy()
+            c, s_ = math.cos(pose['yaw']), math.sin(pose['yaw'])
+            off = mu.Vector((home.x * c - home.y * s_, home.x * s_ + home.y * c, home.z)) * pose['dist']
+            right = mu.Vector((-off.y, off.x, 0.0))
+            right = right.normalized() if right.length > 1e-6 else mu.Vector((1.0, 0.0, 0.0))
+            pos = tgt + off + right * pose['side']
+            pos.z = max(0.15, pos.z + pose['lift'])
+            camera.location = pos
+            q = (tgt - pos).to_track_quat('-Z', 'Y')
+            if prev is not None and prev.dot(q) < 0:
+                q.negate()
+            prev = q
+            camera.rotation_quaternion = q
+            camera.keyframe_insert(data_path='location', frame=fr)
+            camera.keyframe_insert(data_path='rotation_quaternion', frame=fr)
+        self.interpolate(camera, 'LINEAR')
+        return camera
 
     def stage(self, backdrop=True, camera=(0.0, -9.0, 2.4), target=(0.0, 0.0, 1.0), lens=50):
         """A lit studio: a curved backdrop in the canvas colour, a soft key light, fill and rim, a camera. Returns an
@@ -550,5 +643,8 @@ def main():
 if __name__ == '__main__':
     if len(sys.argv) >= 3 and sys.argv[1] == '--check':
         print(json.dumps(check(open(sys.argv[2], encoding='utf-8').read())))
+    elif len(sys.argv) >= 3 and sys.argv[1] == '--shot':
+        # the shots' poses for [[name, k, amount], ...] (the tests hold them equal to the drawing sandbox's)
+        print(json.dumps([shot_pose(n, k, a) for n, k, a in json.loads(sys.argv[2])]))
     else:
         main()

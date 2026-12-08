@@ -394,6 +394,56 @@ describe('Producer AI assembly', () => {
     }
   }, 900_000)
 
+  it('a scene’s shot reaches its drawing and stays on the scene; another shot is drawn again, the same shot is found again', async ({ skip }) => {
+    if (!ctx().config.chromePath || !fs.existsSync(ctx().config.chromePath!)) skip()
+    const id = await newProject('Shots')
+    const code = 'function draw(ctx, t, env) { const cam = env.camera2d(t, "orbit"); cam.apply(ctx); ctx.fillStyle = env.palette.accent; ctx.fillRect(40, env.H / 2 - 40, 80, 80); }'
+    let prompts: string[] = []
+    setProvider({
+      id: 'anthropic-key',
+      status: async () => ({ available: true, detail: 'fake', model: 'fake' }),
+      write: async () => '',
+      runAgent: async () => ({ text: '' }),
+      structured: async (req: { prompt: string; images: unknown[] }) => {
+        if (req.images.length) return { problems: 'none', changed: false, code }
+        prompts.push(req.prompt)
+        return { plan: 'A square, the camera circling', code }
+      },
+    } as unknown as AiProvider)
+    const run = async (visual: ScriptScene['visual']) => {
+      prompts = []
+      const r = await client.json('POST', '/api/ai/produce/assemble', { projectId: id, scenes: [{ ...scenes[0], visual }, scenes[1]], brief: { ...brief, source: 'idea', idea: 'Squares' } })
+      expect(r.status).toBe(200)
+      const job = (await getJob(r.body.id))!
+      await produceAssemble(inlineContext({ id: job.id, kind: 'ai.produce.assemble', workspaceId, userId: job.userId, projectId: id, input: job.input }))
+      return (await load(id)).project.ai!.script!.scenes[0].visual as Extract<ScriptScene['visual'], { kind: 'drawn' }>
+    }
+    try {
+      const orbit = await run({ kind: 'drawn', prompt: 'A square on a table', shot: 'orbit' })
+      expect(prompts).toHaveLength(1)
+      expect(prompts[0]).toContain('SHOT: Orbit.')
+      expect(prompts[0]).toContain("env.camera2d(t, 'orbit'")
+      expect(orbit).toMatchObject({ kind: 'drawn', shot: 'orbit', code, assetId: expect.any(String) })
+      // the shot changed (the editor drops the drawing, as for a changed note): drawn again, with the new shot
+      const push = await run({ kind: 'drawn', prompt: 'A square on a table', shot: 'push-in' })
+      expect(prompts).toHaveLength(1)
+      expect(prompts[0]).toContain('SHOT: Push in.')
+      expect(push).toMatchObject({ shot: 'push-in' })
+      expect(push.assetId).not.toBe(orbit.assetId)
+      // back to the orbit: the drawing made for it is found, not paid for again
+      const back = await run({ kind: 'drawn', prompt: 'A square on a table', shot: 'orbit' })
+      expect(prompts).toHaveLength(0)
+      expect(back).toMatchObject({ shot: 'orbit', assetId: orbit.assetId })
+      // no shot: the note alone, and the drawing made with a shot isn't taken for it
+      const free = await run({ kind: 'drawn', prompt: 'A square on a table' })
+      expect(prompts).toHaveLength(1)
+      expect(prompts[0]).not.toContain('SHOT:')
+      expect(free.shot).toBeUndefined()
+    } finally {
+      setProvider(undefined)
+    }
+  }, 600_000)
+
   it('a drawing that hangs is given up after its limit and stood in for; the rest of the video is made', async () => {
     const id = await newProject('One scene hangs')
     const film: ScriptScene[] = [{ ...scenes[0], visual: { kind: 'drawn', prompt: 'A square that never arrives' } }, scenes[1]]
