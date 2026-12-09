@@ -7,7 +7,7 @@ const {
   Table, TableCell, TableRow, TextRun, WidthType,
 } = require('docx')
 
-const UPDATED = '8 December 2026'
+const UPDATED = '9 December 2026'
 const PERIOD = '20 November to 8 December 2026'
 
 // ---------------------------------------------------------------- content
@@ -50,6 +50,7 @@ const AT_A_GLANCE = [
   ['8 Dec', 'Motion-graphics breadth, part 5c (of 4): reveals on the music’s beat', 'Live 8 Dec'],
   ['8 Dec', 'Motion-graphics breadth, part 5d (of 4): Pixel art, Neon, Papercut and 3D chart', 'Live 8 Dec'],
   ['8 Dec', 'Plan for “Cut-outs, websites, physics and maths” (roadmap step 6)', 'Waiting for your approval'],
+  ['9 Dec', 'Windows app 0.8.0: everything on the website since 0.7.4', 'Released 9 Dec'],
 ]
 
 const SECTIONS = [
@@ -420,6 +421,16 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'The Windows app, 0.8.0 (released)',
+    intro: 'The desktop app was still 0.7.4 from 25 November, 20 changes behind the website. 0.8.0 brings it level: released on GitHub just after midnight on 9 December, after 5d, as you asked (“release the desktop app after you’re done with all planned items”).',
+    bullets: [
+      ['What it brings: ', 'Edit my recording, graphics over footage, the finish check, rules and the graphics library, named shots, glow and depth of field, reveals on the beat and the four new styles. The parts that use AI use the computer’s own AI key (Settings → AI). Sign-up through meyousocial.com and the server’s shared AI stay website-only.'],
+      ['Where: ', 'github.com/igrant9679/producer-studio/releases, Producer-Studio-Setup-0.8.0.exe. Installing over 0.7.4 keeps projects, settings and voices.'],
+      ['Checked: ', 'the desktop tests (73) pass; on this computer the app ran in dev mode on a fresh profile, its database took every migration up to the newest, 25 (the three new ones are for rules, the graphics library and corrections) and its engine answered healthy. GitHub then built the installer, installed it silently on a Windows machine, waited for its engine to say it was listening, uninstalled it, and only then published it.'],
+      ['Still: ', 'nobody on 0.7.4 is told about it: the app’s update check waits for code signing (your item). Anyone who has the app needs to download 0.8.0 themselves. Windows SmartScreen will warn on the unsigned installer (More info → Run anyway).'],
+    ],
+  },
+  {
     title: 'Housekeeping',
     bullets: [
       ['Release workflow: ', 'the desktop release workflow uses current GitHub actions.'],
@@ -429,6 +440,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Install the Windows app 0.8.0. ', 'From the GitHub release (Producer-Studio-Setup-0.8.0.exe), over 0.7.4. Tell me if anything you used before is missing or if the new parts misbehave on the desktop.'],
   ['Approve (or change) the step 6 plan. ', 'plans/later-breadth.md: maths, physics, a website as B-roll and the speaker cut out. Five decisions are listed at its end; “approved” takes all five recommendations.'],
   ['Try a new style on the live site. ', 'Make a video from an idea with drawn scenes in Neon (with music, to see the flicker), Papercut, Pixel art or 3D chart (with a figure in the narration, to see it count up). Tell me which reads well and which needs work.'],
   ['Watch a video with music on the live site. ', 'Make a video from an idea with music and a diagram or a list (the brief’s “Time reveals to the music” is on). Tell me whether things appear on the beat and still with the words. Then move the music clip a little and choose “Retime to the music” from its right-click menu.'],
@@ -481,6 +493,7 @@ const HISTORY = [
   ['8 Dec 2026', 'Part 5b (glow and depth of field for 3D, the Finish choice, a 2D glow) built, measured, tested and deployed (“start 5b, deploy when it’s done”).'],
   ['8 Dec 2026', 'Part 5c (reveals on the music’s beat, its switches and Retime) built, tested and deployed (“start 5c, deploy when it’s done”).'],
   ['8 Dec 2026', 'Part 5d (Pixel art, Neon, Papercut, 3D chart) built, tested and deployed; “Motion-graphics breadth” is complete. Added the step 6 plan, waiting for your approval (“start 5d and rest of what’s planned without needing intervention from me”).'],
+  ['9 Dec 2026', 'Windows app 0.8.0 released on GitHub (“release the desktop app after you’re done with all planned items”).'],
 ]
 
 // ---------------------------------------------------------------- layout
