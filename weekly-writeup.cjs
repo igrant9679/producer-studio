@@ -53,6 +53,8 @@ const AT_A_GLANCE = [
   ['9 Dec', 'Windows app 0.8.0: everything on the website since 0.7.4', 'Released 9 Dec'],
   ['9 Dec', 'Step 6, part 6a: maths in drawings (formulas, graphs, Blackboard maths)', 'Live 9 Dec'],
   ['9 Dec', 'Step 6, part 6b: physics in drawings (things that fall, bounce, stack and swing)', 'Live 9 Dec'],
+  ['9 Dec', 'Step 6, part 6c: a website as B-roll (a public page recorded as a scroll)', 'Live 9 Dec'],
+  ['9 Dec', 'What’s new: a banner of the changes since you were last here, and this week’s', 'Live 9 Dec'],
 ]
 
 const SECTIONS = [
@@ -412,7 +414,7 @@ const SECTIONS = [
   },
   {
     title: 'Plan for “Cut-outs, websites, physics and maths” (roadmap step 6, approved)',
-    intro: 'The four things the roadmap left for last, each a part that ships on its own. The full plan is plans/later-breadth.md on this branch. You approved it on 9 December with all five recommendations (“approved, start 6a, deploy when it’s done”); 6a and 6b are live (next sections), 6c and 6d are not started.',
+    intro: 'The four things the roadmap left for last, each a part that ships on its own. The full plan is plans/later-breadth.md on this branch. You approved it on 9 December with all five recommendations (“approved, start 6a, deploy when it’s done”); 6a, 6b and 6c are live (next sections), 6d is not started.',
     bullets: [
       ['6a. Maths: ', 'formulas written out properly (fractions, powers, roots), graphs that draw themselves and values that slide along an axis, in drawn scenes. MathJax (Apache-2.0) in the drawing page; no fonts to bundle. Small to medium.'],
       ['6b. Physics: ', 'things in a drawn scene fall, bounce, roll and stack like real objects: a physics engine (matter.js for 2D, cannon-es for 3D, both MIT) works the motion out once and every frame reads it, so it is the same every time and still follows the words. Medium.'],
@@ -448,6 +450,31 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Step 6, part 6c: a website as B-roll (live)',
+    intro: 'Producer can now show a public web page: give it the address of your product, your shop or an article, and it opens the page in its own browser at the video’s size and records a smooth scroll that stops on the headings and pictures you name, as you say them.',
+    bullets: [
+      ['Where: ', 'in a video made from an idea, a scene’s On screen choice has “Show a website”; over a recording, a moment in Add graphics can be “A website”, in a side panel or over the whole screen.'],
+      ['Your word first: ', 'you tick “This page is mine, or one I have the right to show in a video”. Nothing is recorded without it.'],
+      ['Cookie banners: ', 'Producer clicks “Reject all” (or “Only necessary”); a banner with no such button is hidden.'],
+      ['What it won’t do: ', 'get past a sign-in or a “prove you’re human” check. It says so in one sentence and the scene shows its words instead. Only public pages.'],
+      ['Safety: ', 'Producer’s server fetches the page, so every address is checked: the page’s and every picture, script and call it makes. Anything pointing at the server itself, a private network or the cloud’s internal addresses is refused, nothing is downloaded, no pop-up opens, and there is a time and size limit.'],
+      ['Where it stops: ', 'Producer stops on the headings and pictures whose words you say, for free. Tick “Let your AI choose where it stops” and your AI reads the page and your words instead (a few cents); if your AI isn’t available, Producer chooses and says so.'],
+      ['Cost: ', 'nothing unless you ask your AI to choose the stops. A scroll of a few seconds takes about half a minute to record.'],
+      ['Tested: ', 'the address checks first (11 tests, every kind of private address), then a real page served on this computer and recorded in the browser: the cookie banner declined, a hidden tracker and a call to a private network refused, no pop-up, the right size and length; a sign-in page, a human check and an error page each refused with their sentence. Two real public pages (Wikipedia and BBC News) recorded through the real checks, looked at frame by frame. Every new rule was broken on purpose 55 ways and a test caught each (five needed new tests first; one found a stopped recording left a half-written video behind on Windows, now fixed). 2,487 tests pass; one voice-engine timing check failed on this computer after a restart, and fails the same way on the version before 6c, so it isn’t from this change.'],
+      ['Not tested yet: ', 'a website in a video on producerstudio.app (try one: next steps).'],
+    ],
+  },
+  {
+    title: 'What’s new: a banner of the changes (live)',
+    intro: 'Asked for on 9 December (“add a What’s new banner that allows people to see what changes were made since they logged in, and/or for the week”). A slim banner at the top of the app names what went live since you last closed it, for example “3 new things since you were last here: A website as B-roll · Physics in drawn scenes · …”.',
+    bullets: [
+      ['The window: ', '“See what’s new” opens it, with two tabs: “Since you were last here” and “This week”. Each change has a plain sentence, when it went live (Today, Yesterday, Mon 8 Dec) and where to find it in the app. The account menu has “What’s new” to open it any time.'],
+      ['Seen: ', 'closing the banner, or “Got it” in the window, marks everything shown as seen; the banner stays away until something new ships. It is kept on the account, so a phone and the Windows app agree. A new account sees only what ships after it was made.'],
+      ['The list: ', 'this week’s 20 changes are in it, from Clean up this recording (6 Dec) to the banner itself. I add an entry with every change you would notice.'],
+      ['Tested: ', 'the banner, the window and its tabs, Got it and the close button, the account menu, a server that can’t answer (no banner), and the account’s time only ever moving forward. Looked at in the browser with the demo data. All 2,497 tests pass except the voice-engine timing check that also fails on the version before (see 6c).'],
+    ],
+  },
+  {
     title: 'The Windows app, 0.8.0 (released)',
     intro: 'The desktop app was still 0.7.4 from 25 November, 20 changes behind the website. 0.8.0 brings it level: released on GitHub just after midnight on 9 December, after 5d, as you asked (“release the desktop app after you’re done with all planned items”).',
     bullets: [
@@ -468,6 +495,8 @@ const SECTIONS = [
 
 const WAITING = [
   ['Install the Windows app 0.8.0. ', 'From the GitHub release (Producer-Studio-Setup-0.8.0.exe), over 0.7.4. Tell me if anything you used before is missing or if the new parts misbehave on the desktop.'],
+  ['Look at What’s new. ', 'Next time you open producerstudio.app the banner lists this week’s changes. Tell me if a description is unclear or a “where” is wrong.'],
+  ['Try a website in a video. ', 'On producerstudio.app, a new video from an idea about your own product: set one scene’s On screen to “Show a website”, give your page’s address and tick that it’s yours. Tell me if the scroll stops in the wrong places.'],
   ['Try physics in a video. ', 'On producerstudio.app, a new video from an idea where things fall or pile up (say, a to-do list that collapses under its own weight). Tell me if the motion looks wrong, too slow or too fast.'],
   ['Try maths in a video. ', 'On producerstudio.app, a new video from an idea with a formula or a graph in it (say, how compound interest grows), with Blackboard maths as the drawing style or any other. Tell me if a formula is wrong, too small or written in a strange order.'],
   ['Try a new style on the live site. ', 'Make a video from an idea with drawn scenes in Neon (with music, to see the flicker), Papercut, Pixel art or 3D chart (with a figure in the narration, to see it count up). Tell me which reads well and which needs work.'],
@@ -524,6 +553,8 @@ const HISTORY = [
   ['9 Dec 2026', 'Windows app 0.8.0 released on GitHub (“release the desktop app after you’re done with all planned items”).'],
   ['9 Dec 2026', 'Step 6 approved; part 6a (maths in drawings) built, tested and deployed (“approved, start 6a, deploy when it’s done”).'],
   ['9 Dec 2026', 'Part 6b (physics in drawings) built, tested and deployed (“start 6b, deploy when it’s done”).'],
+  ['9 Dec 2026', 'Part 6c (a website as B-roll) built, tested and deployed (“start 6c, deploy when it’s done”).'],
+  ['9 Dec 2026', 'What’s new banner built, tested and deployed (“go ahead, deploy the banner when it’s done”).'],
 ]
 
 // ---------------------------------------------------------------- layout

@@ -2,7 +2,7 @@
 
 *Step 6 of the video-editing roadmap (8 December 2026). Status: approved by the owner on 9 December with all five
 recommendations (order 6a, 6b, 6c, 6d; a cut-out model shipped with Producer; website sections by code; a Blackboard
-maths style; physics in 2D and 3D). 6a live (7cabbe5, 9 December); 6b live (6f337d5, 9 December); 6c and 6d not started.*
+maths style; physics in 2D and 3D). 6a live (7cabbe5, 9 December); 6b live (6f337d5, 9 December); 6c live (4a8d556, 9 December); 6d not started.*
 
 ## What it is
 
@@ -94,6 +94,28 @@ network or a cloud metadata address, and every request the page makes is checked
 a time limit and a size limit. Pages behind a sign-in are not supported. The person confirms the page is theirs or one
 they have the right to show.
 
+- **As built (6c, 9 December):** the address guard first (`media/webGuard.ts`): the address is checked before Chrome
+  starts, and Chrome sends every request, its own loopback included, through a small proxy on the server that resolves
+  the name itself, refuses the server, private networks, link-local and cloud metadata, shared and special ranges (an
+  IPv4 address hidden inside an IPv6 one included), ports other than 80, 443, 8080 and 8443, addresses with a user name
+  in them and plain WebSockets, and connects only to the address it checked (so a name cannot be switched to a private
+  address between the check and the connection). The capture (`media/webCapture.ts`) denies downloads, closes pop-ups
+  and dialogs, clicks a banner's Reject all / Only necessary (in frames too) or hides it, refuses a page with a sign-in
+  form or a human check in one plain sentence, goes at most 15 screens down, and stops after 8 minutes or 150 MB. Code
+  chooses the stops by default (free): a word of the narration that shares a stem with a heading or a picture's caption
+  scrolls there as it is said, only ever down and at most every 1.2 s; with no match it reads down the page holding on
+  headings. Ticking "Let your AI choose where it stops" has the space's AI read the page's parts and the timed words and
+  name pairs (a part, a word); code turns them into the scroll with the same rules, and chooses itself (saying why) when
+  the AI is not there or fails (`ai/webSections.ts`). In a video from an idea it is the
+  scene's **Show a website** choice (recorded while the video is put together, at the video's size for the scene's
+  length, kept while the address and narration stay the same; the script writer never picks it); over footage it is a
+  graphic, **A website**, in a side panel or the whole screen, recorded when the graphics are put on (never kept in the
+  graphics library). Without the person's tick nothing is recorded. Tested: a real page served here and recorded in
+  Chrome (the banner declined, a tracker on the metadata address and a call to a private network refused, no pop-up,
+  the right size and length), a sign-in page, a human check and an error page refused, and two real public pages
+  recorded through the real guard over HTTPS (an 8-second scroll took 30 to 45 seconds to record). 55 mutants, all
+  caught; five first survived and got tests, and one of those (a recording stopped partway) found a real bug: on
+  Windows the half-written video was left behind, because it was deleted before ffmpeg let go of it.
 **The speaker cut out (6d).** Producer ships a small portrait-matting model and runs it on the server's processor, so
 background removal works without the owner installing anything: `onnxruntime-node` (MIT) with a model made for people
 (MODNet, or MediaPipe's selfie segmenter; both are published under Apache-2.0, and the weights' own terms are checked
@@ -126,7 +148,7 @@ not shimmer. Hair and fast hands will be the weak spots, and the plan says so in
 |---|---|---|
 | 6a. Maths: formulas, graphs, values that slide (live 9 Dec) | small to medium | proper formulas and plots in drawn scenes |
 | 6b. Physics: things that fall, bounce, stack (live 9 Dec) | medium | real motion in 2D and 3D drawings |
-| 6c. A website as B-roll | medium to large | a scroll through any public page, as a clip |
+| 6c. A website as B-roll (live 9 Dec) | medium to large | a scroll through any public page, as a clip |
 | 6d. The speaker cut out | large | Remove background working everywhere; graphics behind the person; new backgrounds |
 
 ## Cost
