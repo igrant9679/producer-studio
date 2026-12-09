@@ -56,6 +56,7 @@ const AT_A_GLANCE = [
   ['9 Dec', 'Step 6, part 6c: a website as B-roll (a public page recorded as a scroll)', 'Live 9 Dec'],
   ['9 Dec', 'What’s new: a banner of the changes since you were last here, and this week’s', 'Live 9 Dec'],
   ['9 Dec', 'Step 6, part 6d: the speaker cut out (graphics behind you, new backgrounds)', 'Live 9 Dec'],
+  ['9 Dec', 'Windows app 0.9.0: maths, physics, a website as B-roll, What’s new and the cut-out', 'Released 9 Dec'],
 ]
 
 const SECTIONS = [
@@ -492,6 +493,17 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'The Windows app, 0.9.0 (released)',
+    intro: 'Released on GitHub on the evening of 9 December, after 6d, so the desktop has everything from this week.',
+    bullets: [
+      ['What it brings: ', 'the cut-out (it runs on the computer’s own processor), a website as B-roll (with the app’s own browser), maths and physics in drawn scenes with the Blackboard maths style, and the What’s new banner.'],
+      ['Where: ', 'github.com/igrant9679/producer-studio/releases, Producer-Studio-Setup-0.9.0.exe (880 MB). Installing over 0.8.0 keeps projects, settings and voices.'],
+      ['Checked: ', 'the desktop tests (73) pass; the packed app’s own copy of the cut-out runtime loaded its model and cut out a frame on this computer, from the files the installer ships; GitHub then built the installer, installed it silently on a Windows machine, started its engine, uninstalled it, and only then published it. As you asked, I didn’t run the desktop app itself on this computer.'],
+      ['Also fixed: ', 'the What’s new entry for 0.8.0 said the app updates itself; it doesn’t until it is code-signed, and now says so.'],
+      ['Still: ', 'nobody on 0.8.0 is told about it until code signing is set up (your item); SmartScreen warns on the unsigned installer (More info → Run anyway).'],
+    ],
+  },
+  {
     title: 'The Windows app, 0.8.0 (released)',
     intro: 'The desktop app was still 0.7.4 from 25 November, 20 changes behind the website. 0.8.0 brings it level: released on GitHub just after midnight on 9 December, after 5d, as you asked (“release the desktop app after you’re done with all planned items”).',
     bullets: [
@@ -512,7 +524,7 @@ const SECTIONS = [
 
 const WAITING = [
   ['Try the cut-out on one of your recordings. ', 'On producerstudio.app, select a recording of yourself, open the Smart tab and press Replace the background with your brand colour; or right-click a title over the recording and choose Put the person in front. Tell me how the edge looks around your hair and hands, and how long it took.'],
-  ['Install the Windows app 0.8.0. ', 'From the GitHub release (Producer-Studio-Setup-0.8.0.exe), over 0.7.4. Tell me if anything you used before is missing or if the new parts misbehave on the desktop.'],
+  ['Install the Windows app 0.9.0. ', 'From the GitHub release (Producer-Studio-Setup-0.9.0.exe), over 0.8.0 or 0.7.4. Tell me if anything you used before is missing or if the new parts misbehave on the desktop.'],
   ['Look at What’s new. ', 'Next time you open producerstudio.app the banner lists this week’s changes. Tell me if a description is unclear or a “where” is wrong.'],
   ['Try a website in a video. ', 'On producerstudio.app, a new video from an idea about your own product: set one scene’s On screen to “Show a website”, give your page’s address and tick that it’s yours. Tell me if the scroll stops in the wrong places.'],
   ['Try physics in a video. ', 'On producerstudio.app, a new video from an idea where things fall or pile up (say, a to-do list that collapses under its own weight). Tell me if the motion looks wrong, too slow or too fast.'],
@@ -574,6 +586,7 @@ const HISTORY = [
   ['9 Dec 2026', 'Part 6c (a website as B-roll) built, tested and deployed (“start 6c, deploy when it’s done”).'],
   ['9 Dec 2026', 'What’s new banner built, tested and deployed (“go ahead, deploy the banner when it’s done”).'],
   ['9 Dec 2026', 'Part 6d (the speaker cut out) built, measured, tested and deployed; step 6 is complete (“proceed all the way through without needing intervention from me”).'],
+  ['9 Dec 2026', 'Windows app 0.9.0 released on GitHub (“plz continue”, after I recommended it); the 0.8.0 What’s new entry corrected.'],
 ]
 
 // ---------------------------------------------------------------- layout
