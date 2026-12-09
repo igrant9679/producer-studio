@@ -1,6 +1,6 @@
 # Plan: "Motion-graphics breadth"
 
-*Step 5 of the video-editing roadmap (8 December 2026). Status: approved by the owner on 8 December with all five recommendations. Part 5a (named shots) is built and live (`c97bd02`, 8 December); part 5b (glow and depth of field) is live (`badb609`, 8 December, measured below); 5c and 5d are not started.*
+*Step 5 of the video-editing roadmap (8 December 2026). Status: approved by the owner on 8 December with all five recommendations. Part 5a (named shots) is built and live (`c97bd02`, 8 December); part 5b (glow and depth of field) is live (`badb609`, 8 December, measured below); part 5c (on the beat) is live (`df502b1`, 8 December); 5d is not started.*
 
 ## What it is
 
@@ -146,6 +146,13 @@ gets an optional `shot` field (one of the names). A shot that doesn't suit the s
 - **Drawings** get the beats in their scene (`env.beats`, `env.beatNear(t)`), and the prompt tells the AI to land
   entrances on the beat near the word and to keep any pulse small. Neon's flicker and Count up's last tick use them.
 - Beats are read from the music alone, never from the voice.
+- **As built (5c, 8 December):** the composer starts its grid again on each scene cut it writes, so what is kept is
+  its beat times (quarter notes at its tempo, section by section), not one tempo and first beat. Music composed before
+  5c, library songs and uploads have their beat read from the waveform; a tempo is fitted when at least 70% of the gaps
+  between onsets are whole beats. To give drawings the beat, assembly now makes the music before the visuals (the cuts
+  depend only on the voices). Each part Producer places remembers its time on the words, so the music clip's switch
+  and "Retime to the music" can move it again without touching parts moved by hand. Neon's flicker and Count up's last
+  tick come with those styles in 5d.
 
 **New styles.** Each is a new entry in `DRAWING_STYLES` with its recipe in `DRAWING_RECIPES`, using the sandbox as it is
 plus the helpers above. Pixel art draws to a small buffer and scales it up without smoothing. 3D chart is a 3D-stage

@@ -47,6 +47,7 @@ const AT_A_GLANCE = [
   ['8 Dec', 'Plan for “Motion-graphics breadth” (roadmap step 5): named shots, glow and depth for 3D, reveals on the beat, new styles', 'Approved 8 Dec'],
   ['8 Dec', 'Motion-graphics breadth, part 5a (of 4): named shots for AI-drawn scenes', 'Live 8 Dec'],
   ['8 Dec', 'Motion-graphics breadth, part 5b (of 4): glow and depth of field for 3D scenes, a Finish choice', 'Live 8 Dec'],
+  ['8 Dec', 'Motion-graphics breadth, part 5c (of 4): reveals on the music’s beat', 'Live 8 Dec'],
 ]
 
 const SECTIONS = [
@@ -344,7 +345,7 @@ const SECTIONS = [
   },
   {
     title: 'Plan for “Motion-graphics breadth” (roadmap step 5, approved)',
-    intro: 'Four things that make the drawn scenes and graphics look made by a motion designer. The plan is in plans/motion-breadth.md on this branch. You approved it on 8 December with all five recommendations; parts 5a and 5b are live (below), 5c and 5d come next in that order.',
+    intro: 'Four things that make the drawn scenes and graphics look made by a motion designer. The plan is in plans/motion-breadth.md on this branch. You approved it on 8 December with all five recommendations; parts 5a, 5b and 5c are live (below); 5d (new styles) comes next.',
     bullets: [
       ['Named shots: ', 'eight shots (Push in, Pull back, Orbit, Build up, Count up, Side by side, Follow the path, Hero). The script writer picks one for each drawn scene and you can change it. Each gives the drawing AI a ready-made, smooth camera move instead of one made up each time.'],
       ['Glow and depth of field for 3D: ', 'accents glow softly and product shots keep the subject sharp against a soft background, in the three 3D styles and in Blender. 3D is drawn on the server’s processor, so the extra render time is measured before anything ships; the target is no more than half as long again.'],
@@ -379,6 +380,19 @@ const SECTIONS = [
     ],
   },
   {
+    title: '“Motion-graphics breadth”, part 5c: reveals on the music’s beat (live)',
+    intro: 'When a video has music, things now appear on the beat: the parts of a diagram, a list’s items, graphics over footage and a drawing’s entrances land on the beat near the word that names them.',
+    bullets: [
+      ['How far: ', 'a part moves at most 0.15 s, so the words still lead; a part with no beat that close stays on its word. Parts never bunch together, never come before the scene settles, and keep their order.'],
+      ['Where the beat comes from: ', 'music composed for the video keeps the beat it was written on (the composer worked it out and threw it away before). A library song, your own music, or music composed before today has its beat read from the sound. No AI and no cost.'],
+      ['Your switches: ', '“Time reveals to the music”, beside the music in the brief, on by default whenever there is music. It is also on the music clip’s panel in the editor, where off puts every part back on its word. Changed or moved the music? Right-click the music clip and choose “Retime to the music”: it moves only the parts Producer placed, and a part you moved by hand stays where you put it.'],
+      ['Drawings: ', 'AI-drawn scenes are given the beat and land their entrances on it. The music is now made before the drawings so they can be. A drawn scene keeps the timing it was drawn with until it is drawn again, and its card on the script says so. Help in the editor: “Shots, finish and the beat”.'],
+      ['Tested: ', '30 new tests: a part 0.1 s from a beat moving onto it and one 0.3 s away staying, order, gaps and the settle kept, the switch off changing nothing, Retime leaving a hand-moved part alone and keeping a part’s offset, a steady beat giving an even grid and a wobbly or busy one the raw beats, the composer’s beat coming through, a whole video assembled with the parts on the beat and the drawing given its beats; in the browser, the switches, the menu and the Help. Two bugs were found by the tests on the way: the switch in the brief was dropped when the video was made, and a freshly drawn scene lost its “drawn on the beat” mark (both fixed). Every new rule was broken on purpose 49 ways and a test caught each (four got past at first; tests were added for them).'],
+      ['Also: ', 'a 5b test that checked the glow with depth of field was too tight (it failed when its whole file ran, on the old code too); its threshold was lowered and the break it guards is still caught.'],
+      ['Not tested yet: ', 'how it feels on a real video: whether reveals on the beat read as cut to the music. A real AI drawing to the beat (production has a key).'],
+    ],
+  },
+  {
     title: 'Housekeeping',
     bullets: [
       ['Release workflow: ', 'the desktop release workflow uses current GitHub actions.'],
@@ -388,6 +402,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Watch a video with music on the live site. ', 'Make a video from an idea with music and a diagram or a list (the brief’s “Time reveals to the music” is on). Tell me whether things appear on the beat and still with the words. Then move the music clip a little and choose “Retime to the music” from its right-click menu.'],
   ['Try a 3D finish on the live site. ', 'Make a video from an idea in the 3D studio style. On the script step, each 3D scene has a Finish choice (“The style’s own (Cinematic)”). Make the video, then set one scene to Clean or Soft glow and make it again: only that scene is rendered again, with no AI. Tell me whether the glow and the soft background look right and whether the subject stays sharp.'],
   ['Try a named shot on the live site. ', 'Make a video from an idea with a drawing style (3D is the clearest). On the script step, each drawn scene says its shot (“Shot: Orbit”); change one with the Shot choice, make the video, and tell me whether each camera move suits its scene and whether any frame shows something cut off.'],
   ['Try a suggested rule on the live site. ', 'In Producer, press Rewrite with AI on one scene and choose Shorter (or type your own words), then do the same on another scene. A card should offer “Keep the narration short.” as a rule under that scene. Save it, or press Not now, and tell me whether the wording reads right.'],
@@ -435,6 +450,7 @@ const HISTORY = [
   ['8 Dec 2026', 'Added the plan for “Motion-graphics breadth” (roadmap step 5), waiting for your approval.'],
   ['8 Dec 2026', 'You approved the step 5 plan with all its recommendations. Part 5a (named shots) built, tested and deployed (“approved, start 5a, deploy when it’s done”).'],
   ['8 Dec 2026', 'Part 5b (glow and depth of field for 3D, the Finish choice, a 2D glow) built, measured, tested and deployed (“start 5b, deploy when it’s done”).'],
+  ['8 Dec 2026', 'Part 5c (reveals on the music’s beat, its switches and Retime) built, tested and deployed (“start 5c, deploy when it’s done”).'],
 ]
 
 // ---------------------------------------------------------------- layout
