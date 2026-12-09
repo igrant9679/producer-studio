@@ -524,6 +524,8 @@ describe('drawn scenes in the video’s drawing style', () => {
     expect(drawnGuide('mathboard')).toMatch(/“Blackboard maths” \(Formulas, graphs and working-out written in chalk/)
     for (const st of ['mathboard', 'clean', 'isometric3d', 'lottie']) expect(drawnGuide(st)).toContain('the drawing can write the formula properly and draw the graph')
     expect(drawnGuide('blender')).not.toContain('write the formula')
+    for (const st of ['mathboard', 'clean', 'isometric3d', 'lottie']) expect(drawnGuide(st)).toContain('the drawing can move them with real physics: say what falls or moves and on which words')
+    expect(drawnGuide('blender')).not.toContain('real physics')
     for (const st of ['neon', 'pixelart', 'papercut']) expect(drawnGuide(st)).toMatch(/^- drawn: a custom animated illustration drawn in code/)
   })
 })

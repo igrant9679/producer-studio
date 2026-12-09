@@ -810,6 +810,15 @@ function ShotsHelp() {
         </li>
         <li>Say the formula in the idea or the script (“the area is pi r squared”) and the drawing writes it out; it never invents a number the script doesn’t give.</li>
       </ul>
+      <div className="eyebrow">Physics in drawings</div>
+      <p>
+        When things fall, bounce, roll, topple, stack or swing, an AI-drawn scene can move them with real physics: blocks that tumble and pile up, balls that bounce, a pendulum that swings.
+        It works in the 2D styles and on the 3D stage, in every drawing style except Blender.
+      </p>
+      <ul>
+        <li>Things drop in on the narration’s words: say what falls and when (“then every task comes crashing down”) in the idea, the script or a scene’s note.</li>
+        <li>The motion is worked out once for the whole scene, so a scene looks the same every time it is drawn, and a redraw changes only what you asked for.</li>
+      </ul>
     </div>
   )
 }

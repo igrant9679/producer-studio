@@ -806,6 +806,22 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   only when the code says `env.math` (`usesMath`; ~1.7 MB). New style **Blackboard maths** (`mathboard`: chalk on
   #1f2b28, the accent for what changes). The script writer is told a drawn scene can show a formula or graph; the
   drawing is told never to invent a number. Help → "Shots, finish and the beat" → "Maths in drawings".
+- **Physics in drawings ("Cut-outs, websites, physics and maths", part 6b, 9 Dec 2026)**: drawn scenes can move things
+  with real physics, in every style but Blender. matter.js (2D) and cannon-es (3D), both 0.20.0 and MIT, are bundled
+  with our recorder (`vendor/physics/entry.js`) to `vendor/physics/physics.js` by `scripts/build-physics.mjs` (212 KB,
+  loaded only when the code says `env.physics` or `env.physics3d`, `usesPhysics`). Frames are drawn in any order, so the
+  simulation never runs frame by frame: `env.physics(name, build, { seconds, gravity })` runs the whole of it once, the
+  first time a frame asks (named, like `env.memo`), at a fixed 60 steps a second, records every body's pose at each step,
+  and answers `body.at(t)` from the record (interpolated between steps): the same motion every time, at any frame size
+  (the 2D world is always 1080 units high inside). 2D is in the frame's pixels: `w.box`, `w.ball`, `w.poly`,
+  `w.ground(y)`, `w.walls()`, `w.pin` (a pendulum), `w.link`; `w.drop(body, at)` holds a body until its time, then lets
+  it go, `w.spawn(body, at)` makes it appear then, `w.push(body, at, vx, vy)` sets its speed, all times usually from
+  `env.wordAt` (a time that isn't a number throws, so a missed word is fixed rather than everything falling at 0).
+  `world.draw(ctx, t, paint?)` fills each body (the accent, an ink outline) or calls the drawing's own paint at the pose.
+  3D is in metres on the stage (`w.box([w, h, d], pos)`, `w.ball`, `w.cylinder`, `w.ground()`), and
+  `body.apply(mesh, t)` poses a three.js mesh. Up to 300 bodies and 60 s; a simulating drawing's first frame may take
+  30 s (it runs the simulation). The script writer is told a drawn scene can show things falling and bouncing.
+  Help → "Shots, finish and the beat" → "Physics in drawings".
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

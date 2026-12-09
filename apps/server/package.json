@@ -48,7 +48,9 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "cannon-es": "^0.20.0",
     "mathjax-full": "^3.2.2",
+    "matter-js": "^0.20.0",
     "three": "^0.186.1",
     "typescript": "^5.6.0",
     "vitest": "^3.0.0"

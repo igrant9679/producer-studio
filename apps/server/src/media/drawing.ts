@@ -37,7 +37,9 @@ const require = createRequire(import.meta.url)
 const FRAME_TIMEOUT_MS = 8_000
 /** A 3D drawing's frames: the first compiles its shaders and lights on the software renderer, which takes a while. */
 const FRAME_TIMEOUT_3D_MS = 90_000
-const frameTimeout = (code: string) => (uses3d(code) ? FRAME_TIMEOUT_3D_MS : FRAME_TIMEOUT_MS)
+/** A simulating drawing's first frame runs the whole simulation (part 6b): seconds, not milliseconds, on a busy server. */
+const FRAME_TIMEOUT_PHYSICS_MS = 30_000
+const frameTimeout = (code: string) => (uses3d(code) ? FRAME_TIMEOUT_3D_MS : usesPhysics(code) ? FRAME_TIMEOUT_PHYSICS_MS : FRAME_TIMEOUT_MS)
 /** The whole render of one scene (a 3D one draws about four frames a second at 1080p in software, after ~25 s to start). */
 const RENDER_TIMEOUT_MS = 6 * 60_000
 const RENDER_TIMEOUT_3D_MS = 15 * 60_000
@@ -156,6 +158,16 @@ function mathJs(): string {
 }
 /** The drawing writes formulas (env.math): its page loads MathJax. */
 export const usesMath = (code: string) => /\benv\s*\.\s*math\b/.test(code)
+
+/** matter.js and cannon-es with our recorder, bundled (vendor/physics/physics.js, scripts/build-physics.mjs; part 6b). */
+export const PHYSICS_JS = () => path.join(SERVER_ROOT, 'vendor', 'physics', 'physics.js')
+let physicsSource: string | undefined
+function physicsJs(): string {
+  physicsSource ??= fs.readFileSync(PHYSICS_JS(), 'utf8').replace(/<\/script/gi, '<\\/script')
+  return physicsSource
+}
+/** The drawing simulates (env.physics, env.physics3d): its page loads the physics bundle. */
+export const usesPhysics = (code: string) => /\benv\s*\.\s*physics(3d)?\b/.test(code)
 
 /** The drawing uses 3D: its page loads three.js and its browser gets WebGL (env.character needs the 3D stage too). */
 export const uses3d = (code: string) => /\benv\s*\.\s*(stage3d|THREE|material3d|character)\b/.test(code)
@@ -776,6 +788,20 @@ const graph = (xr, yr, box, opts) => {
   };
   return g;
 };
+// physics (part 6b; window.__psPhysics, matter.js and cannon-es, loaded for code that uses env.physics or env.physics3d).
+// The whole simulation runs once, when a frame first asks for it (named, like memo), at a fixed step from 0 to seconds,
+// and every frame reads the recorded poses for its t: the motion is the same in any frame order. 2D is in the frame's
+// pixels (y down), 3D in metres on the stage (y up, the ground at 0).
+const physicsWorld = (kind, name, build, opts) => memo('physics' + kind + ':' + name, () => {
+  if (!window.__psPhysics) throw new Error('physics is not loaded on this page: use env.physics or env.physics3d in the code');
+  const o = opts || {};
+  const seconds = Number.isFinite(+o.seconds) && o.seconds !== null ? +o.seconds : ENV.duration;
+  return kind === '3d'
+    ? window.__psPhysics.world3d(build, { seconds, gravity: o.gravity })
+    : window.__psPhysics.world2d(build, { W: ENV.width, H: ENV.height, seconds, gravity: o.gravity, palette: ENV.palette });
+});
+const physics = (name, build, opts) => physicsWorld('2d', name, build, opts);
+const physics3d = (name, build, opts) => physicsWorld('3d', name, build, opts);
 // Lottie motion graphics (window.__psLottie, lottie-mg.js): a scene built once, rendered onto the 2D canvas from t
 const motionGraphics = (name, build) => memo('mg:' + name, () => {
   if (!window.__psLottie) throw new Error('motion graphics are not loaded on this page: use env.motionGraphics in the code');
@@ -804,6 +830,7 @@ function page(code: string, env: DrawingEnv, fonts: string): string {
   const withLottie = usesLottie(code)
   const withPeeps = usesPeeps(code)
   const withMath = usesMath(code)
+  const withPhysics = usesPhysics(code)
   // JSON in a script: "<" escaped so nothing in it can close the tag
   const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
   return `<!doctype html><html><head><meta charset="utf-8">
@@ -817,6 +844,7 @@ ${with3d ? `<script>${three()}</script><script>${rigJs()}</script>` : ''}
 ${withLottie ? lottieJs() : ''}
 ${withPeeps ? peepsJs() : ''}
 ${withMath ? `<script>${mathJs()}</script><script>window.__psMath = __psMath;</script>` : ''}
+${withPhysics ? `<script>${physicsJs()}</script><script>window.__psPhysics = __psPhysics;</script>` : ''}
 <script>
 (() => {
   const ENV = ${json(env)};
@@ -845,7 +873,7 @@ ${withMath ? `<script>${mathJs()}</script><script>window.__psMath = __psMath;</s
   const { images: _images, ...plain } = ENV;
   const env = Object.freeze({
     ...plain, beats: ENV.beats || [], W: ENV.width, H: ENV.height, rough: rough.canvas(canvas), clamp, lerp, ease, progress, wordAt, beatNear, rand, memo, doodle, shapes, marks, camera2d, glow: glow2d,
-    pixels, steps, beatPulse, countUp, papercut, math, graph, tracker,
+    pixels, steps, beatPulse, countUp, papercut, math, graph, tracker, physics, physics3d,
     image: (name) => IMAGES[name], surface, lib: AD, doodleEnv: DENV,
     THREE: T3, stage3d, material3d, character, motionGraphics, peep, peeps,
   });

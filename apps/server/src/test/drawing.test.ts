@@ -12,7 +12,7 @@ import { DRAWING_LIMITS, DRAWN_SYSTEM, MAX_FIXES, MAX_LOOKS, THREE_GUIDE, TooSlo
 import type { AiProvider, StructuredRequest } from '../ai/provider'
 import { toSceneVisual, VisualSchema } from '../ai/scenes'
 import { ctx } from '../context'
-import { DrawingError, type DrawingEnv, renderDrawing, testDrawing, uses3d, usesMath } from '../media/drawing'
+import { DrawingError, type DrawingEnv, renderDrawing, testDrawing, uses3d, usesMath, usesPhysics } from '../media/drawing'
 import { probe } from '../media/process'
 import { setup } from './helpers'
 
@@ -721,5 +721,200 @@ describe('maths in drawings (Cut-outs, websites, physics and maths, part 6a)', (
     expect(fs.readFileSync(path.join(dir, 'mathjax.js'), 'utf8').replace(/\r\n/g, '\n')).toBe(await bundleMathjax())
     expect(fs.readFileSync(path.join(dir, 'LICENSE'), 'utf8')).toMatch(/Apache License\s+Version 2\.0/)
     expect(fs.readFileSync(path.join(dir, 'PROVENANCE.md'), 'utf8')).toMatch(/`mathjax-full` 3\.2\.2/)
+  }, 60_000)
+})
+
+describe('physics in drawings (Cut-outs, websites, physics and maths, part 6b)', () => {
+  const checks = `const want = (what, ok) => { if (!ok) throw new Error(what); };
+    const near = (a, b, d) => Math.abs(a - b) <= d;
+    const f2 = (v) => v.toFixed(2);`
+
+  it('env.physics runs the whole 2D simulation once and answers any time: held until drop, appears on spawn, the same at any frame size', async ({ skip }) => {
+    if (!chrome) skip()
+    const code = `function draw(ctx, t, env) {
+      ${checks}
+      if (t > 0) return;
+      const build = (w) => {
+        w.ground(170);
+        const ball = w.ball(100, 20, 10, { label: 'ball' });
+        w.drop(ball, 0.5);
+        const box = w.box(200, 40, 30, 20, { label: 'box' });
+        w.spawn(box, 1.0);
+      };
+      const world = env.physics('fall', build, { seconds: 3 });
+      const [ground, ball, box] = world.bodies;
+      want('three bodies, labelled', world.bodies.length === 3 && ball.label === 'ball' && box.label === 'box' && ball.kind === 'ball' && ball.r === 10);
+      want('held until 0.5: ' + f2(ball.at(0.45).y), ball.at(0).y === 20 && ball.at(0.45).y === 20 && ball.at(0.6).y > 20.01);
+      // 140 pixels of a 180-pixel frame is 840 of the world's 1080 units: about 0.9 s at 2000 units/s² (air slows it a little)
+      let land = -1;
+      for (let s = 0.5; s <= 3; s += 0.01) if (ball.at(s).y >= 159) { land = s; break; }
+      want('lands near 1.45 s: ' + f2(land), land > 1.35 && land < 1.75);
+      want('rests on the ground: ' + f2(ball.at(3).y), near(ball.at(3).y, 160, 1.2) && near(ball.at(2.8).y, ball.at(3).y, 0.3));
+      want('hidden before its spawn', !box.at(0.99).shown && box.at(1.0).shown && box.at(2).shown && ball.at(0).shown);
+      want('and not moving before it: ' + f2(box.at(0.99).y), box.at(0.5).y === 40 && box.at(1.0).y === 40 && box.at(1.0).x === 200);
+      want('seconds default to the scene’s', env.physics('short', (w) => { w.ball(10, 10, 5); }).seconds === env.duration);
+      want('the box comes to rest on the ground: ' + f2(box.at(3).y), near(box.at(3).y, 160, 1.5));
+      want('times outside are held at the ends', ball.at(-1).y === 20 && ball.at(99).y === ball.at(3).y && ball.at(undefined).y === 20);
+      // between two recorded steps (60 a second) the pose is in between
+      const a = ball.at(1.0), b = ball.at(1.0 + 1 / 60), m = ball.at(1.0 + 0.5 / 60);
+      want('in between', m.y > a.y && m.y < b.y && near(m.y, (a.y + b.y) / 2, 0.01));
+      // built again under another name: exactly the same numbers
+      const again = env.physics('fall-again', build, { seconds: 3 }).bodies[1];
+      want('the same every time', [0.7, 1.3, 2.2, 3].every((s) => again.at(s).y === ball.at(s).y && again.at(s).x === ball.at(s).x));
+      want('built once', env.physics('fall', () => { throw new Error('built twice'); }) === world);
+      // the same scene in a frame twice the size moves the same, twice as far
+      const big = window.__psPhysics.world2d((w) => { w.ground(340); w.drop(w.ball(200, 40, 20), 0.5); }, { W: 640, H: 360, seconds: 3 }).bodies[1];
+      want('the same at any size: ' + f2(big.at(1.2).y / 2) + ' vs ' + f2(ball.at(1.2).y), [0.8, 1.2, 2].every((s) => near(big.at(s).y / 2, ball.at(s).y, 0.05)));
+      // gravity 0 and a push: 100 pixels a second for one second
+      const drift = env.physics('drift', (w) => { w.push(w.ball(50, 90, 8, { air: 0 }), 0.5, 100, 0); }, { seconds: 2, gravity: 0 }).bodies[0];
+      want('pushed at 0.5: ' + f2(drift.at(1.5).x), drift.at(0.5).x === 50 && near(drift.at(1.5).x, 150, 1) && drift.at(1.5).y === 90);
+      // a pendulum: pinned 60 pixels away, it swings down and stays 60 away
+      const pend = env.physics('pendulum', (w) => { w.pin(w.ball(220, 20, 8), 160, 20); }, { seconds: 3 });
+      const bob = pend.bodies[0];
+      want('a rod keeps its length', [0.3, 0.8, 1.5, 2.5].every((s) => near(Math.hypot(bob.at(s).x - 160, bob.at(s).y - 20), 60, 1.5)));
+      want('it swings down past the pin', [0.6, 0.7, 0.8, 0.9].some((s) => bob.at(s).y > 70 && near(bob.at(s).x, 160, 15)));
+      want('a link', pend.links.length === 1 && pend.links[0].point.x === 160 && pend.links[0].b === bob);
+      let threw = '';
+      try { env.physics('bad', (w) => w.drop(w.ball(10, 10, 5), env.wordAt('nosuchword'))); } catch (e) { threw = e.message; }
+      want('a time that is not a number says why: ' + threw, /drop: the time must be a number of seconds/.test(threw));
+    }`
+    await expect(testDrawing(code, env, [0])).resolves.toHaveLength(1)
+  }, 120_000)
+
+  it('world.draw paints each body shown at its pose, in its colour or by the drawing’s own paint, with the links', async ({ skip }) => {
+    if (!chrome) skip()
+    const code = `function draw(ctx, t, env) {
+      ${checks}
+      const img = () => ctx.getImageData(0, 0, env.W, env.H).data;
+      const count = (test, x0, y0, x1, y1, inside = true) => { const d = img(); let n = 0;
+        for (let y = 0; y < env.H; y++) for (let x = 0; x < env.W; x++) {
+          const inBox = x >= x0 && x < x1 && y >= y0 && y < y1;
+          if (inBox !== inside) continue;
+          const i = (y * env.W + x) * 4; if (test(d[i], d[i + 1], d[i + 2])) n++; }
+        return n; };
+      const accent = (r, g, b) => r === 255 && g === 85 && b === 0;
+      const red = (r, g, b) => r === 255 && g === 0 && b === 0;
+      const reddish = (r, g, b) => r > 60 && g < 30 && b < 30;
+      const white = (r, g, b) => r > 200 && g > 200 && b > 200;
+      const clear = () => { ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, env.W, env.H); };
+      if (t > 0) return;
+      const world = env.physics('scene', (w) => {
+        w.ground(170);
+        w.drop(w.ball(100, 20, 10), 0.2);
+        w.spawn(w.box(250, 100, 20, 20, { color: '#ff0000' }), 2);
+      }, { seconds: 3 });
+      const p = world.bodies[1].at(1.8);
+      clear(); world.draw(ctx, 1.8, null, { statics: false, width: 0 });
+      want('the ball at its place', count(accent, p.x - 6, p.y - 6, p.x + 6, p.y + 6) === 144);
+      want('nothing else (the ground left out, the box not there yet)', count(accent, p.x - 11, p.y - 11, p.x + 11, p.y + 11, false) === 0 && count(red, 0, 0, env.W, env.H) === 0);
+      clear(); world.draw(ctx, 2.5, null, { width: 0 });
+      want('the box in its own colour once it is there', count(red, 0, 0, env.W, env.H) > 200);
+      want('the ground in the accent along the bottom', count(accent, 0, 172, env.W, env.H) === env.W * 8);
+      clear();
+      let seen = 0;
+      world.draw(ctx, 1.8, (c, body, pose) => { seen++; if (body.kind !== 'ball') return; c.fillStyle = '#ff0000'; c.fillRect(-2, -2, 4, 4); want('the pose given', pose.x === p.x && pose.y === p.y); });
+      want('its own paint, at the pose: ' + seen, seen === 2 && count(reddish, Math.floor(p.x) - 3, Math.floor(p.y) - 3, Math.floor(p.x) + 4, Math.floor(p.y) + 4) >= 16 && count(reddish, Math.floor(p.x) - 3, Math.floor(p.y) - 3, Math.floor(p.x) + 4, Math.floor(p.y) + 4, false) === 0);
+      const pend = env.physics('pend', (w) => { w.pin(w.ball(220, 20, 8), 160, 20); }, { seconds: 2 });
+      clear(); pend.draw(ctx, 0, () => {}, { width: 24 });
+      want('the rod drawn from the pin to the bob', count(white, 170, 16, 210, 24) > 100 && count(white, 0, 30, env.W, env.H) === 0);
+      // a long thin box turned a quarter turn is drawn standing up, at its angle
+      const tilt = env.physics('tilt', (w) => { w.box(160, 90, 80, 10, { angle: Math.PI / 2, static: true }); }, { seconds: 1, gravity: 0 });
+      want('its angle recorded', Math.abs(tilt.bodies[0].at(0.5).angle - Math.PI / 2) < 1e-6);
+      clear(); tilt.draw(ctx, 0.5, null, { width: 0 });
+      want('drawn turned: ' + count(accent, 157, 52, 164, 128) + ' up, ' + count(accent, 120, 80, 150, 100) + ' across', count(accent, 157, 52, 164, 128) > 300 && count(accent, 120, 80, 150, 100) === 0 && count(accent, 170, 80, 200, 100) === 0);
+    }`
+    await expect(testDrawing(code, env, [0])).resolves.toHaveLength(1)
+  }, 120_000)
+
+  it('env.physics3d records poses in metres on the stage: falls, rests, bounces, held, spawned, and poses a three.js object', async ({ skip }) => {
+    if (!chrome) skip()
+    const code = `function draw(ctx, t, env) {
+      ${checks}
+      if (t > 0) return;
+      const world = env.physics3d('drop', (w) => {
+        w.ground();
+        w.drop(w.ball(0.5, [0, 5, 0], { bounce: 0 }), 0.5);
+        w.ball(0.5, [2, 5, 0], { bounce: 0.8 });
+        w.spawn(w.box([1, 1, 1], [-2, 3, 0], { rotation: [0.4, 0.2, 0.3] }), 1);
+      }, { seconds: 4 });
+      const [, dull, lively, box] = world.bodies;
+      want('held until 0.5', dull.at(0.4).y === 5 && dull.at(0.7).y < 5);
+      // 4.5 m in about 0.96 s
+      let land = -1;
+      for (let s = 0.5; s <= 4; s += 0.01) if (dull.at(s).y <= 0.55) { land = s; break; }
+      want('lands near 1.46 s: ' + f2(land), land > 1.36 && land < 1.6);
+      want('a ball of bounce 0 stays down: ' + f2(dull.at(3).y), near(dull.at(2).y, 0.5, 0.03) && near(dull.at(4).y, 0.5, 0.03));
+      let top = 0, down = false;
+      for (let s = 0; s <= 4; s += 0.01) { const y = lively.at(s).y; if (y < 0.6) down = true; else if (down) top = Math.max(top, y); }
+      want('a ball of bounce 0.8 bounces back up: ' + f2(top), top > 2);
+      want('the box appears at 1 and comes to rest on a face: ' + f2(box.at(4).y), !box.at(0.9).shown && box.at(1).shown && near(box.at(4).y, 0.5, 0.05));
+      want('and stays where it was made until then', box.at(0.5).y === 3 && box.at(1).y === 3 && box.at(1).x === -2);
+      const q = box.at(2.3).q;
+      want('its turn is a unit quaternion', near(Math.hypot(q[0], q[1], q[2], q[3]), 1, 1e-6));
+      const obj = { position: { set(x, y, z) { this.v = [x, y, z]; } }, quaternion: { set(x, y, z, w) { this.v = [x, y, z, w]; } }, visible: true };
+      box.apply(obj, 0.5);
+      want('apply hides it before it appears', obj.visible === false);
+      box.apply(obj, 2.3);
+      want('apply poses it', obj.visible === true && obj.position.v[1] === box.at(2.3).y && obj.quaternion.v[3] === q[3]);
+      const again = env.physics3d('drop-again', (w) => { w.ground(); w.drop(w.ball(0.5, [0, 5, 0], { bounce: 0 }), 0.5); w.ball(0.5, [2, 5, 0], { bounce: 0.8 }); w.spawn(w.box([1, 1, 1], [-2, 3, 0], { rotation: [0.4, 0.2, 0.3] }), 1); }, { seconds: 4 });
+      want('the same every time', [0.7, 1.5, 2.6, 4].every((s) => again.bodies[3].at(s).y === box.at(s).y && again.bodies[2].at(s).y === lively.at(s).y));
+      const space = env.physics3d('space', (w) => { w.push(w.ball(0.2, [0, 1, 0]), 0, [1, 0, 0]); }, { seconds: 2, gravity: 0 });
+      want('no gravity, a push: 1 m/s: ' + f2(space.bodies[0].at(1).x), near(space.bodies[0].at(1).x, 1, 0.03) && space.bodies[0].at(1).y === 1);
+      // a spin of one turn a second about x: a quarter turn after 0.25 s; between two steps the turn stays a unit quaternion
+      const spun = env.physics3d('spin', (w) => { w.push(w.ball(0.3, [0, 1, 0]), 0, [0, 0, 0], [1, 0, 0]); }, { seconds: 1, gravity: 0 }).bodies[0];
+      const qa = spun.at(0.25).q, qm = spun.at(0.5 + 0.5 / 60).q;
+      want('a quarter turn: ' + qa.map(f2).join(' '), near(qa[0], Math.SQRT1_2, 0.01) && near(qa[3], Math.SQRT1_2, 0.01) && near(qa[1], 0, 1e-3) && near(qa[2], 0, 1e-3));
+      want('unit between steps: ' + Math.hypot(...qm), near(Math.hypot(qm[0], qm[1], qm[2], qm[3]), 1, 1e-6));
+    }`
+    await expect(testDrawing(code, env, [0])).resolves.toHaveLength(1)
+  }, 120_000)
+
+  it('on the 3D stage, body.apply poses a real three.js mesh from the record, and the stage renders it', async ({ skip }) => {
+    if (!chrome) skip()
+    const code = `function draw(ctx, t, env) {
+      ${checks}
+      const world = env.physics3d('balls', (w) => { w.ground(); w.drop(w.ball(0.6, [0, 2, 0]), 0.3); }, { seconds: 3 });
+      const s = env.stage3d('main', (THREE, st) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.6, 24, 16), env.material3d('#ff5500', 'clay')); st.add(m); return { m }; });
+      const ball = world.bodies[1];
+      ball.apply(s.parts.m, t);
+      want('posed from the record', s.parts.m.position.y === ball.at(t).y && s.parts.m.visible === true && s.parts.m.quaternion.w === ball.at(t).q[3]);
+      s.render(ctx);
+      const p = s.project(s.parts.m);
+      const d = ctx.getImageData(Math.round(p.x), Math.round(p.y), 1, 1).data;
+      want('the ball is drawn where it is: ' + d.join(','), d[0] > 120 && d[2] < 90);
+    }`
+    await expect(testDrawing(code, { ...env, duration: 0.6 }, [0, 0.5])).resolves.toHaveLength(2)
+  }, 300_000)
+
+  it('every drawing is told env.physics; only the 3D styles env.physics3d, with body.apply', () => {
+    const p2 = buildDrawingPrompt({ description: 'Boxes tumble onto a shelf', narration: 'Then everything falls.', headline: 'Falls', env, style: 'clean' })
+    expect(p2).not.toContain('env.physics3d(')
+    const p3 = buildDrawingPrompt({ description: 'Boxes tumble onto a shelf', narration: 'Then everything falls.', headline: 'Falls', env, style: 'isometric3d' })
+    expect(p3).toContain("const world = env.physics3d('name', (w) => { w.ground();")
+    expect(p3).toContain('world.bodies[i].apply(mesh, t)')
+    for (const h of ["w.drop(b, env.wordAt('falls') ?? 1.2)", 'world.draw(ctx, t, (ctx, body, pose) =>', 'body.at(t) gives { x, y, angle, shown }', 'never from t']) expect(DRAWN_SYSTEM).toContain(h)
+    expect(THREE_GUIDE).toContain('RoundedBoxGeometry(w, h, d, 4, small radius)')
+  })
+
+  it('a page whose code doesn’t simulate has no physics; usesPhysics reads the code', async ({ skip }) => {
+    if (!chrome) skip()
+    const probe = `function draw(ctx, t, env) { const p = env['phy' + 'sics']; if (window.__psPhysics) throw new Error('physics is loaded'); try { p('x', () => {}); } catch (e) { if (!/not loaded on this page/.test(e.message)) throw e; ctx.fillRect(0, 0, 4, 4); return; } throw new Error('physics worked'); }`
+    await expect(testDrawing(probe, env, [0.5])).resolves.toHaveLength(1)
+    expect(usesPhysics('const w = env.physics("a", (w) => {})')).toBe(true)
+    expect(usesPhysics('env . physics3d("a", b)')).toBe(true)
+    expect(usesPhysics('env.physicsy')).toBe(false)
+    expect(usesPhysics(GOOD)).toBe(false)
+  }, 120_000)
+
+  it('ships the physics bundle built from the installed packages, with both licences', async () => {
+    const dir = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..', 'vendor', 'physics')
+    // @ts-expect-error plain .mjs script without types
+    const { bundlePhysics } = await import('../../scripts/build-physics.mjs')
+    expect(fs.readFileSync(path.join(dir, 'physics.js'), 'utf8').replace(/\r\n/g, '\n')).toBe(await bundlePhysics())
+    const licence = fs.readFileSync(path.join(dir, 'LICENSE'), 'utf8')
+    expect(licence).toMatch(/Copyright \(c\) Liam Brummitt and contributors/)
+    expect(licence).toMatch(/Copyright \(c\) 2015 cannon\.js Authors/)
+    expect(licence.match(/Permission is hereby granted, free of charge/g)).toHaveLength(2)
+    expect(fs.readFileSync(path.join(dir, 'PROVENANCE.md'), 'utf8')).toMatch(/`matter-js` 0\.20\.0[\s\S]*`cannon-es` 0\.20\.0/)
   }, 60_000)
 })
