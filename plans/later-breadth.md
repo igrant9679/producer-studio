@@ -2,7 +2,7 @@
 
 *Step 6 of the video-editing roadmap (8 December 2026). Status: approved by the owner on 9 December with all five
 recommendations (order 6a, 6b, 6c, 6d; a cut-out model shipped with Producer; website sections by code; a Blackboard
-maths style; physics in 2D and 3D). 6a live (7cabbe5, 9 December); 6b live (6f337d5, 9 December); 6c live (4a8d556, 9 December); 6d not started.*
+maths style; physics in 2D and 3D). 6a live (7cabbe5, 9 December); 6b live (6f337d5, 9 December); 6c live (4a8d556, 9 December); 6d live (5033b2d, 9 December). Step 6 is complete.*
 
 ## What it is
 
@@ -127,6 +127,30 @@ picture. The time it takes is measured before it ships (target: a minute of 1080
 on the server's processor); the mask is worked out at a smaller size and smoothed from frame to frame so the edge does
 not shimmer. Hair and fast hands will be the weak spots, and the plan says so in the app.
 
+- **As built (6d, 9 December):** MODNet (portrait matting, Apache-2.0; the ONNX export from Hugging Face, Xenova/modnet,
+  its licence from the MODNet project) is kept in the repository at `apps/server/vendor/modnet` (25.9 MB, its checksum
+  tested) rather than fetched by the Dockerfile, so the server image and the Windows app get the same file with no
+  network step. It runs through `onnxruntime-node` (already installed for the Kokoro voice) whenever `BG_REMOVAL_CMD` is
+  unset. The full-precision model is shipped: the smaller 8-bit one measured slower on the processor. One pass, nothing
+  on disk per frame: ffmpeg decodes the part at a small size (short side 384, or 256 when the first masks show a slow
+  machine), the model works out a mask every few frames (timed on the first frame, at most 8 frames apart), the masks
+  between are blended, each new mask keeps a quarter of the one before so the edge does not shimmer, and a second ffmpeg
+  scales the masks up and encodes a VP9 video with transparency. **Measured:** 10 s of 1080p in 33 s on a busy 4-core
+  laptop, so a minute in about 3.3 minutes (target 5). On a real interview clip (NASA, public domain, now a test file)
+  the speaker came out cleanly; a second person walking in was only partly kept, so the app says it works best with one
+  person filling the picture, and that hair and fast hands can come out soft (in the toast after each cut-out and a new
+  Help tab, "Cutting out the person"). **In the editor:** Remove background works with nothing installed; **New
+  background** on a video clip's Smart tab puts the cut-out person over the brand colour, the recording blurred, or a
+  project picture; **Put the person in front** (right-click a graphic, title or picture over a recording, or a tick for
+  whole-screen graphics in Add graphics) puts the person's cut-out for those seconds on a track above the graphics. Both
+  keep the recording underneath with its sound and are one Undo. Refused, with the reason, on reversed, frozen or
+  speed-ramped clips. **Not built:** the still preview before a whole clip is processed (the copy takes a few minutes
+  and Undo takes it off); a person in front of a side-panel graphic (only whole-screen ones are offered, since a side
+  panel already sits away from the speaker). Tested: the real model on the real clip (alpha on the face and shirt,
+  none on the wall and the sign), a stand-in model for the pacing, blending, sound, cancelling and a failed encoder, the
+  layering rules in core, and the three editor routes. 58 mutants, all caught; seven first survived and got tests, and
+  writing them found a real bug: a cancelled cut-out could wait forever for an encoder that had already stopped.
+
 ## What gets built
 
 - **Core:** the Behind the person placement in the overlay layout; the website clip's options; the new style (if
@@ -149,7 +173,7 @@ not shimmer. Hair and fast hands will be the weak spots, and the plan says so in
 | 6a. Maths: formulas, graphs, values that slide (live 9 Dec) | small to medium | proper formulas and plots in drawn scenes |
 | 6b. Physics: things that fall, bounce, stack (live 9 Dec) | medium | real motion in 2D and 3D drawings |
 | 6c. A website as B-roll (live 9 Dec) | medium to large | a scroll through any public page, as a clip |
-| 6d. The speaker cut out | large | Remove background working everywhere; graphics behind the person; new backgrounds |
+| 6d. The speaker cut out (live 9 Dec) | large | Remove background working everywhere; graphics behind the person; new backgrounds |
 
 ## Cost
 

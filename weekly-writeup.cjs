@@ -55,6 +55,7 @@ const AT_A_GLANCE = [
   ['9 Dec', 'Step 6, part 6b: physics in drawings (things that fall, bounce, stack and swing)', 'Live 9 Dec'],
   ['9 Dec', 'Step 6, part 6c: a website as B-roll (a public page recorded as a scroll)', 'Live 9 Dec'],
   ['9 Dec', 'What’s new: a banner of the changes since you were last here, and this week’s', 'Live 9 Dec'],
+  ['9 Dec', 'Step 6, part 6d: the speaker cut out (graphics behind you, new backgrounds)', 'Live 9 Dec'],
 ]
 
 const SECTIONS = [
@@ -414,7 +415,7 @@ const SECTIONS = [
   },
   {
     title: 'Plan for “Cut-outs, websites, physics and maths” (roadmap step 6, approved)',
-    intro: 'The four things the roadmap left for last, each a part that ships on its own. The full plan is plans/later-breadth.md on this branch. You approved it on 9 December with all five recommendations (“approved, start 6a, deploy when it’s done”); 6a, 6b and 6c are live (next sections), 6d is not started.',
+    intro: 'The four things the roadmap left for last, each a part that ships on its own. The full plan is plans/later-breadth.md on this branch. You approved it on 9 December with all five recommendations (“approved, start 6a, deploy when it’s done”); all four parts are live (next sections), so step 6 is complete.',
     bullets: [
       ['6a. Maths: ', 'formulas written out properly (fractions, powers, roots), graphs that draw themselves and values that slide along an axis, in drawn scenes. MathJax (Apache-2.0) in the drawing page; no fonts to bundle. Small to medium.'],
       ['6b. Physics: ', 'things in a drawn scene fall, bounce, roll and stack like real objects: a physics engine (matter.js for 2D, cannon-es for 3D, both MIT) works the motion out once and every frame reads it, so it is the same every time and still follows the words. Medium.'],
@@ -465,6 +466,22 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Step 6, part 6d: the speaker cut out (live)',
+    intro: 'Producer can now cut you out of your background on its own server, with nothing to install, so a graphic can sit behind you or your background can become something else.',
+    bullets: [
+      ['Remove background: ', 'the button on a video clip’s Smart tab now works on producerstudio.app and in the Windows app. Before, it needed a tool the server owner installed.'],
+      ['New background: ', 'on the same tab, pick your brand colour, your own recording blurred, or a picture from the project, and press Replace the background. You appear over it; the recording stays underneath with its sound.'],
+      ['Graphics behind you: ', 'right-click a title, graphic or picture that sits over your recording and choose “Put the person in front”. In Add graphics, a tick does the same for every whole-screen graphic as they go on.'],
+      ['How it works: ', 'a small model made for cutting out people (MODNet, free under the Apache-2.0 licence) runs on the server’s processor. It works out your outline a few times a second and blends between, so the edge doesn’t flicker. One Undo takes any of it off.'],
+      ['Speed: ', '10 seconds of 1080p took 33 seconds on this computer while it was busy, so a minute takes about 3.3 minutes (the target was 5). The video shows when it’s done; you can keep editing meanwhile.'],
+      ['Weak spots, said in the app: ', 'hair and fast hands can come out soft, and it works best with one person filling a good part of the picture (in a test interview, a second person walking in was only partly kept). The message after each cut-out says so, and Help has a new tab, “Cutting out the person”. It won’t run on reversed, frozen or speed-ramped clips and says why.'],
+      ['Cost: ', 'no AI and no fees; only the server’s time. The model adds 26 MB to Producer.'],
+      ['Tested: ', 'the real model on a real interview clip (NASA, public domain): your face and shirt kept, the wall and a sign behind removed. The pacing, the blending, the sound, cancelling and a failure checked with a stand-in model; the three ways in from the editor checked click by click, and in the browser with the demo data. Every new rule was broken on purpose 58 ways and a test caught each (seven needed new tests first; one found that a cut-out you stopped could hang). All 2,534 tests pass, the voice-engine timing check included this time.'],
+      ['Not built: ', 'the plan’s preview on a still before a whole clip is processed (the copy takes a few minutes and Undo removes it), and putting you in front of a side-panel graphic (side panels already sit away from you).'],
+      ['Not tested yet: ', 'a cut-out on producerstudio.app with your own recording (next steps).'],
+    ],
+  },
+  {
     title: 'What’s new: a banner of the changes (live)',
     intro: 'Asked for on 9 December (“add a What’s new banner that allows people to see what changes were made since they logged in, and/or for the week”). A slim banner at the top of the app names what went live since you last closed it, for example “3 new things since you were last here: A website as B-roll · Physics in drawn scenes · …”.',
     bullets: [
@@ -494,6 +511,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Try the cut-out on one of your recordings. ', 'On producerstudio.app, select a recording of yourself, open the Smart tab and press Replace the background with your brand colour; or right-click a title over the recording and choose Put the person in front. Tell me how the edge looks around your hair and hands, and how long it took.'],
   ['Install the Windows app 0.8.0. ', 'From the GitHub release (Producer-Studio-Setup-0.8.0.exe), over 0.7.4. Tell me if anything you used before is missing or if the new parts misbehave on the desktop.'],
   ['Look at What’s new. ', 'Next time you open producerstudio.app the banner lists this week’s changes. Tell me if a description is unclear or a “where” is wrong.'],
   ['Try a website in a video. ', 'On producerstudio.app, a new video from an idea about your own product: set one scene’s On screen to “Show a website”, give your page’s address and tick that it’s yours. Tell me if the scroll stops in the wrong places.'],
@@ -555,6 +573,7 @@ const HISTORY = [
   ['9 Dec 2026', 'Part 6b (physics in drawings) built, tested and deployed (“start 6b, deploy when it’s done”).'],
   ['9 Dec 2026', 'Part 6c (a website as B-roll) built, tested and deployed (“start 6c, deploy when it’s done”).'],
   ['9 Dec 2026', 'What’s new banner built, tested and deployed (“go ahead, deploy the banner when it’s done”).'],
+  ['9 Dec 2026', 'Part 6d (the speaker cut out) built, measured, tested and deployed; step 6 is complete (“proceed all the way through without needing intervention from me”).'],
 ]
 
 // ---------------------------------------------------------------- layout
