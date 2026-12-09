@@ -1,7 +1,8 @@
 # Plan: "Cut-outs, websites, physics and maths"
 
-*Step 6 of the video-editing roadmap (8 December 2026). Status: waiting for the owner's approval. Nothing in it is
-built.*
+*Step 6 of the video-editing roadmap (8 December 2026). Status: approved by the owner on 9 December with all five
+recommendations (order 6a, 6b, 6c, 6d; a cut-out model shipped with Producer; website sections by code; a Blackboard
+maths style; physics in 2D and 3D). 6a live (7cabbe5, 9 December); 6b, 6c and 6d not started.*
 
 ## What it is
 
@@ -52,6 +53,18 @@ on; `env.tracker(t, start, from, to, dur)` is a value that slides (with `countUp
 drawing style, **Blackboard maths** (dark board, chalk-white formulas, the accent for what changes), is optional (one
 of your decisions). The writer is told a drawn scene can show a formula when the narration says one.
 
+- **As built (6a, 9 December):** MathJax 3 (`mathjax-full` 3.2.2) with ten TeX packages (chemistry's `\ce{}`
+  included), bundled to `vendor/mathjax` (1.7 MB, loaded only when the code says `env.math`). Our entry walks MathJax's
+  SVG into paths and rectangles with their transforms, so the page draws a formula on its 2D canvas in any frame order.
+  Three changes from the plan: the symbols are sorted left to right (MathJax draws a root's contents before its sign,
+  so the formula was being written out of order); a TeX mistake stops the drawing with MathJax's reason instead of
+  showing red text, so the AI's fix loop corrects it; and `env.graph(xRange, yRange, box)` takes its ranges as arrays,
+  with `axes`, `plot`, `dot`, `line` and `area` (the pen lifts where a curve is not finite, so 1/x has no line down its
+  middle). `env.tracker` lands on the beat like `countUp`. In TeX `\color{red}` colours everything after it, so the AI
+  is told `\textcolor{red}{x}` for one part. Tests: 6 new, five with exact pixels checked in the page (including a 1em
+  square that must be exactly `size` pixels); 34 mutants, all caught (four only after a test was added or its filter
+  fixed).
+
 **Physics (6b).** matter.js (MIT) for 2D, and cannon-es (MIT) for 3D, bundled the same way. A drawing's frames are
 drawn out of order, so the physics cannot run frame by frame: `env.physics('name', build, { seconds })` runs the whole
 simulation once, at a fixed step, when the page loads, records every body's position and angle, and then gives each
@@ -100,7 +113,7 @@ not shimmer. Hair and fast hands will be the weak spots, and the plan says so in
 
 | Part | Size | What you get |
 |---|---|---|
-| 6a. Maths: formulas, graphs, values that slide | small to medium | proper formulas and plots in drawn scenes |
+| 6a. Maths: formulas, graphs, values that slide (live 9 Dec) | small to medium | proper formulas and plots in drawn scenes |
 | 6b. Physics: things that fall, bounce, stack | medium | real motion in 2D and 3D drawings |
 | 6c. A website as B-roll | medium to large | a scroll through any public page, as a clip |
 | 6d. The speaker cut out | large | Remove background working everywhere; graphics behind the person; new backgrounds |

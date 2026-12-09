@@ -49,8 +49,9 @@ const AT_A_GLANCE = [
   ['8 Dec', 'Motion-graphics breadth, part 5b (of 4): glow and depth of field for 3D scenes, a Finish choice', 'Live 8 Dec'],
   ['8 Dec', 'Motion-graphics breadth, part 5c (of 4): reveals on the music’s beat', 'Live 8 Dec'],
   ['8 Dec', 'Motion-graphics breadth, part 5d (of 4): Pixel art, Neon, Papercut and 3D chart', 'Live 8 Dec'],
-  ['8 Dec', 'Plan for “Cut-outs, websites, physics and maths” (roadmap step 6)', 'Waiting for your approval'],
+  ['8 Dec', 'Plan for “Cut-outs, websites, physics and maths” (roadmap step 6)', 'Approved 9 Dec'],
   ['9 Dec', 'Windows app 0.8.0: everything on the website since 0.7.4', 'Released 9 Dec'],
+  ['9 Dec', 'Step 6, part 6a: maths in drawings (formulas, graphs, Blackboard maths)', 'Live 9 Dec'],
 ]
 
 const SECTIONS = [
@@ -409,15 +410,28 @@ const SECTIONS = [
     ],
   },
   {
-    title: 'Plan for “Cut-outs, websites, physics and maths” (roadmap step 6, waiting for your approval)',
-    intro: 'The four things the roadmap left for last, each a part that ships on its own. The full plan is plans/later-breadth.md on this branch. Nothing in it is built.',
+    title: 'Plan for “Cut-outs, websites, physics and maths” (roadmap step 6, approved)',
+    intro: 'The four things the roadmap left for last, each a part that ships on its own. The full plan is plans/later-breadth.md on this branch. You approved it on 9 December with all five recommendations (“approved, start 6a, deploy when it’s done”); 6a is live (next section), 6b to 6d are not started.',
     bullets: [
       ['6a. Maths: ', 'formulas written out properly (fractions, powers, roots), graphs that draw themselves and values that slide along an axis, in drawn scenes. MathJax (Apache-2.0) in the drawing page; no fonts to bundle. Small to medium.'],
       ['6b. Physics: ', 'things in a drawn scene fall, bounce, roll and stack like real objects: a physics engine (matter.js for 2D, cannon-es for 3D, both MIT) works the motion out once and every frame reads it, so it is the same every time and still follows the words. Medium.'],
       ['6c. A website as B-roll: ', 'give Producer a page’s address and it records a smooth scroll through it, pausing on the parts the narration mentions, as a clip for a scene or over your footage. The server fetching pages is this step’s main security risk: private and internal addresses are refused, and that is written and tested first. Pages behind a sign-in are not supported. Medium to large.'],
       ['6d. The speaker cut out: ', 'Producer separates you from your background, so a graphic or headline can sit behind you, or the background can become a brand colour or a blur. Background removal has been wired since November but needs a tool installed on the server; this ships a small model with Producer so it works everywhere (its licence checked first). Measured before it ships: a minute of footage in no more than five minutes. Hair and fast hands will be the weak spots. Large.'],
       ['Cost: ', 'maths and physics nothing extra; a website free (a few cents if your AI picks the sections); the cut-out no AI and no fees, only the server’s time.'],
-      ['Your decisions: ', 'the order (6a, 6b, 6c, 6d recommended; or the cut-out first); ship a cut-out model with Producer (recommended) or keep to a tool you install; website sections chosen by code (recommended) or by the AI; a Blackboard maths style (recommended) or only the helpers; physics in 2D and 3D (recommended) or 2D first.'],
+      ['Your decisions (taken): ', 'the order 6a, 6b, 6c, 6d; a cut-out model shipped with Producer; website sections chosen by code; a Blackboard maths style; physics in 2D and 3D.'],
+    ],
+  },
+  {
+    title: 'Step 6, part 6a: maths in drawings (live)',
+    intro: 'When the narration states a formula, a graph or a number that changes, an AI-drawn scene can now write the formula properly and draw the graph, symbol by symbol and line by line as the words reach them. It works in every drawing style except Blender.',
+    bullets: [
+      ['Formulas: ', 'fractions, powers, roots, sums, integrals, Greek letters and chemistry (H₂O, H₂SO₄), typeset by MathJax, the program maths websites use. They are written on left to right as a hand would, each symbol fading in, and can have one part in the accent colour.'],
+      ['Graphs: ', 'axes with numbered ticks that draw themselves on, curves traced from the left on their word, a dot that rides along a curve with its value beside it, shaded areas under a curve.'],
+      ['Blackboard maths: ', 'a new drawing style made for it: chalk-white formulas and graphs on a dark green-black board, the brand’s accent only for what changes or matters. Pick it in the brief like the others.'],
+      ['Honest numbers: ', 'the drawing writes only the formulas and numbers the narration or the script gives; it never invents one. If the AI writes a formula wrong (a missing bracket), the drawing stops and the AI is told what was wrong and fixes it, rather than red error text appearing in the video.'],
+      ['Cost: ', 'nothing extra: drawn by your AI like any drawing. MathJax (free, Apache-2.0 licence) is bundled with Producer and loads only for scenes that use maths, on the website and in the Windows app.'],
+      ['Tested: ', '6 new tests, five of them with exact pixels checked inside the drawing page: a formula stays inside its measured box, writes on from the left, a 1em square comes out exactly the size asked, its own colour is kept, a mistake stops the drawing with the reason; the graph’s axes, curve, dot and area in the right places, a curve with a gap (1/x) has no line across it; the sliding value lands on the beat. Plus the style, the script writer’s note and Help. Every new rule was broken on purpose 34 ways and a test caught each (four only after I added the missing test). All 2,441 tests pass. On this computer: a hand-drawn maths scene looked at frame by frame, which showed the square-root sign arriving after what is under it; fixed so it writes in order.'],
+      ['Not tested yet: ', 'a real AI drawing a maths scene (production has a key, so the first video you make there with a formula will show it).'],
     ],
   },
   {
@@ -441,7 +455,7 @@ const SECTIONS = [
 
 const WAITING = [
   ['Install the Windows app 0.8.0. ', 'From the GitHub release (Producer-Studio-Setup-0.8.0.exe), over 0.7.4. Tell me if anything you used before is missing or if the new parts misbehave on the desktop.'],
-  ['Approve (or change) the step 6 plan. ', 'plans/later-breadth.md: maths, physics, a website as B-roll and the speaker cut out. Five decisions are listed at its end; “approved” takes all five recommendations.'],
+  ['Try maths in a video. ', 'On producerstudio.app, a new video from an idea with a formula or a graph in it (say, how compound interest grows), with Blackboard maths as the drawing style or any other. Tell me if a formula is wrong, too small or written in a strange order.'],
   ['Try a new style on the live site. ', 'Make a video from an idea with drawn scenes in Neon (with music, to see the flicker), Papercut, Pixel art or 3D chart (with a figure in the narration, to see it count up). Tell me which reads well and which needs work.'],
   ['Watch a video with music on the live site. ', 'Make a video from an idea with music and a diagram or a list (the brief’s “Time reveals to the music” is on). Tell me whether things appear on the beat and still with the words. Then move the music clip a little and choose “Retime to the music” from its right-click menu.'],
   ['Try a 3D finish on the live site. ', 'Make a video from an idea in the 3D studio style. On the script step, each 3D scene has a Finish choice (“The style’s own (Cinematic)”). Make the video, then set one scene to Clean or Soft glow and make it again: only that scene is rendered again, with no AI. Tell me whether the glow and the soft background look right and whether the subject stays sharp.'],
@@ -494,6 +508,7 @@ const HISTORY = [
   ['8 Dec 2026', 'Part 5c (reveals on the music’s beat, its switches and Retime) built, tested and deployed (“start 5c, deploy when it’s done”).'],
   ['8 Dec 2026', 'Part 5d (Pixel art, Neon, Papercut, 3D chart) built, tested and deployed; “Motion-graphics breadth” is complete. Added the step 6 plan, waiting for your approval (“start 5d and rest of what’s planned without needing intervention from me”).'],
   ['9 Dec 2026', 'Windows app 0.8.0 released on GitHub (“release the desktop app after you’re done with all planned items”).'],
+  ['9 Dec 2026', 'Step 6 approved; part 6a (maths in drawings) built, tested and deployed (“approved, start 6a, deploy when it’s done”).'],
 ]
 
 // ---------------------------------------------------------------- layout
