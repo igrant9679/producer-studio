@@ -795,6 +795,17 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   (eases out to the value, its last tick on the beat near the end; the Count up shot names it) and
   `env.papercut(ctx, depth, paint, { pan, shadow })` (a paper layer's shadow, softness and parallax by depth). No fonts,
   images or other assets are bundled. Help → "Shots, finish and the beat" lists them.
+- **Maths in drawings ("Cut-outs, websites, physics and maths", part 6a, 9 Dec 2026)**: drawn scenes can write formulas
+  and draw graphs, in every style but Blender. `env.math(tex, { size, inline })` turns TeX into shapes with MathJax 3
+  (`mathjax-full` 3.2.2, Apache-2.0, bundled to `vendor/mathjax/mathjax.js` by `scripts/build-mathjax.mjs`; its own glyph
+  outlines, no fonts) and draws them on the canvas: `f.draw(ctx, x, y, { align, baseline, progress, color })`, `progress`
+  writing it on symbol by symbol, left to right. A TeX mistake (a missing brace, an unknown command) throws with
+  MathJax's reason, so the AI's fix loop corrects it rather than a red error showing. `env.graph([x0, x1], [y0, y1], box)`
+  maps a graph into a box (axes with ticks, `plot` drawn on from the left with gaps where f isn't finite, `dot`, `line`,
+  `area`, `X`/`Y`); `env.tracker(t, start, from, to, dur)` slides a value, landing on the beat. The page loads MathJax
+  only when the code says `env.math` (`usesMath`; ~1.7 MB). New style **Blackboard maths** (`mathboard`: chalk on
+  #1f2b28, the accent for what changes). The script writer is told a drawn scene can show a formula or graph; the
+  drawing is told never to invent a number. Help → "Shots, finish and the beat" → "Maths in drawings".
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

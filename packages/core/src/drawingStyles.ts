@@ -15,6 +15,7 @@ export const DRAWING_STYLES = [
   { id: 'whiteboard', label: 'Whiteboard', about: 'Marker drawn on a whiteboard as it is explained' },
   { id: 'pixelart', label: 'Pixel art', about: 'Chunky pixels on a small grid in a few colours, moving in little steps' },
   { id: 'neon', label: 'Neon', about: 'Glowing lines and signs on a dark night backdrop, with a soft flicker on the music’s beat' },
+  { id: 'mathboard', label: 'Blackboard maths', about: 'Formulas, graphs and working-out written in chalk on a dark board, the accent for what changes' },
   { id: 'papercut', label: 'Papercut', about: 'Layers of cut paper with soft shadows between them, moving at different depths' },
   { id: 'clay3d', label: '3D clay', about: 'Soft, rounded 3D models like a clay or toy animation, warmly lit' },
   { id: 'studio3d', label: '3D studio', about: 'Glossy, polished 3D objects in a lit studio, like a product film' },

@@ -32,3 +32,16 @@ describe('the four newer drawing styles (part 5d)', () => {
     }
   })
 })
+
+describe('Blackboard maths ("Cut-outs, websites, physics and maths", part 6a)', () => {
+  it('is a 2D drawing style with a label and a line, the 2D shots and no finish', () => {
+    const s = DRAWING_STYLES.find((d) => d.id === 'mathboard')
+    expect(s?.label).toBe('Blackboard maths')
+    expect(s?.about).toMatch(/^Formulas, graphs and working-out written in chalk on a dark board/)
+    expect(drawingStyleOf('mathboard')).toBe('mathboard')
+    expect(is3dDrawingStyle('mathboard') || isBlenderStyle('mathboard') || isLottieStyle('mathboard')).toBe(false)
+    expect(drawingFamily('mathboard')).toBe('2d')
+    expect(hasFinish('mathboard')).toBe(false)
+    expect(shotsFor('mathboard').map((x) => x.id)).toContain('push-in')
+  })
+})

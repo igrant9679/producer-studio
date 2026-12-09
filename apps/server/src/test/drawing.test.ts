@@ -12,7 +12,7 @@ import { DRAWING_LIMITS, DRAWN_SYSTEM, MAX_FIXES, MAX_LOOKS, THREE_GUIDE, TooSlo
 import type { AiProvider, StructuredRequest } from '../ai/provider'
 import { toSceneVisual, VisualSchema } from '../ai/scenes'
 import { ctx } from '../context'
-import { DrawingError, type DrawingEnv, renderDrawing, testDrawing, uses3d } from '../media/drawing'
+import { DrawingError, type DrawingEnv, renderDrawing, testDrawing, uses3d, usesMath } from '../media/drawing'
 import { probe } from '../media/process'
 import { setup } from './helpers'
 
@@ -602,4 +602,124 @@ describe('the four newer drawing styles (Motion-graphics breadth, part 5d)', () 
     for (const h of ['env.pixels(ctx, cols', 'env.steps(t, fps)', 'env.beatPulse(t)', 'env.countUp(t, start, value, dur, decimals)', 'env.papercut(ctx, depth']) expect(DRAWN_SYSTEM).toContain(h)
     expect(buildDrawingPrompt({ description: 'x', narration: 'y', headline: 'z', env, style: 'chart3d', shot: 'count-up' })).toContain('env.countUp(t, start, value) gives the number')
   })
+})
+
+describe('maths in drawings (Cut-outs, websites, physics and maths, part 6a)', () => {
+  // the page's checks: count the lit pixels in a box and outside it (exact pixels, before any JPEG)
+  const lit = `const img = () => ctx.getImageData(0, 0, env.W, env.H).data;
+    const count = (test, x0, y0, x1, y1, inside = true) => { const d = img(); let n = 0;
+      for (let y = 0; y < env.H; y++) for (let x = 0; x < env.W; x++) {
+        const inBox = x >= x0 && x < x1 && y >= y0 && y < y1;
+        if (inBox !== inside) continue;
+        const i = (y * env.W + x) * 4; if (test(d[i], d[i + 1], d[i + 2])) n++; }
+      return n; };
+    const white = (r, g, b) => r > 60 && g > 60 && b > 60;
+    const red = (r, g, b) => r > 120 && g < 60 && b < 60;
+    const want = (what, ok) => { if (!ok) throw new Error(what); };
+    const clear = () => { ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, env.W, env.H); };`
+  const tex = (s: string) => JSON.stringify(s)
+
+  it('env.math draws a TeX formula inside its measured box, written on left to right with progress, in the colour asked or TeX’s own', async ({ skip }) => {
+    if (!chrome) skip()
+    const code = `function draw(ctx, t, env) {
+      ${lit}
+      const f = env.math(${tex(String.raw`a + b + c + d`)}, { size: 40 });
+      want('a box ' + f.w + 'x' + f.h, f.w > 60 && f.w < 300 && f.h > 10 && f.h < 60 && f.parts >= 7);
+      // size is the em: a 1em square is exactly size pixels, drawn where it says
+      const sq = env.math(${tex(String.raw`\rule{1em}{1em}`)}, { size: 40 });
+      want('a 1em square is ' + sq.w + 'x' + sq.h, Math.abs(sq.w - 40) < 0.01 && Math.abs(sq.h - 40) < 0.01);
+      ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, env.W, env.H); sq.draw(ctx, 100, 50, { baseline: 'top' });
+      const grey = (r, g, b) => r === 128 && g === 128 && b === 128;
+      want('drawn 40 across', count(grey, 100, 50, 140, 90) === 0 && count(grey, 99, 49, 141, 91) === 42 * 42 - 40 * 40);
+      want('the same formula is built once', env.math(${tex(String.raw`a + b + c + d`)}, { size: 40 }).parts === f.parts);
+      const x = 20, y = 90, top = y - f.h / 2;
+      clear(); f.draw(ctx, x, y, { color: '#ffffff' });
+      const inside = count(white, x - 2, top - 2, x + f.w + 2, top + f.h + 2), outside = count(white, x - 2, top - 2, x + f.w + 2, top + f.h + 2, false);
+      want('lit inside ' + inside + ', outside ' + outside, inside > 150 && outside === 0);
+      clear(); f.draw(ctx, x, y, { color: '#ffffff', progress: 0 });
+      want('progress 0 draws nothing', count(white, 0, 0, env.W, env.H) === 0);
+      clear(); f.draw(ctx, x, y, { color: '#ffffff', progress: 0.4 });
+      const left = count(white, 0, 0, x + f.w * 0.5, env.H), right = count(white, x + f.w * 0.62, 0, env.W, env.H);
+      want('written on from the left: ' + left + ' left, ' + right + ' right', left > 40 && right === 0);
+      // a root is written sign first (MathJax draws what is under it first): the first symbol is at the far left
+      const root = env.math(${tex(String.raw`\sqrt{xxxxxxxxxx}`)}, { size: 30 });
+      clear(); root.draw(ctx, x, y, { color: '#ffffff', progress: 1 / root.parts });
+      want('the root sign first', count(white, 0, 0, x + root.w * 0.1, env.H) > 10 && count(white, x + root.w * 0.2, 0, env.W, env.H) === 0);
+      clear(); f.draw(ctx, env.W / 2, y, { color: '#ffffff', align: 'center', baseline: 'top' });
+      want('centred, hanging from y', count(white, env.W / 2 - f.w / 2 - 2, y - 2, env.W / 2 + f.w / 2 + 2, y + f.h + 2, false) === 0);
+      const r = env.math(${tex(String.raw`\textcolor{red}{x} = 1`)}, { size: 40 });
+      clear(); r.draw(ctx, x, y, { color: '#ffffff' });
+      want('TeX’s own colour', count(red, 0, 0, env.W, env.H) > 20 && count(white, 0, 0, env.W, env.H) > 20);
+    }`
+    await expect(testDrawing(code, env, [0.5])).resolves.toHaveLength(1)
+  }, 120_000)
+
+  it('a TeX mistake stops the drawing with what was wrong, and a page whose code doesn’t use env.math has no MathJax', async ({ skip }) => {
+    if (!chrome) skip()
+    await expect(testDrawing(`function draw(ctx, t, env) { env.math(${tex(String.raw`\frac{1`)}).draw(ctx, 10, 10); }`, env, [0.5])).rejects.toThrow(/TeX could not be read \(Missing close brace\)/)
+    await expect(testDrawing(`function draw(ctx, t, env) { env.math(${tex(String.raw`\nosuch{x}`)}); }`, env, [0.5])).rejects.toThrow(/Undefined control sequence/)
+    const probe = `function draw(ctx, t, env) { const m = env['ma' + 'th']; if (window.__psMath) throw new Error('mathjax is loaded'); try { m('x'); } catch (e) { if (!/not loaded on this page/.test(e.message)) throw e; ctx.fillRect(0, 0, 4, 4); return; } throw new Error('math worked'); }`
+    await expect(testDrawing(probe, env, [0.5])).resolves.toHaveLength(1)
+    expect(usesMath('const f = env.math("x")')).toBe(true)
+    expect(usesMath('env . math(String.raw`x`)')).toBe(true)
+    expect(usesMath('env.mathematics')).toBe(false)
+    expect(usesMath(GOOD)).toBe(false)
+  }, 120_000)
+
+  it('env.graph maps its ranges into its box; axes, a curve drawn on from the left, a dot; env.tracker slides and lands on the beat', async ({ skip }) => {
+    if (!chrome) skip()
+    const code = (want: string) => `function draw(ctx, t, env) {
+      ${lit}
+      // widths and radii are in 1080p units: this frame is 180 high, so 24 is 4 pixels
+      const g = env.graph([-2, 2], [0, 4], { x: 40, y: 20, w: 200, h: 120 });
+      want('X and Y', g.X(-2) === 40 && g.X(2) === 240 && g.X(0) === 140 && g.Y(0) === 140 && g.Y(4) === 20 && g.Y(2) === 80);
+      clear(); g.axes(ctx, { color: '#ffffff', ticks: false, width: 18 });
+      want('the x axis along y = 0', count(white, 40, 139, 240, 142) > 150);
+      want('the y axis at x = 0', count(white, 138, 20, 143, 140) > 90);
+      clear(); g.plot(ctx, (x) => x * x, { color: '#ff0000', width: 24 });
+      want('the curve through (1, 1)', count(red, g.X(1) - 4, g.Y(1) - 4, g.X(1) + 4, g.Y(1) + 4) > 4);
+      want('and (-1.5, 2.25)', count(red, g.X(-1.5) - 4, g.Y(2.25) - 4, g.X(-1.5) + 4, g.Y(2.25) + 4) > 4);
+      want('nothing outside the box', count(red, 36, 16, 244, 144, false) === 0);
+      clear(); g.plot(ctx, (x) => x * x, { color: '#ff0000', width: 24, progress: 0.5 });
+      want('half drawn: the left only', count(red, 0, 0, 140, env.H) > 30 && count(red, 145, 0, env.W, env.H) === 0);
+      clear(); g.plot(ctx, (x) => 1 / x, { color: '#ff0000', width: 24 });
+      // 1/x is infinite at 0 (a sample lands there): the pen lifts, so no line joins -60 to 60 down the middle
+      want('1/x drawn', count(red, 0, 0, env.W, env.H) > 30);
+      want('no line across the gap', count(red, 136, 20, 145, 140) === 0);
+      want('clipped to the box', count(red, 36, 16, 244, 144, false) === 0);
+      clear(); g.area(ctx, (x) => x * x, 0, 1, { color: '#ff0000', alpha: 1 });
+      want('the area under x² from 0 to 1', count(red, g.X(0.8) - 2, g.Y(0.2) - 2, g.X(0.8) + 2, g.Y(0.2) + 2) === 16);
+      want('not above the curve', count(red, g.X(0.2) - 2, g.Y(0.5) - 2, g.X(0.2) + 2, g.Y(0.5) + 2) === 0);
+      want('nor past 1', count(red, g.X(1) + 3, 0, env.W, env.H) === 0 && count(red, 0, 0, g.X(0) - 2, env.H) === 0);
+      clear(); g.dot(ctx, 1, 1, { color: '#ff0000', r: 36 });
+      want('the dot at (1, 1)', count(red, g.X(1) - 4, g.Y(1) - 4, g.X(1) + 4, g.Y(1) + 4) > 30 && count(red, g.X(1) - 8, g.Y(1) - 8, g.X(1) + 8, g.Y(1) + 8, false) === 0);
+      const f = (v) => v.toFixed(2);
+      const got = [env.tracker(0, 0.2, 0, 3), env.tracker(0.2, 0.2, 0, 3), env.tracker(0.7, 0.2, 0, 3), env.tracker(1.1, 0.2, 0, 3), env.tracker(1, 0.2, 0, 3), env.tracker(3, 0.2, 0, 3), env.tracker(0.7, 0.2, 10, 2, 1)].map(f).join(' ');
+      want('tracker said ' + got, got === ${JSON.stringify(want)});
+    }`
+    // no music: 0 → 3 over 0.2..1.2, eased in and out (halfway at 0.7)
+    await expect(testDrawing(code('0.00 0.00 1.50 2.99 2.90 3.00 6.00'), env, [0])).resolves.toHaveLength(1)
+    // a beat at 1.3 is near the end (1.2): it lands there instead, so every point is further back
+    await expect(testDrawing(code('0.00 0.00 1.13 2.93 2.76 3.00 6.99'), { ...env, beats: [1.3] }, [0])).resolves.toHaveLength(1)
+  }, 120_000)
+
+  it('Blackboard maths asks for formulas, graphs and the tracker on a dark board; every drawing is told the maths helpers', () => {
+    const brand = { canvas: '#ffffff', accent: '#ff5500', ink: '#111111' }
+    const p = buildDrawingPrompt({ description: 'The area of a circle', narration: 'The area is pi r squared.', headline: 'Area', env, style: 'mathboard' })
+    expect(p).toMatch(/DRAWING STYLE: Blackboard maths\. A maths lesson on a dark green-black board\./)
+    for (const h of ['env.math (TeX', 'env.graph', 'env.tracker', 'progress })']) expect(p).toContain(h)
+    expect(p).not.toContain('env.stage3d(')
+    expect(drawingPalette('mathboard', brand)).toEqual({ canvas: '#1f2b28', ink: '#f2efe6', accent: '#ff5500' })
+    expect(DRAWN_SYSTEM).toContain(String.raw`env.math(String.raw` + '`' + String.raw`\frac{a}{b} = c^2` + '`')
+    for (const h of ['f.draw(ctx, x, y, {', "env.graph([x0, x1], [y0, y1]", 'g.plot(ctx, (x) => x * x', 'env.tracker(t, start, from, to, dur)', 'never invent one', String.raw`\ce{H2O}`]) expect(DRAWN_SYSTEM).toContain(h)
+  })
+
+  it('ships the MathJax bundle built from the installed package, with its licence', async () => {
+    const dir = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..', 'vendor', 'mathjax')
+    // @ts-expect-error plain .mjs script without types
+    const { bundleMathjax } = await import('../../scripts/build-mathjax.mjs')
+    expect(fs.readFileSync(path.join(dir, 'mathjax.js'), 'utf8').replace(/\r\n/g, '\n')).toBe(await bundleMathjax())
+    expect(fs.readFileSync(path.join(dir, 'LICENSE'), 'utf8')).toMatch(/Apache License\s+Version 2\.0/)
+    expect(fs.readFileSync(path.join(dir, 'PROVENANCE.md'), 'utf8')).toMatch(/`mathjax-full` 3\.2\.2/)
+  }, 60_000)
 })

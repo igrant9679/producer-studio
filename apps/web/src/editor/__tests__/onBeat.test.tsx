@@ -184,6 +184,10 @@ describe('the brief and the script', () => {
     fireEvent.click(within(dlg).getByRole('tab', { name: 'Shots, finish and the beat' }))
     const text = within(dlg).getByRole('tabpanel', { name: 'Shots, finish and the beat' }).textContent ?? ''
     expect(text).toContain('Four newer drawing styles')
+    // maths in drawings (part 6a)
+    expect(text).toContain('Maths in drawings')
+    expect(text).toMatch(/Blackboard maths is a style made for it/)
+    expect(text).toMatch(/every drawing style except Blender/)
     for (const s of ['Pixel art:', 'Neon:', 'Papercut:', '3D chart:']) expect(text).toContain(s)
     expect(text).not.toContain('Whiteboard:')
     expect(text).toContain('3D clay, 3D chart and Blender glow softly')

@@ -799,6 +799,17 @@ function ShotsHelp() {
         ))}
         <li>3D chart is drawn in 3D, so its scenes take a few minutes each to render, like the other 3D styles; its numbers count up and land on the beat. Neon’s light flickers softly on the beat when there is music.</li>
       </ul>
+      <div className="eyebrow">Maths in drawings</div>
+      <p>
+        When the narration states a formula, a graph or a number that changes, an AI-drawn scene can write the formula properly (fractions, powers, roots, Greek letters, even chemistry) and draw the graph,
+        symbol by symbol and line by line as the words reach them. It works in every drawing style except Blender.
+      </p>
+      <ul>
+        <li>
+          <b>Blackboard maths</b> is a style made for it: chalk formulas and graphs on a dark board, the brand’s accent for what changes. Pick it in the brief like the others.
+        </li>
+        <li>Say the formula in the idea or the script (“the area is pi r squared”) and the drawing writes it out; it never invents a number the script doesn’t give.</li>
+      </ul>
     </div>
   )
 }

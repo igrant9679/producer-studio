@@ -137,8 +137,9 @@ describe('how AI-drawn scenes are drawn', () => {
     const pick = (await screen.findByLabelText('How AI-drawn scenes are drawn')) as HTMLSelectElement
     // the clean look until another is chosen
     expect(pick.value).toBe('clean')
-    // every style but Blender (offered only where Blender can render), Lottie motion graphics and the four from part 5d included
-    expect(pick.options.length).toBe(18)
+    // every style but Blender (offered only where Blender can render), Lottie motion graphics, the four from part 5d and Blackboard maths (6a) included
+    expect(pick.options.length).toBe(19)
+    expect([...pick.options].map((o) => o.textContent)).toContain('Blackboard maths')
     expect([...pick.options].map((o) => o.textContent)).toContain('Motion graphics (Lottie)')
     fireEvent.change(pick, { target: { value: 'blueprint' } })
     expect(st().brief.drawingStyle).toBe('blueprint')

@@ -147,6 +147,16 @@ function peepsJs(): string {
   return peepsSource
 }
 
+/** MathJax with our TeX-to-shapes entry, bundled (vendor/mathjax/mathjax.js, scripts/build-mathjax.mjs; part 6a). */
+export const MATHJAX_JS = () => path.join(SERVER_ROOT, 'vendor', 'mathjax', 'mathjax.js')
+let mathSource: string | undefined
+function mathJs(): string {
+  mathSource ??= fs.readFileSync(MATHJAX_JS(), 'utf8').replace(/<\/script/gi, '<\\/script')
+  return mathSource
+}
+/** The drawing writes formulas (env.math): its page loads MathJax. */
+export const usesMath = (code: string) => /\benv\s*\.\s*math\b/.test(code)
+
 /** The drawing uses 3D: its page loads three.js and its browser gets WebGL (env.character needs the 3D stage too). */
 export const uses3d = (code: string) => /\benv\s*\.\s*(stage3d|THREE|material3d|character)\b/.test(code)
 /** The drawing uses the Lottie motion-graphics engine: its page loads that bundle. */
@@ -636,6 +646,136 @@ const papercut = (ctx, depth, paint, opts) => {
   paint();
   ctx.restore();
 };
+// maths (part 6a). A formula from TeX (MathJax, window.__psMath, loaded for code that uses env.math): drawn on the
+// canvas from its glyph outlines, so it is the same in every frame and can be written on symbol by symbol.
+const MATH = new Map();
+const math = (tex, opts) => {
+  if (!window.__psMath) throw new Error('maths is not loaded on this page: use env.math in the code');
+  const o = opts || {};
+  const display = o.inline ? false : true;
+  const key = (display ? 'D' : 'I') + String(tex);
+  let s = MATH.get(key);
+  if (!s) {
+    s = window.__psMath.shapes(String(tex), display);
+    if (s.error) throw new Error(s.error);
+    MATH.set(key, s);
+  }
+  const size = Math.max(4, +o.size || Math.round(ENV.height * 0.07));
+  const k = size / 1000, [bx, by, bw, bh] = s.box;
+  const n = s.items.length;
+  return {
+    w: bw * k, h: bh * k, ascent: -by * k, descent: (bh + by) * k, parts: n,
+    // x, y: where it goes; align 'left' | 'center' | 'right' (x), baseline 'middle' | 'top' | 'bottom' | 'baseline' (y);
+    // progress 0..1 writes it on symbol by symbol, each one fading in; color for what TeX doesn't colour itself
+    draw(ctx, x, y, d) {
+      const q = d || {};
+      const p = q.progress == null ? 1 : clamp(+q.progress);
+      if (p <= 0) return;
+      const align = q.align || 'left', base = q.baseline || 'middle';
+      const x0 = x - (align === 'center' ? bw / 2 : align === 'right' ? bw : 0) * k - bx * k;
+      const y0 = base === 'baseline' ? y : base === 'top' ? y - by * k : base === 'bottom' ? y - (by + bh) * k : y - (by + bh / 2) * k;
+      const color = q.color || ENV.palette.ink;
+      ctx.save();
+      ctx.translate(x0, y0); ctx.scale(k, k);
+      const a0 = ctx.globalAlpha;
+      for (let i = 0; i < n; i++) {
+        const a = clamp(p * n - i);
+        if (a <= 0) break;
+        const it = s.items[i];
+        ctx.save();
+        ctx.globalAlpha = a0 * a;
+        ctx.transform(it.m[0], it.m[1], it.m[2], it.m[3], it.m[4], it.m[5]);
+        ctx.fillStyle = ctx.strokeStyle = it.fill || color;
+        if (it.path) { it.p2 = it.p2 || new Path2D(it.path); ctx.fill(it.p2); }
+        else if (it.rect) ctx.fillRect(it.rect[0], it.rect[1], it.rect[2], it.rect[3]);
+        else if (it.line) { ctx.lineWidth = it.line[4]; ctx.beginPath(); ctx.moveTo(it.line[0], it.line[1]); ctx.lineTo(it.line[2], it.line[3]); ctx.stroke(); }
+        else if (it.text) { ctx.font = (it.style || '') + ' ' + (it.weight || '') + ' ' + it.size + 'px ' + it.font; ctx.fillText(it.text, 0, 0); }
+        ctx.restore();
+      }
+      ctx.restore();
+    },
+  };
+};
+// a value that slides from one number to another (eased in and out), arriving on the beat near start + dur
+const tracker = (t, start, from, to, dur = 1) => {
+  const end = Math.max(start + 0.05, beatNear(start + dur));
+  return from + (to - from) * ease.inOut(clamp((t - start) / (end - start)));
+};
+// a graph: x and y ranges mapped into a box of the frame ({ x, y, w, h } in pixels; the safe area by default), with axes,
+// curves that draw themselves on, dots, lines and areas, all in the graph's own units
+const niceStep = (span) => { const r = span / 6, p = Math.pow(10, Math.floor(Math.log10(r))), f = r / p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; };
+const graph = (xr, yr, box, opts) => {
+  const b = box || { x: ENV.width * 0.12, y: ENV.height * 0.26, w: ENV.width * 0.76, h: ENV.height * 0.54 };
+  const o = opts || {}, u = ENV.height / 1080;
+  const [x0, x1] = xr || [-5, 5], [y0, y1] = yr || [-5, 5];
+  const X = (v) => b.x + ((v - x0) / (x1 - x0)) * b.w;
+  const Y = (v) => b.y + b.h - ((v - y0) / (y1 - y0)) * b.h;
+  const col = (c) => c || o.color || ENV.palette.ink;
+  const g = {
+    box: b, X, Y,
+    axes(ctx, d) {
+      const q = d || {}, p = q.progress == null ? 1 : clamp(+q.progress);
+      if (p <= 0) return;
+      const ax = y0 <= 0 && y1 >= 0 ? Y(0) : b.y + b.h, ay = x0 <= 0 && x1 >= 0 ? X(0) : b.x;
+      ctx.save();
+      ctx.strokeStyle = ctx.fillStyle = col(q.color); ctx.lineWidth = (q.width || 3) * u; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(b.x, ax); ctx.lineTo(b.x + b.w * p, ax); ctx.moveTo(ay, b.y + b.h); ctx.lineTo(ay, b.y + b.h - b.h * p); ctx.stroke();
+      if (q.ticks !== false && p >= 1) {
+        const sx = q.stepX || niceStep(x1 - x0), sy = q.stepY || niceStep(y1 - y0), tk = 8 * u;
+        ctx.font = Math.round((q.fontSize || 26) * u) + 'px "' + ENV.fonts.body + '"';
+        ctx.lineWidth = 2 * u;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        for (let v = Math.ceil(x0 / sx) * sx; v <= x1 + 1e-9; v += sx) {
+          if (Math.abs(v) < 1e-9 && ay === X(0)) continue;
+          ctx.beginPath(); ctx.moveTo(X(v), ax - tk); ctx.lineTo(X(v), ax + tk); ctx.stroke();
+          if (q.labels !== false) ctx.fillText(String(+v.toFixed(6)), X(v), ax + tk * 1.5);
+        }
+        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        for (let v = Math.ceil(y0 / sy) * sy; v <= y1 + 1e-9; v += sy) {
+          if (Math.abs(v) < 1e-9 && ax === Y(0)) continue;
+          ctx.beginPath(); ctx.moveTo(ay - tk, Y(v)); ctx.lineTo(ay + tk, Y(v)); ctx.stroke();
+          if (q.labels !== false) ctx.fillText(String(+v.toFixed(6)), ay - tk * 1.5, Y(v));
+        }
+      }
+      ctx.restore();
+    },
+    // f(x) drawn from 'from' to 'to' (the x range by default); progress 0..1 draws it on from the left
+    plot(ctx, f, d) {
+      const q = d || {}, p = q.progress == null ? 1 : clamp(+q.progress);
+      if (p <= 0) return;
+      const a = q.from ?? x0, z = a + ((q.to ?? x1) - a) * p, n = Math.max(8, q.samples || 240);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(b.x - 2, b.y - 2, b.w + 4, b.h + 4); ctx.clip();
+      ctx.strokeStyle = col(q.color); ctx.lineWidth = (q.width || 5) * u; ctx.lineJoin = ctx.lineCap = 'round';
+      ctx.beginPath();
+      let pen = false;
+      for (let i = 0; i <= n; i++) {
+        const xv = a + ((z - a) * i) / n, yv = f(xv);
+        if (!Number.isFinite(yv)) { pen = false; continue; }
+        if (pen) ctx.lineTo(X(xv), Y(yv)); else { ctx.moveTo(X(xv), Y(yv)); pen = true; }
+      }
+      ctx.stroke();
+      ctx.restore();
+    },
+    dot(ctx, xv, yv, d) { const q = d || {}; ctx.save(); ctx.fillStyle = col(q.color); ctx.beginPath(); ctx.arc(X(xv), Y(yv), (q.r || 10) * u, 0, Math.PI * 2); ctx.fill(); ctx.restore(); },
+    line(ctx, ax, ay, bx, by, d) {
+      const q = d || {}; ctx.save(); ctx.strokeStyle = col(q.color); ctx.lineWidth = (q.width || 3) * u; ctx.lineCap = 'round';
+      if (q.dash) ctx.setLineDash([12 * u, 10 * u]);
+      ctx.beginPath(); ctx.moveTo(X(ax), Y(ay)); ctx.lineTo(X(bx), Y(by)); ctx.stroke(); ctx.restore();
+    },
+    // the area between f and the x axis from a to b; progress fills it from a
+    area(ctx, f, a, z, d) {
+      const q = d || {}, p = q.progress == null ? 1 : clamp(+q.progress);
+      if (p <= 0) return;
+      const e = a + (z - a) * p, n = 160, base = Y(Math.min(Math.max(0, y0), y1));
+      ctx.save(); ctx.fillStyle = col(q.color); ctx.globalAlpha *= q.alpha == null ? 0.3 : q.alpha;
+      ctx.beginPath(); ctx.moveTo(X(a), base);
+      for (let i = 0; i <= n; i++) { const xv = a + ((e - a) * i) / n, yv = f(xv); ctx.lineTo(X(xv), Y(Number.isFinite(yv) ? yv : 0)); }
+      ctx.lineTo(X(e), base); ctx.closePath(); ctx.fill(); ctx.restore();
+    },
+  };
+  return g;
+};
 // Lottie motion graphics (window.__psLottie, lottie-mg.js): a scene built once, rendered onto the 2D canvas from t
 const motionGraphics = (name, build) => memo('mg:' + name, () => {
   if (!window.__psLottie) throw new Error('motion graphics are not loaded on this page: use env.motionGraphics in the code');
@@ -663,6 +803,7 @@ function page(code: string, env: DrawingEnv, fonts: string): string {
   const with3d = uses3d(code)
   const withLottie = usesLottie(code)
   const withPeeps = usesPeeps(code)
+  const withMath = usesMath(code)
   // JSON in a script: "<" escaped so nothing in it can close the tag
   const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
   return `<!doctype html><html><head><meta charset="utf-8">
@@ -675,6 +816,7 @@ html,body{margin:0;padding:0;overflow:hidden;background:${env.transparent ? 'tra
 ${with3d ? `<script>${three()}</script><script>${rigJs()}</script>` : ''}
 ${withLottie ? lottieJs() : ''}
 ${withPeeps ? peepsJs() : ''}
+${withMath ? `<script>${mathJs()}</script><script>window.__psMath = __psMath;</script>` : ''}
 <script>
 (() => {
   const ENV = ${json(env)};
@@ -703,7 +845,7 @@ ${withPeeps ? peepsJs() : ''}
   const { images: _images, ...plain } = ENV;
   const env = Object.freeze({
     ...plain, beats: ENV.beats || [], W: ENV.width, H: ENV.height, rough: rough.canvas(canvas), clamp, lerp, ease, progress, wordAt, beatNear, rand, memo, doodle, shapes, marks, camera2d, glow: glow2d,
-    pixels, steps, beatPulse, countUp, papercut,
+    pixels, steps, beatPulse, countUp, papercut, math, graph, tracker,
     image: (name) => IMAGES[name], surface, lib: AD, doodleEnv: DENV,
     THREE: T3, stage3d, material3d, character, motionGraphics, peep, peeps,
   });

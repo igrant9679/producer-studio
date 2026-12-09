@@ -520,6 +520,10 @@ describe('drawn scenes in the video’s drawing style', () => {
     // part 5d: 3D chart is written for as 3D (its shots include orbit); Neon, Pixel art and Papercut as illustrations
     expect(drawnGuide('chart3d')).toMatch(/^- drawn: a custom 3D animated scene .*“3D chart” \(Bars, lines and pies as glossy 3D objects/)
     expect(drawnGuide('chart3d')).toContain('orbit (')
+    // maths (part 6a): every style that draws in code can write a formula and draw a graph; Blender can't
+    expect(drawnGuide('mathboard')).toMatch(/“Blackboard maths” \(Formulas, graphs and working-out written in chalk/)
+    for (const st of ['mathboard', 'clean', 'isometric3d', 'lottie']) expect(drawnGuide(st)).toContain('the drawing can write the formula properly and draw the graph')
+    expect(drawnGuide('blender')).not.toContain('write the formula')
     for (const st of ['neon', 'pixelart', 'papercut']) expect(drawnGuide(st)).toMatch(/^- drawn: a custom animated illustration drawn in code/)
   })
 })
