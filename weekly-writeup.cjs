@@ -46,6 +46,7 @@ const AT_A_GLANCE = [
   ['7 Dec', 'Memory, part 4c (of 3): rules suggested from corrections you make again', 'Live 7 Dec'],
   ['8 Dec', 'Plan for “Motion-graphics breadth” (roadmap step 5): named shots, glow and depth for 3D, reveals on the beat, new styles', 'Approved 8 Dec'],
   ['8 Dec', 'Motion-graphics breadth, part 5a (of 4): named shots for AI-drawn scenes', 'Live 8 Dec'],
+  ['8 Dec', 'Motion-graphics breadth, part 5b (of 4): glow and depth of field for 3D scenes, a Finish choice', 'Live 8 Dec'],
 ]
 
 const SECTIONS = [
@@ -343,7 +344,7 @@ const SECTIONS = [
   },
   {
     title: 'Plan for “Motion-graphics breadth” (roadmap step 5, approved)',
-    intro: 'Four things that make the drawn scenes and graphics look made by a motion designer. The plan is in plans/motion-breadth.md on this branch. You approved it on 8 December with all five recommendations; part 5a is live (below), 5b, 5c and 5d come next in that order.',
+    intro: 'Four things that make the drawn scenes and graphics look made by a motion designer. The plan is in plans/motion-breadth.md on this branch. You approved it on 8 December with all five recommendations; parts 5a and 5b are live (below), 5c and 5d come next in that order.',
     bullets: [
       ['Named shots: ', 'eight shots (Push in, Pull back, Orbit, Build up, Count up, Side by side, Follow the path, Hero). The script writer picks one for each drawn scene and you can change it. Each gives the drawing AI a ready-made, smooth camera move instead of one made up each time.'],
       ['Glow and depth of field for 3D: ', 'accents glow softly and product shots keep the subject sharp against a soft background, in the three 3D styles and in Blender. 3D is drawn on the server’s processor, so the extra render time is measured before anything ships; the target is no more than half as long again.'],
@@ -365,6 +366,19 @@ const SECTIONS = [
     ],
   },
   {
+    title: '“Motion-graphics breadth”, part 5b: glow and depth of field for 3D (live)',
+    intro: 'A 3D scene can now be finished the way a motion designer would: glowing parts glow, and in a product shot the subject is sharp against a softer background.',
+    bullets: [
+      ['Three finishes: ', 'Clean (sharp all over, no glow), Soft glow (glowing parts glow softly, everything stays sharp) and Cinematic (a soft glow, and the subject in focus with what is far in front or behind it softer, the painted background a little soft too). Each 3D style has its own: 3D studio is Cinematic, 3D clay Soft glow, 3D isometric Clean (it is a diagram), Blender Soft glow. 2D drawings and Lottie motion graphics have none.'],
+      ['Your choice: ', 'in Producer’s script, a 3D scene has a Finish choice beside its Shot, with “The style’s own” first. Changing the finish keeps the drawing: the scene is only rendered again at the next assembly, with no AI and no cost, only the render’s time. Help in the editor has the tab “Shots and finish”.'],
+      ['What the drawing AI is told: ', 'which finish the scene has, that Producer adds the effect afterwards (so it never builds its own), that only its “glow” materials glow, and how to say what stays sharp. A hero shot raises the glow for a moment as the subject lands.'],
+      ['How much slower: ', 'you allowed up to half as long again. three.js’s own effects were measured first and left out: they doubled a frame’s time on the server’s processor. Producer’s own passes were measured on a small 3D scene at full HD: Soft glow takes 1.17 times as long as Clean, Cinematic 1.47 times (620 against 422 thousandths of a second a frame). The first version measured 1.9 times; making it fewer passes brought it under the limit. A small scene is the hardest case: the passes cost the same whatever the scene holds, so fuller scenes should come out nearer Clean.'],
+      ['Also: ', 'a cheap glow for 2D drawings (a soft halo in a colour round what is drawn), which the Neon style in part 5d is built on. Blender scenes get the same finish through Blender’s own glow and camera focus.'],
+      ['Tested: ', '18 new tests: each style’s own finish and a choice winning, what the drawing AI is told for 3D and Blender and nothing for 2D, the Blender scene getting its glow and focus, and in the real 3D renderer: no finish drawing exactly as before, glow lighting round what glows only, the subject staying sharp while the distance and the paper go soft (also when the shot names the subject, and for a subject drawn in lines), and the 2D glow. A finish reaching the drawing and another finish rendered again with no AI; in the browser, the Finish choice and the Help. One bug was found by the tests on the way: the finish chosen in the script was dropped when the video was made (fixed). Every new rule was broken on purpose 46 ways and a test caught each (four got past at first; tests were added for them). On this computer: a 3D scene was drawn in each finish and looked at frame by frame.'],
+      ['Not tested yet: ', 'Blender’s glow and focus in real Blender (this computer does not have Blender; the harness was tested with a stand-in), and a real AI drawing a scene with a finish (production has a key, so the first 3D video you make there will show it).'],
+    ],
+  },
+  {
     title: 'Housekeeping',
     bullets: [
       ['Release workflow: ', 'the desktop release workflow uses current GitHub actions.'],
@@ -374,6 +388,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Try a 3D finish on the live site. ', 'Make a video from an idea in the 3D studio style. On the script step, each 3D scene has a Finish choice (“The style’s own (Cinematic)”). Make the video, then set one scene to Clean or Soft glow and make it again: only that scene is rendered again, with no AI. Tell me whether the glow and the soft background look right and whether the subject stays sharp.'],
   ['Try a named shot on the live site. ', 'Make a video from an idea with a drawing style (3D is the clearest). On the script step, each drawn scene says its shot (“Shot: Orbit”); change one with the Shot choice, make the video, and tell me whether each camera move suits its scene and whether any frame shows something cut off.'],
   ['Try a suggested rule on the live site. ', 'In Producer, press Rewrite with AI on one scene and choose Shorter (or type your own words), then do the same on another scene. A card should offer “Keep the narration short.” as a rule under that scene. Save it, or press Not now, and tell me whether the wording reads right.'],
   ['Try the graphics library on the live site. ', 'Put graphics on one recording with Add graphics, then open Add graphics on another recording that says some of the same things (the same figure, the same product name). Tell me whether they were offered “From your library”, and look at Media → Graphics in the editor and Library → Graphics.'],
@@ -419,6 +434,7 @@ const HISTORY = [
   ['7 Dec 2026', 'Part 4c (rules suggested from corrections) built, tested and deployed (“start 4c, deploy when it’s done”), checked on the live site. “Memory” is complete.'],
   ['8 Dec 2026', 'Added the plan for “Motion-graphics breadth” (roadmap step 5), waiting for your approval.'],
   ['8 Dec 2026', 'You approved the step 5 plan with all its recommendations. Part 5a (named shots) built, tested and deployed (“approved, start 5a, deploy when it’s done”).'],
+  ['8 Dec 2026', 'Part 5b (glow and depth of field for 3D, the Finish choice, a 2D glow) built, measured, tested and deployed (“start 5b, deploy when it’s done”).'],
 ]
 
 // ---------------------------------------------------------------- layout

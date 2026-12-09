@@ -1,6 +1,6 @@
 # Plan: "Motion-graphics breadth"
 
-*Step 5 of the video-editing roadmap (8 December 2026). Status: approved by the owner on 8 December with all five recommendations. Part 5a (named shots) is built and live (`c97bd02`, 8 December); 5b, 5c and 5d are not started.*
+*Step 5 of the video-editing roadmap (8 December 2026). Status: approved by the owner on 8 December with all five recommendations. Part 5a (named shots) is built and live (`c97bd02`, 8 December); part 5b (glow and depth of field) is live (`badb609`, 8 December, measured below); 5c and 5d are not started.*
 
 ## What it is
 
@@ -119,6 +119,12 @@ gets an optional `shot` field (one of the names). A shot that doesn't suit the s
   anything else, a 1080p 3D scene is timed with and without each pass. The target is no more than half as long again.
   If a pass costs more, it runs at half resolution (glow usually looks the same that way), or is used only where the
   finish asks for it.
+- **As built (5b, 8 December):** the measurement ruled the composer out: its base pass alone doubled a 1080p frame
+  (396 ms plain, 781 with the composer, bloom 1255, bokeh 1910). Instead the frame is drawn as before and copied, the
+  scene is drawn once more at a quarter for both effects, and a few quarter-size passes and one full-size pass finish
+  it. Each small pass costs about the same whatever it draws, so the cost came down by having fewer, not by lowering
+  resolutions: a first version measured Cinematic at 1.9x; as shipped, on a small studio scene, Clean 422 ms a frame,
+  Cinematic 620 (1.47x), Soft glow 1.17x. The 2D glow is `env.glow`; Papercut's layered depth comes with Papercut in 5d.
 - **2D:** a cheap glow helper on the canvas (`env.glow`, a blurred shadow in a colour), which Neon is built on, and
   layered depth for Papercut (back layers slightly blurred and moving slower).
 - **Blender:** its compositor's Glare node for glow (Blender 4.2 and later dropped Eevee's old bloom switch), and the
