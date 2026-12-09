@@ -9,6 +9,8 @@ Writeups for the owner, kept apart from the app's code: this `reports` branch ne
   video-editing roadmap), approved and built.
 - **[plans/motion-breadth.md](plans/motion-breadth.md)**: the plan for "Motion-graphics breadth" (step 5 of the
   roadmap: named shots, glow and depth of field for 3D, reveals on the music's beat, new styles), approved on 8 December;
-  parts 5a (named shots), 5b (glow and depth of field) and 5c (on the beat) are live. The plans for steps 2 to 4 are beside it, all built.
+  all four parts are live (named shots, glow and depth of field, on the beat, new styles). The plans for steps 2 to 4 are beside it, all built.
+- **[plans/later-breadth.md](plans/later-breadth.md)**: the plan for step 6, "Cut-outs, websites, physics and maths",
+  waiting for the owner's approval.
 - `weekly-writeup.cjs` makes the document: its content is the data at the top. Edit it, then run
   `node weekly-writeup.cjs Producer-Studio-weekly.docx` with the `docx` npm package on the module path.

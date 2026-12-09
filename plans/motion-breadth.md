@@ -1,6 +1,6 @@
 # Plan: "Motion-graphics breadth"
 
-*Step 5 of the video-editing roadmap (8 December 2026). Status: approved by the owner on 8 December with all five recommendations. Part 5a (named shots) is built and live (`c97bd02`, 8 December); part 5b (glow and depth of field) is live (`badb609`, 8 December, measured below); part 5c (on the beat) is live (`df502b1`, 8 December); 5d is not started.*
+*Step 5 of the video-editing roadmap (8 December 2026). Status: approved by the owner on 8 December with all five recommendations. Part 5a (named shots) is built and live (`c97bd02`, 8 December); part 5b (glow and depth of field) is live (`badb609`, 8 December, measured below); part 5c (on the beat) is live (`df502b1`, 8 December); part 5d (new styles) is live (`369b553`, 8 December). The step is complete.*
 
 ## What it is
 
@@ -158,6 +158,12 @@ gets an optional `shot` field (one of the names). A shot that doesn't suit the s
 plus the helpers above. Pixel art draws to a small buffer and scales it up without smoothing. 3D chart is a 3D-stage
 style with count-up helpers. No fonts, images or other assets are bundled, so there are no new licences. Each style is a
 general look, not a copy of anyone's video or of a named artist.
+- **As built (5d, 8 December):** five helpers in the sandbox, told to every drawing: `env.pixels` (the small buffer),
+  `env.steps` (motion in steps), `env.beatPulse` (Neon's flicker: its light times 0.88 + 0.12 x the pulse),
+  `env.countUp` (eases out to the value, its last tick on the beat; the Count up shot names it too) and
+  `env.papercut` (a paper layer's shadow, softness and parallax by its depth). 3D chart's own finish is Soft glow. The
+  style picker is a list with a line for each style, like the others; there are no sample pictures for any style.
+  Each style was drawn by hand (no AI on this computer) through its helpers and looked at frame by frame.
 
 ## What gets built
 

@@ -48,6 +48,8 @@ const AT_A_GLANCE = [
   ['8 Dec', 'Motion-graphics breadth, part 5a (of 4): named shots for AI-drawn scenes', 'Live 8 Dec'],
   ['8 Dec', 'Motion-graphics breadth, part 5b (of 4): glow and depth of field for 3D scenes, a Finish choice', 'Live 8 Dec'],
   ['8 Dec', 'Motion-graphics breadth, part 5c (of 4): reveals on the music’s beat', 'Live 8 Dec'],
+  ['8 Dec', 'Motion-graphics breadth, part 5d (of 4): Pixel art, Neon, Papercut and 3D chart', 'Live 8 Dec'],
+  ['8 Dec', 'Plan for “Cut-outs, websites, physics and maths” (roadmap step 6)', 'Waiting for your approval'],
 ]
 
 const SECTIONS = [
@@ -345,7 +347,7 @@ const SECTIONS = [
   },
   {
     title: 'Plan for “Motion-graphics breadth” (roadmap step 5, approved)',
-    intro: 'Four things that make the drawn scenes and graphics look made by a motion designer. The plan is in plans/motion-breadth.md on this branch. You approved it on 8 December with all five recommendations; parts 5a, 5b and 5c are live (below); 5d (new styles) comes next.',
+    intro: 'Four things that make the drawn scenes and graphics look made by a motion designer. The plan is in plans/motion-breadth.md on this branch. You approved it on 8 December with all five recommendations; all four parts are live (below), so the step is complete.',
     bullets: [
       ['Named shots: ', 'eight shots (Push in, Pull back, Orbit, Build up, Count up, Side by side, Follow the path, Hero). The script writer picks one for each drawn scene and you can change it. Each gives the drawing AI a ready-made, smooth camera move instead of one made up each time.'],
       ['Glow and depth of field for 3D: ', 'accents glow softly and product shots keep the subject sharp against a soft background, in the three 3D styles and in Blender. 3D is drawn on the server’s processor, so the extra render time is measured before anything ships; the target is no more than half as long again.'],
@@ -393,6 +395,31 @@ const SECTIONS = [
     ],
   },
   {
+    title: '“Motion-graphics breadth”, part 5d: four new drawing styles (live)',
+    intro: 'Four more looks for AI-drawn scenes, chosen in the brief under “How AI-drawn scenes are drawn” like the others. This completes “Motion-graphics breadth”.',
+    bullets: [
+      ['Pixel art: ', 'chunky pixels on a small grid in a few colours, moving in little steps. Everything is drawn small and scaled up with no smoothing, so every pixel is a crisp square.'],
+      ['Neon: ', 'glowing tubes and signs on a dark night backdrop, switching on along their path on their words. When there is music, the light flickers softly on the beat (a few percent, never a flash).'],
+      ['Papercut: ', 'layers of cut paper, each casting a soft shadow on the ones behind; the back layers are a little soft and move less as the camera drifts, so the picture has depth.'],
+      ['3D chart: ', 'bars, lines and pies as glossy 3D objects that grow to their values on the words that say them, each with its number counting up beside it and landing on the beat. It only shows figures the narration says. It is drawn in 3D, so its scenes take a few minutes each to render, and it has its own finish (Soft glow).'],
+      ['Cost: ', 'nothing extra. They are drawn by your AI like any drawing, and nothing is bundled (no fonts, images or licences).'],
+      ['Tested: ', '9 new tests, with exact pixels checked inside the drawing page: crisp blocks with sharp edges, cleared each frame; steps; the beat flicker on and after a beat and none without music; the count landing on the beat and exactly on its value; a near paper layer’s longer shadow, the back layers soft and moving less; each style’s recipe and colours; the picker and Help. Every new rule was broken on purpose 31 ways and a test caught each, first time. On this computer: a scene drawn by hand in each style and looked at frame by frame (my first chart sample ran off the top of the frame, so the AI is now told to scale the bars to fit and to grow each bar with its number).'],
+      ['Not tested yet: ', 'a real AI drawing in these styles (production has a key, so the first video you make there in one will show it).'],
+    ],
+  },
+  {
+    title: 'Plan for “Cut-outs, websites, physics and maths” (roadmap step 6, waiting for your approval)',
+    intro: 'The four things the roadmap left for last, each a part that ships on its own. The full plan is plans/later-breadth.md on this branch. Nothing in it is built.',
+    bullets: [
+      ['6a. Maths: ', 'formulas written out properly (fractions, powers, roots), graphs that draw themselves and values that slide along an axis, in drawn scenes. MathJax (Apache-2.0) in the drawing page; no fonts to bundle. Small to medium.'],
+      ['6b. Physics: ', 'things in a drawn scene fall, bounce, roll and stack like real objects: a physics engine (matter.js for 2D, cannon-es for 3D, both MIT) works the motion out once and every frame reads it, so it is the same every time and still follows the words. Medium.'],
+      ['6c. A website as B-roll: ', 'give Producer a page’s address and it records a smooth scroll through it, pausing on the parts the narration mentions, as a clip for a scene or over your footage. The server fetching pages is this step’s main security risk: private and internal addresses are refused, and that is written and tested first. Pages behind a sign-in are not supported. Medium to large.'],
+      ['6d. The speaker cut out: ', 'Producer separates you from your background, so a graphic or headline can sit behind you, or the background can become a brand colour or a blur. Background removal has been wired since November but needs a tool installed on the server; this ships a small model with Producer so it works everywhere (its licence checked first). Measured before it ships: a minute of footage in no more than five minutes. Hair and fast hands will be the weak spots. Large.'],
+      ['Cost: ', 'maths and physics nothing extra; a website free (a few cents if your AI picks the sections); the cut-out no AI and no fees, only the server’s time.'],
+      ['Your decisions: ', 'the order (6a, 6b, 6c, 6d recommended; or the cut-out first); ship a cut-out model with Producer (recommended) or keep to a tool you install; website sections chosen by code (recommended) or by the AI; a Blackboard maths style (recommended) or only the helpers; physics in 2D and 3D (recommended) or 2D first.'],
+    ],
+  },
+  {
     title: 'Housekeeping',
     bullets: [
       ['Release workflow: ', 'the desktop release workflow uses current GitHub actions.'],
@@ -402,6 +429,8 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Approve (or change) the step 6 plan. ', 'plans/later-breadth.md: maths, physics, a website as B-roll and the speaker cut out. Five decisions are listed at its end; “approved” takes all five recommendations.'],
+  ['Try a new style on the live site. ', 'Make a video from an idea with drawn scenes in Neon (with music, to see the flicker), Papercut, Pixel art or 3D chart (with a figure in the narration, to see it count up). Tell me which reads well and which needs work.'],
   ['Watch a video with music on the live site. ', 'Make a video from an idea with music and a diagram or a list (the brief’s “Time reveals to the music” is on). Tell me whether things appear on the beat and still with the words. Then move the music clip a little and choose “Retime to the music” from its right-click menu.'],
   ['Try a 3D finish on the live site. ', 'Make a video from an idea in the 3D studio style. On the script step, each 3D scene has a Finish choice (“The style’s own (Cinematic)”). Make the video, then set one scene to Clean or Soft glow and make it again: only that scene is rendered again, with no AI. Tell me whether the glow and the soft background look right and whether the subject stays sharp.'],
   ['Try a named shot on the live site. ', 'Make a video from an idea with a drawing style (3D is the clearest). On the script step, each drawn scene says its shot (“Shot: Orbit”); change one with the Shot choice, make the video, and tell me whether each camera move suits its scene and whether any frame shows something cut off.'],
@@ -451,6 +480,7 @@ const HISTORY = [
   ['8 Dec 2026', 'You approved the step 5 plan with all its recommendations. Part 5a (named shots) built, tested and deployed (“approved, start 5a, deploy when it’s done”).'],
   ['8 Dec 2026', 'Part 5b (glow and depth of field for 3D, the Finish choice, a 2D glow) built, measured, tested and deployed (“start 5b, deploy when it’s done”).'],
   ['8 Dec 2026', 'Part 5c (reveals on the music’s beat, its switches and Retime) built, tested and deployed (“start 5c, deploy when it’s done”).'],
+  ['8 Dec 2026', 'Part 5d (Pixel art, Neon, Papercut, 3D chart) built, tested and deployed; “Motion-graphics breadth” is complete. Added the step 6 plan, waiting for your approval (“start 5d and rest of what’s planned without needing intervention from me”).'],
 ]
 
 // ---------------------------------------------------------------- layout
