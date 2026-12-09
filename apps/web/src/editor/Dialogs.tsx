@@ -1,6 +1,6 @@
 // Export dialog and the editor's Help (keyboard shortcuts, the media library).
 import type { ExportPreviewResult, ExportRecord, ExportRequest, Job, Project } from '@producer/core'
-import { EXPORT_FPS, EXPORT_PRESETS, EXPORT_RESOLUTIONS, CLIP_LIBRARY, MUSIC_LIBRARY, SHOTS, StageRenderer, aspectOf, filledCaptionTracks, isAudioFormat, presetCanvasSize, projectDuration, projectForExport, selectionRange } from '@producer/core'
+import { EXPORT_FPS, EXPORT_PRESETS, EXPORT_RESOLUTIONS, CLIP_LIBRARY, MUSIC_LIBRARY, FINISHES, SHOTS, StageRenderer, aspectOf, filledCaptionTracks, isAudioFormat, presetCanvasSize, projectDuration, projectForExport, selectionRange } from '@producer/core'
 import clsx from 'clsx'
 import { AudioLines, BookmarkPlus, Camera, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, Keyboard, ListChecks, Loader2, Music, Play, Plus, Replace, Scissors, TriangleAlert, Wand2, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -619,7 +619,7 @@ export function HelpDialog() {
             { id: 'graphics', label: 'Graphics over footage', icon: <ChartColumn size={13} /> },
             { id: 'check', label: 'Finish check', icon: <ListChecks size={13} /> },
             { id: 'remembers', label: 'What Producer remembers', icon: <BookmarkPlus size={13} /> },
-            { id: 'shots', label: 'Shots', icon: <Camera size={13} /> },
+            { id: 'shots', label: 'Shots and finish', icon: <Camera size={13} /> },
           ]}
         />
       </div>
@@ -758,6 +758,20 @@ function ShotsHelp() {
         </li>
         <li>
           A rule of the space wins over a shot: save “no orbits” as a drawings rule, and the drawings follow it.
+        </li>
+      </ul>
+      <div className="eyebrow">The finish of 3D scenes</div>
+      <p>
+        A 3D or Blender scene is <b>finished</b> after it is drawn: bright parts can glow, and the subject can stay sharp while what is far in front of or behind it goes soft. Each 3D style has its own finish: 3D studio is Cinematic, 3D clay and Blender glow softly, 3D isometric stays Clean.
+      </p>
+      <ul>
+        {FINISHES.map((f) => (
+          <li key={f.id}>
+            <b>{f.label}:</b> {f.about.charAt(0).toLowerCase()}{f.about.slice(1)}.
+          </li>
+        ))}
+        <li>
+          On the script, a 3D scene has a <b>Finish</b> choice beside its shot. Changing it renders that scene again from the same drawing at the next assembly: no AI and no cost, only the render’s time. 2D drawings and motion graphics have no finish.
         </li>
       </ul>
     </div>

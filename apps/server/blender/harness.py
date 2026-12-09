@@ -216,6 +216,94 @@ def along_path(points, k):
     return pts[-1]
 
 
+# --- the finish (part 5b): glow and depth of field, added after the scene's build -------------------------------------
+
+
+def set_first(node, names, value):
+    """Set the first of `names` the node has, as a property or as an input's value (Blender 4 has properties where
+    Blender 5 has inputs). True when one took the value."""
+    for name in names:
+        if hasattr(node, name):
+            try:
+                setattr(node, name, value)
+                return True
+            except Exception:
+                pass
+        sock = node.inputs.get(name) if hasattr(node, 'inputs') else None
+        if sock is not None and hasattr(sock, 'default_value'):
+            try:
+                sock.default_value = value
+                return True
+            except Exception:
+                pass
+    return False
+
+
+def finish_glow(bpy, scene, glow):
+    """A Glare node (bloom) between the render and the output: bright parts glow. Blender 5 keeps the compositor in a
+    node group (scene.compositing_node_group); older versions in scene.node_tree. Returns why it was skipped, or ''."""
+    if hasattr(scene, 'compositing_node_group'):
+        if scene.compositing_node_group is not None:
+            return 'the scene has its own compositing'
+        tree = bpy.data.node_groups.new('Finish', 'CompositorNodeTree')
+        scene.compositing_node_group = tree
+        tree.interface.new_socket(name='Image', in_out='OUTPUT', socket_type='NodeSocketColor')
+        source = tree.nodes.new('CompositorNodeRLayers')
+        out = tree.nodes.new('NodeGroupOutput').inputs[0]
+    else:
+        if getattr(scene, 'use_nodes', False):
+            return 'the scene has its own compositing'
+        scene.use_nodes = True
+        tree = scene.node_tree
+        source = next((n for n in tree.nodes if n.bl_idname == 'CompositorNodeRLayers'), None) or tree.nodes.new('CompositorNodeRLayers')
+        comp = next((n for n in tree.nodes if n.bl_idname == 'CompositorNodeComposite'), None) or tree.nodes.new('CompositorNodeComposite')
+        out = comp.inputs[0]
+    glare = tree.nodes.new('CompositorNodeGlare')
+    if not (set_first(glare, ['glare_type'], 'BLOOM') or set_first(glare, ['glare_type'], 'FOG_GLOW') or set_first(glare, ['Type'], 'Bloom') or set_first(glare, ['Type'], 'Fog Glow')):
+        return 'the Glare node has no bloom here'
+    set_first(glare, ['threshold', 'Threshold'], 0.9)
+    # Blender 4.4+ has Strength (0..1); older versions mix the glare in (-1 the image only, 1 the glare only)
+    if not set_first(glare, ['Strength'], min(1.0, glow * 1.4)):
+        set_first(glare, ['mix'], -1.0 + min(1.0, glow * 1.4))
+    tree.links.new(source.outputs[0], glare.inputs[0])
+    tree.links.new((glare.outputs.get('Image') if hasattr(glare.outputs, 'get') else None) or glare.outputs[0], out)
+    return ''
+
+
+def finish_focus(bpy, scene, env, focus):
+    """The camera's own depth of field, focused on env.focus's object, else the shot's target, else the stage's
+    target: what is far in front of or behind it goes soft. Returns why it was skipped, or ''."""
+    cam = scene.camera
+    dof = cam.data.dof
+    if dof.use_dof:
+        return 'the scene sets its own depth of field'
+    target = env.focus_ or env.shot_target_
+    if target is None:
+        target = env.empty_('FocusTarget', env.stage_target_)
+    dof.use_dof = True
+    dof.focus_object = target
+    # f/2.8 at Cinematic (focus 0.6): soft behind and in front, the subject sharp; a stronger focus opens it further
+    dof.aperture_fstop = round(1.68 / max(0.1, min(1.0, focus)), 2)
+    return ''
+
+
+def apply_finish(bpy, scene, env, finish):
+    """The finish Producer chose ({name, glow, focus}), after the build: each part that fails is skipped and said."""
+    notes = []
+    if not finish:
+        return notes
+    for part, amount, fn in (('glow', finish.get('glow', 0), lambda a: finish_glow(bpy, scene, a)), ('focus', finish.get('focus', 0), lambda a: finish_focus(bpy, scene, env, a))):
+        if not amount or amount <= 0:
+            continue
+        try:
+            why = fn(float(amount))
+        except Exception as e:
+            why = 'failed: %s' % e
+        if why:
+            notes.append('%s skipped (%s)' % (part, why))
+    return notes
+
+
 class Env:
     """Everything the scene script needs: the frame, the clock, the narration's words, the palette and helpers."""
 
@@ -232,6 +320,23 @@ class Env:
         self.palette = {k: rgba(v) for k, v in p.items()}
         self.hex = dict(p)
         self.vertical = self.H > self.W
+        self.finish = job.get('finish')
+        # what the finish's depth of field focuses on: env.focus's object, else the shot's target, else the stage's
+        self.focus_ = None
+        self.shot_target_ = None
+        self.stage_target_ = (0.0, 0.0, 1.0)
+
+    def empty_(self, name, location):
+        ob = self.bpy_.data.objects.new(name, None)
+        self.bpy_.context.scene.collection.objects.link(ob)
+        ob.location = tuple(float(v) for v in location)
+        return ob
+
+    def focus(self, target):
+        """What the finish's depth of field keeps sharp: an object, or a point (x, y, z). With no depth of field it does
+        nothing."""
+        self.focus_ = target if hasattr(target, 'location') else self.empty_('Focus', target)
+        return self.focus_
 
     def frame(self, seconds):
         """The frame number (1-based) at `seconds` from the scene's start."""
@@ -346,6 +451,8 @@ class Env:
         base_t = mu.Vector(pts[0]) if pts else vec(target)
         home = camera.location.copy() - base_t
         camera.rotation_mode = 'QUATERNION'
+        aim = self.empty_('ShotTarget', base_t)
+        self.shot_target_ = aim
         f0, f1 = self.frame(start), max(self.frame(start), self.frame(end))
         frames = list(range(f0, f1 + 1, 2))
         if frames[-1] != f1:
@@ -370,7 +477,10 @@ class Env:
             camera.rotation_quaternion = q
             camera.keyframe_insert(data_path='location', frame=fr)
             camera.keyframe_insert(data_path='rotation_quaternion', frame=fr)
+            aim.location = tgt
+            aim.keyframe_insert(data_path='location', frame=fr)
         self.interpolate(camera, 'LINEAR')
+        self.interpolate(aim, 'LINEAR')
         return camera
 
     def stage(self, backdrop=True, camera=(0.0, -9.0, 2.4), target=(0.0, 0.0, 1.0), lens=50):
@@ -379,6 +489,7 @@ class Env:
         bpy = self.bpy_
         mu = self.mu_
         scene = bpy.context.scene
+        self.stage_target_ = tuple(float(v) for v in target)
         world = scene.world or bpy.data.worlds.new('World')
         scene.world = world
         try:
@@ -591,6 +702,8 @@ def main():
     if scene.camera is None:
         write(out, {'ok': False, 'error': 'the scene has no camera (scene.camera): call env.stage() or set one'})
         return
+    for note in apply_finish(bpy, scene, env, env.finish):
+        print('PS_FINISH %s' % note, flush=True)
     test = job.get('mode') == 'test'
     want = job.get('engine', 'auto')
     scene.render.resolution_percentage = 50 if test else 100

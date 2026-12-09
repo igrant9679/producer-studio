@@ -4,7 +4,7 @@
 // illustrations arrive as assets (ai/generate); the person's own clips and images (`media`) are library assets already,
 // and clips from the shared media library (`library`) are copied into the space when the video is assembled.
 import * as z from 'zod/v4'
-import { AI_LOOKS, DRAWING_STYLES, MAX_AI_CLIPS_FULL_MOTION, SHOT_IDS, aiLookOf, drawingStyleOf, is3dDrawingStyle, isBlenderStyle, isLottieStyle, shotOf, shotsFor, videoParts, type AnimationStyle, type DiagramType, type SceneDiagram, type SceneVisual, type ScriptScene, type VisualKind } from '@producer/core'
+import { AI_LOOKS, DRAWING_STYLES, FINISH_IDS, MAX_AI_CLIPS_FULL_MOTION, SHOT_IDS, aiLookOf, drawingStyleOf, is3dDrawingStyle, isBlenderStyle, isLottieStyle, shotOf, shotsFor, videoParts, type AnimationStyle, type DiagramType, type SceneDiagram, type SceneVisual, type ScriptScene, type VisualKind } from '@producer/core'
 import { HttpError } from '../http'
 
 export const VISUAL_KINDS: VisualKind[] = ['motion', 'diagram', 'animation', 'drawn', 'library', 'image', 'photo', 'stock', 'aiVideo']
@@ -62,6 +62,8 @@ export const VisualSchema: z.ZodType<SceneVisual> = z.union([
     assetId: z.string().max(80).optional(),
     style: z.enum(DRAWING_STYLES.map((s) => s.id) as [string, ...string[]]).optional(),
     shot: z.enum(SHOT_IDS).optional(),
+    // the 3D finish the person chose (part 5b; absent: the style's own)
+    finish: z.enum(FINISH_IDS).optional(),
   }),
   z.object({ kind: z.literal('media'), assetId: z.string().min(1).max(80), start: z.number().finite().min(0).optional(), end: z.number().finite().min(0).optional() }),
   z.object({ kind: z.literal('library'), id: z.string().min(1).max(80), assetId: z.string().max(80).optional() }),

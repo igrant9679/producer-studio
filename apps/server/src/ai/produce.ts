@@ -15,6 +15,8 @@ import {
   createVideoItem,
   defaultTextStyle,
   drawingStyleOf,
+  FINISH_LOOK,
+  finishFor,
   shotFor,
   varyShots,
   MAX_AI_CLIPS_FULL_MOTION,
@@ -1396,7 +1398,7 @@ async function makeSceneVisuals(
         const made = blender ? await makeDrawn(slot(s, `Drawing ${s.id}`), opts) : await withinLimit(s, (sc) => makeDrawn(sc, opts))
         reference ??= made.code
         generated.set(s.id, made.asset)
-        s.visual = { kind: 'drawn', prompt: v.prompt, code: made.code, assetId: made.asset.id, ...(style !== 'clean' ? { style } : {}), ...(v.shot ? { shot: v.shot } : {}) }
+        s.visual = { kind: 'drawn', prompt: v.prompt, code: made.code, assetId: made.asset.id, ...(style !== 'clean' ? { style } : {}), ...(v.shot ? { shot: v.shot } : {}), ...(v.finish ? { finish: v.finish } : {}) }
         stoodIn(s, 'drawn')
         finished(s)
         return
@@ -1471,7 +1473,7 @@ async function makeSceneVisuals(
         const v = s.visual as Extract<SceneVisual, { kind: 'drawn' }>
         if (v.code && drawingStyleOf(v.style) === style) continue
         const was = await earlierDrawing({ workspaceId: o.workspaceId, projectId: o.projectId, prompt: v.prompt, style, shot: shotFor(v.shot, style) })
-        if (was) s.visual = { kind: 'drawn', prompt: v.prompt, code: was.code, assetId: was.assetId, ...(style !== 'clean' ? { style } : {}), ...(v.shot ? { shot: v.shot } : {}) }
+        if (was) s.visual = { kind: 'drawn', prompt: v.prompt, code: was.code, assetId: was.assetId, ...(style !== 'clean' ? { style } : {}), ...(v.shot ? { shot: v.shot } : {}), ...(v.finish ? { finish: v.finish } : {}) }
       }
       // a scene drawn before in this style (an earlier assembly) already shows how the film's characters look
       reference = now.map((s) => s.visual).find((v): v is Extract<SceneVisual, { kind: 'drawn' }> & { code: string } => v?.kind === 'drawn' && !!v.code && drawingStyleOf(v.style) === style)?.code
@@ -1564,8 +1566,9 @@ async function earlierDrawing(o: { workspaceId: string; projectId: string; promp
 }
 
 /** What a drawn clip was made from: the code, its length and frame (the same → the clip is reused). */
-const drawnKey = (code: string, env: Pick<DrawingEnv, 'width' | 'height' | 'fps' | 'duration' | 'palette'>, words: string) =>
-  `drawn:${crypto.createHash('sha256').update(JSON.stringify([code, env.width, env.height, env.fps, env.duration, env.palette, words])).digest('hex')}`
+// (a finish joined in 5b: a clip rendered with none keeps the key it always had, and another finish renders it again)
+const drawnKey = (code: string, env: Pick<DrawingEnv, 'width' | 'height' | 'fps' | 'duration' | 'palette' | 'finish'>, words: string) =>
+  `drawn:${crypto.createHash('sha256').update(JSON.stringify([code, env.width, env.height, env.fps, env.duration, env.palette, words, ...(env.finish ? [env.finish] : [])])).digest('hex')}`
 
 /**
  * An AI-drawn scene's clip: the same clip again while its code, length, frame and word timings are unchanged; else the
@@ -1596,6 +1599,8 @@ async function makeDrawn(
   const voiceDur = voice?.duration ?? Math.max(2, o.scene.narration.split(/\s+/).length / 2.6)
   const words = (voice?.asset.transcript?.segments ?? []).flatMap((sg) => sg.words ?? []).map((w) => ({ w: w.w, start: round(LEAD + w.start, 3), ...(w.end !== undefined ? { end: round(LEAD + w.end, 3) } : {}) }))
   const { pal } = o.drawing
+  // the picture's finish (3D and Blender): the person's, else the style's own; Clean renders it as drawn
+  const finish = finishFor(o.visual.finish, o.drawing.style)
   const env: DrawingEnv = {
     width: o.drawing.width,
     height: o.drawing.height,
@@ -1604,6 +1609,7 @@ async function makeDrawn(
     words,
     palette: drawingPalette(o.drawing.style, { canvas: pal.canvas, accent: pal.accent, ink: pal.ink }),
     fonts: { headline: pal.headlineFont, body: pal.bodyFont },
+    ...(finish && finish !== 'clean' ? { finish: { name: finish, ...FINISH_LOOK[finish] } } : {}),
   }
   const wordsKey = words.map((w) => `${w.w}@${w.start}`).join(' ')
   const shot = shotFor(o.visual.shot, o.drawing.style)

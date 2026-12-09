@@ -1,4 +1,4 @@
-import { AI_LOOKS, CAPTION_PLACES, CAPTION_PRESETS, CAPTION_SIZES, DRAWING_STYLES, FONTS, MUSIC_STYLES, PRODUCE_LIMITS, SFX_PREVIEW_ROLES, aiLookOf, captionStyleFromPreset, sfxKitFor, drawingStyleOf, is3dDrawingStyle, isBlenderStyle, shotFor, shotLabel, shotsFor, SHOTS, isLibraryMusic, libraryClipAbout, libraryKitFor, librarySongFor, musicChoice, musicStyleFor, videoParts, type LibraryClip, type LibraryEntry, type AnimationStyle, type AssetRecord, type DiagramType, type ProduceCapabilities, type RuleSuggestion, type SceneVisual, type ScriptScene, type SystemInfo, type TemplateSummary, type VisualKind, type Voice } from '@producer/core'
+import { AI_LOOKS, CAPTION_PLACES, CAPTION_PRESETS, CAPTION_SIZES, DRAWING_STYLES, FONTS, MUSIC_STYLES, PRODUCE_LIMITS, SFX_PREVIEW_ROLES, aiLookOf, captionStyleFromPreset, sfxKitFor, drawingStyleOf, is3dDrawingStyle, isBlenderStyle, shotFor, shotLabel, shotsFor, SHOTS, FINISHES, finishFor, finishLabel, finishOf, hasFinish, styleFinish, isLibraryMusic, libraryClipAbout, libraryKitFor, librarySongFor, musicChoice, musicStyleFor, videoParts, type LibraryClip, type LibraryEntry, type AnimationStyle, type AssetRecord, type DiagramType, type ProduceCapabilities, type RuleSuggestion, type SceneVisual, type ScriptScene, type SystemInfo, type TemplateSummary, type VisualKind, type Voice } from '@producer/core'
 import clsx from 'clsx'
 import {
   AlertTriangle,
@@ -39,7 +39,7 @@ import { filterVoices, useVoices, VoiceCard, VOICE_FILTERS, type VoiceFilter } f
 import { sysFetch, systemApi, useIsDesktop, useSystem } from '../system'
 import { Modal, Popover, Progress, RadioCards, Spinner, Thumb, useAsync, useFilePicker, usePageTitle } from '../ui'
 import { formatBytes, formatDuration, formatTime, ssGet } from '../util'
-import { ANIMATION_INFO, DIAGRAM_INFO, VISUAL_KIND_INFO, defaultVisual, diagramFromText, diagramToText, objectsFromText, objectsToText, withPrompt, withShot } from './sceneVisuals'
+import { ANIMATION_INFO, DIAGRAM_INFO, VISUAL_KIND_INFO, defaultVisual, diagramFromText, diagramToText, objectsFromText, objectsToText, withFinish, withPrompt, withShot } from './sceneVisuals'
 import { useLibraryClips, useLibrarySongs } from './useLibrary'
 import { handoffSource, takeProducerHandoff } from './handoff'
 import {
@@ -1116,6 +1116,10 @@ function VisualEditor({ scene, kinds, caps, media, drawingStyle, onChange }: { s
   const credit = (v.kind === 'stock' || v.kind === 'photo') && v.credit && /^https:\/\//.test(v.credit.url) ? v.credit : undefined
   // a drawn scene's named shot, where the video's drawing style can use it (else Producer chooses)
   const shot = v.kind === 'drawn' ? shotFor(v.shot, drawingStyle) : undefined
+  // a 3D or Blender scene's finish: the person's, else the style's own (2D and motion graphics have none)
+  const finishes = v.kind === 'drawn' && hasFinish(drawingStyle)
+  const ownFinish = finishes ? styleFinish(drawingStyle) : undefined
+  const finish = v.kind === 'drawn' ? finishFor(v.finish, drawingStyle) : undefined
   return (
     <div className="ps-visual">
       <div className="ps-visual-head">
@@ -1153,6 +1157,20 @@ function VisualEditor({ scene, kinds, caps, media, drawingStyle, onChange }: { s
             <option value="">Let Producer choose</option>
             {shotsFor(drawingStyle).map((sh) => (
               <option key={sh.id} value={sh.id}>{sh.label}</option>
+            ))}
+          </select>
+        )}
+        {v.kind === 'drawn' && finishes && (
+          <select
+            className="input"
+            aria-label="Finish"
+            value={finishOf(v.finish) ?? ''}
+            onChange={(e) => onChange(withFinish(v, e.target.value))}
+            title={`How the 3D picture is finished: ${FINISHES.find((f) => f.id === finish)?.about.toLowerCase()}. Changing it renders the scene again from the same drawing, with no AI.`}
+          >
+            <option value="">{`The style’s own (${finishLabel(ownFinish)})`}</option>
+            {FINISHES.map((f) => (
+              <option key={f.id} value={f.id}>{f.label}</option>
             ))}
           </select>
         )}
@@ -1231,7 +1249,7 @@ function VisualEditor({ scene, kinds, caps, media, drawingStyle, onChange }: { s
         <div className="ps-visual-made">
           <Thumb src={mediaUrl(made, 'thumb')} seed={made} className="ps-win-thumb" />
           <span>
-            {v.kind === 'drawn' ? 'Drawn at the last assembly; it’s kept while this description and shot stay the same (a changed narration is drawn again to its new timing).' : 'Made at the last assembly; it’s reused while this description stays the same.'}
+            {v.kind === 'drawn' ? `Drawn at the last assembly; it’s kept while this description and shot stay the same (a changed narration is drawn again to its new timing).${finishes ? ' Another finish renders it again from the same drawing, with no AI.' : ''}` : 'Made at the last assembly; it’s reused while this description stays the same.'}
             {credit && (
               <>
                 {' '}{v.kind === 'photo' ? 'Photo' : 'Video'} by{' '}
@@ -1375,6 +1393,7 @@ function SceneCard({ scene, index, total, s, kinds, caps, voices, onChange, onMo
           <span>{sceneWords(scene.narration)} words</span>
           <span>≈ {formatDuration(secs)} {parts.narration ? 'spoken' : 'on screen'}</span>
           {scene.visual?.kind === 'drawn' && shotFor(scene.visual.shot, s.brief.drawingStyle) && <span>Shot: {shotLabel(scene.visual.shot)}</span>}
+          {scene.visual?.kind === 'drawn' && hasFinish(s.brief.drawingStyle) && finishOf(scene.visual.finish) && <span>Finish: {finishLabel(scene.visual.finish)}</span>}
           {!visualScene && <span className={footSecs && secs > footSecs + 1 ? 'warn' : ''}>{formatDuration(footSecs)} of footage{footSecs && secs > footSecs + 1 ? ' — narration runs longer; footage will be held/extended' : ''}</span>}
         </div>
         {visualScene ? (

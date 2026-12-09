@@ -444,6 +444,57 @@ describe('Producer AI assembly', () => {
     }
   }, 600_000)
 
+  it('a 3D scene’s finish reaches its drawing and stays on the scene; another finish renders the same drawing again, with no AI', async ({ skip }) => {
+    if (!ctx().config.chromePath || !fs.existsSync(ctx().config.chromePath!)) skip()
+    const id = await newProject('Finish')
+    const code = "function draw(ctx, t, env) { ctx.fillStyle = '#202020'; ctx.fillRect(0, 0, env.W, env.H); const s = env.stage3d('m', (THREE, st) => { st.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), env.material3d('#ff5500', 'glow'))); return {}; }, { ground: false }); s.render(ctx); }"
+    let prompts: string[] = []
+    setProvider({
+      id: 'anthropic-key',
+      status: async () => ({ available: true, detail: 'fake', model: 'fake' }),
+      write: async () => '',
+      runAgent: async () => ({ text: '' }),
+      structured: async (req: { prompt: string; images: unknown[] }) => {
+        if (req.images.length) return { problems: 'none', changed: false, code }
+        prompts.push(req.prompt)
+        return { plan: 'A glowing box', code }
+      },
+    } as unknown as AiProvider)
+    const run = async (visual: ScriptScene['visual']) => {
+      prompts = []
+      const r = await client.json('POST', '/api/ai/produce/assemble', { projectId: id, scenes: [{ ...scenes[0], visual }, scenes[1]], brief: { ...brief, source: 'idea', idea: 'Boxes', drawingStyle: 'studio3d' } })
+      expect(r.status).toBe(200)
+      const job = (await getJob(r.body.id))!
+      await produceAssemble(inlineContext({ id: job.id, kind: 'ai.produce.assemble', workspaceId, userId: job.userId, projectId: id, input: job.input }))
+      return (await load(id)).project.ai!.script!.scenes[0].visual as Extract<ScriptScene['visual'], { kind: 'drawn' }>
+    }
+    try {
+      // the style's own finish (3D studio: Cinematic), told to the drawing AI
+      const own = await run({ kind: 'drawn', prompt: 'A box that glows' })
+      expect(prompts).toHaveLength(1)
+      expect(prompts[0]).toContain('FINISH: Cinematic.')
+      expect(own).toMatchObject({ kind: 'drawn', style: 'studio3d', code, assetId: expect.any(String) })
+      expect(own.finish).toBeUndefined()
+      // the same again: the same clip
+      const again = await run(own)
+      expect(prompts).toHaveLength(0)
+      expect(again.assetId).toBe(own.assetId)
+      // Clean chosen (the editor keeps the drawing): rendered again from the same code, the AI not asked
+      const clean = await run({ ...own, finish: 'clean' })
+      expect(prompts).toHaveLength(0)
+      expect(clean).toMatchObject({ code, finish: 'clean' })
+      expect(clean.assetId).not.toBe(own.assetId)
+      // and Clean kept: the clean clip again
+      expect((await run(clean)).assetId).toBe(clean.assetId)
+      // the scene without its drawing (its code lost): the earlier drawing is found, and the finish stays on it
+      const found = await run({ kind: 'drawn', prompt: 'A box that glows', finish: 'clean' })
+      expect(prompts).toHaveLength(0)
+      expect(found).toMatchObject({ code, finish: 'clean', assetId: clean.assetId })
+    } finally {
+      setProvider(undefined)
+    }
+  }, 600_000)
+
   it('a drawing that hangs is given up after its limit and stood in for; the rest of the video is made', async () => {
     const id = await newProject('One scene hangs')
     const film: ScriptScene[] = [{ ...scenes[0], visual: { kind: 'drawn', prompt: 'A square that never arrives' } }, scenes[1]]

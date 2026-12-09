@@ -69,6 +69,11 @@ export interface DrawingEnv {
    * a transparent video. The frames the model looks at are shown on grey, standing in for the video behind it.
    */
   transparent?: boolean
+  /**
+   * A 3D scene's finish (core/finish.ts; part 5b), decided by Producer, not the code: how strongly bright parts glow
+   * and how soft things away from the subject get, each 0..1. Absent (or both 0): the picture exactly as drawn.
+   */
+  finish?: { name: string; glow: number; focus: number }
 }
 
 /** What a frame is made into: nothing (only run), a JPEG to look at, a PNG with its transparency, or a small still. */
@@ -189,6 +194,17 @@ const MEMO = new Map();
 const memo = (key, build) => { const k = String(key); if (!MEMO.has(k)) MEMO.set(k, build()); return MEMO.get(k); };
 // the named shots' 2D camera (media/shotCamera.ts): env.camera2d(t, 'push-in', { start, end, focus, path, amount })
 const camera2d = makeCamera2d(ENV.width, ENV.height, ENV.duration);
+// a 2D glow (part 5b; Neon is built on it): what paint() draws gets a soft halo in a colour, px wide at 1080p, the
+// canvas's own blurred shadow (cheap: no extra canvas). strength above 1 draws it twice, the halo brighter.
+const glow2d = (ctx, color, px, paint, strength = 1) => {
+  ctx.save();
+  ctx.shadowColor = color;
+  ctx.shadowBlur = Math.max(0, px) * (ENV.height / 1080);
+  ctx.shadowOffsetX = ctx.shadowOffsetY = 0;
+  paint();
+  if (strength > 1) { ctx.globalAlpha *= Math.min(1, strength - 1); paint(); }
+  ctx.restore();
+};
 // anidoodle (window.anidoodle, Apache-2.0): its surfaces and caches come from the host, as its contract asks
 const AD = window.anidoodle;
 const IMAGES = {};
@@ -240,6 +256,199 @@ const renderer3d = () => {
   r.shadowMap.type = T3.PCFSoftShadowMap;
   R3 = r;
   return r;
+};
+// A 3D scene's finish (core/finish.ts, part 5b): Producer's, not the code's. Without glow or focus the stage renders
+// exactly as before, straight to the canvas. With them, the picture is still rendered that way and then finished in a
+// few small passes, because the software renderer has no graphics card: rendering into a float target (three.js's
+// own post-processing) alone doubled a 1080p frame's time, and each small pass costs about the same whatever it draws
+// (measured 8 Dec 2026). So, in as few passes as possible: the frame is copied; what glows is drawn at a quarter and
+// blurred once; the depth of field is worked out at a quarter from a quarter-size depth picture (no shadows), one pass
+// writing the soft colour, its weight and how soft each spot is side by side, one blur round softening the first two
+// together; and one full-size pass puts them together.
+const FIN = ENV.finish && (ENV.finish.glow > 0 || ENV.finish.focus > 0) ? ENV.finish : null;
+// how strongly it glows at finish.glow 1, and how far the depth of field's blur reaches at
+// finish.focus 1 (pixels at 1080p); a 3D stage with no depth (empty, behind the 3D) counts as this far out of focus
+const GLOW_AT_1 = 0.8, FOCUS_PX_AT_1 = 16, FOCUS_RANGE = 0.8, BACKDROP_PX_AT_1 = 5;
+const QUAD_VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+const COC_GLSL = [
+  '#include <packing>',
+  'uniform sampler2D tDepth; uniform float focusZ, near, far, range;',
+  // 0 in focus .. 1 as soft as it gets; nothing there (no depth): fully soft
+  'float cocAt(vec2 uv) { float d = texture2D(tDepth, uv).x; if (d >= 0.99999) return 1.0; float z = -perspectiveDepthToViewZ(d, near, far); return clamp(abs(z - focusZ) / (focusZ * range), 0.0, 1.0); }',
+].join('\\n');
+// outs: how many pictures the pass writes at once (two or three: the GLSL3 outputs o0, o1, o2)
+const finishShader = (fragment, uniforms, defines, outs) => new T3.ShaderMaterial({
+  uniforms, defines: defines || {}, vertexShader: QUAD_VS, depthTest: false, depthWrite: false, blending: T3.NoBlending, toneMapped: false,
+  fragmentShader: outs ? [...Array.from({ length: outs }, (_, i) => 'layout(location = ' + i + ') out highp vec4 o' + i + ';'), fragment].join('\\n') : fragment,
+  ...(outs ? { glslVersion: T3.GLSL3 } : {}),
+});
+// a separable blur: 9 taps, spread texels apart, of one picture or of two side by side
+const BLUR_TAPS = [[0, 0.2270], [1, 0.1945], [2, 0.1216], [3, 0.0541], [4, 0.0162]];
+const blurGlsl = (two) => [
+  'uniform sampler2D tA, tB; uniform vec2 step; varying vec2 vUv;',
+  'void main() { vec4 a = vec4(0.0), b = vec4(0.0); vec2 o;',
+  ...BLUR_TAPS.map(([i, w]) => (i === 0 ? '  o = vec2(0.0);' : '  o = step * ' + i.toFixed(1) + ';') + ' a += ' + (i === 0 ? 'texture2D(tA, vUv)' : '(texture2D(tA, vUv + o) + texture2D(tA, vUv - o))') + ' * ' + w.toFixed(4) + ';' + (two ? ' b += ' + (i === 0 ? 'texture2D(tB, vUv)' : '(texture2D(tB, vUv + o) + texture2D(tB, vUv - o))') + ' * ' + w.toFixed(4) + ';' : '')),
+  two ? '  o0 = a; o1 = b; }' : '  gl_FragColor = a; }',
+].join('\\n');
+const finishPasses = (renderer) => {
+  const W = ENV.width, H = ENV.height, k = H / 1080, qw = Math.max(1, Math.round(W / 4)), qh = Math.max(1, Math.round(H / 4));
+  const target = (count) => new T3.WebGLRenderTarget(qw, qh, { type: T3.HalfFloatType, ...(count ? { count } : {}) });
+  const p = { quad: new T3.FullScreenQuad(), frame: new T3.FramebufferTexture(W, H), glow: null, focus: null, light: new Map(), quiet: new Map() };
+  const blurs = { 1: finishShader(blurGlsl(false), { tA: { value: null }, tB: { value: null }, step: { value: new T3.Vector2() } }), 2: finishShader(blurGlsl(true), { tA: { value: null }, tB: { value: null }, step: { value: new T3.Vector2() } }, null, 2) };
+  // one blur round, across then down: from the one or two pictures given, through mid, into to
+  p.blur = (from, mid, to, spread) => {
+    const two = from.length === 2, m = blurs[two ? 2 : 1];
+    for (const [src, dst, x, y] of [[from, mid, spread / qw, 0], [two ? mid.textures : [mid.texture], to, 0, spread / qh]]) {
+      m.uniforms.tA.value = src[0]; m.uniforms.tB.value = two ? src[1] : null; m.uniforms.step.value.set(x, y);
+      p.quad.material = m; renderer.setRenderTarget(dst); p.quad.render(renderer);
+    }
+  };
+  if (FIN.glow > 0) {
+    // what glows: the scene again at a quarter, each material drawn as the light it gives off (its emissive colour
+    // times its intensity; black for the rest, which also hides glowing things behind it), then blurred
+    p.glow = { a: target(), b: target() };
+  }
+  if (FIN.focus > 0) {
+    // the depth at a quarter (three's depth material: rigged characters bend in it too). From it, in one pass: the
+    // soft copy, which leaves out what is in focus (so a sharp subject never smears onto the soft background); its
+    // weights, to share the colour out right; and the least blur round each spot (so a sharp edge stays sharp rather
+    // than half soft). The first two are blurred, the third is kept as it is.
+    const depth = new T3.WebGLRenderTarget(qw, qh, { type: T3.HalfFloatType, depthTexture: new T3.DepthTexture(qw, qh) });
+    const down = finishShader([
+      COC_GLSL,
+      'uniform sampler2D tFrame; uniform vec2 texel, qtexel; varying vec2 vUv;',
+      'void main() { float w = smoothstep(0.1, 0.45, cocAt(vUv));',
+      '  vec4 c = (texture2D(tFrame, vUv + texel * vec2(-1.0, -1.0)) + texture2D(tFrame, vUv + texel * vec2(1.0, -1.0)) + texture2D(tFrame, vUv + texel * vec2(-1.0, 1.0)) + texture2D(tFrame, vUv + texel * vec2(1.0, 1.0))) * 0.25;',
+      '  float least = min(min(cocAt(vUv + qtexel * vec2(-0.5, -0.5)), cocAt(vUv + qtexel * vec2(0.5, -0.5))), min(cocAt(vUv + qtexel * vec2(-0.5, 0.5)), cocAt(vUv + qtexel * vec2(0.5, 0.5))));',
+      '  o0 = c * w; o1 = vec4(w); o2 = vec4(least); }',
+    ].join('\\n'), { tFrame: { value: p.frame }, tDepth: { value: depth.depthTexture }, texel: { value: new T3.Vector2(1 / W, 1 / H) }, qtexel: { value: new T3.Vector2(1 / qw, 1 / qh) }, focusZ: { value: 9 }, near: { value: 0.1 }, far: { value: 300 }, range: { value: FOCUS_RANGE } }, null, 3);
+    // one blur round at sqrt(2) the spread reaches as far as two at the spread
+    p.focus = { depth, down, a: target(3), b: target(2), c: target(2), material: new T3.MeshDepthMaterial(), spread: Math.max(0.5, (Math.SQRT2 * FOCUS_PX_AT_1 * k * Math.min(1, FIN.focus)) / 4 / 4), backdropPx: BACKDROP_PX_AT_1 * k * Math.min(1, FIN.focus) };
+  }
+  const glowDefine = FIN.glow > 0 ? { GLOW: 1 } : {};
+  if (p.focus) {
+    // the full-size pass costs by what it reads, so with depth of field the quarter-size results are put together
+    // first, in two plain 8-bit pictures: the soft colour, and the glow with how far to go to the soft colour
+    p.focus.r = new T3.WebGLRenderTarget(qw, qh, { count: 2 });
+    p.focus.resolve = finishShader([
+      'uniform sampler2D tColour, tWeight, tLeast, tGlow; uniform float glow; uniform vec2 qtexel; varying vec2 vUv;',
+      // the least blur in the 3x3 round each spot: the full-size pass reads it smoothed between quarter pixels, so the
+      // in-focus area is grown by one first and the smoothing falls outside the subject (a sharp edge stays sharp)
+      'float least() { float k = 1.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) k = min(k, texture2D(tLeast, vUv + qtexel * vec2(float(x), float(y))).r); return k; }',
+      'void main() { float wsum = texture2D(tWeight, vUv).r; bool has = wsum > 0.002;',
+      '  o0 = has ? clamp(texture2D(tColour, vUv) / wsum, 0.0, 1.0) : vec4(0.0);',
+      '  vec3 g = vec3(0.0);',
+      '#ifdef GLOW',
+      '  g = clamp(texture2D(tGlow, vUv).rgb * glow, 0.0, 1.0);',
+      '#endif',
+      '  o1 = vec4(g, has ? least() : 0.0); }',
+    ].join('\\n'), {
+      tColour: { value: p.focus.c.textures[0] }, tWeight: { value: p.focus.c.textures[1] }, tLeast: { value: p.focus.a.textures[2] },
+      tGlow: { value: p.glow ? p.glow.a.texture : null }, glow: { value: 0 }, qtexel: { value: new T3.Vector2(1 / qw, 1 / qh) },
+    }, glowDefine, 2);
+    // the least blur is read where it was worked out, not smeared between quarter pixels
+    p.focus.a.textures[2].minFilter = p.focus.a.textures[2].magFilter = T3.NearestFilter;
+  }
+  p.final = finishShader([
+    'uniform sampler2D tFrame, tSoft, tMix, tGlow; uniform float glow; varying vec2 vUv;',
+    'void main() { vec4 c = texture2D(tFrame, vUv);',
+    '#ifdef FOCUS',
+    '  vec4 m = texture2D(tMix, vUv);',
+    '  c = mix(c, texture2D(tSoft, vUv), m.a); c.rgb += m.rgb;',
+    '#elif defined(GLOW)',
+    '  c.rgb += texture2D(tGlow, vUv).rgb * glow;',
+    '#endif',
+    // premultiplied colour: where light spreads over nothing, it covers what is behind as much as it shines
+    '  c = clamp(c, 0.0, 1.0); c.a = max(c.a, max(c.r, max(c.g, c.b)));',
+    '  gl_FragColor = c; }',
+  ].join('\\n'), {
+    tFrame: { value: p.frame }, tSoft: { value: p.focus ? p.focus.r.textures[0] : null }, tMix: { value: p.focus ? p.focus.r.textures[1] : null },
+    tGlow: { value: p.glow ? p.glow.a.texture : null }, glow: { value: 0 },
+  }, Object.assign({}, FIN.focus > 0 ? { FOCUS: 1 } : {}, glowDefine));
+  return p;
+};
+// the scene drawn again without its shadows being redrawn or its background, then everything put back
+const renderAside = (renderer, scene, camera, into) => {
+  const shadows = renderer.shadowMap.autoUpdate, background = scene.background;
+  renderer.shadowMap.autoUpdate = false;
+  scene.background = null;
+  renderer.setRenderTarget(into);
+  renderer.render(scene, camera);
+  scene.background = background;
+  renderer.shadowMap.autoUpdate = shadows;
+};
+// the finished picture, onto the WebGL canvas: the frame as rendered, then the passes (focusZ: how far ahead the
+// subject is; glowK: s.glow's value this frame)
+const finishFrame = (p, renderer, scene, camera, focusZ, glowK) => {
+  renderer.setRenderTarget(null);
+  renderer.render(scene, camera);
+  renderer.copyFramebufferToTexture(p.frame);
+  const clear = renderer.getClearColor(new T3.Color()), clearA = renderer.getClearAlpha(), autoClear = renderer.autoClear;
+  renderer.autoClear = true;
+  renderer.setClearColor(0x000000, 0);
+  // the scene once more at a quarter, for both passes at once: with glow, each material drawn as the light it gives
+  // off (its emissive colour times its intensity; black for the rest, which also hides glowing things behind it);
+  // without, three's depth material. Lines, points and sprites only hold the depth there, never glow.
+  const into = p.focus ? p.focus.depth : p.glow.a;
+  if (p.glow) {
+    const swapped = [];
+    const asLight = (m) => {
+      let b = p.light.get(m);
+      if (!b) { b = new T3.MeshBasicMaterial({ color: 0x000000, side: m.side }); p.light.set(m, b); }
+      b.color.setRGB(0, 0, 0);
+      if (m.emissive && m.emissiveIntensity > 0) b.color.copy(m.emissive).multiplyScalar(m.emissiveIntensity);
+      return b;
+    };
+    const quiet = (m) => {
+      let q = p.quiet.get(m);
+      if (!q) { q = m.clone(); q.colorWrite = false; p.quiet.set(m, q); }
+      return q;
+    };
+    scene.traverseVisible((o) => {
+      const as = o.isMesh ? asLight : o.isLine || o.isPoints || o.isSprite ? quiet : null;
+      if (as) { swapped.push([o, o.material]); o.material = Array.isArray(o.material) ? o.material.map(as) : as(o.material); }
+    });
+    renderAside(renderer, scene, camera, into);
+    for (const [o, m] of swapped) o.material = m;
+  } else {
+    scene.overrideMaterial = p.focus.material;
+    renderAside(renderer, scene, camera, into);
+    scene.overrideMaterial = null;
+  }
+  if (p.focus) {
+    const f = p.focus, u = f.down.uniforms;
+    u.focusZ.value = focusZ; u.near.value = camera.near; u.far.value = camera.far;
+    p.quad.material = f.down; renderer.setRenderTarget(f.a); p.quad.render(renderer);
+    p.blur([f.a.textures[0], f.a.textures[1]], f.b, f.c, f.spread);
+  }
+  if (p.glow) {
+    // one round at sqrt(2) the spread: as far as two at 2
+    p.blur([into.texture], p.glow.b, p.glow.a, 2 * Math.SQRT2);
+    p.final.uniforms.glow.value = GLOW_AT_1 * Math.min(1, FIN.glow) * glowK;
+  }
+  if (p.focus) {
+    p.focus.resolve.uniforms.glow.value = p.final.uniforms.glow.value;
+    p.quad.material = p.focus.resolve; renderer.setRenderTarget(p.focus.r); p.quad.render(renderer);
+  }
+  renderer.setRenderTarget(null);
+  p.quad.material = p.final;
+  p.quad.render(renderer);
+  renderer.setClearColor(clear, clearA);
+  renderer.autoClear = autoClear;
+};
+// the painted background softens with the depth of field: a quarter-size copy blurred and laid back over it (laid
+// over, so the frame's edge keeps its own colour), before the 3D is drawn on top
+let SOFT;
+const softenBackdrop = (ctx, px) => {
+  const w = Math.max(1, Math.round(ENV.width / 4)), h = Math.max(1, Math.round(ENV.height / 4));
+  if (!SOFT) { const a = document.createElement('canvas'), b = document.createElement('canvas'); a.width = b.width = w; a.height = b.height = h; SOFT = { a, b, ga: a.getContext('2d'), gb: b.getContext('2d') }; }
+  SOFT.ga.clearRect(0, 0, w, h);
+  SOFT.ga.drawImage(ctx.canvas, 0, 0, w, h);
+  SOFT.gb.clearRect(0, 0, w, h);
+  SOFT.gb.filter = 'blur(' + (px / 4).toFixed(2) + 'px)';
+  SOFT.gb.drawImage(SOFT.a, 0, 0);
+  SOFT.gb.filter = 'none';
+  ctx.drawImage(SOFT.b, 0, 0, ENV.width, ENV.height);
 };
 const MATS = new Map();
 // a few good materials, shared: clay, plastic, glossy, metal, glass, matte, glow
@@ -293,10 +502,26 @@ const stage3d = (name, build, opts = {}) => memo('stage3d:' + name, () => {
   // the usual camera, where a named shot starts from (s.shot, media/shotCamera.ts)
   const HOME_C = new T3.Vector3(0, 2.2, 9), HOME_T = new T3.Vector3(0, 0.8, 0), UP = new T3.Vector3(0, 1, 0);
   const vec = (p, d) => !p ? d.clone() : p.isObject3D ? p.getWorldPosition(new T3.Vector3()) : Array.isArray(p) ? new T3.Vector3(+p[0] || 0, +p[1] || 0, +p[2] || 0) : new T3.Vector3(+p.x || 0, +p.y || 0, +p.z || 0);
+  // the finish: what stays sharp (s.focus, else the shot's target, else the middle of what is on the stage) and how
+  // strongly it glows this frame (s.glow)
+  const held = [];
+  let focusOn = null, shotTarget = null, glowK = 1, post = null;
+  const box = new T3.Box3(), part = new T3.Box3(), dir = new T3.Vector3();
+  const focusPoint = () => {
+    if (focusOn) return vec(focusOn, HOME_T);
+    if (shotTarget) return shotTarget.clone();
+    box.makeEmpty();
+    for (const o of held) { part.setFromObject(o); if (!part.isEmpty()) box.union(part); }
+    return box.isEmpty() ? HOME_T.clone() : box.getCenter(new T3.Vector3());
+  };
   const stage = {
     THREE: T3, scene, camera, renderer, lights: { key, fill, rim }, ground,
     // add things that cast and catch shadows
-    add: (...objs) => { for (const o of objs) { o.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } }); scene.add(o); } return objs[0]; },
+    add: (...objs) => { for (const o of objs) { o.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } }); scene.add(o); held.push(o); } return objs[0]; },
+    // the finish's depth of field keeps this sharp (an object or a point); with no depth of field it does nothing
+    focus: (p) => { focusOn = p || null; return stage; },
+    // the finish's glow this frame, 0 (none) to 2 (twice as strong); with no glow it does nothing
+    glow: (k) => { glowK = Math.max(0, Math.min(2, Number.isFinite(+k) ? +k : 1)); return stage; },
     // where a 3D point (or object) is on the frame, in pixels: for 2D labels and marks over the 3D picture
     project: (p) => { if (p.isObject3D) p.getWorldPosition(v); else v.set(p.x, p.y, p.z); v.project(camera); return { x: (v.x + 1) / 2 * ENV.width, y: (1 - v.y) / 2 * ENV.height, behind: v.z > 1 }; },
     // a named shot: poses the camera for time t, from its usual place (or o.camera) round o.target (a point or an
@@ -315,16 +540,29 @@ const stage3d = (name, build, opts = {}) => memo('stage3d:' + name, () => {
       camera.position.copy(target).add(off).addScaledVector(right, pose.side);
       camera.position.y = Math.max((opts.groundY ?? 0) + 0.15, camera.position.y + pose.lift);
       camera.lookAt(target);
+      shotTarget = target.clone();
       return { position: camera.position.clone(), target };
     },
     render: (ctx) => {
       camera.aspect = ENV.width / ENV.height;
       camera.updateProjectionMatrix();
-      renderer.render(scene, camera);
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
+      if (!FIN) renderer.render(scene, camera);
+      else {
+        post = post || finishPasses(renderer);
+        let focusZ = 9;
+        if (post.focus) {
+          // how far ahead the subject is, along the camera's view
+          camera.updateMatrixWorld();
+          camera.getWorldDirection(dir);
+          focusZ = Math.max(0.5, focusPoint().sub(camera.position).dot(dir));
+          if (post.focus.backdropPx > 0.5) softenBackdrop(ctx, post.focus.backdropPx);
+        }
+        finishFrame(post, renderer, scene, camera, focusZ, glowK);
+      }
       ctx.drawImage(renderer.domElement, 0, 0, ENV.width, ENV.height);
       ctx.restore();
     },
@@ -406,7 +644,7 @@ ${withPeeps ? peepsJs() : ''}
   const g = canvas.getContext('2d');
   const { images: _images, ...plain } = ENV;
   const env = Object.freeze({
-    ...plain, W: ENV.width, H: ENV.height, rough: rough.canvas(canvas), clamp, lerp, ease, progress, wordAt, rand, memo, doodle, shapes, marks, camera2d,
+    ...plain, W: ENV.width, H: ENV.height, rough: rough.canvas(canvas), clamp, lerp, ease, progress, wordAt, rand, memo, doodle, shapes, marks, camera2d, glow: glow2d,
     image: (name) => IMAGES[name], surface, lib: AD, doodleEnv: DENV,
     THREE: T3, stage3d, material3d, character, motionGraphics, peep, peeps,
   });

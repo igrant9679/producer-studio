@@ -739,6 +739,27 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   drawing's `ask` (how an earlier one is found again) includes its shot when it has one, so another shot is drawn
   again and the same one is found. Producer's script has a Shot choice per drawn scene (`ProducerWizard.tsx`
   `VisualEditor`; `withShot` drops the drawing). No AI cost beyond a few lines of prompt.
+- **Finish: glow and depth of field for 3D ("Motion-graphics breadth", part 5b, 8 Dec 2026)**: three finishes
+  (`core/finish.ts` `FINISHES`: Clean, Soft glow, Cinematic; `FINISH_LOOK` gives each a glow and a focus strength).
+  Each 3D style has its own (studio3d Cinematic, clay3d Soft glow, isometric3d Clean, Blender Soft glow); 2D and Lottie
+  have none. A drawn visual carries `finish` only when the person chose one (`finishFor` falls back to the style's).
+  The finish is applied after the drawing, at render time: produce.ts puts `env.finish` (absent for Clean) in the
+  drawing's env and in its `drawnKey`, so another finish renders the same code again with no AI, and Clean and every
+  older clip keep their key. In the 3D stage (`media/drawing.ts`, `FIN`, `finishPasses`, `finishFrame`): the frame is
+  drawn to the canvas as before and copied; the scene is drawn once more at a quarter for both effects (each material
+  as the light it gives off, emissive x intensity, black otherwise, with a depth picture beside it; lines, points and
+  sprites only hold depth); glow is that light blurred once and added; depth of field is one pass writing the soft
+  colour, its weight and the least blur round each spot (three outputs, GLSL3), one blur round of the first two, and
+  the final pass mixing by the third, with the focus on `stage.focus(obj)`, else the shot's target, else the middle of
+  what the stage holds; the painted backdrop softens through a quarter-size 2D blur. `s.glow(k)` scales the glow for a
+  frame. three's EffectComposer was measured and left out: its base pass alone doubled 1080p frame time on the
+  software renderer (bloom 1255 ms, bokeh 1910 ms against 396 plain). Measured the same way (a small studio scene at 1080p, ms per frame, finishes interleaved; runs vary by about 50 ms, so the long run's three rounds count): Clean 422, Cinematic 620, 1.47x (rounds 1.54, 1.43, 1.44); Soft glow 1.17x (two shorter rounds). The approved limit is 1.5x. A first version with separate passes measured Cinematic at 1.9x; what brought it down was fewer passes and a lighter final pass, not lower resolutions. A small scene is the hard case: the passes cost about the same whatever the scene holds, so a fuller scene should come out nearer Clean. Blender
+  (`blender/harness.py` `apply_finish`): a Glare node in the compositor for glow, the camera's depth of field on
+  `env.focus(obj)`, else the shot's target, else the stage's middle; the harness prints `PS_FINISH` when it skipped
+  either (not yet run in real Blender). The drawing prompt gets a FINISH block (`ai/drawn.ts` `finishBlock`: only
+  'glow' materials glow; how to set the focus; don't build the effects yourself). 2D drawings get `env.glow(ctx,
+  colour, px, paint, strength)`, the canvas's blurred shadow in a colour (Neon in 5d is built on it). Producer's script
+  has a Finish choice per 3D scene (`VisualEditor`, `withFinish` keeps the drawing); Help → Shots and finish explains it.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

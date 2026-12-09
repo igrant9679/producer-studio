@@ -544,8 +544,9 @@ export type SceneVisual =
   | { kind: 'animation'; style: AnimationStyle; objects: SceneObject[] }
   /** Drawn in code by the space's AI from `prompt` (canvas, Rough.js and anidoodle's media), kept as `code` and rendered
    * to a clip; `style` is the drawing style the code was written for (absent: 'clean'); `shot` the named shot it is
-   * drawn with (shots.ts SHOTS; absent: the drawing AI chooses). */
-  | { kind: 'drawn'; prompt: string; code?: string; assetId?: Id; style?: string; shot?: string }
+   * drawn with (shots.ts SHOTS; absent: the drawing AI chooses); `finish` the person's finish for a 3D or Blender scene
+   * (finish.ts FINISHES; absent: the style's own). */
+  | { kind: 'drawn'; prompt: string; code?: string; assetId?: Id; style?: string; shot?: string; finish?: string }
 
 /**
  * Who made a stock clip or photo, and where it came from. `licence` is set when the licence asks for credit in the

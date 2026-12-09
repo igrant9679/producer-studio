@@ -154,9 +154,9 @@ export function defaultVisual(kind: Exclude<VisualKind, 'footage'>, scene: { hea
   }
 }
 
-/** Editing what a generated visual asks for means it must be made again: drop the made asset (a drawing keeps its shot). */
+/** Editing what a generated visual asks for means it must be made again: drop the made asset (a drawing keeps its shot and finish). */
 export function withPrompt(v: SceneVisual, text: string): SceneVisual {
-  if (v.kind === 'drawn') return text === v.prompt ? v : { kind: 'drawn', prompt: text, ...(v.shot ? { shot: v.shot } : {}) }
+  if (v.kind === 'drawn') return text === v.prompt ? v : { kind: 'drawn', prompt: text, ...(v.shot ? { shot: v.shot } : {}), ...(v.finish ? { finish: v.finish } : {}) }
   if (v.kind === 'image' || v.kind === 'aiVideo') return text === v.prompt ? v : { kind: v.kind, prompt: text }
   if (v.kind === 'stock' || v.kind === 'photo') return text === v.query ? v : { kind: v.kind, query: text }
   return v
@@ -165,5 +165,15 @@ export function withPrompt(v: SceneVisual, text: string): SceneVisual {
 /** A drawn scene with another shot ('' = Producer chooses): drawn again at the next assembly. */
 export function withShot(v: Extract<SceneVisual, { kind: 'drawn' }>, shot: string): SceneVisual {
   if ((v.shot ?? '') === shot) return v
-  return { kind: 'drawn', prompt: v.prompt, ...(shot ? { shot } : {}) }
+  return { kind: 'drawn', prompt: v.prompt, ...(shot ? { shot } : {}), ...(v.finish ? { finish: v.finish } : {}) }
+}
+
+/**
+ * A drawn scene with another finish ('' = the style's own): its drawing is kept and only rendered again at the next
+ * assembly (the finish is applied when the picture is rendered, so the AI isn't asked again).
+ */
+export function withFinish(v: Extract<SceneVisual, { kind: 'drawn' }>, finish: string): SceneVisual {
+  if ((v.finish ?? '') === finish) return v
+  const { finish: _drop, ...rest } = v
+  return finish ? { ...rest, finish } : rest
 }

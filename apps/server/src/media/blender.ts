@@ -41,6 +41,8 @@ export interface BlenderSpec {
   words: DrawingEnv['words']
   palette: DrawingEnv['palette']
   engine: 'auto' | 'eevee' | 'cycles'
+  /** The picture's finish (part 5b): the harness adds the glow and the depth of field after the build. */
+  finish?: DrawingEnv['finish']
 }
 
 export interface BlenderResult {
@@ -79,6 +81,7 @@ export function blenderSpec(env: DrawingEnv, mode: 'test' | 'render', times: num
     words: env.words,
     palette: env.palette,
     engine: 'auto',
+    ...(env.finish ? { finish: env.finish } : {}),
   }
 }
 

@@ -8,7 +8,7 @@
 // drawing styles' recipes are ours. The 3D styles draw with three.js (MIT, vendored in vendor/three) on a lit stage the
 // sandbox builds (env.stage3d); THREE_GUIDE below is how the model is told to use it.
 import * as z from 'zod/v4'
-import { DRAWING_STYLES, type DrawingFamily, type DrawingStyleId, SHOTS, type ShotId, drawingFamily, is3dDrawingStyle, isLottieStyle, shotFor } from '@producer/core'
+import { DRAWING_STYLES, type DrawingFamily, type DrawingStyleId, SHOTS, type ShotId, drawingFamily, finishLabel, is3dDrawingStyle, isLottieStyle, shotFor } from '@producer/core'
 import { HttpError } from '../http'
 import { log } from '../log'
 import type { BlenderRunner } from '../media/blender'
@@ -67,6 +67,7 @@ MEDIA AND MARKS (anidoodle: for drawn looks such as pencil, ink, watercolour, ch
   d.paper(kind, opacity): paper grain over the whole frame, kind 'paper' | 'coldpress' | 'pencilTooth' | 'blueMottle' | 'draftTooth' | 'risoMottle'. Call it last.
 - env.shapes gives point lists for those: oval(cx, cy, rx, ry, n), softBox(cx, cy, w, h), arc(cx, cy, rx, ry, a0, a1, n), line([x, y], [x, y], bow), poly(corners, per), heart(cx, cy, size), tube(centrePoints, r0, r1) (a limb, stem or branch), turn(points, cx, cy, degrees), jitter(points, amount, seed), displace(points, amp, freq, octaves, seed); halftone({ x0, y0, x1, y1 }, pitch, angleDegrees, (x, y) => tone 0..1) returns dots [[x, y, r], ...]; fractal(seed, x, y, fx, fy, octaves) is smooth noise 0..1; rng(seed).
 - env.marks are marks that draw themselves, made once and laid down in order: stroke(points, { w, col, a, taper }), contour(points, { w, col, a, seed, closed }) (a list), hatch(region, { ang, gap, len, w, col, a, seed, dens: (x, y) => 0..1 }) (a list), sketchEllipse(cx, cy, rx, ry, { w, col, a, seed }); regions polyR(points), ellR(cx, cy, rx, ry), union, minus, inter. env.marks.play(ctx, list, t, start, end) draws a list the way a hand would between two times.
+- env.glow(ctx, colour, px, () => { ...draw... }, strength) gives what the function draws a soft glow in that colour, px wide at 1080p (about 10 to 40); strength up to 2 makes it brighter. For neon, lights and screens; cheap, so use it freely but on the few things that shine.
 - env.memo('name', () => value) builds something once and gives the same value to every frame (lists of marks, paths): it must depend on its key alone, never on t, and must not be changed after.
 
 When a DRAWING STYLE is given below, it decides the look (paper, ink, fills, outlines, colours, which tools) in place of the look rules in DIRECTION; the contract, the safe areas and the timing still hold.`
@@ -241,6 +242,31 @@ The note says what is seen; the shot says how the camera tells it. If one of thi
 `
 }
 
+/**
+ * The FINISH block of a 3D or Blender drawing's prompt (part 5b): Producer glows and focuses the picture after it is
+ * drawn, so the model is told what that does and how to work with it, and not to build the effect itself. '' when the
+ * finish does nothing (Clean) or the drawing is flat (2D, motion graphics).
+ */
+export function finishBlock(finish: DrawingEnv['finish'], family: DrawingFamily, shot?: ShotId): string {
+  if (!finish || !(finish.glow > 0 || finish.focus > 0) || (family !== '3d' && family !== 'blender')) return ''
+  const three = family === '3d'
+  const lines = [`FINISH: ${finishLabel(finish.name) ?? finish.name}. Producer finishes the picture after it is drawn, so don't build these effects yourself.`]
+  if (finish.glow > 0)
+    lines.push(
+      three
+        ? "Glow: 'glow' materials (anything emissive) glow softly, light spilling round them; nothing else does. Give the one or two things that should shine (a light, a screen, an indicator, a ring, the hero's accent) a 'glow' material. s.glow(k) brightens (up to 2) or dims (down to 0) the glow for this frame, 1 being as it is."
+        : "Glow: emissive ('glow') materials and the brightest highlights glow softly (the harness adds it after your build). Give the one or two things that should shine a 'glow' material, and don't set up the compositor yourself.",
+    )
+  if (finish.focus > 0)
+    lines.push(
+      three
+        ? "Depth of field: the subject stays sharp and what is far in front of or behind it goes soft, and the painted background softens a little. s.focus(objectOrPoint) says what stays sharp (by default the shot's target, else the middle of everything on the stage). Keep the subject and what the narration names at about the same distance from the camera, so they are sharp together."
+        : "Depth of field: the camera focuses on the subject: env.focus(obj) says which object (by default the shot's target, else the stage's). Don't set the camera's depth of field yourself.",
+    )
+  if (three && shot === 'hero' && finish.glow > 0) lines.push('For the sweep of light, raise s.glow to about 1.8 for a moment as the subject lands, then ease it back to 1.')
+  return `\n${lines.join('\n')}\n`
+}
+
 /** The 'blender' drawing style: the model writes a Blender script instead of canvas code (media/blender.ts runs it). */
 export const BlenderSchema = z.object({
   plan: z.string().describe('Two or three sentences: what is built and what happens when, in seconds and on which words'),
@@ -277,7 +303,7 @@ export function buildBlenderPrompt(o: { description: string; narration: string; 
 
 WHAT TO SHOW (the director's note)
 ${o.description.trim()}
-${shotBlock(o.shot, 'blender')}
+${shotBlock(o.shot, 'blender')}${finishBlock(o.env.finish, 'blender', o.shot)}
 ${o.silent ? `WHAT HAPPENS IN THIS SCENE (nobody speaks: the scene has to tell it alone)` : `THE NARRATION OF THIS SCENE (what the voice says while it plays)`}
 ${o.narration.trim()}
 
@@ -326,7 +352,7 @@ export function buildDrawingPrompt(o: { description: string; narration: string; 
 
 WHAT TO DRAW (the director's note)
 ${o.description.trim()}
-${style ? `\nDRAWING STYLE: ${style.label}. ${DRAWING_RECIPES[style.id].recipe}\n` : ''}${o.overlay ? '' : shotBlock(o.shot, o.style)}${guidesFor(o.style)}
+${style ? `\nDRAWING STYLE: ${style.label}. ${DRAWING_RECIPES[style.id].recipe}\n` : ''}${o.overlay ? '' : shotBlock(o.shot, o.style) + finishBlock(o.env.finish, drawingFamily(o.style ?? 'clean'), shotFor(o.shot, o.style ?? 'clean'))}${guidesFor(o.style)}
 ${o.silent ? `WHAT HAPPENS IN THIS SCENE (nobody speaks: the drawing has to tell it alone, so leave nothing to a voice)` : `THE NARRATION OF THIS SCENE (what the voice says while it plays)`}
 ${o.narration.trim()}
 
