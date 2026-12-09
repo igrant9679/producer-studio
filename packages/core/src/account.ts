@@ -13,6 +13,8 @@
 // POST   /api/account/email {email, password}        -> EmailChangeResult
 // POST   /api/account/verify                         -> {ok, emailed} (send the confirmation mail again)
 // PUT    /api/account/notifications Partial<NotificationPrefs> -> NotificationPrefs
+// GET    /api/account/whats-new                     -> WhatsNewSeen  (when they last closed What's new)
+// POST   /api/account/whats-new/seen {at?}          -> WhatsNewSeen  (closed it: everything live by `at`, default now)
 // GET    /api/account/sessions                      -> AccountSession[]
 // DELETE /api/account/sessions/:id                  -> {ok}
 // POST   /api/account/sign-out-everywhere           -> {ok, sessions, devices}  (every other session and every app link)
@@ -39,6 +41,11 @@ export function normalizeNotifications(raw: unknown): NotificationPrefs {
     browser: typeof o.browser === 'boolean' ? o.browser : DEFAULT_NOTIFICATIONS.browser,
     emailJobs: typeof o.emailJobs === 'boolean' ? o.emailJobs : DEFAULT_NOTIFICATIONS.emailJobs,
   }
+}
+
+/** When the person last closed What's new (core/whatsNew.ts), in ms; the account's creation when they never have. */
+export interface WhatsNewSeen {
+  seenAt: number
 }
 
 export interface AccountInfo {

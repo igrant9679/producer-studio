@@ -133,6 +133,10 @@ export function installAccountMocks(d: AccountMockDeps) {
     return json(notifications)
   })
   on('GET', '/api/account/sessions', signedIn(() => json(sessions)))
+  // What's new (shell/WhatsNew.tsx): when they last closed it, kept for this browser tab
+  let whatsNewSeenAt: number | undefined
+  on('GET', '/api/account/whats-new', signedIn((u) => json({ seenAt: whatsNewSeenAt ?? u.createdAt })))
+  on('POST', '/api/account/whats-new/seen', signedIn((u) => json({ seenAt: (whatsNewSeenAt = Math.max(whatsNewSeenAt ?? u.createdAt, Date.now())) })))
   on('DELETE', '/api/account/sessions/([^/]+)', (m) => {
     const i = sessions.findIndex((s) => s.id === m[1])
     if (i < 0) return fail(404, 'That session already ended', 'not_found')

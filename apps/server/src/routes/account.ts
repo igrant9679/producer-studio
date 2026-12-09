@@ -3,7 +3,7 @@
 import { Hono } from 'hono'
 import { and, desc, eq, gt } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import { type AccountInfo, type AccountSession, type EmailChangeResult, normalizeNotifications, type NotificationPrefs } from '@producer/core'
+import { type AccountInfo, type AccountSession, type EmailChangeResult, normalizeNotifications, type NotificationPrefs, type WhatsNewSeen } from '@producer/core'
 import { deleteCookie } from 'hono/cookie'
 import { type AppEnv, type UserRow, SESSION_COOKIE, appUrl, clientIp, endSessions, hashPassword, requireUser, verifyPassword } from '../auth'
 import { ctx } from '../context'
@@ -118,6 +118,21 @@ accountRoutes.put('/notifications', async (c) => {
   const next: NotificationPrefs = normalizeNotifications({ ...normalizeNotifications(u.notify), ...patch })
   await ctx().db.update(users).set({ notify: { ...next } }).where(eq(users.id, u.id))
   return c.json(next)
+})
+
+// What's new (core/whatsNew.ts): when they last closed the banner; never closed counts from when the account was made
+accountRoutes.get('/whats-new', async (c) => {
+  const u = await loadUser(requireUser(c).id)
+  return c.json({ seenAt: u.whatsNewSeenAt ?? u.createdAt } satisfies WhatsNewSeen)
+})
+
+accountRoutes.post('/whats-new/seen', async (c) => {
+  const u = await loadUser(requireUser(c).id)
+  const b = await body(c, z.object({ at: z.number().finite().nonnegative().optional() }).strict())
+  // never in the future (a wrong clock would hide what ships next) and never back in time (another device closed it later)
+  const at = Math.max(u.whatsNewSeenAt ?? u.createdAt, Math.min(b.at ?? Date.now(), Date.now()))
+  await ctx().db.update(users).set({ whatsNewSeenAt: at }).where(eq(users.id, u.id))
+  return c.json({ seenAt: at } satisfies WhatsNewSeen)
 })
 
 accountRoutes.get('/sessions', async (c) => {

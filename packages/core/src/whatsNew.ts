@@ -1,0 +1,181 @@
+// What's new: the changes people can see, newest first, each with when it went live and where to find it. The app
+// shows a banner with the ones made since the person last closed it ("Since you were last here") and a "This week" view
+// (shell/WhatsNew.tsx); when they last closed it is kept on their account (GET/POST /api/account/whats-new).
+//
+// Add an entry with every release people would notice: `at` is when it went live (the deploy commit's time, with its
+// offset), `title` a few words, `text` one or two plain sentences, `where` how to find it. Newest first; never reuse an id.
+
+export interface WhatsNewEntry {
+  /** Stable and unique: never reused. */
+  id: string
+  /** When it went live, ISO 8601 with its offset. */
+  at: string
+  title: string
+  text: string
+  /** How to find it, in the app's words. */
+  where?: string
+}
+
+export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: 'whats-new',
+    at: '2026-12-09T13:38:40-05:00',
+    title: 'What’s new',
+    text: 'This banner: what changed since you were last here, and everything from this week. Close it and it stays away until something new ships.',
+    where: 'Account menu → What’s new',
+  },
+  {
+    id: 'website-broll',
+    at: '2026-12-09T13:27:49-05:00',
+    title: 'A website as B-roll',
+    text: 'Show a public web page in a video as a smooth scroll that stops on the headings and pictures you talk about. Cookie banners are declined for you; you tick that the page is yours or one you have the right to show.',
+    where: 'A scene’s visual → Show a website, or Add graphics → A website',
+  },
+  {
+    id: 'physics-drawings',
+    at: '2026-12-09T08:02:49-05:00',
+    title: 'Physics in drawn scenes',
+    text: 'Drawn scenes can drop, roll, bounce and stack things with real physics, in the 2D styles and on the 3D stage.',
+    where: 'New video → From an idea, with a drawn style',
+  },
+  {
+    id: 'maths-drawings',
+    at: '2026-12-09T01:28:32-05:00',
+    title: 'Maths in drawn scenes',
+    text: 'Drawn scenes can write formulas, plot graphs and move a point along a curve. The new Blackboard maths style draws in chalk.',
+    where: 'A scene’s drawing style → Blackboard maths',
+  },
+  {
+    id: 'desktop-080',
+    at: '2026-12-08T23:54:27-05:00',
+    title: 'Desktop app 0.8.0',
+    text: 'The desktop app has everything the website gained since 0.7.4. It updates itself.',
+  },
+  {
+    id: 'four-styles',
+    at: '2026-12-08T23:47:50-05:00',
+    title: 'Four new drawing styles',
+    text: 'Pixel art, Neon, Papercut and 3D chart, for drawn scenes.',
+    where: 'A scene’s drawing style',
+  },
+  {
+    id: 'on-the-beat',
+    at: '2026-12-08T22:21:31-05:00',
+    title: 'Reveals on the music’s beat',
+    text: 'Drawn scenes and graphics can appear on the beat of the video’s music.',
+    where: 'Help → On the beat',
+  },
+  {
+    id: 'glow-depth',
+    at: '2026-12-08T20:00:06-05:00',
+    title: 'Glow and depth of field for 3D scenes',
+    text: 'A Finish choice for each 3D scene adds glow or a soft background, and re-renders without using your AI.',
+    where: 'A 3D scene → Finish',
+  },
+  {
+    id: 'named-shots',
+    at: '2026-12-08T14:58:38-05:00',
+    title: 'Named shots for drawn scenes',
+    text: 'Each drawn scene gets a camera shot, such as a slow push in or an orbit. Change it with the scene’s Shot choice.',
+    where: 'A drawn scene → Shot',
+  },
+  {
+    id: 'rules-suggested',
+    at: '2026-12-07T19:08:27-05:00',
+    title: 'Rules suggested from your corrections',
+    text: 'When you make the same correction again, Producer offers to save it as a rule, so your AI gets it right next time.',
+    where: 'Settings → Rules for the AI',
+  },
+  {
+    id: 'graphics-library',
+    at: '2026-12-07T17:36:42-05:00',
+    title: 'The graphics library',
+    text: 'Every graphic you put on is kept for your space and offered first next time.',
+    where: 'Library → Graphics',
+  },
+  {
+    id: 'space-rules',
+    at: '2026-12-07T14:37:09-05:00',
+    title: 'Rules for your space',
+    text: 'Write rules once, such as words to avoid or how to say your name, and every AI in your space follows them.',
+    where: 'Settings → Rules for the AI',
+  },
+  {
+    id: 'finish-look',
+    at: '2026-12-07T12:51:57-05:00',
+    title: 'Your AI looks over the export',
+    text: 'The finish check can have your AI look at frames of the finished video for anything wrong. It shows the price first.',
+    where: 'Top bar → Finish check',
+  },
+  {
+    id: 'finish-check',
+    at: '2026-12-07T10:32:31-05:00',
+    title: 'A finish check before you export',
+    text: 'Producer checks the video before it goes out (sound levels, words off the edge, gaps) and fixes most of what it finds in one click.',
+    where: 'Top bar → Finish check',
+  },
+  {
+    id: 'graphics-pictures',
+    at: '2026-12-07T01:11:09-05:00',
+    title: 'Pictures your AI draws over the footage',
+    text: 'Graphics over footage can include a picture your AI draws for the moment.',
+    where: 'Right-click a clip → Add graphics',
+  },
+  {
+    id: 'graphics-framing',
+    at: '2026-12-06T23:57:23-05:00',
+    title: 'Graphics that know where you are',
+    text: 'Graphics go beside you, on the side of the picture you aren’t on, or take the whole screen for a moment.',
+    where: 'Right-click a clip → Add graphics',
+  },
+  {
+    id: 'graphics-over-footage',
+    at: '2026-12-06T22:20:25-05:00',
+    title: 'Graphics over footage',
+    text: 'Your AI marks the moments in a recording where a graphic helps, such as numbers and lists, and puts them on beside you.',
+    where: 'Right-click a clip → Add graphics, or Add graphics next at the end of Edit my recording',
+  },
+  {
+    id: 'edit-my-recording',
+    at: '2026-12-06T19:33:35-05:00',
+    title: 'Edit my recording',
+    text: 'One guided path for a talking-head recording: clean it up, polish the voice, set the look and add captions.',
+    where: 'New video → Edit my recording',
+  },
+  {
+    id: 'polish-voice',
+    at: '2026-12-06T14:46:02-05:00',
+    title: 'Polish the voice',
+    text: 'Removes background noise, evens out loud and quiet words and sets the level for online video.',
+    where: 'Right-click a clip → Clean up this recording',
+  },
+  {
+    id: 'clean-up-recording',
+    at: '2026-12-06T11:27:38-05:00',
+    title: 'Clean up this recording',
+    text: 'Cuts repeated lines, false starts, long pauses and fillers, and your AI keeps the best take.',
+    where: 'Right-click a clip → Clean up this recording',
+  },
+]
+
+export const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+
+/** When an entry went live, in ms (NaN-safe: an unreadable date counts as long ago). */
+export function whatsNewTime(e: WhatsNewEntry): number {
+  const t = Date.parse(e.at)
+  return Number.isFinite(t) ? t : 0
+}
+
+/** The entries that went live after `seenAt` (ms) and by `now`, newest first. */
+export function whatsNewSince(seenAt: number, now: number, entries: WhatsNewEntry[] = WHATS_NEW): WhatsNewEntry[] {
+  return byNewest(entries.filter((e) => whatsNewTime(e) > seenAt && whatsNewTime(e) <= now))
+}
+
+/** The entries that went live in the seven days up to `now`, newest first. */
+export function whatsNewThisWeek(now: number, entries: WhatsNewEntry[] = WHATS_NEW): WhatsNewEntry[] {
+  return whatsNewSince(now - WEEK_MS, now, entries)
+}
+
+function byNewest(entries: WhatsNewEntry[]): WhatsNewEntry[] {
+  return [...entries].sort((a, b) => whatsNewTime(b) - whatsNewTime(a))
+}

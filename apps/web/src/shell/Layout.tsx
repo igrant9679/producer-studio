@@ -48,6 +48,7 @@ import { ThemeSwitcher } from './pages/AppearanceSettings'
 import { DESKTOP_DOWNLOAD_URL, useSyncPolling, useSystem } from './system'
 import { isActive, liveBus, uploadFiles, uploadsIn, useJobs, useUploads } from './stores'
 import { StorageBanner } from './StorageBanner'
+import { WhatsNewBanner, WhatsNewModal, useWhatsNew } from './WhatsNew'
 import { useJobNotices } from './jobNotices'
 import { CircleUser, Scissors, ShieldCheck } from 'lucide-react'
 import { EditRecordingModal } from './EditRecording'
@@ -349,6 +350,7 @@ function AvatarMenu({ openModal }: { openModal: (m: ModalKind) => void }) {
               { label: 'Your account', icon: <CircleUser size={15} />, onClick: () => navigate('/account') },
               { label: 'Settings', icon: <Settings size={15} />, onClick: () => navigate('/settings') },
               { label: 'Help & shortcuts', icon: <CircleHelp size={15} />, onClick: () => openModal('help') },
+              { label: 'What’s new', icon: <Sparkles size={15} />, onClick: () => useWhatsNew.getState().show() },
               ...(desktop ? [] : [{ label: 'Get the Windows app', icon: <MonitorDown size={15} />, onClick: () => window.open(DESKTOP_DOWNLOAD_URL, '_blank', 'noopener') }]),
               { sep: true, label: '' },
               {
@@ -495,6 +497,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </header>
         <main className="ps-content" ref={contentRef} id="ps-main-content" tabIndex={-1}>
           <StorageBanner />
+          <WhatsNewBanner />
           {!gate.canEdit && (
             <div className="ps-viewer-note" role="note">
               <Eye size={15} style={{ flex: 'none' }} />
@@ -513,6 +516,7 @@ export function Layout({ children }: { children: ReactNode }) {
       {modal === 'delete-space' && currentWs && <DeleteSpaceModal ws={currentWs} onClose={close} />}
       {modal === 'invite' && <InviteModal onClose={close} />}
       {modal === 'help' && <HelpModal onClose={close} />}
+      <WhatsNewModal />
     </div>
   )
 }

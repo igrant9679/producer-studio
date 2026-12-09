@@ -44,7 +44,7 @@ and New video → Edit my recording (`core/recordingLook.ts`, `shell/EditRecordi
 drawings, part 6b (matter.js and cannon-es, `vendor/physics`, rebuild with `scripts/build-physics.mjs`; `env.physics`,
 `env.physics3d`, recorded once and read for any t) — "Physics in drawings" there. Then a website as B-roll, part 6c (a public page
 recorded as a scroll in its own Chrome, every request through the address guard `media/webGuard.ts`; `media/webCapture.ts`,
-the `website` scene visual and graphic) — "A website as B-roll" there. Work on branches or worktrees off `main`; the
+the `website` scene visual and graphic) — "A website as B-roll" there. Then What's new (a banner of the changes since the person last closed it, and this week's; the list is `core/whatsNew.ts`, add an entry with every release people would notice; migration v26) — "What's new" there. Work on branches or worktrees off `main`; the
 `p5-*` and older feature branches are history, all merged.
 
 The phase 5 planning docs are in **`docs/phase5/`** (recovered on 2026-10-30 from an old session

@@ -20,6 +20,8 @@ export const users = pgTable('users', {
   notify: jsonb('notify').$type<Record<string, unknown>>().notNull().default({}),
   /** v16: an operator disabled the account (it can't sign in; its sessions and app links ended). */
   disabledAt: ms('disabled_at'),
+  /** v26: when they last closed What's new (null: never; the changes since the account was made are shown). */
+  whatsNewSeenAt: ms('whats_new_seen_at'),
 })
 
 export const sessions = pgTable('sessions', {

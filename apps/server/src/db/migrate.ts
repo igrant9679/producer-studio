@@ -1,5 +1,5 @@
 // Idempotent schema creation + a schema_version table for later migrations. Runs identically on PGlite and Postgres.
-export const SCHEMA_VERSION = 25
+export const SCHEMA_VERSION = 26
 
 export const DDL_V1 = `
 CREATE TABLE IF NOT EXISTS schema_version (id integer PRIMARY KEY, version integer NOT NULL, updated_at double precision NOT NULL);
@@ -826,6 +826,14 @@ CREATE INDEX IF NOT EXISTS space_corrections_workspace_idx ON space_corrections(
 /** Namespace (high 16 bits) of the advisory lock keys in DDL_V8: 'PS'. */
 export const CHANGE_LOCK_NS = 20563
 
+/**
+ * v26 — What's new (core/whatsNew.ts, shell/WhatsNew.tsx): when the person last closed the banner, so it shows only the
+ * changes since. Null: never closed (the changes since the account was made are shown).
+ */
+export const DDL_V26 = `
+ALTER TABLE users ADD COLUMN IF NOT EXISTS whats_new_seen_at double precision;
+`
+
 /** Ordered migrations after v1: [version, sql]. Append here; never edit a shipped entry. */
 export const MIGRATIONS: Array<[number, string]> = [
   [2, DDL_V2],
@@ -852,4 +860,5 @@ export const MIGRATIONS: Array<[number, string]> = [
   [23, DDL_V23],
   [24, DDL_V24],
   [25, DDL_V25],
+  [26, DDL_V26],
 ]

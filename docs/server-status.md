@@ -48,6 +48,7 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Rules for the AI ("Memory") | `GET /api/workspaces/:id/rules` (viewer) → `{rules, canAdd}`; `POST` `{text, where?, from?}` (editor); `PATCH /:ruleId {text?, where?, on?}` and `DELETE /:ruleId` (an owner, or whoever saved it); `POST /rules/word {text}` → `{text}` (editor; the writer AI, metered). 409 past 30 rules or 2,000 characters for the rules that are on. Part 4c: `POST /rules/corrections` `{kind:'note', text, where?, occasion?, from?}` or `{kind:'graphic-off', graphics, occasion?, from?}` → `{kept, suggestion?}` (editor); `GET /rules/suggestions` → `{suggestions}` (none for a viewer); `POST /rules/suggestions/dismiss {ids}` (editor); `POST /rules` takes `corrections` (ids put aside) | ✅🧪 |
 | Graphics library ("Memory") | `GET /api/workspaces/:id/graphics` (viewer) → `{graphics, canAdd}` (a picture with its `asset` while the file is there, `canRender` when its drawing was kept; never the code); `POST /graphics/keep {projectId?, projectName?, graphics: KeepGraphic[]}` → `{added, used, full}` (editor); `PATCH /:graphicId {name}` and `DELETE /:graphicId` (an owner, or whoever kept it). `POST /api/ai/recording/graphics-picture/render` also takes `savedId` in place of `stillJobId` | ✅🧪 |
 | A website as B-roll (part 6c) | `GET /api/website` → `{available, why?}`; `POST /api/website {projectId, url, confirmed: true, width, height, duration ≤ 60, words?, ai?}` (editor; the address checked before queueing) → job `media.website` → `{asset, title, url, holds}` | ✅🧪 |
+| What's new | `GET /api/account/whats-new` → `{seenAt}` (when they last closed it; the account's creation if never); `POST /api/account/whats-new/seen {at?}` → `{seenAt}` (only forward, never past now) | ✅🧪 |
 | Share | `POST /api/projects/:id/share {exportId?}` → `ShareLink` (that export or the latest; reuses its link; 409 before any export); `GET /api/projects/:id/shares`; `DELETE /api/share/:token` (editor: stop sharing); `GET /api/share/:token` → `SharedVideo` (public: name, size, duration only) and `/api/share/:token/video` (public, Range). Links made before 26 Oct are pinned to their export on first view | ✅🧪 |
 | Templates | `GET /api/templates?workspaceId=` (8 built-in `tpl:<look>` + workspace templates); `GET /api/templates/tpl:<id>/preview` (PNG) | ✅🧪 |
 | Devices | `POST /api/devices {name}` (session cookie, or `{name, email, password}`; a device token can't create another) → `{deviceId, token}`; `GET`; `DELETE /:id`. A token unused for 90 days stops working | ✅🧪 |
@@ -823,6 +824,12 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   `body.apply(mesh, t)` poses a three.js mesh. Up to 300 bodies and 60 s; a simulating drawing's first frame may take
   30 s (it runs the simulation). The script writer is told a drawn scene can show things falling and bouncing.
   Help → "Shots, finish and the beat" → "Physics in drawings".
+- **What's new (asked for on 9 Dec 2026)**: a banner at the top of the app lists the changes made since the person
+  last closed it, and a window ("See what's new", or the account menu → What's new) has two views, "Since you were
+  last here" and "This week", each change with when it went live and where to find it. The changes are a list in
+  `packages/core/src/whatsNew.ts` (add an entry with every release people would notice: `at` is the deploy commit's
+  time); when they last closed it is `users.whats_new_seen_at` (migration v26), so it follows them between devices.
+  Closing the banner, or Got it in the window, marks everything shown as seen. `shell/WhatsNew.tsx`.
 - **A website as B-roll ("Cut-outs, websites, physics and maths", part 6c, 9 Dec 2026)**: a public page the person
   gives, recorded as a smooth scroll that holds on the headings and pictures the narration names as it names them (by
   code by default, free: `planScroll` matches the narration's words to the page's h1–h3 and pictures' alt text or captions, only

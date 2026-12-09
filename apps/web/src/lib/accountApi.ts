@@ -1,6 +1,6 @@
 // Client for the account routes (contract: packages/core/src/account.ts): the Account page, password reset, email
 // confirmation, invite resend and handing a space over. Kept beside lib/api.ts so the two change independently.
-import type { AccountInfo, AccountSession, EmailChangeResult, MeResponse, NotificationPrefs, PendingInvite } from '@producer/core'
+import type { AccountInfo, AccountSession, EmailChangeResult, MeResponse, NotificationPrefs, PendingInvite, WhatsNewSeen } from '@producer/core'
 import { HttpError, noteStatus } from './api'
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -42,6 +42,9 @@ export const accountApi = {
   resendVerification: () => call<{ ok: true; emailed: boolean }>('POST', '/account/verify'),
   notifications: (p: Partial<NotificationPrefs>) => call<NotificationPrefs>('PUT', '/account/notifications', p),
   sessions: () => call<AccountSession[]>('GET', '/account/sessions'),
+  /** What's new (shell/WhatsNew.tsx): when they last closed it, and closing it. */
+  whatsNew: () => call<WhatsNewSeen>('GET', '/account/whats-new'),
+  whatsNewSeen: (at: number) => call<WhatsNewSeen>('POST', '/account/whats-new/seen', { at }),
   endSession: (id: string) => call<{ ok: true }>('DELETE', `/account/sessions/${enc(id)}`),
   signOutEverywhere: () => call<{ ok: true; sessions: number; devices: number }>('POST', '/account/sign-out-everywhere'),
   deleteAccount: (password: string) => call<{ ok: true }>('DELETE', '/account', { password }),

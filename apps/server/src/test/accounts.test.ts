@@ -400,3 +400,35 @@ describe('job emails (A-8)', () => {
     expect((await A.client.json('GET', `/api/jobs/${j.id}`)).body.startedBy).toBe(uid)
   })
 })
+
+describe('What’s new: when the person last closed it (asked for on 9 Dec 2026)', () => {
+  it('starts at when the account was made, moves forward when closed, never back and never past now; others can’t see it', async () => {
+    const A = await signup(t.app, 'Wes Whatsnew')
+    const made = (await A.client.json('GET', '/api/auth/me')).body.user.createdAt as number
+    const first = await A.client.json<{ seenAt: number }>('GET', '/api/account/whats-new')
+    expect(first.status).toBe(200)
+    expect(first.body.seenAt).toBe(made)
+
+    await new Promise((r) => setTimeout(r, 5))
+    const at = Date.now()
+    expect((await A.client.json<{ seenAt: number }>('POST', '/api/account/whats-new/seen', { at })).body.seenAt).toBe(at)
+    expect((await A.client.json<{ seenAt: number }>('GET', '/api/account/whats-new')).body.seenAt).toBe(at)
+    // another device that closed it earlier doesn't bring back what this one saw
+    expect((await A.client.json<{ seenAt: number }>('POST', '/api/account/whats-new/seen', { at: made + 1 })).body.seenAt).toBe(at)
+    // a clock in the future can't hide what ships next
+    const before = Date.now()
+    const ahead = (await A.client.json<{ seenAt: number }>('POST', '/api/account/whats-new/seen', { at: Date.now() + 365 * 86_400_000 })).body.seenAt
+    expect(ahead).toBeGreaterThanOrEqual(before)
+    expect(ahead).toBeLessThanOrEqual(Date.now())
+    // no time given: now
+    expect((await A.client.json<{ seenAt: number }>('POST', '/api/account/whats-new/seen', {})).body.seenAt).toBeGreaterThanOrEqual(ahead)
+    expect((await A.client.json('POST', '/api/account/whats-new/seen', { at: 'soon' })).status).toBe(400)
+
+    // it's theirs alone
+    const B = await signup(t.app, 'Bea Other')
+    const bMade = (await B.client.json('GET', '/api/auth/me')).body.user.createdAt as number
+    expect((await B.client.json<{ seenAt: number }>('GET', '/api/account/whats-new')).body.seenAt).toBe(bMade)
+    // signed out
+    expect((await t.app.request('/api/account/whats-new')).status).toBe(401)
+  })
+})
