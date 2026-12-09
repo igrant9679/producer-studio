@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'desktop-090',
+    at: '2026-12-09T17:44:16-05:00',
+    title: 'Desktop app 0.9.0',
+    text: 'The desktop app has everything from this week: the cut-out, a website as B-roll, maths and physics in drawings, and this banner. Download it from GitHub; it doesn’t update itself yet.',
+    where: 'github.com/igrant9679/producer-studio/releases',
+  },
+  {
     id: 'speaker-cut-out',
     at: '2026-12-09T16:22:53-05:00',
     title: 'Cut yourself out of the background',
@@ -56,7 +63,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     id: 'desktop-080',
     at: '2026-12-08T23:54:27-05:00',
     title: 'Desktop app 0.8.0',
-    text: 'The desktop app has everything the website gained since 0.7.4. It updates itself.',
+    text: 'The desktop app has everything the website gained since 0.7.4. Download it from GitHub; it doesn’t update itself yet.',
   },
   {
     id: 'four-styles',
