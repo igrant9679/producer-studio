@@ -495,6 +495,55 @@ describe('Producer AI assembly', () => {
     }
   }, 600_000)
 
+  it('music is made before the drawings, which get its beats and say so; reveals land on the beat; the switch off gives none (part 5c)', async ({ skip }) => {
+    if (!ctx().config.chromePath || !fs.existsSync(ctx().config.chromePath!)) skip()
+    const id = await newProject('On the beat')
+    // a drawing that can only be drawn with the music's beats in its env, and one only without them
+    const withBeats = "function draw(ctx, t, env) { if (!env.beats.length || env.beatNear(env.beats[0] + 0.1) !== env.beats[0]) throw new Error('no beats'); ctx.fillStyle = '#ff5500'; ctx.fillRect(0, 0, 20, 20); }"
+    const without = "function draw(ctx, t, env) { if (env.beats.length) throw new Error('beats'); ctx.fillStyle = '#ff5500'; ctx.fillRect(0, 0, 20, 20); }"
+    let code = withBeats
+    setProvider({
+      id: 'anthropic-key',
+      status: async () => ({ available: true, detail: 'fake', model: 'fake' }),
+      write: async () => '',
+      runAgent: async () => ({ text: '' }),
+      structured: async (req: { prompt: string; images: unknown[] }) => (req.images.length ? { problems: 'none', changed: false, code } : { plan: 'A square', code }),
+    } as unknown as AiProvider)
+    const run = async (prompt: string, onBeat?: boolean) => {
+      const r = await client.json('POST', '/api/ai/produce/assemble', { projectId: id, scenes: [{ ...scenes[0], visual: { kind: 'drawn', prompt } }, { ...scenes[1], visual: { kind: 'motion', points: ['Open it', 'See for yourself'] } }], brief: { ...brief, source: 'idea', idea: 'Squares', music: 'ambient', ...(onBeat === false ? { onBeat } : {}) } })
+      expect(r.status).toBe(200)
+      const job = (await getJob(r.body.id))!
+      await produceAssemble(inlineContext({ id: job.id, kind: 'ai.produce.assemble', workspaceId, userId: job.userId, projectId: id, input: job.input }))
+      return (await load(id)).project
+    }
+    try {
+      const p = await run('A square on the beat')
+      const music = p.tracks.find((t) => t.name === 'Music')!.items[0] as { assetId: string }
+      const grid = p.assets[music.assetId].beats!
+      // the composer's beat kept on the music, and the drawing drawn with the beats in its scene
+      expect(grid.bpm).toBeGreaterThan(40)
+      const v = p.ai!.script!.scenes[0].visual as Extract<ScriptScene['visual'], { kind: 'drawn' }>
+      expect(v).toMatchObject({ kind: 'drawn', code: withBeats, assetId: expect.any(String), beat: true })
+      // the motion scene's points: marked, each leader on a beat or on its word
+      const marked = p.tracks.flatMap((t) => t.items).filter((i) => i.reveal)
+      expect(marked.length).toBeGreaterThan(0)
+      for (const i of marked) {
+        const lead = i.start - i.reveal!.off
+        expect(grid.times.some((b) => Math.abs(b - lead) < 2e-3) || Math.abs(lead - i.reveal!.at) < 1e-3).toBe(true)
+      }
+      // the switch off, a new drawing: no beats for it, none on the scene, the project's switch off
+      code = without
+      const off = await run('Another square, off the beat', false)
+      const ov = off.ai!.script!.scenes[0].visual as Extract<ScriptScene['visual'], { kind: 'drawn' }>
+      expect(ov).toMatchObject({ kind: 'drawn', code: without, assetId: expect.any(String) })
+      expect(ov.beat).toBeUndefined()
+      expect(off.onBeat).toBe(false)
+      for (const i of off.tracks.flatMap((t) => t.items).filter((x) => x.reveal)) expect(i.start - i.reveal!.off).toBeCloseTo(i.reveal!.at, 3)
+    } finally {
+      setProvider(undefined)
+    }
+  }, 600_000)
+
   it('a drawing that hangs is given up after its limit and stood in for; the rest of the video is made', async () => {
     const id = await newProject('One scene hangs')
     const film: ScriptScene[] = [{ ...scenes[0], visual: { kind: 'drawn', prompt: 'A square that never arrives' } }, scenes[1]]

@@ -116,8 +116,8 @@ describe('Help on the finish', () => {
     useEditor.getState().set({ shortcutsOpen: true })
     render(<HelpDialog />)
     const dlg = screen.getByRole('dialog', { name: 'Help' })
-    fireEvent.click(within(dlg).getByRole('tab', { name: 'Shots and finish' }))
-    const text = within(dlg).getByRole('tabpanel', { name: 'Shots and finish' }).textContent ?? ''
+    fireEvent.click(within(dlg).getByRole('tab', { name: 'Shots, finish and the beat' }))
+    const text = within(dlg).getByRole('tabpanel', { name: 'Shots, finish and the beat' }).textContent ?? ''
     for (const f of FINISHES) expect(text).toContain(`${f.label}:`)
     expect(text).toMatch(/3D studio is Cinematic, 3D clay and Blender glow softly, 3D isometric stays Clean/)
     expect(text).toMatch(/renders that scene again from the same drawing at the next assembly: no AI and no cost/)

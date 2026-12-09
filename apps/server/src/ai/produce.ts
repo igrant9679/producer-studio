@@ -5,6 +5,7 @@ import path from 'node:path'
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import * as z from 'zod/v4'
 import {
+  assetBeats,
   captionStyleForBrief,
   createAudioItem,
   createImageItem,
@@ -45,6 +46,7 @@ import {
   type SceneVisual,
   type ScriptScene,
   type Track,
+  type MusicStyle,
   type Transcript,
   type VideoItem,
   type VisualKind,
@@ -73,7 +75,7 @@ import { whisperAvailable } from './whisper'
 import { findIllustration, generateImage, generateVideo, generationCapabilities, illustrationPng } from './generate'
 import { findStock } from './stock-check'
 import { IDEA_SYSTEM, type IdeaLibraryClip, type IdeaMedia, IdeaScriptSchema, VISUAL_KINDS, buildIdeaPrompt, normalizeIdeaScript } from './scenes'
-import { type AnimObject, type Placed, type SceneFrame, animationItems, diagramItems, motionItems, slotIndex } from './scene-layout'
+import { type AnimObject, type Placed, type SceneFrame, animationItems, diagramItems, markReveals, motionItems, slotIndex } from './scene-layout'
 import { type SceneSpan, type VideoSound, addSound, kitFor, makeLibraryMusic, makeMusic, planSfx, sfxAsset, sfxCues, sfxManifest } from './soundtrack'
 import { addLibraryItem, listClips, listMusic, requireItem } from '../services/media-library'
 
@@ -596,6 +598,8 @@ export function buildProducerTimeline(inp: AssembleInput): Project {
   }
   const mainItems: Item[] = []
   const graphics: Placed[][] = []
+  // the music's beats (part 5c): reveals land on the one near their word, unless the brief's switch is off
+  const beats = inp.sound?.music && inp.brief.onBeat !== false ? assetBeats(inp.sound.music) : []
   const addAsset = (a: Asset) => {
     p.assets[a.id] = a
   }
@@ -761,9 +765,10 @@ export function buildProducerTimeline(inp: AssembleInput): Project {
         width,
         height,
         pal,
+        ...(beats.length ? { beats } : {}),
       }
       const objects = (a: Extract<SceneVisual, { kind: 'animation' }>): AnimObject[] => a.objects.map((o) => ({ name: o.name, label: parts.onScreenText ? o.label : undefined, noWord: !parts.onScreenText, asset: o.assetId ? inp.illustrations?.get(o.assetId) : undefined }))
-      graphics.push(animation ? animationItems(animation.style, objects(animation), frame) : diagram ? diagramItems(diagram, frame) : motionItems(points, frame))
+      graphics.push(markReveals(animation ? animationItems(animation.style, objects(animation), frame) : diagram ? diagramItems(diagram, frame) : motionItems(points, frame), frame))
       for (const o of animation?.objects ?? []) if (o.assetId && inp.illustrations?.has(o.assetId)) addAsset(inp.illustrations.get(o.assetId)!)
     }
     const noFootage = centred
@@ -861,6 +866,8 @@ export function buildProducerTimeline(inp: AssembleInput): Project {
     p.tracks = sounded.tracks
     p.assets = sounded.assets
   }
+  // the music clip's switch follows the brief's
+  if (inp.brief.onBeat === false) p.onBeat = false
   // captions from the voice transcripts
   if (!parts.captions) return { ...p, updatedAt: Date.now() }
   // the look, font, size and place the brief picked (else the brand kit's look in its body font)
@@ -976,13 +983,16 @@ export async function produceAssemble(jc: JobContext): Promise<{ version: number
   }
   // 3. generated visuals (videos made from an idea): AI stills, stock clips, AI clips
   const frameSize = sizeForAspect(brief.aspect || getLook(brief.template).aspect)
-  const drawing = { ...frameSize, fps: doc.fps || 30, pal: lookPalette(getLook(brief.template), brand), silent: !parts.narration, noWords: !parts.onScreenText, style: drawingStyleOf(brief.drawingStyle) }
+  // 3a. the music first (part 5c): composed on the cuts, which the voices alone decide, so drawings land on its beat
+  const music = await makeVideoMusic(subContext(jc, 0.6, 0.6, 'Adding music'), { workspaceId: row.workspaceId, userId: jc.job.userId, projectId: row.id, jobId: jc.job.id, brief, scenes: input.scenes, voices, seed: brand?.name || row.id })
+  const beatsFor = sceneBeats(music.music, brief, input.scenes, voices)
+  const drawing = { ...frameSize, fps: doc.fps || 30, pal: lookPalette(getLook(brief.template), brand), silent: !parts.narration, noWords: !parts.onScreenText, style: drawingStyleOf(brief.drawingStyle), beatsFor }
   const allowed = await allowedVisualKinds(row.workspaceId, brief.visualKinds, { fullMotion: brief.motion === 'full' })
   const made = await makeSceneVisuals(jc, { workspaceId: row.workspaceId, userId: jc.job.userId, projectId: row.id, aspect: brief.aspect, scenes: input.scenes, voices, drawing, look: brief.aiLook, fullMotion: brief.motion === 'full', allowed, cast: doc.ai?.script?.cast, flow: !!brief.flow, longShots: !!brief.longShots })
-  // 3b. music composed on the cuts, and sound effects where things move (both free: made on this server)
+  // 3b. sound effects where things move (free: made on this server), with the music made above
   const probe = () => buildProducerTimeline({ project: doc, brief, scenes: made.scenes, footage, voices, generated: made.generated, illustrations: made.illustrations, brand, logo, flows: made.flows })
-  const sounded = await makeSound(subContext(jc, 0.9, 0.92, 'Adding music and sound'), { workspaceId: row.workspaceId, userId: jc.job.userId, projectId: row.id, jobId: jc.job.id, brief, scenes: made.scenes, voices, probe, seed: brand?.name || row.id })
-  made.notes.push(...sounded.notes)
+  const sounded = await makeSound(subContext(jc, 0.9, 0.92, 'Adding music and sound'), { workspaceId: row.workspaceId, userId: jc.job.userId, projectId: row.id, jobId: jc.job.id, brief, scenes: made.scenes, voices, probe, seed: brand?.name || row.id, music })
+  made.notes.push(...music.notes, ...sounded.notes)
   // 4. timeline, built on the project as it is now (a rename or script edit saved meanwhile stays); a timeline
   // edited while this ran is left alone
   jc.progress(0.92, 'Assembling timeline')
@@ -1025,45 +1035,86 @@ export async function produceAssemble(jc: JobContext): Promise<{ version: number
 
 class EditedMeanwhile extends Error {}
 
+/** The music a brief asks for, and what chose it (the effects' kit follows the music). */
+interface VideoMusic {
+  music?: Asset
+  style?: MusicStyle
+  song?: ReturnType<typeof libraryItem>
+  notes: string[]
+}
+
 /**
- * The music and sound effects a brief asks for: the music composed (or reused) on the video's cuts, and each effect's
- * take this space has (or a copy of the shipped one). Neither stops an assembly: what can't be made is left out and
- * said in `notes`.
+ * The music a brief asks for, composed (or reused) on the video's cuts or a library song fitted to its length. Made
+ * before the visuals (part 5c): the cuts depend on the voices alone, and drawings land on the music's beat. Never
+ * stops an assembly: music that can't be made is left out and said in `notes`.
  */
-async function makeSound(
-  jc: JobContext,
-  o: { workspaceId: string; userId: string; projectId: string; jobId: string; brief: Brief; scenes: ScriptScene[]; voices: Map<string, Voice>; probe: () => Project; seed: string },
-): Promise<{ sound?: VideoSound; notes: string[] }> {
+async function makeVideoMusic(
+  jc: Pick<JobContext, 'signal' | 'progress' | 'check'>,
+  o: { workspaceId: string; userId: string; projectId: string; jobId: string; brief: Brief; scenes: ScriptScene[]; voices: Map<string, Voice>; seed: string },
+): Promise<VideoMusic> {
   // a library song (the one asked for, or the one that suits the tone), else music composed in a style
   const songs = isLibraryMusic(o.brief.music) ? (await listMusic().catch(() => [])).filter((t) => t.ready).map((t) => t.id) : []
   const choice = musicChoice(o.brief.music, o.brief.tone, songs)
   const style = choice && 'style' in choice ? choice.style : undefined
   const song = choice && 'library' in choice ? libraryItem(choice.library) : undefined
-  const effects = o.brief.soundEffects === true
-  if (!choice && !effects) return { notes: [] }
+  const out: VideoMusic = { style, song, notes: [] }
+  if (!choice) return out
   const parts = videoParts(o.brief)
   const layout = sceneSpans(o.scenes, o.voices, parts.cards)
-  const notes: string[] = []
-  const sound: VideoSound = {}
-  const work = tmpDir('sound')
+  const work = tmpDir('music')
   try {
     if (song?.kind === 'music') {
       try {
-        sound.music = await makeLibraryMusic(subContext(jc, 0, effects ? 0.8 : 1), { ...o, song, duration: layout.duration, work, voiced: parts.narration })
+        out.music = await makeLibraryMusic(jc, { ...o, song, duration: layout.duration, work, voiced: parts.narration })
       } catch (err) {
         if (jc.signal.aborted) throw err
         log.warn('library music could not be fitted', { err, song: song.id })
-        notes.push(`No music: “${song.title}” from the library couldn’t be added (${err instanceof Error ? err.message : String(err)})`)
+        out.notes.push(`No music: “${song.title}” from the library couldn’t be added (${err instanceof Error ? err.message : String(err)})`)
       }
     } else if (style) {
       try {
-        sound.music = await makeMusic(subContext(jc, 0, effects ? 0.8 : 1), { ...o, style, spans: layout.spans, duration: layout.duration, work, voiced: parts.narration, cards: parts.cards })
+        out.music = await makeMusic(jc, { ...o, style, spans: layout.spans, duration: layout.duration, work, voiced: parts.narration, cards: parts.cards })
       } catch (err) {
         if (jc.signal.aborted) throw err
         log.warn('music could not be made', { err })
-        notes.push(`No music: ${err instanceof Error ? err.message : String(err)}`)
+        out.notes.push(`No music: ${err instanceof Error ? err.message : String(err)}`)
       }
     }
+  } finally {
+    fs.rm(work, { recursive: true, force: true }, () => undefined)
+  }
+  return out
+}
+
+/** The music's beats in each scene, seconds from the scene's start (part 5c; none when the brief's switch is off). */
+export function sceneBeats(music: Asset | undefined, brief: Brief, scenes: ScriptScene[], voices: Map<string, { duration: number }>): (sceneId: string) => number[] {
+  if (!music || brief.onBeat === false) return () => []
+  const layout = sceneSpans(scenes, voices, videoParts(brief).cards)
+  const beats = assetBeats(music).filter((b) => b < layout.duration)
+  const spans = new Map(layout.spans.map((s) => [s.id, s]))
+  return (id) => {
+    const s = spans.get(id)
+    return s ? beats.filter((b) => b >= s.start - 1e-6 && b <= s.end + 0.2).map((b) => round(b - s.start, 3)) : []
+  }
+}
+
+/**
+ * The sound a brief asks for: the music made before the visuals, and each effect's take this space has (or a copy of
+ * the shipped one) where things move. Never stops an assembly: what can't be made is left out and said in `notes`.
+ */
+async function makeSound(
+  jc: JobContext,
+  o: { workspaceId: string; userId: string; projectId: string; jobId: string; brief: Brief; scenes: ScriptScene[]; voices: Map<string, Voice>; probe: () => Project; seed: string; music: VideoMusic },
+): Promise<{ sound?: VideoSound; notes: string[] }> {
+  const { style, song } = o.music
+  const effects = o.brief.soundEffects === true
+  if (!o.music.music && !effects) return { notes: [] }
+  const parts = videoParts(o.brief)
+  const layout = sceneSpans(o.scenes, o.voices, parts.cards)
+  const notes: string[] = []
+  const sound: VideoSound = o.music.music ? { music: o.music.music } : {}
+  const work = tmpDir('sound')
+  try {
     const m = effects ? sfxManifest() : null
     if (effects && !m) notes.push('No sound effects: this install has none')
     if (m) {
@@ -1122,7 +1173,7 @@ async function makeSceneVisuals(
     scenes: ScriptScene[]
     voices: Map<string, { asset: Asset; duration: number }>
     /** The frame AI-drawn scenes are drawn for. */
-    drawing?: { width: number; height: number; fps: number; pal: { canvas: string; accent: string; ink: string; headlineFont: string; bodyFont: string }; silent?: boolean; noWords?: boolean; style: DrawingStyleId }
+    drawing?: { width: number; height: number; fps: number; pal: { canvas: string; accent: string; ink: string; headlineFont: string; bodyFont: string }; silent?: boolean; noWords?: boolean; style: DrawingStyleId; /** The music's beats in a scene, seconds from its start (part 5c). */ beatsFor?: (sceneId: string) => number[] }
     /** The look every AI picture and clip is made in (AI_LOOKS; absent / 'auto': each prompt's own). */
     look?: string
     /** Every scene a clip: more AI clips allowed (MAX_AI_CLIPS_FULL_MOTION). */
@@ -1398,7 +1449,7 @@ async function makeSceneVisuals(
         const made = blender ? await makeDrawn(slot(s, `Drawing ${s.id}`), opts) : await withinLimit(s, (sc) => makeDrawn(sc, opts))
         reference ??= made.code
         generated.set(s.id, made.asset)
-        s.visual = { kind: 'drawn', prompt: v.prompt, code: made.code, assetId: made.asset.id, ...(style !== 'clean' ? { style } : {}), ...(v.shot ? { shot: v.shot } : {}), ...(v.finish ? { finish: v.finish } : {}) }
+        s.visual = { kind: 'drawn', prompt: v.prompt, code: made.code, assetId: made.asset.id, ...(style !== 'clean' ? { style } : {}), ...(v.shot ? { shot: v.shot } : {}), ...(v.finish ? { finish: v.finish } : {}), ...(made.beat ? { beat: true } : {}) }
         stoodIn(s, 'drawn')
         finished(s)
         return
@@ -1594,7 +1645,7 @@ async function makeDrawn(
     /** Called with the first code that runs, when this scene's code is being written. */
     onWorking?: (code: string) => void
   },
-): Promise<{ asset: Asset; code: string }> {
+): Promise<{ asset: Asset; code: string; beat?: boolean }> {
   const voice = o.voices.get(o.scene.id)
   const voiceDur = voice?.duration ?? Math.max(2, o.scene.narration.split(/\s+/).length / 2.6)
   const words = (voice?.asset.transcript?.segments ?? []).flatMap((sg) => sg.words ?? []).map((w) => ({ w: w.w, start: round(LEAD + w.start, 3), ...(w.end !== undefined ? { end: round(LEAD + w.end, 3) } : {}) }))
@@ -1611,11 +1662,14 @@ async function makeDrawn(
     fonts: { headline: pal.headlineFont, body: pal.bodyFont },
     ...(finish && finish !== 'clean' ? { finish: { name: finish, ...FINISH_LOOK[finish] } } : {}),
   }
+  // the music's beats in this scene (part 5c): not in the drawing's key, so a drawing keeps the timing it was drawn with
+  const beats = (o.drawing.beatsFor?.(o.scene.id) ?? []).filter((b) => b >= 0 && b <= env.duration)
+  if (beats.length) env.beats = beats
   const wordsKey = words.map((w) => `${w.w}@${w.start}`).join(' ')
   const shot = shotFor(o.visual.shot, o.drawing.style)
   if (o.visual.code && o.visual.assetId && drawingStyleOf(o.visual.style) === o.drawing.style) {
     const prev = (await ctx().db.select().from(assets).where(and(eq(assets.id, o.visual.assetId), eq(assets.workspaceId, o.workspaceId))).limit(1))[0]
-    if (prev && prev.status === 'ready' && prev.meta?.generated?.kind === 'drawn' && prev.meta.generated.prompt === drawnKey(o.visual.code, env, wordsKey)) return { asset: assetDoc(prev), code: o.visual.code }
+    if (prev && prev.status === 'ready' && prev.meta?.generated?.kind === 'drawn' && prev.meta.generated.prompt === drawnKey(o.visual.code, env, wordsKey)) return { asset: assetDoc(prev), code: o.visual.code, beat: !!prev.meta.generated.beat }
   }
   // code written for another drawing style is written again in this one
   let code = drawingStyleOf(o.visual.style) === o.drawing.style ? o.visual.code : undefined
@@ -1642,11 +1696,11 @@ async function makeDrawn(
     origin: 'ai',
     // the clip keeps the code that draws it: a later assembly of this video finds it here (earlierDrawing), whether or
     // not this run gets as far as saving the script
-    meta: { generated: { kind: 'drawn', prompt: drawnKey(code, env, wordsKey), provider, model: o.blender ? 'blender' : 'code', ask: drawnAsk(o.visual.prompt, o.drawing.style, shot), code }, jobId: o.jobId },
+    meta: { generated: { kind: 'drawn', prompt: drawnKey(code, env, wordsKey), provider, model: o.blender ? 'blender' : 'code', ask: drawnAsk(o.visual.prompt, o.drawing.style, shot), code, ...(beats.length ? { beat: true } : {}) }, jobId: o.jobId },
   })
   jc.progress(0.92, 'Preparing it for the editor')
   const ready = await processAsset(row.id, jc)
-  return { asset: assetDoc(ready), code }
+  return { asset: assetDoc(ready), code, ...(beats.length ? { beat: true } : {}) }
 }
 
 /** An illustration this space already has for this icon (any video's): drawn once, reused everywhere. */

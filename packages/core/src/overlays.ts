@@ -8,7 +8,8 @@ import type { Beat, BeatGraphic, GraphicLayout, GraphicSide } from './beats'
 import { defaultLayout } from './beats'
 import { createAudioItem, createShapeItem, createTextItem, createTrack, createVideoItem } from './factory'
 import { clone, itemEnd, projectDuration } from './ops'
-import { type Placed, type SceneFrame, revealTimes, slotIndex } from './sceneLayout'
+import { musicBeats, revealsOnBeat } from './onBeat'
+import { type Placed, type SceneFrame, markReveals, revealTimes, slotIndex } from './sceneLayout'
 import { type Palette, headlineStyle, labelStyle, onColor } from './sceneStyle'
 import type { Asset, Item, ItemAnimations, Project, TextItem, TextSpan, TextStyle, Track, TranscriptWord } from './types'
 import { round } from './util'
@@ -137,8 +138,8 @@ function text(name: string, start: number, duration: number, value: string, x: n
   }
 }
 
-/** The shapes and text of one graphic, on the canvas, timed to its words. */
-export function graphicItems(pb: PlacedBeat, canvas: { width: number; height: number }, pal: Palette): Placed[] {
+/** The shapes and text of one graphic, on the canvas, timed to its words (and to the music's `beats`, when given). */
+export function graphicItems(pb: PlacedBeat, canvas: { width: number; height: number }, pal: Palette, beats?: readonly number[]): Placed[] {
   const box = graphicBox(canvas, pb.layout, pb.side)
   const { start, duration } = pb
   const g = pb.beat.graphic
@@ -187,7 +188,7 @@ export function graphicItems(pb: PlacedBeat, canvas: { width: number; height: nu
   const pad = Math.max(24, Math.min(box.w, box.h) * 0.07)
   const portrait = canvas.height > canvas.width
   const inner: GraphicBox = screen ? { x: 0, y: 0, w: canvas.width * (portrait ? 0.84 : 0.62), h: canvas.height * (portrait ? 0.62 : 0.78) } : { x: box.x, y: box.y, w: box.w - pad * 2, h: box.h - pad * 2 }
-  const frame: SceneFrame = { start, duration, voiceStart: start, voiceDuration: duration, words: pb.words.map((w) => ({ w: w.w, start: round(w.start - start, 3) })), width: Math.round(inner.w), height: Math.round(inner.h), pal }
+  const frame: SceneFrame = { start, duration, voiceStart: start, voiceDuration: duration, words: pb.words.map((w) => ({ w: w.w, start: round(w.start - start, 3) })), width: Math.round(inner.w), height: Math.round(inner.h), pal, ...(beats?.length ? { beats } : {}) }
   const u = (Math.min(canvas.width, canvas.height) / 1080) * (screen ? SCREEN_SCALE : 1)
   // laid out at full size, then smaller only as far as it must be to fit the box (never below three quarters)
   let rows = panelRows(g, inner, pal, u, frame)
@@ -202,7 +203,7 @@ export function graphicItems(pb: PlacedBeat, canvas: { width: number; height: nu
     t.x = round(inner.x + t.x, 1)
     t.y = round(top + t.y, 1)
   }
-  out.push(...rows.parts)
+  out.push(...markReveals(rows.parts, frame))
   return out
 }
 
@@ -383,7 +384,9 @@ export function applyGraphics(p0: Project, placed: PlacedBeat[], pal: Palette, s
   const p = clone(p0)
   // the pictures' drawings are media of the project
   for (const pb of placed) if (pb.beat.drawing?.asset) p.assets[pb.beat.drawing.asset.id] = pb.beat.drawing.asset
-  const all = placed.flatMap((pb) => graphicItems(pb, p, pal))
+  // on the music's beat when the project has music (and its switch is on)
+  const beats = revealsOnBeat(p) ? musicBeats(p) : []
+  const all = placed.flatMap((pb) => graphicItems(pb, p, pal, beats))
   const slots = slotIndex(all)
   const shapes: Track[] = []
   const texts: Track[] = []

@@ -619,7 +619,7 @@ export function HelpDialog() {
             { id: 'graphics', label: 'Graphics over footage', icon: <ChartColumn size={13} /> },
             { id: 'check', label: 'Finish check', icon: <ListChecks size={13} /> },
             { id: 'remembers', label: 'What Producer remembers', icon: <BookmarkPlus size={13} /> },
-            { id: 'shots', label: 'Shots and finish', icon: <Camera size={13} /> },
+            { id: 'shots', label: 'Shots, finish and the beat', icon: <Camera size={13} /> },
           ]}
         />
       </div>
@@ -772,6 +772,21 @@ function ShotsHelp() {
         ))}
         <li>
           On the script, a 3D scene has a <b>Finish</b> choice beside its shot. Changing it renders that scene again from the same drawing at the next assembly: no AI and no cost, only the render’s time. 2D drawings and motion graphics have no finish.
+        </li>
+      </ul>
+      <div className="eyebrow">On the beat</div>
+      <p>
+        When a video has music, the parts of a diagram, a motion scene or a graphic over footage appear <b>on the music’s beat</b> near the word that names them. A part moves at most 0.15 s, so the words still lead; one with no beat that close stays on its word. Free, and no AI: composed music keeps the beat it was written on, and a library song or your own music has its beat read from the sound.
+      </p>
+      <ul>
+        <li>
+          <b>Time reveals to the music</b> is on by default whenever the brief has music, and is in the brief beside the music. It is also in the music clip’s panel: off puts every part back on its word.
+        </li>
+        <li>
+          Changed or moved the music? Right-click the music clip and choose <b>Retime to the music</b> (also a button in its panel). It moves only the parts Producer placed; a part you moved by hand stays where you put it.
+        </li>
+        <li>
+          AI-drawn scenes land their entrances on the beat too. A drawn scene keeps the timing it was drawn with until it is drawn again, and its card on the script says so.
         </li>
       </ul>
     </div>

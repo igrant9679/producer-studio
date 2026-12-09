@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { MUSIC_STYLES, createProject, createTextItem, createTrack, musicStyleFor } from '@producer/core'
 import { composeMusic, STYLES } from '../../scripts/music/soundtrack.js'
 import { tuningOf } from '../../scripts/music/tuning.js'
-import { addSound, composeMusicFile, kitFor, planSfx, sfxCues, sfxManifest, SFX_DIR } from '../ai/soundtrack'
+import { addSound, composeMusicFile, composerBeats, kitFor, MUSIC_LUFS, planSfx, sfxCues, sfxManifest, SFX_DIR } from '../ai/soundtrack'
 import { ctx } from '../context'
 import { probe } from '../media/process'
 import { setup } from './helpers'
@@ -51,7 +51,26 @@ describe('the composer', () => {
     expect(p.kind).toBe('audio')
     expect(p.duration).toBeGreaterThan(5.8)
     expect(p.duration).toBeLessThan(6.3)
+    // the composer's tempo comes through (part 5c): the beat it wrote, starting again on each cut
+    const same = composeMusic({ id: 'x', brand: 'x', duration: 6, cuts, style: 'ambient', voiced: true, lufs: MUSIC_LUFS })
+    expect(r.beats?.bpm).toBe(same.bpm)
+    const B = 60 / same.bpm
+    expect(r.beats?.times[0]).toBe(0)
+    for (const cut of same.sections.map((s) => s.t)) expect(r.beats?.times).toContain(Math.round(cut * 1000) / 1000)
+    expect(r.beats!.times.every((t) => t < 6)).toBe(true)
+    // a quarter note apart within a section
+    const inFirst = r.beats!.times.filter((t) => t < same.sections[1].t)
+    for (let i = 1; i < inFirst.length; i++) expect(inFirst[i] - inFirst[i - 1]).toBeCloseTo(B, 2)
   }, 120_000)
+})
+
+describe('the composer’s beat', () => {
+  it('quarter notes at its tempo, starting again on each section; a downbeat just after a beat takes its place', () => {
+    expect(composerBeats(120, [{ t: 0 }, { t: 2.1 }], 4)?.times).toEqual([0, 0.5, 1, 1.5, 2.1, 2.6, 3.1, 3.6])
+    expect(composerBeats(120, [{ t: 0 }, { t: 2.1 }], 4)?.bpm).toBe(120)
+    expect(composerBeats(undefined, [{ t: 0 }], 4)).toBeUndefined()
+    expect(composerBeats(120, [], 4)).toBeUndefined()
+  })
 })
 
 describe('choosing the music', () => {

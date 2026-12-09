@@ -16,6 +16,7 @@ import {
   presetCanvasSize,
   rechunkCaptions,
   resetTransform,
+  revealsOnBeat,
   setAspect,
   setCanvasSize,
   setCaptionText,
@@ -42,6 +43,7 @@ import { PROJECT_NAME_MAX, useEditor } from './store'
 import { ViewOnly } from './viewer'
 import { BrandFontOptions } from './brandFonts'
 import { timecode } from './timelineMath'
+import { beatClip, retimeToMusic, setRevealsOnBeat } from './beatActions'
 
 const BLENDS: BlendMode[] = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion']
 
@@ -469,6 +471,7 @@ function AudioTab({ item }: { item: VideoItem | AudioItem }) {
         <Slider label="Fade in" value={item.fadeIn} min={0} max={maxFade} step={0.05} suffix="s" onChange={(v) => up<VideoItem>(item as VideoItem, { fadeIn: v }, 'Fade in', `fin:${item.id}`)} />
         <Slider label="Fade out" value={item.fadeOut} min={0} max={maxFade} step={0.05} suffix="s" onChange={(v) => up<VideoItem>(item as VideoItem, { fadeOut: v }, 'Fade out', `fout:${item.id}`)} />
       </Section>
+      {item.type === 'audio' && <BeatSection item={item} />}
       <KeyframesSection item={item} only={['volume']} />
       {item.type === 'video' && (
         <Section title="Separate">
@@ -483,6 +486,29 @@ function AudioTab({ item }: { item: VideoItem | AudioItem }) {
         </Section>
       )}
     </>
+  )
+}
+
+/** A music clip's switch (part 5c): the reveals Producer placed land on its beat, or on their words alone. */
+function BeatSection({ item }: { item: AudioItem }) {
+  const project = useEditor((s) => s.project)
+  if (!beatClip(project, item)) return null
+  const on = revealsOnBeat(project)
+  return (
+    <Section title="On the beat">
+      <Field label="Time reveals to the music">
+        <Toggle checked={on} onChange={setRevealsOnBeat} />
+      </Field>
+      <p className="ed-note">
+        {on ? 'Each part of a scene appears on the beat near the word that names it, moved at most 0.15 s so the words still lead.' : 'Each part of a scene appears on the word that names it.'} Parts you moved by hand stay where you put them.
+        {' '}A drawn scene keeps the timing it was drawn with until it is drawn again.
+      </p>
+      {on && (
+        <button className="btn sm" onClick={retimeToMusic}>
+          Retime to the music
+        </button>
+      )}
+    </Section>
   )
 }
 

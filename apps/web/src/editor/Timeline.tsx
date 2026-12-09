@@ -73,6 +73,7 @@ import { Menu, MenuItem, Slider } from './controls'
 import { FreezeButton } from './FreezeMenu'
 import { HistoryButton } from './HistoryPanel'
 import { addMarkerAtPlayhead, clearBeatMarkers, detectBeatsOn } from './markerActions'
+import { beatClip, retimeToMusic } from './beatActions'
 import { MarkerFlags, MarkerLines } from './Markers'
 import { dragPayload, filmstripUrl, isFileDrag, isInternalDrag, thumbUrl } from './media'
 import { KeyframeDots } from './KeyframeDots'
@@ -86,7 +87,7 @@ import { fitTimeline, registerTimelineFit } from './timelineView'
 import { InOutBand, TransportControls } from './TransportControls'
 import { ClipMediaMenuItems, canDropReplace, replaceMedia } from './clipMedia'
 import { SpeedBadge } from './SpeedPanel'
-import { clipSourceAt, sourceOffset, sourceRange } from '@producer/core'
+import { clipSourceAt, revealsOnBeat, sourceOffset, sourceRange } from '@producer/core'
 import { peakBetween, useWaveformPeaks } from './waveform'
 import { openPasteAttributes } from './PasteAttributes'
 import { openGraphics } from './GraphicsOverFootage'
@@ -1415,6 +1416,9 @@ function ContextMenu({ ctx, onClose, onTransition }: { ctx: Ctx; onClose: () => 
           )}
           {(it.type === 'audio' || (it.type === 'video' && it.freezeAt === undefined)) && (
             <MenuItem icon={<Activity size={14} />} label="Detect beats" onClick={run(() => void detectBeatsOn(it.id))} />
+          )}
+          {beatClip(useEditor.getState().project, it) && revealsOnBeat(useEditor.getState().project) && (
+            <MenuItem icon={<Music size={14} />} label="Retime to the music" onClick={run(retimeToMusic)} />
           )}
           <ClipMediaMenuItems item={it} run={run} />
           {canCleanUp(it) && <MenuItem icon={<WandSparkles size={14} />} label="Clean up this recording…" onClick={run(() => void openRecordingCleanup(it.id))} />}

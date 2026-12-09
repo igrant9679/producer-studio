@@ -760,6 +760,31 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   'glow' materials glow; how to set the focus; don't build the effects yourself). 2D drawings get `env.glow(ctx,
   colour, px, paint, strength)`, the canvas's blurred shadow in a colour (Neon in 5d is built on it). Producer's script
   has a Finish choice per 3D scene (`VisualEditor`, `withFinish` keeps the drawing); Help → Shots and finish explains it.
+- **On the beat ("Motion-graphics breadth", part 5c, 8 Dec 2026)**: when a video has music, the parts of a diagram,
+  a motion scene, an animation or a graphic over footage appear on the music's beat near the word that names them,
+  moved at most 0.15 s (`core/onBeat.ts` `BEAT_WINDOW`) so the words still lead. `onTheBeat(times, beats, { from, to,
+  gap })` moves each time onto the nearest beat within the window, else leaves it, and undoes any move that would bunch
+  two reveals closer than `revealTimes`' 0.35 s or take one before the scene settles or past its last reveal.
+  `revealTimes` applies it when its `SceneFrame` has `beats`, and records each reveal's time on the words and where it
+  went (`frame.reveals`); `markReveals` stamps each laid-out part with `item.reveal = { at, off, t, lo, hi }` (its
+  leader's time on the words, its offset after the leader, where it was put, the scene's bounds). Where the beats come
+  from: composed music keeps the composer's own grid (`ai/soundtrack.ts` `composerBeats`: quarter notes at its bpm,
+  starting again on each section it wrote, from the compose reply's `bpm` and `sections`), saved in the asset's
+  `meta.beats` and given to the editor as `Asset.beats`; anything else (library songs, uploads, music composed before
+  5c) has its beat read from the waveform (`detectBeats`, then `beatGrid`: a tempo fitted 60–180 bpm, the even grid when
+  at least 70% of the gaps between onsets are whole beats and most onsets are near it, else the onsets as they are).
+  `musicBeats(p)` is every music clip's (the Music track, or an asset with beats), trim and speed applied. Assembly now
+  makes the music before the visuals (`makeVideoMusic`; the cuts depend on the voices alone) so drawings get it:
+  `sceneBeats` gives each drawn scene its beats from the scene's start as `env.beats`, with `env.beatNear(t, within =
+  0.15)` in the sandbox, and the drawing prompt says to land entrances on the beat near the word and keep any pulse
+  small. The beats are not in `drawnKey`: a drawing keeps the timing it was drawn with until it is drawn again, and its
+  visual carries `beat: true` (the script's card says so). The brief's `onBeat` (default on with music; accepted by the
+  assemble route's schema) and the project's `onBeat` (the music clip's switch) turn it off. In the editor
+  (`editor/beatActions.ts`): the music clip's panel has the switch (off: every part back on its word, `retimeReveals(p,
+  null)`; the brief follows) and a Retime button; its menu has "Retime to the music" (`retimeReveals(p, musicBeats(p))`),
+  which moves only reveals still where Producer put them (`untouchedReveal`: start equals `reveal.t`). Graphics over
+  footage get the project's music beats in `applyGraphics`. Help → "Shots, finish and the beat". Scene cuts are not
+  moved to the beat (not in this step).
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

@@ -54,6 +54,23 @@ describe('the drawing sandbox', () => {
     expect(again.equals(a)).toBe(true)
   }, 120_000)
 
+  it('gives the music’s beats: env.beats, and env.beatNear(t) the beat within 0.15 s of t, else t (part 5c)', async ({ skip }) => {
+    if (!chrome) skip()
+    const check = (want: string) => `function draw(ctx, t, env) {
+      const got = [env.beats.length, env.beatNear(0.7), env.beatNear(0.4), env.beatNear(undefined)].join(' ');
+      if (got !== ${JSON.stringify(want)}) throw new Error('beats said ' + got);
+      ctx.fillStyle = env.palette.accent; ctx.fillRect(0, 0, 10, 10);
+    }`
+    // beats at 0.6 and 1.0: 0.7 is 0.1 from 0.6, 0.4 is 0.2 from it
+    await expect(testDrawing(check('2 0.6 0.4 '), { ...env, beats: [0.6, 1.0] }, [0])).resolves.toHaveLength(1)
+    // no music: no beats, and every time stays as it is
+    await expect(testDrawing(check('0 0.7 0.4 '), env, [0])).resolves.toHaveLength(1)
+    // and the writer is told about them
+    expect(DRAWN_SYSTEM).toContain('- env.beats: the music’s beats in seconds'.replace('’', "'"))
+    expect(DRAWN_SYSTEM).toContain("env.beatNear(env.wordAt('word') ?? 2)")
+    expect(DRAWN_SYSTEM).toMatch(/pulses on the beat stays small/)
+  }, 120_000)
+
   it('says what failed and when: a compile error, a throw at some t, no draw function', async ({ skip }) => {
     if (!chrome) skip()
     await expect(testDrawing('function draw(ctx, t, env) { ctx.fillStyle = ; }', env, [0])).rejects.toBeInstanceOf(DrawingError)

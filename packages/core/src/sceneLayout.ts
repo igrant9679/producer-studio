@@ -1,6 +1,7 @@
 // Motion text and diagrams as timeline items: the editor's own shapes and text, laid out for the canvas and revealed as
 // the narration names each part. Editable afterwards, on brand (look + brand kit), identical in preview and export.
 import { createImageItem, createShapeItem, createTextItem } from './factory'
+import { onTheBeat } from './onBeat'
 import { type Palette, headlineStyle, labelStyle, onColor } from './sceneStyle'
 import type { AnimationStyle, Asset, Item, ItemAnimations, Keyframe, Keyframes, SceneDiagram, TextStyle } from './types'
 import { round } from './util'
@@ -22,6 +23,10 @@ export interface SceneFrame {
   width: number
   height: number
   pal: Palette
+  /** The music's beats on the timeline: each reveal lands on the one near its word (see onTheBeat). Absent: none. */
+  beats?: readonly number[]
+  /** Filled by revealTimes: each reveal's time without the beat and where it went (see markReveals). */
+  reveals?: Array<{ at: number; t: number; lo: number; hi: number }>
 }
 
 const STOP = new Set(['the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'with', 'your', 'our', 'their', 'its', 'is', 'are', 'by', 'from', 'at', 'as', 'it', 'this', 'that'])
@@ -55,7 +60,28 @@ export function revealTimes(labels: string[], f: SceneFrame): number[] {
     out.push(round(t, 3))
     prev = t
   })
-  return out
+  // on the music's beat near each word, at most BEAT_WINDOW away (the words still lead)
+  const placed = f.beats?.length ? onTheBeat(out, f.beats, { from: settle, to: lastAt }) : out
+  const reveals = (f.reveals ??= [])
+  out.forEach((at, i) => reveals.push({ at, t: placed[i], lo: round(settle, 3), hi: round(lastAt, 3) }))
+  return placed
+}
+
+/**
+ * Each part laid out on a reveal marked with where its time came from (its leader reveal, the part's offset after it),
+ * so "Retime to the music" can move it again later. Parts before the first reveal (the backdrop) are not marked.
+ */
+export function markReveals(parts: Placed[], f: SceneFrame): Placed[] {
+  const rs = [...(f.reveals ?? [])].sort((a, b) => a.t - b.t)
+  if (!rs.length) return parts
+  for (const p of parts) {
+    const s = p.item.start
+    let lead: (typeof rs)[number] | undefined
+    for (const r of rs) if (r.t <= s + 1e-6) lead = r
+    if (!lead) continue
+    p.item.reveal = { at: lead.at, off: round(s - lead.t, 4), t: s, lo: lead.lo, hi: lead.hi }
+  }
+  return parts
 }
 
 const out_ = { preset: 'fade' as const, duration: 0.3 }

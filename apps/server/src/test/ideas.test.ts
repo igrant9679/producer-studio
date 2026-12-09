@@ -1,7 +1,7 @@
 // Videos made from an idea: the writer's scene format, reveal timing, diagram/motion layouts and the timeline.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { AI_LOOKS, createProject, evaluate, withAiLook, itemEnd, projectDuration, type Asset, type Project, type ScriptScene, type VisualKind } from '@producer/core'
-import { buildProducerTimeline, firstFramePrompt, syntheticTranscript } from '../ai/produce'
+import { buildProducerTimeline, firstFramePrompt, sceneBeats, sceneSpans, syntheticTranscript } from '../ai/produce'
 import * as z from 'zod/v4'
 import { type IdeaMedia, type IdeaScriptOutput, IdeaScriptSchema, VisualSchema, buildIdeaPrompt, drawnGuide, normalizeIdeaScript } from '../ai/scenes'
 import { diagramItems, revealTimes, type SceneFrame } from '../ai/scene-layout'
@@ -222,6 +222,59 @@ describe('timeline from an idea', () => {
       ['s04', clip],
     ]),
     })
+  })
+
+  it('lands each reveal on the music’s beat near its word (part 5c); the brief’s switch off leaves them on their words', () => {
+    const beats = Array.from({ length: 80 }, (_, i) => Math.round((0.07 + i * 0.5) * 1000) / 1000)
+    const music: Asset = { id: 'as_music', kind: 'audio', name: 'Music', src: '', duration: 40, beats: { bpm: 120, times: beats } }
+    const build = (onBeat?: boolean) =>
+      buildProducerTimeline({
+        project: createProject({ id: 'p_beat', name: 'Beat' }),
+        brief: { title: 'Beat', audience: '', goal: '', tone: 'warm', template: 'studio-dark', voice: 'af_heart', aspect: '16:9', source: 'idea', music: 'ambient', ...(onBeat === false ? { onBeat } : {}) },
+        scenes,
+        footage: new Map(),
+        voices: new Map(scenes.map((s) => [s.id, voice(`as_vo_${s.id}`, s.narration)])),
+        generated: new Map([
+          ['s03', still],
+          ['s04', clip],
+        ]),
+        sound: { music },
+      })
+    const marked = (q: Project) => q.tracks.flatMap((t) => t.items).filter((i) => i.reveal)
+    const on = build()
+    const off = build(false)
+    expect(marked(on).length).toBeGreaterThan(6)
+    expect(marked(on).length).toBe(marked(off).length)
+    // off: every part on its word; the project's switch says so
+    for (const i of marked(off)) expect(i.start - i.reveal!.off).toBeCloseTo(i.reveal!.at, 3)
+    expect(off.onBeat).toBe(false)
+    expect(on.onBeat).toBeUndefined()
+    // on: each leader on a beat within 0.15 s of its word, or on its word when no beat is that close
+    let moved = 0
+    for (const i of marked(on)) {
+      const lead = i.start - i.reveal!.off
+      const onBeat = beats.some((b) => Math.abs(b - lead) < 1e-3)
+      expect(onBeat || Math.abs(lead - i.reveal!.at) < 1e-3).toBe(true)
+      expect(Math.abs(lead - i.reveal!.at)).toBeLessThanOrEqual(0.15 + 1e-6)
+      if (Math.abs(lead - i.reveal!.at) > 1e-3) moved++
+    }
+    expect(moved).toBeGreaterThan(0)
+    // no music: as before 5c
+    const none = buildProducerTimeline({ project: createProject({ id: 'p_none', name: 'None' }), brief: { title: 'None', audience: '', goal: '', tone: 'warm', template: 'studio-dark', voice: 'af_heart', aspect: '16:9', source: 'idea' }, scenes, footage: new Map(), voices: new Map(scenes.map((s) => [s.id, voice(`as_vo_${s.id}`, s.narration)])), generated: new Map([['s03', still], ['s04', clip]]) })
+    expect(marked(none).map((i) => i.start)).toEqual(marked(off).map((i) => i.start))
+  })
+
+  it('gives a drawing the music’s beats in its scene, from the scene’s start (part 5c); none with the switch off', () => {
+    const music: Asset = { id: 'as_music', kind: 'audio', name: 'Music', src: '', duration: 40, beats: { times: [0.5, 2.5, 3.1, 7.9, 9.5] } }
+    const voices = new Map(scenes.map((s) => [s.id, voice(`as_vo_${s.id}`, s.narration)]))
+    const brief = { title: 'B', audience: '', goal: '', tone: 'warm', template: 'studio-dark', voice: 'af_heart', aspect: '16:9' as const, source: 'idea' as const, cards: false }
+    const spans = sceneSpans(scenes, voices, false).spans
+    const at = sceneBeats(music, brief, scenes, voices)
+    const s2 = spans[1]
+    expect(at('s02')).toEqual([0.5, 2.5, 3.1, 7.9, 9.5].filter((b) => b >= s2.start && b <= s2.end + 0.2).map((b) => Math.round((b - s2.start) * 1000) / 1000))
+    expect(at('s01')[0]).toBe(0.5)
+    expect(sceneBeats(music, { ...brief, onBeat: false }, scenes, voices)('s01')).toEqual([])
+    expect(sceneBeats(undefined, brief, scenes, voices)('s01')).toEqual([])
   })
 
   it('gives the captions the look, font, size and place the brief picked (19 Nov 2026), else the default', () => {

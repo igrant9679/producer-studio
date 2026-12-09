@@ -64,6 +64,8 @@ export const VisualSchema: z.ZodType<SceneVisual> = z.union([
     shot: z.enum(SHOT_IDS).optional(),
     // the 3D finish the person chose (part 5b; absent: the style's own)
     finish: z.enum(FINISH_IDS).optional(),
+    // drawn to the music's beat (part 5c): it keeps that timing until drawn again
+    beat: z.boolean().optional(),
   }),
   z.object({ kind: z.literal('media'), assetId: z.string().min(1).max(80), start: z.number().finite().min(0).optional(), end: z.number().finite().min(0).optional() }),
   z.object({ kind: z.literal('library'), id: z.string().min(1).max(80), assetId: z.string().max(80).optional() }),

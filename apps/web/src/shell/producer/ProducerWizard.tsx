@@ -744,6 +744,12 @@ function BriefStep({ s, templates, tplLoading }: { s: WizardState; templates: Te
             </button>
           )}
           {music && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>A sample of this style, made the way your video’s own music is (composed for its scenes); the first listen can take a little while.</div>}
+          {(song || music) && (
+            <label className="row" style={{ gap: 8, alignItems: 'flex-start', marginTop: 8 }}>
+              <input type="checkbox" role="switch" aria-label="Time reveals to the music" checked={b.onBeat !== false} onChange={(e) => set({ onBeat: e.target.checked ? undefined : false })} />
+              <span>Time reveals to the music: each part of a scene appears on the beat near the word that names it, at most 0.15 s away so the words still lead.</span>
+            </label>
+          )}
         </div>
         <div className="ps-field">
           <span className="label">Sound effects</span>
@@ -1249,7 +1255,7 @@ function VisualEditor({ scene, kinds, caps, media, drawingStyle, onChange }: { s
         <div className="ps-visual-made">
           <Thumb src={mediaUrl(made, 'thumb')} seed={made} className="ps-win-thumb" />
           <span>
-            {v.kind === 'drawn' ? `Drawn at the last assembly; it’s kept while this description and shot stay the same (a changed narration is drawn again to its new timing).${finishes ? ' Another finish renders it again from the same drawing, with no AI.' : ''}` : 'Made at the last assembly; it’s reused while this description stays the same.'}
+            {v.kind === 'drawn' ? `Drawn at the last assembly; it’s kept while this description and shot stay the same (a changed narration is drawn again to its new timing).${finishes ? ' Another finish renders it again from the same drawing, with no AI.' : ''}${v.beat ? ' Drawn on the music’s beat: it keeps that timing until it’s drawn again.' : ''}` : 'Made at the last assembly; it’s reused while this description stays the same.'}
             {credit && (
               <>
                 {' '}{v.kind === 'photo' ? 'Photo' : 'Video'} by{' '}

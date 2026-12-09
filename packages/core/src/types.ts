@@ -58,6 +58,9 @@ export interface Asset {
   transcript?: Transcript
   /** Detected pauses (start/end seconds) used by "remove silences". */
   silences?: Array<{ start: number; end: number }>
+  /** Music's beat, in the file's own seconds: the composer's grid (music composed on the cuts) and its tempo. Absent:
+   * read from the waveform when needed (see assetBeats). */
+  beats?: { bpm?: number; times: number[] }
   createdAt?: number
 }
 
@@ -248,6 +251,9 @@ interface ItemBase {
   locked?: boolean
   /** Group id for items that move together (e.g. video + its separated audio). */
   linkId?: Id
+  /** A part of a scene or graphic Producer revealed as a word is said: where that came from, so "Retime to the music"
+   * can move it again (only while it is still where Producer put it). See onBeat.ts. */
+  reveal?: import('./onBeat').RevealMark
 }
 
 interface VisualProps {
@@ -500,6 +506,8 @@ export interface Project {
   markers?: Marker[]
   /** Producer AI metadata (brief, script) for projects built by the AI pipeline. */
   ai?: ProducerMeta
+  /** Reveals land on the music's beat (the music clip's switch; false: on the words alone; absent: on the beat). */
+  onBeat?: boolean
   /** The transcript's filler words and phrases ("um", "you know"); `on` ones are marked and removed. Absent: the defaults. */
   fillerWords?: Array<{ w: string; on: boolean }>
   /** LUTs loaded into this project (.cube files), by id. */
@@ -546,7 +554,7 @@ export type SceneVisual =
    * to a clip; `style` is the drawing style the code was written for (absent: 'clean'); `shot` the named shot it is
    * drawn with (shots.ts SHOTS; absent: the drawing AI chooses); `finish` the person's finish for a 3D or Blender scene
    * (finish.ts FINISHES; absent: the style's own). */
-  | { kind: 'drawn'; prompt: string; code?: string; assetId?: Id; style?: string; shot?: string; finish?: string }
+  | { kind: 'drawn'; prompt: string; code?: string; assetId?: Id; style?: string; shot?: string; finish?: string; /** Drawn to the music's beat (part 5c): it keeps that timing until it is drawn again. */ beat?: boolean }
 
 /**
  * Who made a stock clip or photo, and where it came from. `licence` is set when the licence asks for credit in the
@@ -652,6 +660,9 @@ export interface ProducerMeta {
     logoStamp?: boolean
     /** Sound effects on the cuts, on graphics as they appear and on the title and close cards (absent: none). */
     soundEffects?: boolean
+    /** Time reveals to the music: each part of a scene appears on the beat near its word (false: on the word alone;
+     * absent: on the beat whenever there is music). */
+    onBeat?: boolean
     /** Parts a video can go without (false: left out; absent: included; see videoParts). */
     narration?: boolean
     captions?: boolean

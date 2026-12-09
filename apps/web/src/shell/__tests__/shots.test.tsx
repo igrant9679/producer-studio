@@ -112,8 +112,8 @@ describe('Help on shots', () => {
     useEditor.getState().set({ shortcutsOpen: true })
     render(<HelpDialog />)
     const dlg = screen.getByRole('dialog', { name: 'Help' })
-    fireEvent.click(within(dlg).getByRole('tab', { name: 'Shots and finish' }))
-    const panel = within(dlg).getByRole('tabpanel', { name: 'Shots and finish' })
+    fireEvent.click(within(dlg).getByRole('tab', { name: 'Shots, finish and the beat' }))
+    const panel = within(dlg).getByRole('tabpanel', { name: 'Shots, finish and the beat' })
     const text = panel.textContent ?? ''
     for (const s of SHOTS) expect(text).toContain(`${s.label}:`)
     expect(text).toMatch(/never the same shot twice in a row/)

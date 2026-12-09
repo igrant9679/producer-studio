@@ -36,8 +36,32 @@ export interface SceneSpan {
   end: number
 }
 
-/** The music for a video: a WAV composed on its cuts, encoded to AAC. */
-export async function composeMusicFile(o: { style: MusicStyle; cuts: Array<{ id: string; t: number }>; duration: number; seed: string; out: string; voiced?: boolean; signal?: AbortSignal }): Promise<{ about: string; lufs: number }> {
+/**
+ * The composer's beat (part 5c): its quarter notes, one tempo, the grid starting again on each section (scene cut) it
+ * wrote. In the file's own seconds, up to `duration`.
+ */
+export function composerBeats(bpm: number | undefined, sections: Array<{ t: number }> | undefined, duration: number): { bpm: number; times: number[] } | undefined {
+  if (!(bpm && bpm > 0) || !sections?.length) return undefined
+  const B = 60 / bpm
+  const starts = [...sections].map((s) => s.t).filter((t) => Number.isFinite(t) && t >= 0 && t < duration).sort((a, b) => a - b)
+  const times: number[] = []
+  starts.forEach((s, i) => {
+    const end = Math.min(starts[i + 1] ?? duration, duration)
+    for (let t = s; t < end - 1e-6; t += B) {
+      const r = Math.round(t * 1000) / 1000
+      // a section's downbeat that falls just after the last beat before it takes that beat's place
+      if (times.length && r - times[times.length - 1] <= B * 0.4) {
+        if (t === s) times[times.length - 1] = r
+        continue
+      }
+      times.push(r)
+    }
+  })
+  return times.length ? { bpm, times } : undefined
+}
+
+/** The music for a video: a WAV composed on its cuts, encoded to AAC, with the beat it was written on. */
+export async function composeMusicFile(o: { style: MusicStyle; cuts: Array<{ id: string; t: number }>; duration: number; seed: string; out: string; voiced?: boolean; signal?: AbortSignal }): Promise<{ about: string; lufs: number; beats?: { bpm: number; times: number[] } }> {
   const voiced = o.voiced !== false
   const lufs = voiced ? MUSIC_LUFS : MUSIC_ALONE_LUFS
   const wav = o.out.replace(/\.[^.]+$/, '') + '.wav'
@@ -46,7 +70,7 @@ export async function composeMusicFile(o: { style: MusicStyle; cuts: Array<{ id:
   const r = await run(process.execPath, [script], { input: JSON.stringify(req), signal: o.signal, timeoutMs: COMPOSE_TIMEOUT_MS, cwd: SERVER_ROOT })
   const reply = (() => {
     try {
-      return JSON.parse(r.stdout.trim().split('\n').pop() || '{}') as { ok?: boolean; error?: string; about?: string; lufs?: number }
+      return JSON.parse(r.stdout.trim().split('\n').pop() || '{}') as { ok?: boolean; error?: string; about?: string; lufs?: number; bpm?: number; sections?: Array<{ t: number }> }
     } catch {
       return {}
     }
@@ -57,7 +81,8 @@ export async function composeMusicFile(o: { style: MusicStyle; cuts: Array<{ id:
   } finally {
     fs.rm(wav, { force: true }, () => undefined)
   }
-  return { about: reply.about ?? o.style, lufs: reply.lufs ?? lufs }
+  const beats = composerBeats(reply.bpm, reply.sections, o.duration)
+  return { about: reply.about ?? o.style, lufs: reply.lufs ?? lufs, ...(beats ? { beats } : {}) }
 }
 
 /** What the music for these cuts is keyed on: the same style, cuts and length reuse the track made before. */
@@ -95,7 +120,7 @@ export async function makeMusic(
     mime: 'audio/mp4',
     kind: 'audio',
     origin: 'ai',
-    meta: { generated: { kind: 'music', prompt: key, provider: 'huashu-motion', model: o.style }, jobId: o.jobId },
+    meta: { generated: { kind: 'music', prompt: key, provider: 'huashu-motion', model: o.style }, jobId: o.jobId, ...(made.beats ? { beats: made.beats } : {}) },
   })
   jc.progress(0.9, 'Preparing the music for the editor')
   return assetDoc(await processAsset(row.id, { ...jc, progress: (f, m) => jc.progress(0.9 + 0.1 * Math.max(0, f), m) }))

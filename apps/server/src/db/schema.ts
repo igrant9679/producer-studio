@@ -116,6 +116,8 @@ export interface AssetMeta {
   waveformFull?: boolean
   transcript?: import('@producer/core').Transcript
   silences?: Array<{ start: number; end: number }>
+  /** Music composed on the cuts: the beat it was written on (part 5c, Asset.beats). */
+  beats?: { bpm?: number; times: number[] }
   /** Graphics over footage (part 2b): where the person is in this recording, from the space's AI or the picture. */
   framing?: import('@producer/core').Framing
   tts?: { text: string; voice: string; speed: number; /** How it was said (VoiceStudio voices, see TtsInput.emotion). */ emotion?: string }
@@ -144,6 +146,8 @@ export interface AssetMeta {
      * later assembly of the same video uses a drawing an earlier run finished (a stopped or failed run keeps them). */
     ask?: string
     code?: string
+    /** A drawing made with the music's beats (part 5c). */
+    beat?: boolean
   }
   /** The job that made this clip and processes it inside itself (voiceovers, Producer AI visuals): once that job has
    * ended, a clip still "processing" never will finish, and asset recovery fails it. */

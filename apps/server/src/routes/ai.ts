@@ -279,6 +279,8 @@ const BriefSchema = z.object({
   music: z.enum(['off', 'auto', 'library', ...MUSIC_STYLES.map((m) => m.id), ...MUSIC_LIBRARY.map((t) => `library:${t.id}`)]).optional(),
   logoStamp: z.boolean().optional(),
   soundEffects: z.boolean().optional(),
+  // time reveals to the music (part 5c; absent: on whenever there is music)
+  onBeat: z.boolean().optional(),
   narration: z.boolean().optional(),
   captions: z.boolean().optional(),
   onScreenText: z.boolean().optional(),

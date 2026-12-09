@@ -74,6 +74,8 @@ export interface DrawingEnv {
    * and how soft things away from the subject get, each 0..1. Absent (or both 0): the picture exactly as drawn.
    */
   finish?: { name: string; glow: number; focus: number }
+  /** The music's beats, seconds from the scene's start (part 5c): entrances land on the one near their word. */
+  beats?: number[]
 }
 
 /** What a frame is made into: nothing (only run), a JPEG to look at, a PNG with its transparency, or a small still. */
@@ -187,6 +189,13 @@ const wordAt = (text, after = 0) => {
   for (const w of ENV.words) if (w.start >= after - 1e-6 && norm(w.w) === want) return w.start;
   for (const w of ENV.words) if (w.start >= after - 1e-6 && want.length > 3 && norm(w.w).startsWith(want.slice(0, 4))) return w.start;
   return undefined;
+};
+// the music's beat near a time (part 5c): the beat within 'within' seconds of t, else t itself (no music: t)
+const beatNear = (t, within = 0.15) => {
+  if (typeof t !== 'number') return t;
+  let best = t, d = within + 1e-6;
+  for (const b of ENV.beats || []) { const x = Math.abs(b - t); if (x < d) { d = x; best = b; } }
+  return best;
 };
 const rand = (seed) => { let s = (seed >>> 0) || 1; return () => { s = (s + 0x6d2b79f5) >>> 0; let x = s; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; };
 // a value built once per page and reused by every frame: it must depend on its key alone (never on t)
@@ -644,7 +653,7 @@ ${withPeeps ? peepsJs() : ''}
   const g = canvas.getContext('2d');
   const { images: _images, ...plain } = ENV;
   const env = Object.freeze({
-    ...plain, W: ENV.width, H: ENV.height, rough: rough.canvas(canvas), clamp, lerp, ease, progress, wordAt, rand, memo, doodle, shapes, marks, camera2d, glow: glow2d,
+    ...plain, beats: ENV.beats || [], W: ENV.width, H: ENV.height, rough: rough.canvas(canvas), clamp, lerp, ease, progress, wordAt, beatNear, rand, memo, doodle, shapes, marks, camera2d, glow: glow2d,
     image: (name) => IMAGES[name], surface, lib: AD, doodleEnv: DENV,
     THREE: T3, stage3d, material3d, character, motionGraphics, peep, peeps,
   });

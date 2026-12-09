@@ -67,6 +67,7 @@ export function assetDoc(a: typeof assets.$inferSelect): Asset {
     ...waveformDoc(a.id, m),
     transcript: m.transcript,
     silences: m.silences,
+    ...(m.beats?.times?.length ? { beats: m.beats } : {}),
     createdAt: a.createdAt,
   }
 }
