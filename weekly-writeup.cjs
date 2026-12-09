@@ -52,6 +52,7 @@ const AT_A_GLANCE = [
   ['8 Dec', 'Plan for “Cut-outs, websites, physics and maths” (roadmap step 6)', 'Approved 9 Dec'],
   ['9 Dec', 'Windows app 0.8.0: everything on the website since 0.7.4', 'Released 9 Dec'],
   ['9 Dec', 'Step 6, part 6a: maths in drawings (formulas, graphs, Blackboard maths)', 'Live 9 Dec'],
+  ['9 Dec', 'Step 6, part 6b: physics in drawings (things that fall, bounce, stack and swing)', 'Live 9 Dec'],
 ]
 
 const SECTIONS = [
@@ -411,7 +412,7 @@ const SECTIONS = [
   },
   {
     title: 'Plan for “Cut-outs, websites, physics and maths” (roadmap step 6, approved)',
-    intro: 'The four things the roadmap left for last, each a part that ships on its own. The full plan is plans/later-breadth.md on this branch. You approved it on 9 December with all five recommendations (“approved, start 6a, deploy when it’s done”); 6a is live (next section), 6b to 6d are not started.',
+    intro: 'The four things the roadmap left for last, each a part that ships on its own. The full plan is plans/later-breadth.md on this branch. You approved it on 9 December with all five recommendations (“approved, start 6a, deploy when it’s done”); 6a and 6b are live (next sections), 6c and 6d are not started.',
     bullets: [
       ['6a. Maths: ', 'formulas written out properly (fractions, powers, roots), graphs that draw themselves and values that slide along an axis, in drawn scenes. MathJax (Apache-2.0) in the drawing page; no fonts to bundle. Small to medium.'],
       ['6b. Physics: ', 'things in a drawn scene fall, bounce, roll and stack like real objects: a physics engine (matter.js for 2D, cannon-es for 3D, both MIT) works the motion out once and every frame reads it, so it is the same every time and still follows the words. Medium.'],
@@ -435,6 +436,18 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Step 6, part 6b: physics in drawings (live)',
+    intro: 'When things fall, bounce, roll, topple, stack or swing, an AI-drawn scene can now move them with real physics: blocks that tumble and pile up, balls that bounce, a pendulum that swings. It works in the 2D styles and on the 3D stage, in every drawing style except Blender.',
+    bullets: [
+      ['On the words: ', 'things are held where they are and let go, or appear, on the narration’s words (“then every task comes crashing down”), so physics still follows the script.'],
+      ['The same every time: ', 'the motion is worked out once for the whole scene and every frame reads it, so a scene looks the same each time it is drawn and a redraw changes only what you asked for. It also moves the same at any video size.'],
+      ['2D and 3D: ', 'in the flat styles, boxes (with a word or a picture on them), balls and shapes, floors, walls, pendulums and springs; on the 3D stage, boxes, balls and cylinders that tumble and settle with their shadows.'],
+      ['Cost: ', 'nothing extra: drawn by your AI like any drawing. The two physics engines (matter.js and cannon-es, both free under the MIT licence) are bundled with Producer and load only for scenes that use them, on the website and in the Windows app.'],
+      ['Tested: ', '7 new tests: a ball held until its word, its fall time, where it comes to rest, a box that is not there until it appears, a push of exactly 100 pixels a second, a pendulum that keeps its length, the same numbers when built twice and at twice the size; in 3D a fall, a ball of bounce 0 that stays down and one of 0.8 that bounces back, a quarter turn from a spin, a real three.js ball posed and drawn where it should be; the pictures checked to the pixel. Every new rule was broken on purpose 37 ways and a test caught each (one, a body drawn without its tilt, only after I added the test). All 2,448 tests pass. On this computer: a 2D scene of falling word blocks and bouncing balls and a 3D pile of tumbling cubes, looked at frame by frame; a 150-box 3D scene takes about 3 seconds to work out.'],
+      ['Not tested yet: ', 'a real AI drawing a physics scene (production has a key, so the first video you make there with something falling will show it).'],
+    ],
+  },
+  {
     title: 'The Windows app, 0.8.0 (released)',
     intro: 'The desktop app was still 0.7.4 from 25 November, 20 changes behind the website. 0.8.0 brings it level: released on GitHub just after midnight on 9 December, after 5d, as you asked (“release the desktop app after you’re done with all planned items”).',
     bullets: [
@@ -455,6 +468,7 @@ const SECTIONS = [
 
 const WAITING = [
   ['Install the Windows app 0.8.0. ', 'From the GitHub release (Producer-Studio-Setup-0.8.0.exe), over 0.7.4. Tell me if anything you used before is missing or if the new parts misbehave on the desktop.'],
+  ['Try physics in a video. ', 'On producerstudio.app, a new video from an idea where things fall or pile up (say, a to-do list that collapses under its own weight). Tell me if the motion looks wrong, too slow or too fast.'],
   ['Try maths in a video. ', 'On producerstudio.app, a new video from an idea with a formula or a graph in it (say, how compound interest grows), with Blackboard maths as the drawing style or any other. Tell me if a formula is wrong, too small or written in a strange order.'],
   ['Try a new style on the live site. ', 'Make a video from an idea with drawn scenes in Neon (with music, to see the flicker), Papercut, Pixel art or 3D chart (with a figure in the narration, to see it count up). Tell me which reads well and which needs work.'],
   ['Watch a video with music on the live site. ', 'Make a video from an idea with music and a diagram or a list (the brief’s “Time reveals to the music” is on). Tell me whether things appear on the beat and still with the words. Then move the music clip a little and choose “Retime to the music” from its right-click menu.'],
@@ -509,6 +523,7 @@ const HISTORY = [
   ['8 Dec 2026', 'Part 5d (Pixel art, Neon, Papercut, 3D chart) built, tested and deployed; “Motion-graphics breadth” is complete. Added the step 6 plan, waiting for your approval (“start 5d and rest of what’s planned without needing intervention from me”).'],
   ['9 Dec 2026', 'Windows app 0.8.0 released on GitHub (“release the desktop app after you’re done with all planned items”).'],
   ['9 Dec 2026', 'Step 6 approved; part 6a (maths in drawings) built, tested and deployed (“approved, start 6a, deploy when it’s done”).'],
+  ['9 Dec 2026', 'Part 6b (physics in drawings) built, tested and deployed (“start 6b, deploy when it’s done”).'],
 ]
 
 // ---------------------------------------------------------------- layout

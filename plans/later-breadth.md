@@ -2,7 +2,7 @@
 
 *Step 6 of the video-editing roadmap (8 December 2026). Status: approved by the owner on 9 December with all five
 recommendations (order 6a, 6b, 6c, 6d; a cut-out model shipped with Producer; website sections by code; a Blackboard
-maths style; physics in 2D and 3D). 6a live (7cabbe5, 9 December); 6b, 6c and 6d not started.*
+maths style; physics in 2D and 3D). 6a live (7cabbe5, 9 December); 6b live (6f337d5, 9 December); 6c and 6d not started.*
 
 ## What it is
 
@@ -72,6 +72,17 @@ frame the recorded state for its time (`world.at(t)`). The same scene gives the 
 dropped in on their word (`world.drop(body, atSeconds)`), so physics still follows the narration. It works in the 2D
 styles and on the 3D stage.
 
+- **As built (6b, 9 December):** matter.js and cannon-es 0.20.0 with our recorder, bundled to `vendor/physics` (212 KB,
+  loaded only when the code says `env.physics` or `env.physics3d`). `env.physics(name, build, { seconds, gravity })` is
+  2D in the frame's pixels (boxes, balls, regular polygons, a ground, walls, pins and links); `env.physics3d` is in
+  metres on the stage (boxes, balls, cylinders, a ground), with `body.apply(mesh, t)` posing a three.js mesh. Changes
+  from the plan: the two are separate helpers rather than one with an option; besides `drop` (held still, then let go)
+  there is `spawn` (not there until its time) and `push` (a speed at a time); a time that is not a number (a word
+  `env.wordAt` did not find) stops the drawing with the reason, so the fix loop gives it a fallback instead of
+  everything falling at 0; the 2D world is always 1080 units high inside, so the motion is the same at any frame size;
+  the step is 60 a second (120 doubled the time for nothing visible), and a simulating drawing's first frame may take
+  30 s instead of 8 (a 150-box 3D scene took about 3 s here). Up to 300 bodies and 60 s. Tests: 7 new, positions checked
+  to the pixel and pictures checked in the page; 37 mutants, all caught (one only after a test was added).
 **A website as B-roll (6c).** A new job opens the page in its own headless Chrome (not the drawing sandbox, which has no
 network), at the video's size, accepts no cookies beyond what the page needs to show (a consent banner is declined, or
 hidden when there is no decline), and records a scroll through it: frames captured at the video's frame rate as the page
@@ -114,7 +125,7 @@ not shimmer. Hair and fast hands will be the weak spots, and the plan says so in
 | Part | Size | What you get |
 |---|---|---|
 | 6a. Maths: formulas, graphs, values that slide (live 9 Dec) | small to medium | proper formulas and plots in drawn scenes |
-| 6b. Physics: things that fall, bounce, stack | medium | real motion in 2D and 3D drawings |
+| 6b. Physics: things that fall, bounce, stack (live 9 Dec) | medium | real motion in 2D and 3D drawings |
 | 6c. A website as B-roll | medium to large | a scroll through any public page, as a clip |
 | 6d. The speaker cut out | large | Remove background working everywhere; graphics behind the person; new backgrounds |
 

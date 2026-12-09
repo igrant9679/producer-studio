@@ -11,6 +11,6 @@ Writeups for the owner, kept apart from the app's code: this `reports` branch ne
   roadmap: named shots, glow and depth of field for 3D, reveals on the music's beat, new styles), approved on 8 December;
   all four parts are live (named shots, glow and depth of field, on the beat, new styles). The plans for steps 2 to 4 are beside it, all built.
 - **[plans/later-breadth.md](plans/later-breadth.md)**: the plan for step 6, "Cut-outs, websites, physics and maths",
-  approved on 9 December; part 6a (maths in drawings) is live, 6b to 6d not started.
+  approved on 9 December; parts 6a (maths in drawings) and 6b (physics in drawings) are live, 6c and 6d not started.
 - `weekly-writeup.cjs` makes the document: its content is the data at the top. Edit it, then run
   `node weekly-writeup.cjs Producer-Studio-weekly.docx` with the `docx` npm package on the module path.
