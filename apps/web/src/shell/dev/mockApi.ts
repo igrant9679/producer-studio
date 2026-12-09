@@ -1299,9 +1299,9 @@ on('POST', '/api/assets/([^/]+)/scenes', (m, _q, b) => {
   const j = startJob('media.scenes', assetWs(m[1]) ?? 'ws_personal', 1500, { message: `Finding scene changes in ${a.name}`, onDone: () => ({ assetId: a.id, cuts }) })
   return json(publicJob(j))
 })
-// smart tools (E-21): like a server whose ffmpeg has every tool and no background removal command set up
+// smart tools (E-21): like a server whose ffmpeg has every tool, with the built-in cut-out model (part 6d)
 on('GET', '/api/smart-tools', () =>
-  json({ stabilise: { method: 'vidstab' }, denoise: { audio: ['afftdn'], video: ['hqdn3d', 'nlmeans'] }, removeBackground: { available: false }, sketch: { available: false }, voice: { available: false }, why: { removeBackground: 'Background removal is not set up on this server: the owner sets BG_REMOVAL_CMD to a removal tool installed there.', sketch: 'Sketching runs on a server: the demo has none.' } }),
+  json({ stabilise: { method: 'vidstab' }, denoise: { audio: ['afftdn'], video: ['hqdn3d', 'nlmeans'] }, removeBackground: { available: true }, sketch: { available: false }, voice: { available: false }, why: { sketch: 'Sketching runs on a server: the demo has none.' } }),
 )
 on('POST', '/api/assets/([^/]+)/(stabilise|denoise|remove-background)', (m, _q, b) => {
   const denied = editorOnly(assetWs(m[1]))
@@ -1309,7 +1309,7 @@ on('POST', '/api/assets/([^/]+)/(stabilise|denoise|remove-background)', (m, _q, 
   const src = assets.find((x) => x.asset.id === m[1])
   if (!src) return fail(404, 'Asset not found', 'not_found')
   const tool = m[2] === 'remove-background' ? 'removeBackground' : (m[2] as 'stabilise' | 'denoise')
-  if (tool === 'removeBackground') return fail(501, 'Background removal is not set up on this server: the owner sets BG_REMOVAL_CMD to a removal tool installed there.', 'server')
+  if (tool === 'removeBackground' && src.asset.kind !== 'video') return fail(400, 'Background removal works on video clips', 'invalid')
   if (tool === 'stabilise' && src.asset.kind !== 'video') return fail(400, 'Stabilisation works on video clips', 'invalid')
   if (tool === 'denoise' && src.asset.kind === 'image') return fail(400, 'Denoising works on video and sound clips', 'invalid')
   if (b.from !== undefined && b.to !== undefined && Number(b.to) <= Number(b.from)) return fail(400, 'The range must end after it starts', 'invalid')
@@ -1317,16 +1317,18 @@ on('POST', '/api/assets/([^/]+)/(stabilise|denoise|remove-background)', (m, _q, 
   const offset = b.target === 'audio' ? 0 : Number(b.from ?? 0)
   const length = b.target === 'audio' ? src.asset.duration : Number(b.to ?? src.asset.duration ?? 10) - offset
   const soundOnly = src.asset.kind === 'audio' || b.soundOnly === true
-  const j = startJob(tool === 'stabilise' ? 'media.stabilise' : 'media.denoise', ws, 2500, {
-    message: `${tool === 'stabilise' ? 'Stabilising' : 'Denoising'} ${src.asset.name}`,
+  const what = { stabilise: ['Stabilising', 'stabilised'], denoise: ['Denoising', 'denoised'], removeBackground: ['Removing the background of', 'background removed'] }[tool]
+  const j = startJob(tool === 'stabilise' ? 'media.stabilise' : tool === 'removeBackground' ? 'media.bgremove' : 'media.denoise', ws, 2500, {
+    message: `${what[0]} ${src.asset.name}`,
     onDone: () => {
-      const name = `${src.asset.name.replace(/\.[a-z0-9]+$/i, '')} (${tool === 'stabilise' ? 'stabilised' : 'denoised'})`
+      const name = `${src.asset.name.replace(/\.[a-z0-9]+$/i, '')} (${what[1]})`
       const a = mkAsset(ws, soundOnly ? 'audio' : src.asset.kind, name, 'smart', { duration: length, width: src.asset.width, height: src.asset.height, hasAudio: src.asset.hasAudio }, 0)
       a.demo = src.demo
       a.createdAt = Date.now()
       assets.unshift(a)
       emit('asset', pub(a))
-      return { tool, asset: pub(a), offset, sourceAssetId: src.asset.id }
+      const note = tool === 'removeBackground' ? 'The edge was worked out 6 times a second. It works best with one person filling a good part of the picture; hair and fast hands can come out soft.' : undefined
+      return { tool, asset: pub(a), offset, sourceAssetId: src.asset.id, ...(note ? { note } : {}) }
     },
   })
   return json(publicJob(j))

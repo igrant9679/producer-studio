@@ -4,7 +4,7 @@
 import type { AudioItem, ImageItem, MaskProp, MaskShape, SketchStyleId, VideoItem } from '@producer/core'
 import { DEFAULT_KEY, KEY_PRESETS, MASK_PROPS, SKETCH_SECONDS, SKETCH_STYLES, readMaskProp } from '@producer/core'
 import { Brush, Circle, Loader2, Pipette, RectangleHorizontal, SquareDashedMousePointer, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useAnnounceChange } from '../lib/announce'
 import { useEditGate } from '../shell/ui'
 import { localTime } from './actions'
@@ -25,7 +25,10 @@ import {
   writeMask,
   type ToolChoice,
 } from './smartActions'
+import { CUT_OUT_ABOUT, newBackground } from './cutOutActions'
+import { usePalette } from './GraphicsOverFootage'
 import { useEditor } from './store'
+import { useShallow } from 'zustand/react/shallow'
 import './smart.css'
 
 type Pictured = VideoItem | ImageItem
@@ -40,6 +43,7 @@ export function SmartTab({ item }: { item: VideoItem | ImageItem | AudioItem }) 
         {item.type !== 'audio' && <MaskSection item={item} />}
         {item.type !== 'audio' && <KeySection item={item} />}
         {item.type !== 'image' && <CleanUpSection item={item} />}
+        {item.type === 'video' && <NewBackgroundSection item={item} />}
         {item.type === 'image' && <SketchSection item={item} />}
       </fieldset>
     </div>
@@ -204,6 +208,75 @@ function CleanUpSection({ item }: { item: VideoItem | AudioItem }) {
           </>
         )
       )}
+    </Section>
+  )
+}
+
+// ---------- a new background (part 6d) ----------
+
+type BackgroundChoice = 'color' | 'blur' | 'image'
+const BACKGROUND_OPTIONS: Array<{ value: BackgroundChoice; label: string; title: string }> = [
+  { value: 'color', label: 'Brand colour', title: 'Brand colour: a plain colour behind the person, your brand’s or one you pick' },
+  { value: 'blur', label: 'Blurred', title: 'Blurred: the recording itself, blurred, behind the person kept sharp' },
+  { value: 'image', label: 'Picture', title: 'Picture: one from this project behind the person' },
+]
+
+function NewBackgroundSection({ item }: { item: VideoItem }) {
+  const tools = useSmart((s) => s.tools)
+  const running = useSmart((s) => s.running[item.id])
+  const pal = usePalette()
+  const assets = useEditor((s) => s.project.assets)
+  const pictures = useMemo(() => Object.values(assets).filter((a) => a.kind === 'image'), [assets])
+  const [choice, setChoice] = useState<BackgroundChoice>('color')
+  const [color, setColor] = useState<string | null>(null)
+  const [blur, setBlur] = useState(60)
+  const [picture, setPicture] = useState('')
+  const shown = color ?? pal?.canvas ?? '#1f2937'
+  const pic = pictures.find((a) => a.id === picture) ?? pictures[0]
+  const why =
+    toolUnavailable(tools, 'removeBackground') ??
+    (item.reverse || item.freezeAt !== undefined || item.speedRamp?.length ? 'Not on a reversed, frozen or speed-ramped clip' : undefined) ??
+    (choice === 'image' && !pic ? 'Add a picture to the project first (from the media library)' : undefined)
+  const go = () => {
+    if (choice === 'color') return void newBackground(item.id, { type: 'color', color: shown })
+    if (choice === 'blur') return void newBackground(item.id, { type: 'blur', amount: blur })
+    if (pic) void newBackground(item.id, { type: 'image', asset: pic })
+  }
+  return (
+    <Section title="New background">
+      <p className="ed-note">The person is cut out and kept in front; behind them goes a colour, the recording blurred, or a picture. The recording stays underneath with its sound, so Undo or deleting the new tracks puts it back. {CUT_OUT_ABOUT}</p>
+      <Field label="Behind the person">
+        <Segmented size="sm" value={choice} options={BACKGROUND_OPTIONS} onChange={setChoice} />
+      </Field>
+      {choice === 'color' && (
+        <Field label="Colour">
+          <ColorInput value={shown} onChange={setColor} />
+        </Field>
+      )}
+      {choice === 'blur' && <Slider label="Blur" value={blur} min={10} max={100} onChange={setBlur} />}
+      {choice === 'image' && pictures.length > 0 && (
+        <Field label="Picture">
+          <select className="ed-select" value={pic?.id ?? ''} onChange={(e) => setPicture(e.target.value)}>
+            {pictures.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      <div className="ed-smart-tools">
+        <div className="ed-smart-tool">
+          <button type="button" className="btn sm" disabled={!!why || !!running || !tools} aria-describedby={why ? `why-bg-${item.id}` : undefined} onClick={go}>
+            Replace the background
+          </button>
+          {why && (
+            <span className="why" id={`why-bg-${item.id}`}>
+              {why}
+            </span>
+          )}
+        </div>
+      </div>
     </Section>
   )
 }

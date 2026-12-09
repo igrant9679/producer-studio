@@ -323,7 +323,7 @@ export async function runSmartTool(itemId: string, choice: ToolChoice, opts: { s
     const r = choice === 'sketch' ? applySketch(now.project, itemId, rec.asset) : applyProcessedCopy(now.project, itemId, rec.asset, result.offset)
     if (r.refused) return toast(REFUSED[r.refused])
     now.commit(r.project, TOOL_LABEL[choice], { selection: [itemId] })
-    toast(`${DONE[choice]}${choice === 'sketch' && r.shortened ? ': the sketch is shorter than the clip, so the clip is shorter now' : ''}. Undo puts the original back.`)
+    toast(`${DONE[choice]}${choice === 'sketch' && r.shortened ? ': the sketch is shorter than the clip, so the clip is shorter now' : ''}. ${result.note ? `${result.note} ` : ''}Undo puts the original back.`)
   } catch (e) {
     if (!/cancelled/i.test(e instanceof Error ? e.message : '')) toastError(e, `Couldn’t ${TOOL_LABEL[choice].toLowerCase()}`)
   } finally {

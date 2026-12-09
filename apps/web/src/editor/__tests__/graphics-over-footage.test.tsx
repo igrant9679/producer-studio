@@ -10,6 +10,7 @@ import { useToasts } from '../../lib/toast'
 import { GraphicsHost, addBeatAtPlayhead, openGraphics, useGraphics } from '../GraphicsOverFootage'
 import { RecordingCleanupHost, useRecordingCleanup } from '../RecordingCleanup'
 import { graphicsApi } from '../../lib/graphicsApi'
+import { useSmart } from '../smartActions'
 import { useEditor } from '../store'
 import { systemApi } from '../../shell/system'
 
@@ -153,6 +154,36 @@ describe('Graphics over footage', () => {
     // a moment added at the playhead starts on the free side
     act(() => addBeatAtPlayhead())
     expect(useGraphics.getState().beats.find((b) => b.from === 'person')?.side).toBe('left')
+  })
+
+  it('part 6d: whole-screen graphics can go behind the person, cut out once they are on', async () => {
+    mockPlan()
+    useSmart.setState({ tools: { stabilise: null, denoise: { audio: [], video: [] }, removeBackground: { available: true }, sketch: { available: false }, voice: { available: false }, why: {} } })
+    vi.spyOn(api, 'smartTools').mockResolvedValue(useSmart.getState().tools!)
+    render(<GraphicsHost />)
+    await act(() => openGraphics({ itemId: 'va' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Graphics over footage' })
+    // offered only once a graphic takes the whole screen
+    expect(within(dialog).queryByRole('checkbox', { name: /The person in front/ })).toBeNull()
+    act(() => useGraphics.setState((st) => ({ beats: st.beats.map((b) => (b.id === 'b2' ? { ...b, layout: 'screen' as const } : b)) })))
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'The person in front of the whole-screen graphic (cut out on your server, a few minutes)' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'See the stills' }))
+    const cut = vi.spyOn(api, 'smartTool').mockResolvedValue({ id: 'jc', status: 'queued', progress: 0, message: 'Queued' } as never)
+    const graphicsAt = () => S().project.tracks.flatMap((t) => t.items).filter((i) => i.name?.startsWith('Graphic · ') && (i as { width?: number }).width === 1920)
+    vi.spyOn(api, 'job').mockImplementation(async () => {
+      const list = graphicsAt()[0]
+      return { id: 'jc', status: 'done', progress: 1, result: { tool: 'removeBackground', asset: { asset: { id: 'cut', kind: 'video', name: 'cut.webm', src: '/cut.webm', duration: 60, width: 1920, height: 1080 }, status: 'ready', workspaceId: 'w1', origin: 'smart', createdAt: 0 }, offset: list.start, sourceAssetId: 'a' } } as unknown as Job as never
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Put 2 graphics on' }))
+    await waitFor(() => expect(S().history.past.at(-1)?.label).toBe('Person in front'))
+    // only the whole-screen list's time is cut out, and the person goes above every graphic track
+    const list = graphicsAt()[0]
+    expect(cut).toHaveBeenCalledTimes(1)
+    expect(cut.mock.calls[0][0]).toBe('a')
+    expect(cut.mock.calls[0][2]).toEqual({ from: list.start, to: list.start + list.duration })
+    const names = trackNames()
+    const person = names.indexOf('Person 1')
+    expect(person).toBeGreaterThan(Math.max(...names.map((n, i) => (/^Graphic(s| text) /.test(n ?? '') ? i : -1))))
   })
 
   it('part 2c: a picture is offered off with its price, drawn as a still on a press, and its animation rendered when the graphics go on', async () => {

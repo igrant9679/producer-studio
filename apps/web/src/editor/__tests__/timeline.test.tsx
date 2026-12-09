@@ -1,7 +1,7 @@
 // The timeline by keyboard (EDT-37); grabbing narrow clips, fades inside their clip, moving a clip with its linked
 // audio (EDT-36).
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { addAsset, addItem, createAudioItem, createProject, createVideoItem, findItem, mainTrack, separateAudio, type Asset, type Project } from '@producer/core'
+import { addAsset, addItem, createAudioItem, createProject, createTextItem, createVideoItem, findItem, mainTrack, separateAudio, type Asset, type Project } from '@producer/core'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { useShortcuts } from '../shortcuts'
 import { useEditor } from '../store'
@@ -113,6 +113,23 @@ describe('the timeline by keyboard (EDT-37)', () => {
     fireEvent.keyDown(cell(), { key: 'Delete' })
     expect(findItem(S().project, music.id)).toBeNull()
     expect(focused().dataset.item).toBe(outro.id)
+  })
+
+  it('part 6d: a title over a recording offers to put the person in front; the recording itself does not', () => {
+    let p = twoClips()
+    const title = createTextItem(2, 'heading', { id: 'tt', text: 'Big title', duration: 3 })
+    p = addItem(p, title)
+    load(p)
+    show()
+    fireEvent.contextMenu(clipEl('tt'), { clientX: 200, clientY: 40 })
+    const menu = () => [...document.querySelectorAll('.tl-ctx [role=menuitem]')].map((m) => m.textContent)
+    expect(menu()).toContain('Put the person in front')
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    cleanup()
+    show()
+    const rec = S().project.tracks[0].items[0].id
+    fireEvent.contextMenu(clipEl(rec), { clientX: 100, clientY: 80 })
+    expect(menu()).not.toContain('Put the person in front')
   })
 
   it('Shift+F10 opens the clip menu; Space still plays', () => {

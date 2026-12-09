@@ -12,6 +12,7 @@ import { HttpError } from '../http'
 import type { JobContext } from '../jobs/worker'
 import { log } from '../log'
 import { type AssetRow, createAssetFromFile, localSource, tmpDir } from '../services/assets'
+import { builtinMatting } from './matting'
 import { runOk } from './proc'
 import { processAsset } from './process'
 
@@ -46,8 +47,9 @@ export async function smartToolsInfo(): Promise<SmartToolsInfo> {
   if (!audio.length && !video.length) why.denoise = "This server's ffmpeg has no denoise filters."
   else if (!audio.length) why.denoise = "This server's ffmpeg can't denoise sound (no afftdn); pictures it can."
   else if (!video.length) why.denoise = "This server's ffmpeg can't denoise pictures (no hqdn3d or nlmeans); sound it can."
-  const bg = !!cfg.bgRemovalCmd
-  if (!bg) why.removeBackground = 'Background removal is not set up on this server: the owner sets BG_REMOVAL_CMD to a removal tool installed there.'
+  const builtin = builtinMatting()
+  const bg = !!cfg.bgRemovalCmd || builtin.available
+  if (!bg) why.removeBackground = `Background removal isn’t available on this server: ${builtin.why ?? ''} The owner can also set BG_REMOVAL_CMD to a removal tool installed there.`
   const sketch = !!cfg.chromePath && fs.existsSync(cfg.chromePath)
   if (!sketch) why.sketch = 'Sketching needs the export’s browser, which isn’t on this server yet.'
   const voice = ['highpass', 'afftdn', 'acompressor', 'agate', 'loudnorm', 'aselect', 'volumedetect', 'astats'].every((x) => f.has(x))
@@ -106,6 +108,8 @@ export interface MadeCopy {
   ext?: string
   /** Polish the voice: what was measured and done (kept with the copy and returned with the job). */
   voice?: VoiceReport
+  /** A sentence for the person about the copy (the built-in cut-out: how often its edge was worked out). */
+  note?: string
 }
 
 /**
@@ -147,7 +151,7 @@ export async function runSmartTool(
     jc.progress(0.85, 'Preparing the copy for editing')
     const ready = await processAsset(created.id, { signal: jc.signal, check: jc.check, progress: (f, m) => jc.progress(0.85 + Math.max(0, f) * 0.14, m) })
     jc.progress(1, 'Ready')
-    return { tool, asset: assetRecord(ready), offset: made.offset, sourceAssetId: row.id, ...(made.voice ? { voice: made.voice } : {}) }
+    return { tool, asset: assetRecord(ready), offset: made.offset, sourceAssetId: row.id, ...(made.voice ? { voice: made.voice } : {}), ...(made.note ? { note: made.note } : {}) }
   } finally {
     fs.rm(work, { recursive: true, force: true }, () => undefined)
   }

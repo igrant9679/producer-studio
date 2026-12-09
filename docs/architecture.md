@@ -233,7 +233,8 @@ at a `media.smooth` copy (time 0 = source `from`) while it covers what the clip 
 - **Processed copies** are jobs, one file each under `media/`: `media.stabilise` (`stabilise.ts`: vid.stab two-pass,
   else deshake), `media.denoise` (`denoise.ts`: afftdn / arnndn with `DENOISE_MODEL` for sound over the whole file,
   picture copied; hqdn3d / nlmeans for the picture over the clip's part), `media.bgremove` (`bgremove.ts`: runs
-  `BG_REMOVAL_CMD` with `{in}` / `{out}`, no shell; PNG frames or `out.webm` → VP9 WebM with alpha; off when unset).
+  `BG_REMOVAL_CMD` with `{in}` / `{out}`, no shell, PNG frames or `out.webm` → VP9 WebM with alpha; when unset, the
+  built-in MODNet cut-out on the CPU, `matting.ts`, part 6d).
   `smartTools.ts` holds the shared part: `GET /api/smart-tools` (what this ffmpeg and config can do, and why not),
   the source range, saving the copy as a new clip (`origin: 'smart'`, `meta.derivedFrom { assetId, tool, offset,
   settings }`, the transcript moved along) processed inside the job. Routes: `POST /api/assets/:id/stabilise |

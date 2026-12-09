@@ -10,6 +10,7 @@ import { ctx } from '../context'
 import { assetDoc } from '../dto'
 import { inlineContext } from '../jobs/worker'
 import { removeBackground, bgRemovalCommand, frameFiles, splitCommand } from '../media/bgremove'
+import { setMattingMissingForTests } from '../media/matting'
 import { audioDenoiseFilter, denoiseClip, videoDenoiseFilter } from '../media/denoise'
 import { ffmpeg } from '../media/proc'
 import { probe, processAsset } from '../media/process'
@@ -85,8 +86,17 @@ describe('what the server can do', () => {
     expect(all.stabilise).toEqual({ method: 'vidstab' })
     expect(all.denoise.audio).toEqual(['afftdn'])
     expect(all.denoise.video).toEqual(['hqdn3d', 'nlmeans'])
-    expect(all.removeBackground.available).toBe(false)
-    expect(all.why.removeBackground).toMatch(/BG_REMOVAL_CMD/)
+    // the built-in cut-out model (part 6d) ships with the server
+    expect(all.removeBackground.available).toBe(true)
+    expect(all.why.removeBackground).toBeUndefined()
+    setMattingMissingForTests('The cut-out model isn’t on this server.')
+    const noModel = (await client.json('GET', '/api/smart-tools')).body as SmartToolsInfo
+    expect(noModel.removeBackground.available).toBe(false)
+    expect(noModel.why.removeBackground).toBe('Background removal isn’t available on this server: The cut-out model isn’t on this server. The owner can also set BG_REMOVAL_CMD to a removal tool installed there.')
+    ctx().config.bgRemovalCmd = 'rembg {in} {out}'
+    expect(((await client.json('GET', '/api/smart-tools')).body as SmartToolsInfo).removeBackground.available).toBe(true)
+    ctx().config.bgRemovalCmd = undefined
+    setMattingMissingForTests(null)
     resetFfmpegFilters(['deshake', 'afftdn'])
     const less = (await client.json('GET', '/api/smart-tools')).body as SmartToolsInfo
     expect(less.stabilise).toEqual({ method: 'deshake' })
@@ -98,7 +108,11 @@ describe('what the server can do', () => {
     // and the jobs aren't queued when the tool is missing
     expect((await client.json('POST', `/api/assets/${shaky.id}/stabilise`, {})).status).toBe(501)
     expect((await client.json('POST', `/api/assets/${shaky.id}/denoise`, { target: 'audio' })).status).toBe(501)
+    // the cut-out doesn't use the filter list (only ffmpeg's encoder); without its model it isn't queued either
+    expect(none.removeBackground.available).toBe(true)
+    setMattingMissingForTests('The cut-out model isn’t on this server.')
     expect((await client.json('POST', `/api/assets/${green.id}/remove-background`, {})).status).toBe(501)
+    setMattingMissingForTests(null)
     // signed out: nothing
     expect((await new Client((await setup()).app).json('GET', '/api/smart-tools')).status).toBe(401)
   })
@@ -196,10 +210,23 @@ describe('background removal', () => {
     ctx().config.bgRemovalCmd = `"${process.execPath}" "${FAKE_TOOL}" "${ctx().config.ffmpegPath}" {in} {out} ${mode}`
   }
 
-  it('is off until the owner sets a command, and says so', async () => {
+  it('is off when there is neither the built-in model nor a command, and says why', async () => {
+    setMattingMissingForTests('The cut-out model isn’t on this server.')
     const r = await client.json('POST', `/api/assets/${green.id}/remove-background`, {})
+    setMattingMissingForTests(null)
     expect(r.status).toBe(501)
-    expect(r.body.error).toMatch(/not set up/)
+    expect(r.body.error).toMatch(/isn’t available on this server: The cut-out model isn’t on this server\. The owner can also set BG_REMOVAL_CMD/)
+  })
+
+  it('refuses in the job too, when the model has gone since it was queued', async () => {
+    const r = await client.json('POST', `/api/assets/${green.id}/remove-background`, {})
+    expect(r.status).toBe(200)
+    setMattingMissingForTests('The cut-out model isn’t on this server.')
+    try {
+      await expect(removeBackground(jc(await claimJob(r.body.id)))).rejects.toThrow(/isn’t available on this server: The cut-out model isn’t on this server/)
+    } finally {
+      setMattingMissingForTests(null)
+    }
   })
 
   it("runs the configured tool on the clip's part and saves its PNG frames as a WebM with alpha", async () => {

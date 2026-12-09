@@ -55,6 +55,8 @@ export interface SmartJobResult {
   sourceAssetId: string
   /** Polish the voice: what was measured and done, and a stretch of speech to compare before and after. */
   voice?: VoiceReport
+  /** A sentence about the copy (the built-in cut-out: how often its edge was worked out, and its weak spots). */
+  note?: string
 }
 
 /** What "Polish the voice" found and did (Edit my recording, part 1b). */

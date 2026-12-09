@@ -426,15 +426,20 @@ export interface GraphicSound {
  * The project with the graphics on their own tracks above the footage (shapes below text, below any captions), each
  * with a sound as it appears when `sounds` are given. One change, so one undo takes it all off.
  */
-export function applyGraphics(p0: Project, placed: PlacedBeat[], pal: Palette, sounds: GraphicSound[] = []): { project: Project; count: number } {
-  if (!placed.length) return { project: p0, count: 0 }
+export function applyGraphics(p0: Project, placed: PlacedBeat[], pal: Palette, sounds: GraphicSound[] = []): { project: Project; count: number; itemsByBeat: Record<string, string[]> } {
+  if (!placed.length) return { project: p0, count: 0, itemsByBeat: {} }
   const p = clone(p0)
   // the pictures' drawings are media of the project
   for (const pb of placed) if (pb.beat.drawing?.asset) p.assets[pb.beat.drawing.asset.id] = pb.beat.drawing.asset
   for (const pb of placed) if (pb.beat.capture?.asset) p.assets[pb.beat.capture.asset.id] = pb.beat.capture.asset
   // on the music's beat when the project has music (and its switch is on)
   const beats = revealsOnBeat(p) ? musicBeats(p) : []
-  const all = placed.flatMap((pb) => graphicItems(pb, p, pal, beats))
+  const itemsByBeat: Record<string, string[]> = {}
+  const all = placed.flatMap((pb) => {
+    const items = graphicItems(pb, p, pal, beats)
+    itemsByBeat[pb.beat.id] = items.map((pl) => pl.item.id)
+    return items
+  })
   const slots = slotIndex(all)
   const shapes: Track[] = []
   const texts: Track[] = []
@@ -471,7 +476,7 @@ export function applyGraphics(p0: Project, placed: PlacedBeat[], pal: Palette, s
     }
   }
   p.updatedAt = Date.now()
-  return { project: p, count: placed.length }
+  return { project: p, count: placed.length, itemsByBeat }
 }
 
 /** The end of the recording on the timeline (graphics never run past it), or the project's end. */

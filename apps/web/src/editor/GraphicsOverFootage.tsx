@@ -14,8 +14,10 @@
 // graphics library, and a moment that matches a saved one is offered it first ("From your library"), a picture for free.
 import type { RuleSuggestion } from '@producer/core'
 import type { Beat, BeatGraphic, BeatKind, BeatLine, BeatPlan, BrandKitDoc, Framing, GraphicLayout, GraphicSide, GraphicSound, KeepGraphic, Palette, PersonBox, PlacedBeat, Project, TranscriptWord } from '@producer/core'
-import { BEAT_KIND_NAMES, PERSON_BEAT_KINDS, COVER_LIMIT, PICTURE_MAX, StageRenderer, applyGraphics, brandPalette, changeBeatKind, editable, estimateCost, faceCovered, findItem, graphicBox, graphicIsUsable, graphicItems, graphicSummary, kindsTurnedOff, layoutsFor, pictureBox, pictureDrawn, pictureSize, placeBeats, recordingEnd, recordingItemIds, recordingWords, sideFor, unSaved, websiteAddress, websiteSize, wordLines } from '@producer/core'
+import { BEAT_KIND_NAMES, PERSON_BEAT_KINDS, defaultLayout, COVER_LIMIT, PICTURE_MAX, StageRenderer, applyGraphics, brandPalette, changeBeatKind, editable, estimateCost, faceCovered, findItem, graphicBox, graphicIsUsable, graphicItems, graphicSummary, kindsTurnedOff, layoutsFor, pictureBox, pictureDrawn, pictureSize, placeBeats, recordingEnd, recordingItemIds, recordingWords, sideFor, unSaved, websiteAddress, websiteSize, wordLines } from '@producer/core'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { CUT_OUT_ABOUT, putPersonInFront } from './cutOutActions'
+import { loadSmartTools, toolUnavailable, useSmart } from './smartActions'
 import { create } from 'zustand'
 import { api, waitForJob } from '../lib/api'
 import { graphicsApi } from '../lib/graphicsApi'
@@ -55,6 +57,8 @@ interface GraphicsState {
   rules?: number
   sounds: GraphicSound[]
   sound: boolean
+  /** Whole-screen graphics go behind the person, cut out on the server (part 6d). */
+  inFront: boolean
   /** Where the person is in the recording's frame (null: not known, panels go on the right). */
   framing: Framing | null
   /** The recording file that was looked at, to tell whether it fills the canvas. */
@@ -70,7 +74,7 @@ interface PictureWork {
   error?: string
 }
 
-export const useGraphics = create<GraphicsState>(() => ({ open: false, session: 0, phase: { step: 'beats' }, assetIds: [], words: [], lines: [], from: 0, until: 0, beats: [], sounds: [], sound: true, framing: null, drawing: {} }))
+export const useGraphics = create<GraphicsState>(() => ({ open: false, session: 0, phase: { step: 'beats' }, assetIds: [], words: [], lines: [], from: 0, until: 0, beats: [], sounds: [], sound: true, inFront: false, framing: null, drawing: {} }))
 const G = () => useGraphics.getState()
 const S = () => useEditor.getState()
 
@@ -251,6 +255,9 @@ async function putGraphicsOn(pal: Palette) {
     const placed = placedNow()
     const r = applyGraphics(S().project, placed, pal, G().sound ? G().sounds : [])
     S().commit(r.project, r.count === 1 ? 'Graphic' : 'Graphics')
+    // part 6d: the whole-screen ones go behind the speaker once the person is cut out (it runs on; the panel can close)
+    const behind = G().inFront ? placed.filter((pb) => pb.layout === 'screen').flatMap((pb) => r.itemsByBeat[pb.beat.id] ?? []) : []
+    if (behind.length) void putPersonInFront(behind)
     const done = { step: 'done' as const, count: r.count, pictures: placed.filter((pb) => pb.beat.graphic.kind === 'picture').length }
     useGraphics.setState({ phase: done })
     // kept in the space's library meanwhile; the last step says so when it's done
@@ -442,8 +449,13 @@ function BeatMap() {
   const sound = useGraphics((s) => s.sound)
   const from = useGraphics((s) => s.from)
   const until = useGraphics((s) => s.until)
+  const inFront = useGraphics((s) => s.inFront)
+  const tools = useSmart((s) => s.tools)
+  useEffect(() => void loadSmartTools(), [])
   const [editing, setEditing] = useState<string | null>(null)
   const on = beats.filter((b) => b.on)
+  const screens = on.filter((b) => (b.layout ?? defaultLayout(b.graphic)) === 'screen').length
+  const cutOutReady = !!tools && !toolUnavailable(tools, 'removeBackground')
   const ready = on.filter((b) => graphicIsUsable(b.graphic))
   const length = Math.max(0, until - from)
   const every = on.length ? length / on.length : 0
@@ -504,6 +516,12 @@ function BeatMap() {
           <label className="ed-gfx-check">
             <input type="checkbox" checked={sound && sounds.length > 0} disabled={!sounds.length} onChange={(e) => useGraphics.setState({ sound: e.target.checked })} />A soft sound as each one appears
           </label>
+          {screens > 0 && (
+            <label className="ed-gfx-check" title={CUT_OUT_ABOUT}>
+              <input type="checkbox" checked={inFront} disabled={!cutOutReady} onChange={(e) => useGraphics.setState({ inFront: e.target.checked })} />
+              The person in front of the whole-screen {screens === 1 ? 'graphic' : 'graphics'} (cut out on your server, a few minutes)
+            </label>
+          )}
         </div>
       </div>
       <footer>

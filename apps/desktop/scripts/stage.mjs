@@ -11,6 +11,7 @@
 //   server/vendor/lottie/      lottie-web's light canvas build (MIT); server/vendor/peeps/ the Open Peeps art (CC0)
 //   server/vendor/mathjax/     MathJax for formulas in drawings (Apache-2.0) with its LICENSE
 //   server/vendor/physics/     matter.js and cannon-es for physics in drawings (both MIT) with their LICENSE
+//   server/vendor/modnet/      MODNet, the cut-out model for Remove background (Apache-2.0) with its LICENSE
 //   web/                       apps/web/dist without sourcemaps
 //   tools/                     whisper.cpp + ggml-small.en, Kokoro-82M ONNX, chrome-headless-shell (from build/tools,
 //                              filled by scripts/fetch-tools.mjs)
@@ -79,7 +80,7 @@ for (const f of ['three.js', 'LICENSE', 'PROVENANCE.md']) fs.copyFileSync(path.j
 // the drawing sandbox's add-ons: the 3D rigged character, Lottie motion graphics (with lottie-web) and Open Peeps people
 fs.mkdirSync(path.join(out, 'sandbox'), { recursive: true })
 for (const f of ['rig.js', 'lottie-mg.js', 'peeps.js']) fs.copyFileSync(path.join(serverSrc, 'sandbox', f), path.join(out, 'sandbox', f))
-for (const [dir, files] of [['lottie', ['lottie.js', 'LICENSE', 'PROVENANCE.md']], ['peeps', ['peeps.json', 'LICENSE', 'PROVENANCE.md']], ['mathjax', ['mathjax.js', 'LICENSE', 'PROVENANCE.md']], ['physics', ['physics.js', 'LICENSE', 'PROVENANCE.md']]]) {
+for (const [dir, files] of [['lottie', ['lottie.js', 'LICENSE', 'PROVENANCE.md']], ['peeps', ['peeps.json', 'LICENSE', 'PROVENANCE.md']], ['mathjax', ['mathjax.js', 'LICENSE', 'PROVENANCE.md']], ['physics', ['physics.js', 'LICENSE', 'PROVENANCE.md']], ['modnet', ['modnet.onnx', 'LICENSE', 'PROVENANCE.md']]]) {
   fs.mkdirSync(path.join(out, 'vendor', dir), { recursive: true })
   for (const f of files) fs.copyFileSync(path.join(serverSrc, 'vendor', dir, f), path.join(out, 'vendor', dir, f))
 }

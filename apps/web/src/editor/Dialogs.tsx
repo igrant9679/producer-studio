@@ -2,7 +2,7 @@
 import type { ExportPreviewResult, ExportRecord, ExportRequest, Job, Project } from '@producer/core'
 import { EXPORT_FPS, EXPORT_PRESETS, EXPORT_RESOLUTIONS, CLIP_LIBRARY, DRAWING_STYLES, MUSIC_LIBRARY, FINISHES, SHOTS, StageRenderer, aspectOf, filledCaptionTracks, isAudioFormat, presetCanvasSize, projectDuration, projectForExport, selectionRange } from '@producer/core'
 import clsx from 'clsx'
-import { AudioLines, BookmarkPlus, Camera, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, Keyboard, ListChecks, Loader2, Music, Play, Plus, Replace, Scissors, TriangleAlert, Wand2, X } from 'lucide-react'
+import { AudioLines, BookmarkPlus, Camera, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, Keyboard, ListChecks, Loader2, Music, Play, Plus, Replace, Scissors, TriangleAlert, UserRound, Wand2, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, waitForJob } from '../lib/api'
 import { toast, toastError } from '../lib/toast'
@@ -595,7 +595,7 @@ const SHORTCUTS: Array<[string, Array<[string, string]>]> = [
   ['Panels and menus', [['Tab, Enter (first stops)', 'Skip to the canvas or the timeline'], ['← / → on a Properties tab', 'Previous / next tab'], ['Tab in a popover (transition, freeze, track sound)', 'Next control (Shift: back); Esc closes'], ['Tab in a menu', 'Close it without choosing']]],
 ]
 
-type HelpTab = 'keys' | 'library' | 'recording' | 'graphics' | 'check' | 'remembers' | 'shots'
+type HelpTab = 'keys' | 'library' | 'recording' | 'graphics' | 'check' | 'remembers' | 'shots' | 'cutout'
 
 /** The editor's Help (? or the Help buttons): every shortcut, how to use the media library (music and clips), and how to edit a recording of yourself. */
 export function HelpDialog() {
@@ -617,6 +617,7 @@ export function HelpDialog() {
             { id: 'library', label: 'Media library', icon: <Clapperboard size={13} /> },
             { id: 'recording', label: 'Edit a recording', icon: <Scissors size={13} /> },
             { id: 'graphics', label: 'Graphics over footage', icon: <ChartColumn size={13} /> },
+            { id: 'cutout', label: 'Cutting out the person', icon: <UserRound size={13} /> },
             { id: 'check', label: 'Finish check', icon: <ListChecks size={13} /> },
             { id: 'remembers', label: 'What Producer remembers', icon: <BookmarkPlus size={13} /> },
             { id: 'shots', label: 'Shots, finish and the beat', icon: <Camera size={13} /> },
@@ -648,6 +649,8 @@ export function HelpDialog() {
           <RemembersHelp />
         ) : tab === 'shots' ? (
           <ShotsHelp />
+        ) : tab === 'cutout' ? (
+          <CutOutHelp />
         ) : (
           <GraphicsHelp />
         )}
@@ -740,7 +743,42 @@ function GraphicsHelp() {
         <li>Addresses on your own network, or the server’s, are refused, and so is anything the page tries to fetch from one. Nothing is downloaded and no pop-up opens.</li>
         <li>As a graphic it is recorded when you put the graphics on, in a side panel or over the whole screen; in a scene, when the video is put together. A recording is kept while the address and the words stay the same. Websites aren’t kept in your graphics library.</li>
       </ul>
+      <div className="eyebrow">Behind you</div>
+      <p>
+        A graphic over the whole screen can go behind you instead of over you: in step 1, tick <b>The person in front of the whole-screen graphics</b>. Once they are on, your server cuts you out of the recording for the seconds they show and lays you on top. Any graphic can go behind you later: right-click it and choose <b>Put the person in front</b>. See <b>Cutting out the person</b>.
+      </p>
       <p>The graphics are ordinary shapes and text (a picture is a drawn video): change a word, move one or change its timing by hand. One Undo takes them all off.</p>
+    </div>
+  )
+}
+
+/** "Cut-outs, websites, physics and maths", part 6d: the built-in cut-out (media/matting.ts, core/cutOut.ts). */
+function CutOutHelp() {
+  return (
+    <div className="ed-help">
+      <p>
+        Producer can cut a person out of a video, with nothing to set up: your server works out, a few times a second, which part of the picture is the person, and smooths the edge between. It takes about three minutes for each minute of video, and the cut-out is kept in the media library.
+      </p>
+      <div className="eyebrow">Three ways to use it</div>
+      <ul>
+        <li>
+          <b>Remove background</b> (a video clip’s <b>Smart</b> tab, under Clean up): the clip shows just the person, with whatever is beneath it on the timeline behind them.
+        </li>
+        <li>
+          <b>New background</b> (the same tab): the person in front of your brand colour, the recording itself blurred, or a picture from the project. The recording stays underneath with its sound.
+        </li>
+        <li>
+          <b>Put the person in front</b> (right-click a graphic, a title or a picture over a recording): the graphic goes behind you for the seconds it shows.
+        </li>
+      </ul>
+      <div className="eyebrow">What it is good at, and what not</div>
+      <ul>
+        <li>It works best with one person filling a good part of the picture, as in a talking-head recording. A small figure in a wide shot is often missed, and a second person may come out only in part.</li>
+        <li>Hair and fast hands are the weak spots: their edge can come out soft, or lag a moment behind a quick move.</li>
+        <li>Not on a reversed, frozen or speed-ramped clip.</li>
+        <li>The new tracks are ordinary clips: move, trim or delete them like any other, and one Undo takes them off.</li>
+      </ul>
+      <p className="muted">If the server’s owner has set up a removal tool of their own (BG_REMOVAL_CMD), that is used instead.</p>
     </div>
   )
 }

@@ -850,6 +850,24 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   addresses and plain WebSockets, and connects to the address it checked (no DNS rebinding). Needs the export's
   Chrome (`GET /api/website` says; the capabilities list `website` only then). Help → "Graphics over footage" →
   "Showing a website".
+- **The speaker cut out ("Cut-outs, websites, physics and maths", part 6d, 9 Dec 2026)**: Remove background works with
+  nothing installed. `media/matting.ts` runs MODNet (portrait matting, Apache-2.0, `vendor/modnet/modnet.onnx`, float32,
+  hash tested; it measured faster than the 8-bit export on the processor) through `onnxruntime-node` on the server's CPU
+  whenever `BG_REMOVAL_CMD` is unset (a command, when set, still wins). One pass, nothing per frame on disk: ffmpeg
+  decodes the part at the model's small size (short side 384, or 256 when the first masks show a slow machine), the
+  model works out a mask every few frames (timed on the first frame so the model takes about 3 s per second of video,
+  at most 8 frames apart), the masks between are blended, each new one keeps a quarter of the one before (no shimmer),
+  and a second ffmpeg scales the masks up, merges them in as alpha and encodes VP9 with alpha at the realtime preset
+  (the good preset alone took 10× the clip's length). Measured: 10 s of 1080p in 33 s on a busy 4-core laptop, so a
+  minute in about 3.3 minutes (target 5). The job's result has a `note` (how often the edge was worked out; one person
+  filling the picture works best; hair and fast hands are the weak spots), shown in the editor's toast.
+  `GET /api/smart-tools` says `removeBackground.available` when the model and runtime are there. Two editor uses lay
+  the cut-out over the recording instead of in its place (`core/cutOut.ts` `applyCutOut`, one undo): **New background**
+  (a video clip's Smart tab: brand colour, the recording blurred, or a project picture between the recording and a muted
+  "Person" track) and **Put the person in front** (right-click a graphic, title or picture over a recording, or the tick
+  for whole-screen graphics in Graphics over footage: the recording's pieces for those seconds go on a track above the
+  graphics). Refused on reversed, frozen or speed-ramped clips. Help → "Cutting out the person". The desktop stages
+  `vendor/modnet` with the other vendored files.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'speaker-cut-out',
+    at: '2026-12-09T16:22:53-05:00',
+    title: 'Cut yourself out of the background',
+    text: 'Remove background now works with nothing to set up. Put a graphic behind you, or swap your background for your brand colour, a blur or a picture. It works best with one person filling the picture; hair and fast hands can come out soft.',
+    where: 'A video clip’s Smart tab → New background, or right-click a graphic → Put the person in front',
+  },
+  {
     id: 'whats-new',
     at: '2026-12-09T13:38:40-05:00',
     title: 'What’s new',

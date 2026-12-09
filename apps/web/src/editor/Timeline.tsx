@@ -63,6 +63,7 @@ import {
   Diamond,
   X,
   SlidersHorizontal,
+  UserRound,
 } from 'lucide-react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as A from './actions'
@@ -91,6 +92,7 @@ import { clipSourceAt, revealsOnBeat, sourceOffset, sourceRange } from '@produce
 import { peakBetween, useWaveformPeaks } from './waveform'
 import { openPasteAttributes } from './PasteAttributes'
 import { openGraphics } from './GraphicsOverFootage'
+import { personInFrontTargets, putPersonInFront } from './cutOutActions'
 import { canCleanUp, openRecordingCleanup } from './RecordingCleanup'
 import {
   HEADER_W,
@@ -1378,6 +1380,8 @@ function ContextMenu({ ctx, onClose, onTransition }: { ctx: Ctx; onClose: () => 
     if (Math.abs(fit - y) > 1) setY(fit)
   }, [ctx.y, it?.id, y])
   const canTransition = it && A.transitionTargetFor(it.id) !== null && it.type !== 'audio' && it.type !== 'caption'
+  // part 6d: graphics over a recording can go behind the speaker (the clip, or the selection it is part of)
+  const inFrontOf = it && (it.type === 'text' || it.type === 'shape' || it.type === 'image' || it.type === 'video') ? personInFrontTargets(project, selection.includes(it.id) ? selection : [it.id]) : []
   return (
     <Menu open onClose={onClose} className="tl-ctx" style={{ left: x, top: y }} label={it ? 'Clip' : 'Timeline'}>
       <ViewOnly inline>
@@ -1423,6 +1427,7 @@ function ContextMenu({ ctx, onClose, onTransition }: { ctx: Ctx; onClose: () => 
           <ClipMediaMenuItems item={it} run={run} />
           {canCleanUp(it) && <MenuItem icon={<WandSparkles size={14} />} label="Clean up this recording…" onClick={run(() => void openRecordingCleanup(it.id))} />}
           {canCleanUp(it) && <MenuItem icon={<ChartColumn size={14} />} label="Add graphics…" onClick={run(() => void openGraphics({ itemId: it.id }))} />}
+          {inFrontOf.length > 0 && <MenuItem icon={<UserRound size={14} />} label="Put the person in front" onClick={run(() => void putPersonInFront(inFrontOf))} />}
           {(it.type === 'video' || it.type === 'audio') && (
             <MenuItem icon={<FileText size={14} />} label="Transcript editing" onClick={run(() => useEditor.setState({ activeLeftTab: 'transcript', leftCollapsed: false }))} />
           )}

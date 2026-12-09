@@ -181,6 +181,11 @@ describe('putting graphics on', () => {
     const at = (t: number) => evaluate(r.project, t).layers.filter((l) => l.itemId === figure.id)
     expect(at(placed[0].start + 1.5).length).toBe(1)
     expect(at(placed[0].start + placed[0].duration + 0.5).length).toBe(0)
+    // which items each graphic made (whole-screen ones can then go behind the person, part 6d)
+    expect(Object.keys(r.itemsByBeat)).toEqual(['a', 't'])
+    expect(r.itemsByBeat.a).toContain(figure.id)
+    const all = r.project.tracks.filter((t) => t.name?.startsWith('Graphic') && t.kind !== 'audio').flatMap((t) => t.items.map((i) => i.id))
+    expect([...r.itemsByBeat.a, ...r.itemsByBeat.t].sort()).toEqual(all.sort())
   })
 
   it('no sound when none is given, and nothing at all for no graphics', () => {
