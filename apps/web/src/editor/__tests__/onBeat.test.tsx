@@ -175,4 +175,17 @@ describe('the brief and the script', () => {
     expect(text).toContain('Retime to the music')
     expect(text).toContain('at most 0.15 s')
   })
+
+  it('Help lists the four newer drawing styles there (part 5d)', () => {
+    S().load({ project: createProject({ id: 'p1', name: 'Film' }), version: 1, projectId: 'p1', demo: false, workspaceId: 'w1' })
+    S().set({ shortcutsOpen: true })
+    render(<HelpDialog />)
+    const dlg = screen.getByRole('dialog', { name: 'Help' })
+    fireEvent.click(within(dlg).getByRole('tab', { name: 'Shots, finish and the beat' }))
+    const text = within(dlg).getByRole('tabpanel', { name: 'Shots, finish and the beat' }).textContent ?? ''
+    expect(text).toContain('Four newer drawing styles')
+    for (const s of ['Pixel art:', 'Neon:', 'Papercut:', '3D chart:']) expect(text).toContain(s)
+    expect(text).not.toContain('Whiteboard:')
+    expect(text).toContain('3D clay, 3D chart and Blender glow softly')
+  })
 })

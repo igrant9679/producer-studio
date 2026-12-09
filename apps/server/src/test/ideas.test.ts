@@ -517,6 +517,10 @@ describe('drawn scenes in the video’s drawing style', () => {
   it('and never to name a style of its own', () => {
     for (const style of ['clean', 'studio3d', 'lottie', 'blender']) expect(drawnLine(style)).toMatch(/don’t name an art style, a medium or 2D\/3D/)
     expect(drawnGuide('isometric3d')).toMatch(/^- drawn: a custom 3D animated scene/)
+    // part 5d: 3D chart is written for as 3D (its shots include orbit); Neon, Pixel art and Papercut as illustrations
+    expect(drawnGuide('chart3d')).toMatch(/^- drawn: a custom 3D animated scene .*“3D chart” \(Bars, lines and pies as glossy 3D objects/)
+    expect(drawnGuide('chart3d')).toContain('orbit (')
+    for (const st of ['neon', 'pixelart', 'papercut']) expect(drawnGuide(st)).toMatch(/^- drawn: a custom animated illustration drawn in code/)
   })
 })
 

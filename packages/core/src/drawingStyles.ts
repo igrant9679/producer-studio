@@ -13,9 +13,13 @@ export const DRAWING_STYLES = [
   { id: 'blueprint', label: 'Blueprint', about: 'White lines on blue paper, like a technical drawing' },
   { id: 'chalkboard', label: 'Chalkboard', about: 'Chalk on a dark slate' },
   { id: 'whiteboard', label: 'Whiteboard', about: 'Marker drawn on a whiteboard as it is explained' },
+  { id: 'pixelart', label: 'Pixel art', about: 'Chunky pixels on a small grid in a few colours, moving in little steps' },
+  { id: 'neon', label: 'Neon', about: 'Glowing lines and signs on a dark night backdrop, with a soft flicker on the music’s beat' },
+  { id: 'papercut', label: 'Papercut', about: 'Layers of cut paper with soft shadows between them, moving at different depths' },
   { id: 'clay3d', label: '3D clay', about: 'Soft, rounded 3D models like a clay or toy animation, warmly lit' },
   { id: 'studio3d', label: '3D studio', about: 'Glossy, polished 3D objects in a lit studio, like a product film' },
   { id: 'isometric3d', label: '3D isometric', about: 'A tidy little 3D world seen from above at an angle, for processes and systems' },
+  { id: 'chart3d', label: '3D chart', about: 'Bars, lines and pies as glossy 3D objects that grow to their values, for numbers that matter' },
   { id: 'blender', label: 'Blender (cinematic 3D)', about: 'Full 3D scenes the AI builds, lights and animates in Blender, rendered on a graphics card: the most polished look, and the slowest' },
   { id: 'lottie', label: 'Motion graphics (Lottie)', about: 'Clean flat motion graphics — shapes, icons and text that slide, pop and draw on — built as real Lottie animations' },
 ] as const
@@ -25,7 +29,7 @@ export type DrawingStyleId = (typeof DRAWING_STYLES)[number]['id']
 export const DEFAULT_DRAWING_STYLE: DrawingStyleId = 'clean'
 
 /** The styles drawn in 3D (three.js in the drawing sandbox): slower to render, a lit, modelled look. */
-export const is3dDrawingStyle = (id: string | undefined) => id === 'clay3d' || id === 'studio3d' || id === 'isometric3d'
+export const is3dDrawingStyle = (id: string | undefined) => id === 'clay3d' || id === 'studio3d' || id === 'isometric3d' || id === 'chart3d'
 
 /** Drawn in Blender (the AI writes a Blender script; this computer's Blender or a rented RunPod graphics card renders it). */
 export const isBlenderStyle = (id: string | undefined) => id === 'blender'

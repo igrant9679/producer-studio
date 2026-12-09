@@ -785,6 +785,16 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   which moves only reveals still where Producer put them (`untouchedReveal`: start equals `reveal.t`). Graphics over
   footage get the project's music beats in `applyGraphics`. Help → "Shots, finish and the beat". Scene cuts are not
   moved to the beat (not in this step).
+- **New drawing styles ("Motion-graphics breadth", part 5d, 8 Dec 2026)**: Pixel art (`pixelart`), Neon (`neon`),
+  Papercut (`papercut`) and 3D chart (`chart3d`) in `DRAWING_STYLES`, each with its paper, ink and recipe in
+  `DRAWING_RECIPES` (`ai/drawn.ts`). 3D chart is a 3D style (`is3dDrawingStyle`: the 3D stage and guides, the 3D shots,
+  its own finish Soft glow); the other three are 2D drawings with the people guide. New sandbox helpers
+  (`media/drawing.ts`, told to every drawing): `env.pixels(ctx, cols, paint)` (a small canvas laid over the frame with
+  no smoothing, cleared each frame), `env.steps(t, fps)` (motion in steps), `env.beatPulse(t, len = 0.2)` (1 on a beat
+  falling to 0; Neon multiplies its light by 0.88 + 0.12 × pulse), `env.countUp(t, start, value, dur = 1.2, decimals)`
+  (eases out to the value, its last tick on the beat near the end; the Count up shot names it) and
+  `env.papercut(ctx, depth, paint, { pan, shadow })` (a paper layer's shadow, softness and parallax by depth). No fonts,
+  images or other assets are bundled. Help → "Shots, finish and the beat" lists them.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

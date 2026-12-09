@@ -27,7 +27,7 @@ export const FINISH_LOOK: Record<FinishId, { glow: number; focus: number }> = {
 }
 
 /** Each style's own finish, used unless the person chose another. Only the 3D styles and Blender have one. */
-const STYLE_FINISH: Record<string, FinishId> = { studio3d: 'cinematic', clay3d: 'soft', isometric3d: 'clean', blender: 'soft' }
+const STYLE_FINISH: Record<string, FinishId> = { studio3d: 'cinematic', clay3d: 'soft', isometric3d: 'clean', chart3d: 'soft', blender: 'soft' }
 
 /** Whether a drawing style is finished at all (the 3D stage and Blender; 2D and Lottie are flat drawings). */
 export function hasFinish(style: unknown): boolean {

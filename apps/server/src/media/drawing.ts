@@ -587,6 +587,55 @@ const character = (name, opts) => memo('character:' + name, () => {
   window.__rigMat = material3d;
   return window.__psRig.build(T3, opts || {});
 });
+// the new styles' helpers (part 5d)
+// Pixel art: paint(p, w, h) draws on a small canvas cols pixels wide (its height in proportion), cleared each frame,
+// which is laid over the whole frame scaled up with no smoothing, so every pixel is a crisp square block.
+const PIXELS = new Map();
+const pixels = (ctx, cols, paint) => {
+  const w = Math.max(16, Math.min(640, Math.round(+cols || 160)));
+  const h = Math.max(9, Math.round(w * ENV.height / ENV.width));
+  let c = PIXELS.get(w);
+  if (!c) { c = document.createElement('canvas'); c.width = w; c.height = h; PIXELS.set(w, c); }
+  const p = c.getContext('2d');
+  p.setTransform(1, 0, 0, 1, 0, 0); p.clearRect(0, 0, w, h); p.imageSmoothingEnabled = false;
+  paint(p, w, h);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(c, 0, 0, w, h, 0, 0, ENV.width, ENV.height);
+  ctx.restore();
+};
+// stepped motion: t held for each step, fps steps a second (pixel art and stop motion move in a few drawings a second)
+const steps = (t, fps = 8) => Math.floor(t * Math.max(1, fps) + 1e-6) / Math.max(1, fps);
+// a soft pulse on the music's beat (Neon's flicker): 1 on a beat, falling to 0 over len seconds; 0 between beats and
+// with no music. Keep what it moves small: a brightness of 0.85 + 0.15 * pulse, never a flash.
+const beatPulse = (t, len = 0.2) => {
+  let best = 0;
+  for (const b of ENV.beats || []) { const d = t - b; if (d >= 0 && d < len) best = Math.max(best, 1 - d / len); }
+  return best;
+};
+// a number counting up to its value (3D chart, the Count up shot): 0 at start, easing out, its last tick on the beat
+// near start + dur when there is music; exactly the value after it
+const countUp = (t, start, value, dur = 1.2, decimals = 0) => {
+  const end = Math.max(start + 0.05, beatNear(start + dur));
+  const k = ease.out(clamp((t - start) / (end - start)));
+  const f = Math.pow(10, Math.max(0, Math.min(6, decimals | 0)));
+  return k >= 1 ? value : Math.round(value * k * f) / f;
+};
+// Papercut: paint() draws one layer of cut paper at a depth from 0 (front) to 1 (back). It casts a soft shadow on what
+// is behind it (longer the nearer it is), moves with pan * (1 - depth) (so back layers move less: parallax), and the
+// back layers are a little soft.
+const papercut = (ctx, depth, paint, opts) => {
+  const o = opts || {}, k = ENV.height / 1080, z = clamp(+depth || 0), near = 1 - z;
+  const pan = Array.isArray(o.pan) ? o.pan : [0, 0];
+  ctx.save();
+  ctx.translate((+pan[0] || 0) * near, (+pan[1] || 0) * near);
+  ctx.shadowColor = 'rgba(20, 14, 8, ' + (0.32 * clamp(o.shadow == null ? 1 : +o.shadow, 0, 2)).toFixed(3) + ')';
+  ctx.shadowBlur = (6 + 16 * near) * k;
+  ctx.shadowOffsetX = (1 + 3 * near) * k;
+  ctx.shadowOffsetY = (3 + 9 * near) * k;
+  if (z > 0.3) ctx.filter = 'blur(' + ((z - 0.3) * 3 * k).toFixed(2) + 'px)';
+  paint();
+  ctx.restore();
+};
 // Lottie motion graphics (window.__psLottie, lottie-mg.js): a scene built once, rendered onto the 2D canvas from t
 const motionGraphics = (name, build) => memo('mg:' + name, () => {
   if (!window.__psLottie) throw new Error('motion graphics are not loaded on this page: use env.motionGraphics in the code');
@@ -654,6 +703,7 @@ ${withPeeps ? peepsJs() : ''}
   const { images: _images, ...plain } = ENV;
   const env = Object.freeze({
     ...plain, beats: ENV.beats || [], W: ENV.width, H: ENV.height, rough: rough.canvas(canvas), clamp, lerp, ease, progress, wordAt, beatNear, rand, memo, doodle, shapes, marks, camera2d, glow: glow2d,
+    pixels, steps, beatPulse, countUp, papercut,
     image: (name) => IMAGES[name], surface, lib: AD, doodleEnv: DENV,
     THREE: T3, stage3d, material3d, character, motionGraphics, peep, peeps,
   });

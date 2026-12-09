@@ -1,6 +1,6 @@
 // Export dialog and the editor's Help (keyboard shortcuts, the media library).
 import type { ExportPreviewResult, ExportRecord, ExportRequest, Job, Project } from '@producer/core'
-import { EXPORT_FPS, EXPORT_PRESETS, EXPORT_RESOLUTIONS, CLIP_LIBRARY, MUSIC_LIBRARY, FINISHES, SHOTS, StageRenderer, aspectOf, filledCaptionTracks, isAudioFormat, presetCanvasSize, projectDuration, projectForExport, selectionRange } from '@producer/core'
+import { EXPORT_FPS, EXPORT_PRESETS, EXPORT_RESOLUTIONS, CLIP_LIBRARY, DRAWING_STYLES, MUSIC_LIBRARY, FINISHES, SHOTS, StageRenderer, aspectOf, filledCaptionTracks, isAudioFormat, presetCanvasSize, projectDuration, projectForExport, selectionRange } from '@producer/core'
 import clsx from 'clsx'
 import { AudioLines, BookmarkPlus, Camera, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, Keyboard, ListChecks, Loader2, Music, Play, Plus, Replace, Scissors, TriangleAlert, Wand2, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -762,7 +762,7 @@ function ShotsHelp() {
       </ul>
       <div className="eyebrow">The finish of 3D scenes</div>
       <p>
-        A 3D or Blender scene is <b>finished</b> after it is drawn: bright parts can glow, and the subject can stay sharp while what is far in front of or behind it goes soft. Each 3D style has its own finish: 3D studio is Cinematic, 3D clay and Blender glow softly, 3D isometric stays Clean.
+        A 3D or Blender scene is <b>finished</b> after it is drawn: bright parts can glow, and the subject can stay sharp while what is far in front of or behind it goes soft. Each 3D style has its own finish: 3D studio is Cinematic, 3D clay, 3D chart and Blender glow softly, 3D isometric stays Clean.
       </p>
       <ul>
         {FINISHES.map((f) => (
@@ -789,9 +789,22 @@ function ShotsHelp() {
           AI-drawn scenes land their entrances on the beat too. A drawn scene keeps the timing it was drawn with until it is drawn again, and its card on the script says so.
         </li>
       </ul>
+      <div className="eyebrow">Four newer drawing styles</div>
+      <p>Chosen in the brief under “How AI-drawn scenes are drawn”, like the others. Each is drawn in code by your AI, with nothing extra to pay for.</p>
+      <ul>
+        {DRAWING_STYLES.filter((d) => NEWER_STYLES.includes(d.id)).map((d) => (
+          <li key={d.id}>
+            <b>{d.label}:</b> {d.about.charAt(0).toLowerCase()}{d.about.slice(1)}.
+          </li>
+        ))}
+        <li>3D chart is drawn in 3D, so its scenes take a few minutes each to render, like the other 3D styles; its numbers count up and land on the beat. Neon’s light flickers softly on the beat when there is music.</li>
+      </ul>
     </div>
   )
 }
+
+/** The drawing styles added in "Motion-graphics breadth", part 5d. */
+const NEWER_STYLES: readonly string[] = ['pixelart', 'neon', 'papercut', 'chart3d']
 
 /** "Memory", part 4a: rules for the space (shell/rules/SaveRule.tsx, Settings → Rules for the AI). */
 function RemembersHelp() {

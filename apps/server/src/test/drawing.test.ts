@@ -494,3 +494,112 @@ describe('the animation model', () => {
     expect(strongestModel('gemini', undefined)).toBeUndefined()
   })
 })
+
+describe('the four newer drawing styles (Motion-graphics breadth, part 5d)', () => {
+  // each check runs inside the page and throws if the picture is wrong (exact pixels, before any JPEG)
+  const px = `const at = (x, y) => Array.from(ctx.getImageData(x, y, 1, 1).data.slice(0, 3)).join(',');
+    const want = (what, got, ok) => { if (!ok) throw new Error(what + ' was ' + got); };`
+
+  it('env.pixels draws on a small canvas laid over the frame as crisp blocks, cleared every frame', async ({ skip }) => {
+    if (!chrome) skip()
+    const code = `function draw(ctx, t, env) {
+      ${px}
+      ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, env.W, env.H);
+      env.pixels(ctx, 32, (p, w, h) => {
+        if (w !== 32 || h !== 18) throw new Error('small canvas ' + w + 'x' + h);
+        p.fillStyle = '#ff0000'; p.fillRect(t < 0.5 ? 3 : 10, 2, 1, 1);
+      });
+      if (t < 0.5) {
+        // pixel (3, 2) is the block 30..39 x 20..29, its edges exact
+        want('the block', at(35, 25), at(35, 25) === '255,0,0');
+        want('its corner', at(30, 20), at(30, 20) === '255,0,0');
+        want('its far corner', at(39, 29), at(39, 29) === '255,0,0');
+        want('just left of it', at(29, 25), at(29, 25) === '0,0,0');
+        want('just right of it', at(40, 25), at(40, 25) === '0,0,0');
+      } else {
+        // the last frame's pixel is gone, this frame's is there
+        want('the old block', at(35, 25), at(35, 25) === '0,0,0');
+        want('the new block', at(105, 25), at(105, 25) === '255,0,0');
+      }
+    }`
+    await expect(testDrawing(code, env, [0.2, 1.0])).resolves.toHaveLength(2)
+  }, 120_000)
+
+  it('env.steps holds t for each step; env.beatPulse is 1 on a beat falling to 0 over 0.2 s, 0 with no music', async ({ skip }) => {
+    if (!chrome) skip()
+    const check = (want: string) => `function draw(ctx, t, env) {
+      const f = (v) => v.toFixed(3);
+      const got = [env.steps(0.13, 8), env.steps(0.124, 8), env.steps(1, 8), env.steps(0.3), env.steps(0.55, 4),
+        env.beatPulse(0.5), env.beatPulse(0.6), env.beatPulse(0.7), env.beatPulse(0.45), env.beatPulse(1.05, 0.1)].map(f).join(' ');
+      if (got !== ${JSON.stringify(want)}) throw new Error('said ' + got);
+      ctx.fillRect(0, 0, 4, 4);
+    }`
+    await expect(testDrawing(check('0.125 0.000 1.000 0.250 0.500 1.000 0.500 0.000 0.000 0.500'), { ...env, beats: [0.5, 1.0] }, [0])).resolves.toHaveLength(1)
+    await expect(testDrawing(check('0.125 0.000 1.000 0.250 0.500 0.000 0.000 0.000 0.000 0.000'), env, [0])).resolves.toHaveLength(1)
+  }, 120_000)
+
+  it('env.countUp counts from 0 to the value, easing out, its last tick on the beat near its end (exactly the value after)', async ({ skip }) => {
+    if (!chrome) skip()
+    const check = (want: string) => `function draw(ctx, t, env) {
+      const got = [env.countUp(0.2, 0.2, 40), env.countUp(0.85, 0.2, 40), env.countUp(1.45, 0.2, 40), env.countUp(1.5, 0.2, 40), env.countUp(3, 0.2, 40),
+        env.countUp(0.85, 0.2, 10, 1.2, 1), env.countUp(0, 0.2, 40)].join(' ');
+      if (got !== ${JSON.stringify(want)}) throw new Error('said ' + got);
+      ctx.fillRect(0, 0, 4, 4);
+    }`
+    // a beat at 1.5 is 0.1 from the end (1.4): the count lands on it, so at 1.45 it is not there yet
+    await expect(testDrawing(check('0 35 40 40 40 8.7 0'), { ...env, beats: [1.0, 1.5] }, [0])).resolves.toHaveLength(1)
+    // no music: it lands at 1.4
+    await expect(testDrawing(check('0 36 40 40 40 9 0'), env, [0])).resolves.toHaveLength(1)
+  }, 120_000)
+
+  it('env.papercut: a near layer casts a longer shadow than a far one; far layers are soft and move less with the pan', async ({ skip }) => {
+    if (!chrome) skip()
+    const tall: DrawingEnv = { ...env, width: 400, height: 1080 }
+    const code = `function draw(ctx, t, env) {
+      ${px}
+      const grey = (x, y) => ctx.getImageData(x, y, 1, 1).data[0];
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, env.W, env.H);
+      const sq = (x, y) => () => { ctx.fillStyle = '#000000'; ctx.fillRect(x, y, 100, 100); };
+      // shadows: the front layer's (depth 0) reaches further below it than the back layer's (depth 1)
+      env.papercut(ctx, 0, sq(20, 100));
+      env.papercut(ctx, 1, sq(220, 100));
+      want('above the front square', grey(70, 90), grey(70, 90) >= 250);
+      want('the front shadow 12 px below', grey(70, 212), grey(70, 212) < 235);
+      want('the back shadow 12 px below, lighter', grey(270, 212) + ' vs ' + grey(70, 212), grey(270, 212) > grey(70, 212) + 10);
+      // no shadow: the back layer's edge is soft, the front's sharp
+      env.papercut(ctx, 0, sq(20, 400), { shadow: 0 });
+      env.papercut(ctx, 1, sq(220, 400), { shadow: 0 });
+      want('just left of the front square', grey(19, 450), grey(19, 450) === 255);
+      want('just left of the back square', grey(219, 450), grey(219, 450) < 245);
+      // the pan: depth 0.5 moves half of it, depth 1 not at all
+      env.papercut(ctx, 0.5, sq(20, 700), { shadow: 0, pan: [40, 0] });
+      want('where the moved square was', grey(30, 750), grey(30, 750) === 255);
+      want('where it moved to', grey(135, 750), grey(135, 750) === 0);
+      env.papercut(ctx, 1, sq(220, 700), { shadow: 0, pan: [40, 0] });
+      want('the back square stays', grey(240, 750), grey(240, 750) < 10);
+    }`
+    await expect(testDrawing(code, tall, [0])).resolves.toHaveLength(1)
+  }, 120_000)
+
+  it('each style asks for its recipe and helpers on its own paper and ink; 3D chart gets the 3D stage', () => {
+    const brand = { canvas: '#ffffff', accent: '#ff5500', ink: '#111111' }
+    const prompt = (style: 'pixelart' | 'neon' | 'papercut' | 'chart3d') => buildDrawingPrompt({ description: 'Sales grew 40%', narration: 'Sales grew forty percent.', headline: 'Growth', env, style })
+    expect(prompt('pixelart')).toMatch(/DRAWING STYLE: Pixel art\. Pixel art, like a small hand-made game screen\./)
+    expect(prompt('pixelart')).toContain('env.pixels(ctx, 192')
+    expect(prompt('pixelart')).toContain('env.steps(t, 8)')
+    expect(prompt('neon')).toContain('0.88 + 0.12 * env.beatPulse(t)')
+    expect(prompt('neon')).toContain('env.glow(ctx, colour, 24')
+    expect(prompt('papercut')).toContain('env.papercut(ctx, depth')
+    expect(prompt('chart3d')).toContain('env.countUp(t, start, value, 1.2, decimals)')
+    expect(prompt('chart3d')).toMatch(/never invent a figure/)
+    expect(prompt('chart3d')).toContain(THREE_GUIDE)
+    for (const s of ['pixelart', 'neon', 'papercut'] as const) expect(prompt(s)).not.toContain('env.stage3d(')
+    expect(drawingPalette('neon', brand)).toEqual({ canvas: '#0d0b1a', ink: '#f3efff', accent: '#ff5500' })
+    expect(drawingPalette('pixelart', brand).canvas).toBe('#dfeaf2')
+    expect(drawingPalette('papercut', brand).canvas).toBe('#efe6d6')
+    expect(drawingPalette('chart3d', brand).canvas).toBe('#eef1f5')
+    // every drawing is told the helpers; the Count up shot names env.countUp
+    for (const h of ['env.pixels(ctx, cols', 'env.steps(t, fps)', 'env.beatPulse(t)', 'env.countUp(t, start, value, dur, decimals)', 'env.papercut(ctx, depth']) expect(DRAWN_SYSTEM).toContain(h)
+    expect(buildDrawingPrompt({ description: 'x', narration: 'y', headline: 'z', env, style: 'chart3d', shot: 'count-up' })).toContain('env.countUp(t, start, value) gives the number')
+  })
+})

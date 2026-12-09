@@ -239,3 +239,20 @@ describe('flowing scenes and long shots', () => {
     expect(aiClipEstimate(scenes, falCaps, false, true)!.seconds).toBe(aiClipEstimate(scenes, falCaps)!.seconds)
   })
 })
+
+describe('the four newer drawing styles (Motion-graphics breadth, part 5d)', () => {
+  it('Pixel art, Neon, Papercut and 3D chart are offered with their lines; 3D chart says 3D scenes take minutes', async () => {
+    vi.spyOn(api, 'produceCapabilities').mockResolvedValue(falCaps)
+    showIdea({ visualKinds: ['motion', 'drawn'] })
+    const pick = (await screen.findByLabelText('How AI-drawn scenes are drawn')) as HTMLSelectElement
+    for (const name of ['Pixel art', 'Neon', 'Papercut', '3D chart']) expect(within(pick).getByRole('option', { name })).toBeTruthy()
+    fireEvent.change(pick, { target: { value: 'neon' } })
+    expect(st().brief.drawingStyle).toBe('neon')
+    expect(screen.getByText(/Glowing lines and signs on a dark night backdrop, with a soft flicker on the music’s beat\./)).toBeTruthy()
+    expect(screen.queryByText(/3D scenes take a few minutes/)).toBeNull()
+    fireEvent.change(pick, { target: { value: 'chart3d' } })
+    expect(screen.getByText(/glossy 3D objects that grow to their values, for numbers that matter\. 3D scenes take a few minutes each to render\./)).toBeTruthy()
+    fireEvent.change(pick, { target: { value: 'pixelart' } })
+    expect(screen.getByText(/Chunky pixels on a small grid in a few colours, moving in little steps\./)).toBeTruthy()
+  })
+})
