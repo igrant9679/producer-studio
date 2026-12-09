@@ -729,6 +729,17 @@ function GraphicsHelp() {
       <p>
         For something you can picture but not write (an object, a process with things in it), a moment can be a picture: your AI draws it beside you, or over the whole screen. Drawing costs your AI’s credit (the price is shown), so the pictures your AI suggests start switched off. On the stills, press Draw it: your AI draws it once, in a few minutes, and shows you the still over your own frame. The animation is made when you put the graphics on. In a side panel it sits straight over the video, with no card behind it.
       </p>
+      <div className="eyebrow">Showing a website</div>
+      <p>
+        A moment can show a public web page: in a moment’s Edit, choose <b>A website</b> and give its address. In a video made from an idea, a scene’s <b>On screen</b> choice has <b>Show a website</b> too. Producer opens the page in its own browser at the video’s size, declines the cookie banner (or hides it when it has no decline), and records a smooth scroll that stops on the headings and pictures you name, as you say them.
+      </p>
+      <ul>
+        <li>Tick <b>This page is mine, or one I have the right to show</b>: nothing is recorded without it.</li>
+        <li>Producer chooses the stops itself, for free. Tick <b>Let your AI choose where it stops</b> to have your AI read the page and the words instead (a few cents).</li>
+        <li>Public pages only. A page behind a sign-in, or one that asks you to prove you’re human, can’t be shown, and Producer says so: it never gets past either.</li>
+        <li>Addresses on your own network, or the server’s, are refused, and so is anything the page tries to fetch from one. Nothing is downloaded and no pop-up opens.</li>
+        <li>As a graphic it is recorded when you put the graphics on, in a side panel or over the whole screen; in a scene, when the video is put together. A recording is kept while the address and the words stay the same. Websites aren’t kept in your graphics library.</li>
+      </ul>
       <p>The graphics are ordinary shapes and text (a picture is a drawn video): change a word, move one or change its timing by hand. One Undo takes them all off.</p>
     </div>
   )

@@ -57,6 +57,7 @@ import { assetDoc } from '../dto'
 import { HttpError, invalid } from '../http'
 import { CancelledError, type JobContext, subContext } from '../jobs/worker'
 import { ffmpeg } from '../media/proc'
+import { recordWebsite, wordsKey } from '../media/website'
 import { type AssetRow, createAssetFromFile, localSource, tmpDir } from '../services/assets'
 import { processAsset } from '../media/process'
 import { log } from '../log'
@@ -649,7 +650,7 @@ export function buildProducerTimeline(inp: AssembleInput): Project {
     const clip = (id: string) => inp.footage.get(id) ?? (gen?.id === id ? gen : undefined)
     // footage windows: the recordings' own, or the whole stock / AI clip made for this scene (filling the frame)
     let windows = visual.kind === 'footage' ? scene.footage.filter((f) => inp.footage.has(f.assetId) && f.end > f.start) : []
-    const madeClip = gen?.kind === 'video' && (visual.kind === 'stock' || visual.kind === 'aiVideo' || visual.kind === 'drawn' || visual.kind === 'library')
+    const madeClip = gen?.kind === 'video' && (visual.kind === 'stock' || visual.kind === 'aiVideo' || visual.kind === 'drawn' || visual.kind === 'library' || visual.kind === 'website')
     // flowing scenes: the next scene's clip starts on this clip's frame at handOff, so this one ends there and cuts
     // straight to it (a crossfade laid two near-identical moving pictures over each other: a blur, seen 26 Nov)
     const next = inp.scenes[si + 1]
@@ -1213,6 +1214,41 @@ async function makeSceneVisuals(
       notes.push(`${s.id}: the library clip couldn’t be added (${err instanceof HttpError ? err.message : 'it could not be copied'}), so the scene shows its words`)
       asked.set(s.id, v)
       s.visual = { kind: 'motion', points: [] }
+    }
+  }
+  // websites (part 6c): the page the person gave, recorded as a scroll that holds on what the scene's narration names
+  // as it is said (no AI). One recorded before for the same address and words is reused.
+  for (const [si, s] of scenes.entries()) {
+    const v = s.visual
+    if (v?.kind !== 'website') continue
+    jc.check()
+    const asText = (why: string) => {
+      notes.push(`${s.id}: ${why}`)
+      asked.set(s.id, v)
+      s.visual = { kind: 'motion', points: [] }
+    }
+    if (v.confirmed !== true) {
+      asText('the website wasn’t recorded: say the page is yours or one you have the right to show (the scene’s On screen choice), so the scene shows its words')
+      continue
+    }
+    const duration = sceneLength(s, o.voices, si === scenes.length - 1)
+    // the narration's words, from the scene's start (the voice starts LEAD in)
+    const words = (o.voices.get(s.id)?.asset.transcript?.segments ?? []).flatMap((sg) => sg.words ?? []).map((w) => ({ w: w.w, start: round(w.start + LEAD, 2) }))
+    const prev = v.assetId ? (await ctx().db.select().from(assets).where(and(eq(assets.workspaceId, o.workspaceId), eq(assets.id, v.assetId), isNull(assets.trashedAt))).limit(1))[0] : undefined
+    if (prev && prev.status === 'ready' && prev.meta?.website?.url === v.url && prev.meta.website.for === wordsKey(words) && !!prev.meta.website.ai === !!v.ai && (assetDoc(prev).duration ?? 0) >= duration - 0.15) {
+      generated.set(s.id, assetDoc(prev))
+      continue
+    }
+    try {
+      const size = o.drawing ?? { width: 1920, height: 1080 }
+      const r = await recordWebsite(jc, { workspaceId: o.workspaceId, userId: o.userId, projectId: o.projectId, url: v.url, width: size.width, height: size.height, duration, words, ai: !!v.ai, onProgress: (_f, m) => jc.progress(-1, `${s.id}: ${m}`) })
+      generated.set(s.id, assetDoc(r.row))
+      s.visual = { ...v, assetId: r.row.id, title: r.title.slice(0, 200) }
+      if (r.note) notes.push(`${s.id}: ${r.note}`)
+    } catch (err) {
+      if (jc.signal.aborted) throw err
+      log.warn('a website could not be recorded', { scene: s.id, err })
+      asText(`the website couldn’t be shown (${err instanceof HttpError ? err.message.replace(/\.$/, '') : 'it could not be recorded'}), so the scene shows its words`)
     }
   }
   const todo = scenes.filter((s) => s.visual && (s.visual.kind === 'image' || s.visual.kind === 'stock' || s.visual.kind === 'photo' || s.visual.kind === 'aiVideo' || s.visual.kind === 'animation' || s.visual.kind === 'drawn'))

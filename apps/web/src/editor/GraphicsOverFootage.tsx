@@ -14,7 +14,7 @@
 // graphics library, and a moment that matches a saved one is offered it first ("From your library"), a picture for free.
 import type { RuleSuggestion } from '@producer/core'
 import type { Beat, BeatGraphic, BeatKind, BeatLine, BeatPlan, BrandKitDoc, Framing, GraphicLayout, GraphicSide, GraphicSound, KeepGraphic, Palette, PersonBox, PlacedBeat, Project, TranscriptWord } from '@producer/core'
-import { BEAT_KINDS, BEAT_KIND_NAMES, COVER_LIMIT, PICTURE_MAX, StageRenderer, applyGraphics, brandPalette, changeBeatKind, editable, estimateCost, faceCovered, findItem, graphicBox, graphicIsUsable, graphicItems, graphicSummary, kindsTurnedOff, layoutsFor, pictureBox, pictureDrawn, pictureSize, placeBeats, recordingEnd, recordingItemIds, recordingWords, sideFor, unSaved, wordLines } from '@producer/core'
+import { BEAT_KIND_NAMES, PERSON_BEAT_KINDS, COVER_LIMIT, PICTURE_MAX, StageRenderer, applyGraphics, brandPalette, changeBeatKind, editable, estimateCost, faceCovered, findItem, graphicBox, graphicIsUsable, graphicItems, graphicSummary, kindsTurnedOff, layoutsFor, pictureBox, pictureDrawn, pictureSize, placeBeats, recordingEnd, recordingItemIds, recordingWords, sideFor, unSaved, websiteAddress, websiteSize, wordLines } from '@producer/core'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { api, waitForJob } from '../lib/api'
@@ -211,7 +211,30 @@ async function putGraphicsOn(pal: Palette) {
     const d = pb.beat.drawing
     return pb.beat.graphic.kind === 'picture' && !!d && (!d.asset || d.rendered !== pb.duration) && (!!d.jobId || !!d.saved)
   })
+  // part 6c: each website recorded at its box's size and its time on screen (again when the address or length changed)
+  const sites = placedNow().filter((pb) => {
+    const g = pb.beat.graphic
+    const c = pb.beat.capture
+    return g.kind === 'website' && (!c || c.url !== g.url || c.rendered !== pb.duration || !!c.ai !== !!g.ai)
+  })
+  let doing = 'render the picture'
   try {
+    for (const [k, pb] of sites.entries()) {
+      const g = pb.beat.graphic
+      if (g.kind !== 'website' || !g.confirmed) continue
+      doing = 'record the website'
+      const what = `Recording the website${sites.length > 1 ? ` (${k + 1} of ${sites.length})` : ''}`
+      useGraphics.setState({ phase: { step: 'working', progress: 0, message: what } })
+      const project = S().project
+      const job = await api.recordWebsite({ projectId: project.id, url: g.url, confirmed: true, ...websiteSize(project, pb.layout), duration: Math.min(60, pb.duration), words: wordsFrom(pb).map((w) => ({ w: w.w, start: w.start })), ...(g.ai ? { ai: true } : {}) })
+      if (!mine()) return void api.cancelJob(job.id).catch(() => undefined)
+      useGraphics.setState({ phase: { step: 'working', progress: job.progress, message: what, jobId: job.id } })
+      const done = await waitForJob<{ asset: NonNullable<Beat['capture']>['asset']; title: string }>(job.id, (j) => mine() && useGraphics.setState({ phase: { step: 'working', progress: j.progress, message: `${what}: ${j.message ?? ''}`, jobId: job.id } }))
+      if (!mine()) return
+      if (!done.result?.asset) throw new Error('The recording didn’t come back')
+      setBeat(pb.beat.id, { capture: { url: g.url, asset: done.result.asset, rendered: pb.duration, ...(g.ai ? { ai: true } : {}), ...(done.result.title ? { title: done.result.title } : {}) } })
+    }
+    doing = 'render the picture'
     for (const [k, pb] of todo.entries()) {
       const d = pb.beat.drawing!
       const what = `Rendering the animation${todo.length > 1 ? ` (${k + 1} of ${todo.length})` : ''}`
@@ -245,7 +268,7 @@ async function putGraphicsOn(pal: Palette) {
     if (!mine()) return
     const message = e instanceof Error ? e.message : 'It failed'
     if (/cancelled/i.test(message)) return useGraphics.setState({ phase: { step: 'stills' } })
-    useGraphics.setState({ phase: { step: 'failed', message: `Couldn’t render the picture: ${message}`, back: 'stills' } })
+    useGraphics.setState({ phase: { step: 'failed', message: `Couldn’t ${doing}: ${message}`, back: 'stills' } })
   }
 }
 
@@ -266,9 +289,11 @@ export function keepOf(pb: PlacedBeat): KeepGraphic {
  */
 export async function keepInLibrary(placed: PlacedBeat[]): Promise<string | undefined> {
   const { workspaceId, demo, project } = S()
-  if (demo || !workspaceId || !placed.length) return undefined
+  // a website is the person's page for this video: never kept in the library
+  const keep = placed.filter((pb) => pb.beat.graphic.kind !== 'website')
+  if (demo || !workspaceId || !keep.length) return undefined
   try {
-    const r = await graphicsApi.keep(workspaceId, { projectId: project.id, projectName: project.name, graphics: placed.map(keepOf) })
+    const r = await graphicsApi.keep(workspaceId, { projectId: project.id, projectName: project.name, graphics: keep.map(keepOf) })
     const parts = [r.added ? `${r.added} new in your space’s graphics library` : '', r.used ? `${r.used} already there, counted as used again` : ''].filter(Boolean)
     const full = r.full ? ` ${r.full === 1 ? 'One wasn’t' : `${r.full} weren’t`} kept: the library is full (500). Remove some in Library → Graphics.` : ''
     return `${parts.length ? `${parts.join('; ')}. Next time a video needs one like ${placed.length === 1 ? 'it' : 'them'}, it is offered first.` : ''}${full}`.trim() || undefined
@@ -454,7 +479,7 @@ function BeatMap() {
                     <b>{BEAT_KIND_NAMES[b.graphic.kind]}:</b> {summary(b.graphic)}
                     <span className="ed-cleanup-why muted">
                       {b.why}
-                      {!graphicIsUsable(b.graphic) && ' · needs more words before it can be drawn'}
+                      {!graphicIsUsable(b.graphic) && (b.graphic.kind === 'website' ? ' · needs a web address and your word that it’s yours to show' : ' · needs more words before it can be drawn')}
                     </span>
                     {b.library && <FromLibrary beat={b} />}
                   </span>
@@ -536,7 +561,7 @@ function BeatEditor({ beat }: { beat: Beat }) {
       <label>
         What it shows
         <select value={g.kind} onChange={(e) => setBeat(beat.id, changeBeatKind(beat, e.target.value as BeatKind))}>
-          {BEAT_KINDS.map((k) => (
+          {PERSON_BEAT_KINDS.map((k) => (
             <option key={k} value={k}>
               {BEAT_KIND_NAMES[k]}
             </option>
@@ -601,6 +626,24 @@ function BeatEditor({ beat }: { beat: Beat }) {
           What to draw (the thing itself, and what it does while you talk about it)
           <textarea rows={3} defaultValue={g.description} maxLength={PICTURE_MAX} onChange={(e) => set({ kind: 'picture', description: e.target.value })} />
         </label>
+      )}
+      {g.kind === 'website' && (
+        <>
+          <label>
+            The page to show
+            <input type="url" inputMode="url" placeholder="example.com/pricing" value={g.url} maxLength={2048} onChange={(e) => set({ kind: 'website', url: e.target.value, confirmed: g.confirmed, ...(g.ai ? { ai: true } : {}) })} />
+          </label>
+          {g.url.trim() && !websiteAddress(g.url) && <span className="ps-field-err">That isn’t a web address. Give one like example.com/pricing.</span>}
+          <label className="ed-gfx-check">
+            <input type="checkbox" checked={g.confirmed} onChange={(e) => set({ ...g, confirmed: e.target.checked })} />
+            This page is mine, or one I have the right to show in a video.
+          </label>
+          <label className="ed-gfx-check">
+            <input type="checkbox" checked={!!g.ai} onChange={(e) => set({ kind: 'website', url: g.url, confirmed: g.confirmed, ...(e.target.checked ? { ai: true } : {}) })} />
+            Let your AI choose where it stops (a few cents)
+          </label>
+          <span className="muted">Recorded when you put the graphics on: it scrolls to the headings and pictures you name as you say them, and a cookie banner is declined. Public pages only: one behind a sign-in or a “prove you’re human” check can’t be shown.</span>
+        </>
       )}
       {g.kind === 'compare' && (
         <>

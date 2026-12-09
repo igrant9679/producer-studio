@@ -82,6 +82,7 @@ export const NOTIFY_JOB_KINDS = [
   'media.bgremove',
   'media.smooth',
   'media.sketch',
+  'media.website',
   'voicestudio.install',
 ] as const
 

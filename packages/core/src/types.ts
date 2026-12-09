@@ -555,6 +555,10 @@ export type SceneVisual =
    * drawn with (shots.ts SHOTS; absent: the drawing AI chooses); `finish` the person's finish for a 3D or Blender scene
    * (finish.ts FINISHES; absent: the style's own). */
   | { kind: 'drawn'; prompt: string; code?: string; assetId?: Id; style?: string; shot?: string; finish?: string; /** Drawn to the music's beat (part 5c): it keeps that timing until it is drawn again. */ beat?: boolean }
+  /** A public web page recorded as a scroll (part 6c, server media/webCapture.ts): it holds on the headings and pictures the narration
+   * names as it names them. `confirmed`: the person said the page is theirs or one they have the right to show (it is
+   * not recorded without). `assetId` is the recording once made; `title` the page's own title. */
+  | { kind: 'website'; url: string; confirmed: boolean; /** The space's AI chooses where it stops (a few cents). */ ai?: boolean; assetId?: Id; title?: string }
 
 /**
  * Who made a stock clip or photo, and where it came from. `licence` is set when the licence asks for credit in the

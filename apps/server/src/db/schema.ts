@@ -152,6 +152,8 @@ export interface AssetMeta {
   /** The job that made this clip and processes it inside itself (voiceovers, Producer AI visuals): once that job has
    * ended, a clip still "processing" never will finish, and asset recovery fails it. */
   jobId?: string
+  /** A recorded website (part 6c, media/website.ts): where it was recorded from and the person's word it was theirs to show. */
+  website?: { url: string; page: string; title: string; confirmed: true; /** The words it was timed to (media/website.ts wordsKey). */ for?: string; /** The space's AI was asked to choose the stops. */ ai?: boolean }
   /** An export's sidecar caption file, stored next to it. */
   captions?: { key: string; format: 'srt' | 'vtt' }
   /** The picture has transparency (its proxy is a VP9 WebM with alpha). */

@@ -5,7 +5,7 @@
 // at 12 px on a 720p canvas), its text sized to the canvas so a phone can read it, one text item per row so a graphic
 // adds few tracks.
 import type { Beat, BeatGraphic, GraphicLayout, GraphicSide } from './beats'
-import { defaultLayout } from './beats'
+import { defaultLayout, websiteLabel } from './beats'
 import { createAudioItem, createShapeItem, createTextItem, createTrack, createVideoItem } from './factory'
 import { clone, itemEnd, projectDuration } from './ops'
 import { musicBeats, revealsOnBeat } from './onBeat'
@@ -96,8 +96,8 @@ export function placeBeats(beats: Beat[], words: TranscriptWord[], until: number
     end = Math.min(end, until)
     if (end - start < 1.5) return []
     const layout = b.layout ?? defaultLayout(b.graphic)
-    // a picture is never a band (too low and narrow to draw in): a side panel instead
-    return [{ beat: b, start, duration: round(end - start, 3), words: ws, layout: b.graphic.kind === 'picture' && layout === 'band' ? 'panel' : layout, side: b.side ?? 'right' }]
+    // a picture or a website is never a band (too low and narrow to draw in): a side panel instead
+    return [{ beat: b, start, duration: round(end - start, 3), words: ws, layout: (b.graphic.kind === 'picture' || b.graphic.kind === 'website') && layout === 'band' ? 'panel' : layout, side: b.side ?? 'right' }]
   })
 }
 
@@ -143,8 +143,9 @@ export function graphicItems(pb: PlacedBeat, canvas: { width: number; height: nu
   const box = graphicBox(canvas, pb.layout, pb.side)
   const { start, duration } = pb
   const g = pb.beat.graphic
-  const label = (g.kind === 'term' ? g.text : g.kind === 'stat' ? g.value : g.kind === 'picture' ? g.description : ('title' in g && g.title) || pb.beat.why).slice(0, 30)
+  const label = (g.kind === 'term' ? g.text : g.kind === 'stat' ? g.value : g.kind === 'picture' ? g.description : g.kind === 'website' ? websiteLabel(g.url) : ('title' in g && g.title) || pb.beat.why).slice(0, 30)
   if (g.kind === 'picture') return pictureItems(pb, canvas, pal, label)
+  if (g.kind === 'website') return websiteItems(pb, canvas, pal, label)
   if (pb.layout === 'band' || (g.kind === 'term' && pb.layout !== 'screen')) {
     // a band: a card with an accent bar, the main words large and a second line under them
     const S = Math.min(canvas.width, canvas.height) / 1080
@@ -227,6 +228,52 @@ function pictureItems(pb: PlacedBeat, canvas: { width: number; height: number },
     layer: 'shape',
     item: createVideoItem(asset, start, {
       name: `Picture · ${label}`,
+      duration: round(Math.min(duration, asset.duration ?? duration), 3),
+      volume: 0,
+      transform: { x: round(box.x, 1), y: round(box.y, 1), scale: round(scale, 4), rotation: 0 },
+      animations: { in: { preset: 'fade', duration: 0.3 }, out: fadeOut },
+    }),
+  })
+  return out
+}
+
+/**
+ * The size a website is recorded at (part 6c): on the whole screen, the frame's own (at most 1920 on the longer side);
+ * in a side panel, the panel's picture box (a narrow page, as on a tablet). Whole even pixels, for the video.
+ */
+export function websiteSize(canvas: { width: number; height: number }, layout: GraphicLayout): { width: number; height: number } {
+  if (layout !== 'screen') return pictureSize(canvas, 'panel')
+  const k = Math.min(1, 1920 / Math.max(canvas.width, canvas.height))
+  const even = (v: number) => Math.max(2, 2 * Math.round((v * k) / 2))
+  return { width: even(canvas.width), height: even(canvas.height) }
+}
+
+/**
+ * A website (part 6c): its recorded scroll. On the whole screen it covers the footage (B-roll, the voice going on); in
+ * a side panel it sits in the panel's box on a card, like a browser window beside the person. Before it is recorded,
+ * the card alone with the address on it (the stills show where it goes).
+ */
+function websiteItems(pb: PlacedBeat, canvas: { width: number; height: number }, pal: Palette, label: string): Placed[] {
+  const { start, duration } = pb
+  const screen = pb.layout === 'screen'
+  const frame = graphicBox(canvas, screen ? 'screen' : 'panel', pb.side)
+  const box: GraphicBox = screen ? { x: 0, y: 0, w: canvas.width, h: canvas.height } : pictureBox(canvas, 'panel', pb.side)
+  const S = Math.min(canvas.width, canvas.height) / 1080
+  const out: Placed[] = [card(`Website · ${label}`, start, duration, screen ? box : frame, pal, screen ? 0 : 18 * S, { in: { preset: 'fade', duration: 0.35 }, out: fadeOut }, screen ? 1 : undefined)]
+  // a recording of another address (the person changed it since) is not shown
+  const g = pb.beat.graphic
+  const asset = g.kind === 'website' && pb.beat.capture?.url === g.url ? pb.beat.capture.asset : undefined
+  if (!asset?.width || !asset.height) {
+    out.push(text(label, round(start + 0.1, 3), round(duration - 0.1, 3), label, box.x, box.y, labelStyle(pal, box.w * 0.9, Math.round(Math.min(box.h * 0.06, 36 * S)), { align: 'center', boxWidth: Math.round(box.w * 0.9) }), { in: { preset: 'fade', duration: 0.3 }, out: fadeOut }))
+    return out
+  }
+  // a video is fitted inside the canvas first (contain), then scaled: here, into the box
+  const fit = Math.min(canvas.width / asset.width, canvas.height / asset.height)
+  const scale = Math.min(box.w / (asset.width * fit), box.h / (asset.height * fit))
+  out.push({
+    layer: 'shape',
+    item: createVideoItem(asset, start, {
+      name: `Website · ${label}`,
       duration: round(Math.min(duration, asset.duration ?? duration), 3),
       volume: 0,
       transform: { x: round(box.x, 1), y: round(box.y, 1), scale: round(scale, 4), rotation: 0 },
@@ -384,6 +431,7 @@ export function applyGraphics(p0: Project, placed: PlacedBeat[], pal: Palette, s
   const p = clone(p0)
   // the pictures' drawings are media of the project
   for (const pb of placed) if (pb.beat.drawing?.asset) p.assets[pb.beat.drawing.asset.id] = pb.beat.drawing.asset
+  for (const pb of placed) if (pb.beat.capture?.asset) p.assets[pb.beat.capture.asset.id] = pb.beat.capture.asset
   // on the music's beat when the project has music (and its switch is on)
   const beats = revealsOnBeat(p) ? musicBeats(p) : []
   const all = placed.flatMap((pb) => graphicItems(pb, p, pal, beats))

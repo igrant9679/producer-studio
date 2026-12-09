@@ -1,4 +1,4 @@
-import { AI_LOOKS, CAPTION_PLACES, CAPTION_PRESETS, CAPTION_SIZES, DRAWING_STYLES, FONTS, MUSIC_STYLES, PRODUCE_LIMITS, SFX_PREVIEW_ROLES, aiLookOf, captionStyleFromPreset, sfxKitFor, drawingStyleOf, is3dDrawingStyle, isBlenderStyle, shotFor, shotLabel, shotsFor, SHOTS, FINISHES, finishFor, finishLabel, finishOf, hasFinish, styleFinish, isLibraryMusic, libraryClipAbout, libraryKitFor, librarySongFor, musicChoice, musicStyleFor, videoParts, type LibraryClip, type LibraryEntry, type AnimationStyle, type AssetRecord, type DiagramType, type ProduceCapabilities, type RuleSuggestion, type SceneVisual, type ScriptScene, type SystemInfo, type TemplateSummary, type VisualKind, type Voice } from '@producer/core'
+import { AI_LOOKS, CAPTION_PLACES, CAPTION_PRESETS, CAPTION_SIZES, DRAWING_STYLES, FONTS, MUSIC_STYLES, PRODUCE_LIMITS, SFX_PREVIEW_ROLES, aiLookOf, captionStyleFromPreset, sfxKitFor, drawingStyleOf, is3dDrawingStyle, isBlenderStyle, shotFor, shotLabel, shotsFor, SHOTS, FINISHES, finishFor, finishLabel, finishOf, hasFinish, styleFinish, isLibraryMusic, libraryClipAbout, libraryKitFor, librarySongFor, musicChoice, musicStyleFor, videoParts, type LibraryClip, type LibraryEntry, type AnimationStyle, type AssetRecord, type DiagramType, type ProduceCapabilities, type RuleSuggestion, type SceneVisual, type ScriptScene, type SystemInfo, type TemplateSummary, type VisualKind, type Voice, websiteAddress } from '@producer/core'
 import clsx from 'clsx'
 import {
   AlertTriangle,
@@ -1223,6 +1223,7 @@ function VisualEditor({ scene, kinds, caps, media, drawingStyle, onChange }: { s
       )}
       {v.kind === 'media' && <MediaChoice v={v} media={media} onChange={onChange} />}
       {v.kind === 'library' && <LibraryChoice v={v} clips={clips} onChange={onChange} />}
+      {v.kind === 'website' && <WebsiteChoice v={v} onChange={onChange} />}
       {v.kind === 'stock' && <input className="input" aria-label="Stock footage search" placeholder="A short, concrete search, e.g. team meeting whiteboard" value={v.query} onChange={(e) => onChange(withPrompt(v, e.target.value))} />}
       {v.kind === 'photo' && <input className="input" aria-label="Stock photo search" placeholder="A short, concrete search, e.g. farmer in a wheat field" value={v.query} onChange={(e) => onChange(withPrompt(v, e.target.value))} />}
       {v.kind === 'animation' && (
@@ -1255,7 +1256,7 @@ function VisualEditor({ scene, kinds, caps, media, drawingStyle, onChange }: { s
         <div className="ps-visual-made">
           <Thumb src={mediaUrl(made, 'thumb')} seed={made} className="ps-win-thumb" />
           <span>
-            {v.kind === 'drawn' ? `Drawn at the last assembly; it’s kept while this description and shot stay the same (a changed narration is drawn again to its new timing).${finishes ? ' Another finish renders it again from the same drawing, with no AI.' : ''}${v.beat ? ' Drawn on the music’s beat: it keeps that timing until it’s drawn again.' : ''}` : 'Made at the last assembly; it’s reused while this description stays the same.'}
+            {v.kind === 'website' ? `Recorded at the last assembly${v.title ? ` (“${v.title}”)` : ''}; it’s kept while the address and the narration stay the same.` : v.kind === 'drawn' ? `Drawn at the last assembly; it’s kept while this description and shot stay the same (a changed narration is drawn again to its new timing).${finishes ? ' Another finish renders it again from the same drawing, with no AI.' : ''}${v.beat ? ' Drawn on the music’s beat: it keeps that timing until it’s drawn again.' : ''}` : 'Made at the last assembly; it’s reused while this description stays the same.'}
             {credit && (
               <>
                 {' '}{v.kind === 'photo' ? 'Photo' : 'Video'} by{' '}
@@ -1270,6 +1271,40 @@ function VisualEditor({ scene, kinds, caps, media, drawingStyle, onChange }: { s
         </div>
       )}
       {v.kind === 'aiVideo' && caps?.video && !made && <div className="muted ps-visual-hint">Made at assembly{caps.video.fromPicture ? ': a picture of the opening frame is painted first, then animated' : ''}: a few minutes, billed per second to your {caps.video.provider === 'openai' ? 'OpenAI' : caps.video.provider === 'fal' ? 'fal.ai' : 'Google'} account.</div>}
+    </div>
+  )
+}
+
+/**
+ * A website scene (part 6c): the address, and the person's word that the page is theirs or one they have the right to
+ * show (nothing is recorded without it). Recorded at assembly: a changed address is recorded again.
+ */
+function WebsiteChoice({ v, onChange }: { v: Extract<SceneVisual, { kind: 'website' }>; onChange: (v: SceneVisual) => void }) {
+  const address = websiteAddress(v.url)
+  return (
+    <div className="ps-website">
+      <input
+        className="input"
+        type="url"
+        inputMode="url"
+        aria-label="Website address"
+        placeholder="The page to show, e.g. example.com/pricing"
+        value={v.url}
+        maxLength={2048}
+        onChange={(e) => onChange({ kind: 'website', url: e.target.value, confirmed: v.confirmed, ...(v.ai ? { ai: true } : {}) })}
+      />
+      {v.url.trim() && !address && <div className="ps-field-err">That isn’t a web address. Give one like example.com/pricing.</div>}
+      <label className="row" style={{ gap: 6, alignItems: 'flex-start' }}>
+        <input type="checkbox" checked={v.confirmed} onChange={(e) => onChange({ ...v, confirmed: e.target.checked })} />
+        <span>This page is mine, or one I have the right to show in a video.</span>
+      </label>
+      <label className="row" style={{ gap: 6, alignItems: 'flex-start' }}>
+        <input type="checkbox" checked={!!v.ai} onChange={(e) => onChange({ kind: 'website', url: v.url, confirmed: v.confirmed, ...(e.target.checked ? { ai: true } : {}) })} />
+        <span>Let your AI choose where it stops (a few cents). Otherwise Producer stops on the headings and pictures whose words you say.</span>
+      </label>
+      <div className="muted ps-visual-hint">
+        Recorded at assembly, scrolling to the headings and pictures the narration names. A cookie banner is declined. Public pages only: a page behind a sign-in or a “prove you’re human” check can’t be shown, and the scene shows its words instead.
+      </div>
     </div>
   )
 }
@@ -1491,7 +1526,8 @@ function ReviewStep({ s, onRewrite, onRenarrate }: { s: WizardState; onRewrite: 
   const idea = isIdea(s)
   const workspaceId = s.workspaceId
   const caps = useAsync(() => (idea && workspaceId ? api.produceCapabilities(workspaceId) : Promise.resolve(undefined)), [idea, workspaceId])
-  const kinds: Array<Exclude<VisualKind, 'footage'>> = [...ALL_KINDS.filter((k) => kindStatus(k, caps.data).available), ...(idea && readyAssetIds(s).length ? (['media'] as const) : [])]
+  // a website is never the writer's: the person picks it for a scene and gives the address (part 6c)
+  const kinds: Array<Exclude<VisualKind, 'footage'>> = [...ALL_KINDS.filter((k) => kindStatus(k, caps.data).available), ...(idea && readyAssetIds(s).length ? (['media'] as const) : []), ...(caps.data?.kinds?.includes('website') ? (['website'] as const) : [])]
   const totalWords = s.scenes.reduce((t, sc) => t + sceneWords(sc.narration), 0)
   const totalSecs = s.scenes.reduce((t, sc) => t + Math.max(narrationSeconds(sc.narration), sc.footage.reduce((a, f) => a + Math.max(0, f.end - f.start), 0)), 0)
   const clipCost = idea ? aiClipEstimate(s.scenes, caps.data, s.brief.motion === 'full', !!s.brief.longShots) : undefined

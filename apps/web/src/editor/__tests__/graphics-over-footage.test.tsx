@@ -2,13 +2,14 @@
 // moments the server found, lets them be switched off, edited or added, shows a still of each on the person's frame
 // in the brand's colours, and puts the kept ones on as one undo step, each with its sound.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { addAsset, addItem, createProject, createVideoItem, cutSourceRanges, pictureSize, type Asset, type AssetRecord, type Beat, type BeatPlan, type Framing, type GraphicSound, type Job, type Project, type Transcript, type TranscriptWord } from '@producer/core'
+import { addAsset, addItem, createProject, createVideoItem, cutSourceRanges, pictureSize, websiteSize, type Asset, type AssetRecord, type Beat, type BeatPlan, type Framing, type GraphicSound, type Job, type Project, type Transcript, type TranscriptWord } from '@producer/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import { useSession } from '../../lib/session'
 import { useToasts } from '../../lib/toast'
 import { GraphicsHost, addBeatAtPlayhead, openGraphics, useGraphics } from '../GraphicsOverFootage'
 import { RecordingCleanupHost, useRecordingCleanup } from '../RecordingCleanup'
+import { graphicsApi } from '../../lib/graphicsApi'
 import { useEditor } from '../store'
 import { systemApi } from '../../shell/system'
 
@@ -239,6 +240,45 @@ describe('Graphics over footage', () => {
     expect(texts).not.toContain('Um sorry')
     expect(texts).not.toContain('40%')
     expect(S().history.past.at(-1)?.label).toBe('Graphic')
+  })
+
+  it('part 6c: a moment can show a website once it has an address and the person’s word, recorded when the graphics go on, and never kept in the library', async () => {
+    mockPlan()
+    const keep = vi.spyOn(graphicsApi, 'keep').mockResolvedValue({ added: 1, used: 0, full: 0 } as never)
+    render(<GraphicsHost />)
+    await act(() => openGraphics({ itemId: 'va' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Graphics over footage' })
+    const list = within(dialog).getByRole('list', { name: 'The moments' })
+    const row = within(list).getAllByRole('listitem')[1]
+    fireEvent.click(within(row).getByRole('button', { name: 'Edit' }))
+    fireEvent.change(within(row).getByRole('combobox', { name: 'What it shows' }), { target: { value: 'website' } })
+    expect(useGraphics.getState().beats.find((b) => b.id === 'b2')!.graphic).toEqual({ kind: 'website', url: '', confirmed: false })
+    within(row).getByText(/needs a web address and your word that it’s yours to show/)
+    fireEvent.change(within(row).getByRole('textbox', { name: 'The page to show' }), { target: { value: 'acme.example/pricing' } })
+    within(row).getByText(/needs a web address/)
+    fireEvent.click(within(row).getByRole('checkbox', { name: 'This page is mine, or one I have the right to show in a video.' }))
+    expect(within(row).queryByText(/needs a web address/)).toBeNull()
+    fireEvent.click(within(row).getByRole('checkbox', { name: 'Let your AI choose where it stops (a few cents)' }))
+    expect(useGraphics.getState().beats.find((b) => b.id === 'b2')!.graphic).toEqual({ kind: 'website', url: 'acme.example/pricing', confirmed: true, ai: true })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'See the stills' }))
+    const stills = within(dialog).getByRole('list', { name: 'The stills' })
+    // no band for a website
+    const site = within(stills).getAllByRole('listitem')[1]
+    expect(within(within(site).getByRole('group', { name: 'Where' })).queryByRole('button', { name: 'Lower band' })).toBeNull()
+    const rec: Asset = { id: 'web', kind: 'video', name: 'Acme (website)', src: '/w.mp4', duration: 9, width: 690, height: 842 }
+    const record = vi.spyOn(api, 'recordWebsite').mockResolvedValue({ id: 'jw', status: 'queued', progress: 0, message: 'Queued' } as never)
+    vi.spyOn(api, 'job').mockResolvedValue({ id: 'jw', status: 'done', progress: 1, result: { asset: rec, title: 'Acme', url: 'https://acme.example/pricing' } } as never)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Put 2 graphics on' }))
+    await waitFor(() => expect(S().project.assets.web).toBeTruthy())
+    const sent = record.mock.calls[0][0]
+    expect(sent).toMatchObject({ projectId: 'p1', url: 'acme.example/pricing', confirmed: true, ai: true, ...websiteSize(S().project, 'panel') })
+    expect(sent.duration).toBeGreaterThan(2)
+    expect(sent.words?.[0].start).toBeGreaterThanOrEqual(0)
+    const video = S().project.tracks.flatMap((t) => t.items).find((i) => i.type === 'video' && i.assetId === 'web')
+    expect(video?.name).toBe('Website · acme.example/pricing')
+    // the number goes to the library; the website doesn't
+    await waitFor(() => expect(keep).toHaveBeenCalled())
+    expect(keep.mock.calls[0][1].graphics.map((g) => g.graphic.kind)).toEqual(['stat'])
   })
 
   it('with the sound switched off no sound goes on; the server’s note is shown', async () => {

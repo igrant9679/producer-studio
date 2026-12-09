@@ -193,6 +193,14 @@ describe('the brief and the script', () => {
     expect(text).toMatch(/move them with real physics/)
     expect(text).toMatch(/in the 2D styles and on the 3D stage, in every drawing style except Blender/)
     for (const s of ['Pixel art:', 'Neon:', 'Papercut:', '3D chart:']) expect(text).toContain(s)
+    // a website as B-roll (part 6c), under Graphics over footage
+    fireEvent.click(within(dlg).getByRole('tab', { name: 'Graphics over footage' }))
+    const gfx = within(dlg).getByRole('tabpanel', { name: 'Graphics over footage' }).textContent ?? ''
+    expect(gfx).toContain('Showing a website')
+    expect(gfx).toMatch(/This page is mine, or one I have the right to show: nothing is recorded without it/)
+    expect(gfx).toMatch(/it never gets past either/)
+    expect(gfx).toMatch(/Let your AI choose where it stops to have your AI read the page and the words instead \(a few cents\)/)
+    fireEvent.click(within(dlg).getByRole('tab', { name: 'Shots, finish and the beat' }))
     expect(text).not.toContain('Whiteboard:')
     expect(text).toContain('3D clay, 3D chart and Blender glow softly')
   })

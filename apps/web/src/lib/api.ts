@@ -385,6 +385,10 @@ export const api = {
   recordingGraphicsPicture: (body: { projectId: string; description: string; words: Array<{ w: string; start: number; end?: number }>; duration: number; size: { width: number; height: number } }) => reqOnce<Job<{ still: string; plan: string; description: string }>>('POST', '/ai/recording/graphics-picture', body),
   /** …and its animation, rendered from that still's drawing as a transparent video of the project. */
   recordingGraphicsPictureRender: (body: { projectId: string; stillJobId?: string; savedId?: string; duration: number; name?: string }) => reqOnce<Job<{ asset: Asset }>>('POST', '/ai/recording/graphics-picture/render', body),
+  /** Part 6c: a public page recorded as a scroll (a website graphic over footage), once the person says it is theirs to show. */
+  recordWebsite: (body: { projectId: string; url: string; confirmed: true; width: number; height: number; duration: number; words?: Array<{ w: string; start: number }>; ai?: boolean }) => reqOnce<Job<{ asset: Asset; title: string; url: string; note?: string }>>('POST', '/website', body),
+  /** Whether this server can record a website. */
+  websiteInfo: () => req<{ available: boolean; why?: string }>('GET', '/website'),
   /** The look this space last chose for its recordings (a filter id), offered first next time. */
   recordingLook: (workspaceId: string) => req<{ look: string | null }>('GET', `/ai/recording/look?workspaceId=${encodeURIComponent(workspaceId)}`),
   setRecordingLook: (workspaceId: string, look: string | null) => req<{ look: string | null }>('PUT', '/ai/recording/look', { workspaceId, look }),

@@ -22,6 +22,7 @@ const DONE: Partial<Record<Job['kind'], string>> = {
   'media.bgremove': 'Background removed',
   'media.smooth': 'Smooth slow motion ready',
   'media.sketch': 'Sketch ready',
+  'media.website': 'Website recorded',
   'voicestudio.install': 'VoiceStudio is installed',
 }
 

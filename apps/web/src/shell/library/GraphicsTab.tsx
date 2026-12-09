@@ -1,7 +1,7 @@
 // "Memory", part 4b: the space's graphics library on the Library page (Library → Graphics): every graphic put on over
 // footage, kept once; rename or remove one (an owner, or whoever kept it). Videos that use a graphic keep it when it
 // is removed here. The editor's media panel lists the same graphics to put on (editor/LibraryGraphics.tsx).
-import { BEAT_KIND_NAMES, graphicSummary, rankSaved, searchSaved, type Palette, type SavedGraphic } from '@producer/core'
+import { BEAT_KIND_NAMES, graphicSummary, rankSaved, searchSaved, type Palette, type SavedGraphic, websiteLabel } from '@producer/core'
 import { Pencil, Shapes, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { graphicsApi } from '../../lib/graphicsApi'
@@ -16,7 +16,7 @@ export function SavedGraphicThumb({ saved, pal }: { saved: SavedGraphic; pal?: P
   const g = saved.graphic
   if (g.kind === 'picture')
     return <div className="ps-gfx-thumb pic">{saved.picture?.still ? <img src={saved.picture.still} alt="" /> : <span>No still</span>}</div>
-  const main = g.kind === 'stat' ? g.value : g.kind === 'term' ? g.text : g.kind === 'compare' ? `${g.left.title} / ${g.right.title}` : (g.title ?? BEAT_KIND_NAMES[g.kind])
+  const main = g.kind === 'stat' ? g.value : g.kind === 'term' ? g.text : g.kind === 'compare' ? `${g.left.title} / ${g.right.title}` : g.kind === 'website' ? websiteLabel(g.url) : (g.title ?? BEAT_KIND_NAMES[g.kind])
   const sub = g.kind === 'stat' ? g.label : g.kind === 'term' ? (g.sub ?? '') : g.kind === 'list' ? g.items.slice(0, 3).join(' · ') : g.kind === 'bars' || g.kind === 'timeline' ? g.items.slice(0, 3).map((i) => i.label).join(' · ') : ''
   return (
     <div className="ps-gfx-thumb" style={pal ? { background: pal.canvas, color: pal.ink, borderColor: pal.accent } : undefined}>

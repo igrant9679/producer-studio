@@ -178,3 +178,42 @@ describe('a library clip in a scene', () => {
     expect(screen.getByText(/A cartoon rocket lifts off\. 8 s;/)).toBeTruthy()
   })
 })
+
+describe('a website in a scene (part 6c)', () => {
+  it('is the person’s choice, offered where the server can record one, starting with no address and no word given', () => {
+    expect(VISUAL_KIND_INFO.website.label).toBe('Show a website')
+    expect(defaultVisual('website', { headline: 'H', narration: 'N' })).toEqual({ kind: 'website', url: '', confirmed: false })
+  })
+
+  it('takes the address and the person’s word that the page is theirs to show; a changed address is recorded again', async () => {
+    vi.spyOn(api, 'produceCapabilities').mockResolvedValue({ stock: false, kinds: ['motion', 'diagram', 'website'], maxAiClips: 3 })
+    const scenes: ScriptScene[] = [{ id: 's01', title: 'Pricing', headline: 'Our pricing', narration: 'Our pricing is simple.', footage: [], visual: { kind: 'motion', points: [] } }]
+    const base = initialState()
+    show({ ...base, projectId: 'p1', workspaceId: 'ws_a', step: 'review', scenes, scriptBrief: { ...base.brief, source: 'idea', title: 'Launch' }, brief: { ...base.brief, source: 'idea', title: 'Launch', template: 'studio-dark' }, draft: { state: 'saved' } })
+    const onScreen = (await screen.findByLabelText('On screen')) as HTMLSelectElement
+    await waitFor(() => expect([...onScreen.options].map((o) => o.value)).toContain('website'))
+    fireEvent.change(onScreen, { target: { value: 'website' } })
+    await waitFor(() => expect(st().scenes[0].visual).toEqual({ kind: 'website', url: '', confirmed: false }))
+    const address = screen.getByLabelText('Website address')
+    fireEvent.change(address, { target: { value: 'not an address' } })
+    expect(screen.getByText(/That isn’t a web address/)).toBeTruthy()
+    fireEvent.change(address, { target: { value: 'acme.example/pricing' } })
+    expect(screen.queryByText(/That isn’t a web address/)).toBeNull()
+    fireEvent.click(screen.getByLabelText('This page is mine, or one I have the right to show in a video.'))
+    await waitFor(() => expect(st().scenes[0].visual).toEqual({ kind: 'website', url: 'acme.example/pricing', confirmed: true }))
+    expect(screen.getByText(/a page behind a sign-in or a “prove you’re human” check can’t be shown/)).toBeTruthy()
+    // the AI may choose the stops instead of code (a few cents)
+    fireEvent.click(screen.getByLabelText(/Let your AI choose where it stops \(a few cents\)/))
+    await waitFor(() => expect(st().scenes[0].visual).toEqual({ kind: 'website', url: 'acme.example/pricing', confirmed: true, ai: true }))
+  })
+
+  it('says when it was recorded, and drops the recording when the address changes', async () => {
+    vi.spyOn(api, 'produceCapabilities').mockResolvedValue({ stock: false, kinds: ['motion', 'website'], maxAiClips: 3 })
+    const scenes: ScriptScene[] = [{ id: 's01', title: 'Pricing', headline: 'Our pricing', narration: 'Our pricing is simple.', footage: [], visual: { kind: 'website', url: 'acme.example/pricing', confirmed: true, assetId: 'as_web', title: 'Acme pricing' } }]
+    const base = initialState()
+    show({ ...base, projectId: 'p1', workspaceId: 'ws_a', step: 'review', scenes, scriptBrief: { ...base.brief, source: 'idea', title: 'Launch' }, brief: { ...base.brief, source: 'idea', title: 'Launch', template: 'studio-dark' }, draft: { state: 'saved' } })
+    expect(await screen.findByText(/Recorded at the last assembly \(“Acme pricing”\); it’s kept while the address and the narration stay the same\./)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Website address'), { target: { value: 'acme.example/features' } })
+    await waitFor(() => expect(st().scenes[0].visual).toEqual({ kind: 'website', url: 'acme.example/features', confirmed: true }))
+  })
+})

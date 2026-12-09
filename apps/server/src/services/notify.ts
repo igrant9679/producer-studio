@@ -22,6 +22,7 @@ const WHAT: Partial<Record<JobKind, string>> = {
   'media.bgremove': 'Background removal',
   'media.smooth': 'Smooth slow motion',
   'media.sketch': 'Sketch',
+  'media.website': 'The website recording',
   'voicestudio.install': 'Installing VoiceStudio',
 }
 

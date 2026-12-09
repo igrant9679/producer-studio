@@ -69,6 +69,8 @@ export const VisualSchema: z.ZodType<SceneVisual> = z.union([
   }),
   z.object({ kind: z.literal('media'), assetId: z.string().min(1).max(80), start: z.number().finite().min(0).optional(), end: z.number().finite().min(0).optional() }),
   z.object({ kind: z.literal('library'), id: z.string().min(1).max(80), assetId: z.string().max(80).optional() }),
+  // part 6c: a public page the person gave, recorded as a scroll (the address is checked when it is recorded)
+  z.object({ kind: z.literal('website'), url: z.string().trim().min(1).max(2048), confirmed: z.boolean(), ai: z.boolean().optional(), assetId: z.string().max(80).optional(), title: short(200).optional() }),
 ]) as z.ZodType<SceneVisual>
 
 // ---------------- the writer's output (idea mode) ----------------
@@ -129,6 +131,8 @@ export const IDEA_SYSTEM =
 
 const KIND_GUIDE: Record<VisualKind, string> = {
   footage: '',
+  // a website is only ever the person's (they give the address and say it is theirs to show)
+  website: '',
   motion: '- motion: the headline animates in and 2-4 short points appear one by one as they are said. Good for lists, takeaways, the hook and the close.',
   diagram:
     '- diagram: an animated diagram whose parts appear as the narration names them. Types: steps (a process, 2-6 steps), cycle (a repeating loop, 3-6), hub (one idea and its 2-6 parts), bars (2-6 values to compare, real numbers only), compare (two columns: before/after, us/them), timeline (2-6 dated or ordered events), stat (one big number and what it means). Use the exact labels the narration says.',

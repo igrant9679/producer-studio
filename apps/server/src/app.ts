@@ -46,6 +46,7 @@ import { spaceGraphicRoutes } from './routes/spaceGraphics'
 import { producerRoutes } from './routes/producer'
 import { templateRoutes } from './routes/templates'
 import { usageRoutes } from './routes/usage'
+import { websiteRoutes } from './routes/website'
 import { inviteRoutes, workspaceRoutes } from './routes/workspaces'
 import { desktopGuard, desktopRoutes } from './desktop'
 import { withActor } from './services/metering'
@@ -144,6 +145,7 @@ export function createApp() {
   app.route('/api/assets', smoothRoutes)
   app.route('/api/assets', assetRoutes)
   app.route('/api/media', mediaRoutes)
+  app.route('/api/website', websiteRoutes)
   app.route('/api/jobs', jobRoutes)
   app.route('/api/usage', usageRoutes)
   app.route('/api/events', eventRoutes)

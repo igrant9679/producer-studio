@@ -67,6 +67,7 @@ export const GRAPHIC_KIND_NAMES: Record<GraphicKind, string> = {
   timeline: 'timelines',
   term: 'word cards',
   picture: 'AI-drawn pictures',
+  website: 'websites',
 }
 
 /** The rule offered for a kind of graphic turned off again and again. */

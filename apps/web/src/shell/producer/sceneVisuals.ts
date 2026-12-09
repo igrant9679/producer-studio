@@ -13,6 +13,7 @@ export const VISUAL_KIND_INFO: Record<Exclude<VisualKind, 'footage'>, { label: s
   aiVideo: { label: 'AI video clip', hint: 'A generated moving shot (slow, and billed per second)' },
   media: { label: 'Your clip or image', hint: 'One you added, filling the screen (images get a slow pan and zoom)' },
   library: { label: 'Library clip', hint: 'A ready-made animation or filmed clip from the media library, filling the screen' },
+  website: { label: 'Show a website', hint: 'A public page you give, scrolled to what the narration names as it’s said' },
 }
 
 export const DIAGRAM_INFO: Record<DiagramType, { label: string; placeholder: string }> = {
@@ -151,6 +152,8 @@ export function defaultVisual(kind: Exclude<VisualKind, 'footage'>, scene: { hea
       return { kind, prompt: scene.headline ? `A cinematic shot that shows: ${scene.headline}` : '' }
     case 'drawn':
       return { kind, prompt: scene.headline ? `A simple hand-drawn animation that shows: ${scene.headline}` : '' }
+    case 'website':
+      return { kind, url: '', confirmed: false }
   }
 }
 

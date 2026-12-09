@@ -47,6 +47,7 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Finish check: the AI's look | `POST /api/exports/:id/look` (editor; 503 without a usable script AI, 400 for a sound file) → Job `LookResult` (`export.look`) | ✅🧪 |
 | Rules for the AI ("Memory") | `GET /api/workspaces/:id/rules` (viewer) → `{rules, canAdd}`; `POST` `{text, where?, from?}` (editor); `PATCH /:ruleId {text?, where?, on?}` and `DELETE /:ruleId` (an owner, or whoever saved it); `POST /rules/word {text}` → `{text}` (editor; the writer AI, metered). 409 past 30 rules or 2,000 characters for the rules that are on. Part 4c: `POST /rules/corrections` `{kind:'note', text, where?, occasion?, from?}` or `{kind:'graphic-off', graphics, occasion?, from?}` → `{kept, suggestion?}` (editor); `GET /rules/suggestions` → `{suggestions}` (none for a viewer); `POST /rules/suggestions/dismiss {ids}` (editor); `POST /rules` takes `corrections` (ids put aside) | ✅🧪 |
 | Graphics library ("Memory") | `GET /api/workspaces/:id/graphics` (viewer) → `{graphics, canAdd}` (a picture with its `asset` while the file is there, `canRender` when its drawing was kept; never the code); `POST /graphics/keep {projectId?, projectName?, graphics: KeepGraphic[]}` → `{added, used, full}` (editor); `PATCH /:graphicId {name}` and `DELETE /:graphicId` (an owner, or whoever kept it). `POST /api/ai/recording/graphics-picture/render` also takes `savedId` in place of `stillJobId` | ✅🧪 |
+| A website as B-roll (part 6c) | `GET /api/website` → `{available, why?}`; `POST /api/website {projectId, url, confirmed: true, width, height, duration ≤ 60, words?, ai?}` (editor; the address checked before queueing) → job `media.website` → `{asset, title, url, holds}` | ✅🧪 |
 | Share | `POST /api/projects/:id/share {exportId?}` → `ShareLink` (that export or the latest; reuses its link; 409 before any export); `GET /api/projects/:id/shares`; `DELETE /api/share/:token` (editor: stop sharing); `GET /api/share/:token` → `SharedVideo` (public: name, size, duration only) and `/api/share/:token/video` (public, Range). Links made before 26 Oct are pinned to their export on first view | ✅🧪 |
 | Templates | `GET /api/templates?workspaceId=` (8 built-in `tpl:<look>` + workspace templates); `GET /api/templates/tpl:<id>/preview` (PNG) | ✅🧪 |
 | Devices | `POST /api/devices {name}` (session cookie, or `{name, email, password}`; a device token can't create another) → `{deviceId, token}`; `GET`; `DELETE /:id`. A token unused for 90 days stops working | ✅🧪 |
@@ -822,6 +823,26 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   `body.apply(mesh, t)` poses a three.js mesh. Up to 300 bodies and 60 s; a simulating drawing's first frame may take
   30 s (it runs the simulation). The script writer is told a drawn scene can show things falling and bouncing.
   Help → "Shots, finish and the beat" → "Physics in drawings".
+- **A website as B-roll ("Cut-outs, websites, physics and maths", part 6c, 9 Dec 2026)**: a public page the person
+  gives, recorded as a smooth scroll that holds on the headings and pictures the narration names as it names them (by
+  code by default, free: `planScroll` matches the narration's words to the page's h1–h3 and pictures' alt text or captions, only
+  ever scrolling down, at most every 1.2 s; with no match it reads down the page holding on headings; or, with `ai`
+  ticked, the space's AI names part/word pairs, `ai/webSections.ts`, that code turns into the scroll by the same rules,
+  choosing itself when the AI isn't there). A scene's **Show a
+  website** visual (`SceneVisual` kind `website`, recorded inside the assembly at the video's size for the scene's
+  length, reused while the address and narration stay the same; never chosen by the writer) and a graphic over footage
+  (`BeatGraphic` kind `website`, the person's only, never kept in the library; `POST /api/website` → job
+  `media.website`, recorded when the graphics are put on). The person must tick that the page is theirs or one they have
+  the right to show (`confirmed`; refused without). `media/webCapture.ts` opens the page in its **own** headless Chrome
+  (not the drawing sandbox): downloads denied, pop-ups and dialogs closed, only http(s)/data/blob requests, a cookie
+  banner's Reject/Only necessary clicked (in frames too) or the banner hidden, a sign-in wall or human check refused
+  with a plain sentence, 15 screens at most, 8 minutes and 150 MB in all; frames are screenshots piped to ffmpeg (H.264,
+  30 fps). Safety is `media/webGuard.ts`: the address is checked before Chrome starts and every request goes through a
+  loopback proxy that resolves the name itself, refuses loopback, private, link-local (cloud metadata), CGNAT,
+  multicast and documentation ranges (IPv4 inside IPv6 unwrapped), other ports than 80/443/8080/8443, user names in
+  addresses and plain WebSockets, and connects to the address it checked (no DNS rebinding). Needs the export's
+  Chrome (`GET /api/website` says; the capabilities list `website` only then). Help → "Graphics over footage" →
+  "Showing a website".
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

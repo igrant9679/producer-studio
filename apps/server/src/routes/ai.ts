@@ -3,7 +3,7 @@ import path from 'node:path'
 import { Hono } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import * as z from 'zod/v4'
-import { AI_LOOKS, CAPTION_PRESETS, DRAWING_STYLES, FILTERS, FONTS, MAX_AI_CLIPS_FULL_MOTION, MUSIC_LIBRARY, MUSIC_STYLES, PICTURE_MAX, PRODUCE_LIMITS, VOICES, isProfileVoice, profileIdOf, uid, type AssistantRequest, type ProduceCapabilities, type Project } from '@producer/core'
+import { AI_LOOKS, CAPTION_PRESETS, DRAWING_STYLES, FILTERS, FONTS, MAX_AI_CLIPS_FULL_MOTION, MUSIC_LIBRARY, MUSIC_STYLES, PICTURE_MAX, PRODUCE_LIMITS, VOICES, isProfileVoice, profileIdOf, uid, type AssistantRequest, type ProduceCapabilities, type Project, type VisualKind } from '@producer/core'
 import { type AppEnv, requireUser } from '../auth'
 import { ctx } from '../context'
 import { jobDto } from '../dto'
@@ -28,6 +28,7 @@ import { generationCapabilities } from '../ai/generate'
 import { type AssembleJobInput, MAX_AI_CLIPS, allowedVisualKinds, editedSinceAssembly, saveOnLatest, timelineFingerprint } from '../ai/produce'
 import { VisualSchema } from '../ai/scenes'
 import { profileVoices } from './voice'
+import { websiteAvailable } from './website'
 
 export const aiRoutes = new Hono<AppEnv>()
 
@@ -352,7 +353,9 @@ aiRoutes.get('/produce/capabilities', async (c) => {
   const caps = await generationCapabilities(ws)
   const { blenderCapability } = await import('../media/blender')
   const blender = await blenderCapability(ws)
-  return c.json({ ...caps, kinds: await allowedVisualKinds(ws, ['motion', 'diagram', 'animation', 'drawn', 'library', 'image', 'photo', 'stock', 'aiVideo']), maxAiClips: MAX_AI_CLIPS, maxAiClipsFullMotion: MAX_AI_CLIPS_FULL_MOTION, ...(blender ? { blender } : {}) } satisfies ProduceCapabilities)
+  // a website (part 6c) is the person's choice for a scene, offered where this server has the browser to record it
+  const website: VisualKind[] = websiteAvailable().available ? ['website'] : []
+  return c.json({ ...caps, kinds: [...(await allowedVisualKinds(ws, ['motion', 'diagram', 'animation', 'drawn', 'library', 'image', 'photo', 'stock', 'aiVideo'])), ...website], maxAiClips: MAX_AI_CLIPS, maxAiClipsFullMotion: MAX_AI_CLIPS_FULL_MOTION, ...(blender ? { blender } : {}) } satisfies ProduceCapabilities)
 })
 
 aiRoutes.post('/produce/assemble', async (c) => {

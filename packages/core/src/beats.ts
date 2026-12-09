@@ -16,10 +16,29 @@ export type BeatGraphic =
   | { kind: 'term'; text: string; sub?: string }
   /** Part 2c: something you can picture that text and shapes can't show, drawn by the space's AI (priced, off by default). */
   | { kind: 'picture'; description: string }
+  /** Part 6c: a public web page, recorded as a scroll over the footage (B-roll). Only the person adds one, and only once
+   * they say the page is theirs or one they have the right to show (`confirmed`). */
+  | { kind: 'website'; url: string; confirmed: boolean; /** The space's AI chooses where it stops (a few cents). */ ai?: boolean }
 
 export type BeatKind = BeatGraphic['kind']
-export const BEAT_KINDS: BeatKind[] = ['stat', 'list', 'compare', 'bars', 'timeline', 'term', 'picture']
-export const BEAT_KIND_NAMES: Record<BeatKind, string> = { stat: 'A number', list: 'A list', compare: 'A comparison', bars: 'Bars', timeline: 'A timeline', term: 'A term or name', picture: 'A picture (AI-drawn)' }
+/** The kinds the space's AI picks from (and the library keeps). A website is only ever the person's. */
+export const BEAT_KINDS: Exclude<BeatKind, 'website'>[] = ['stat', 'list', 'compare', 'bars', 'timeline', 'term', 'picture']
+/** The kinds a person can choose for a graphic. */
+export const PERSON_BEAT_KINDS: BeatKind[] = [...BEAT_KINDS, 'website']
+export const BEAT_KIND_NAMES: Record<BeatKind, string> = { stat: 'A number', list: 'A list', compare: 'A comparison', bars: 'Bars', timeline: 'A timeline', term: 'A term or name', picture: 'A picture (AI-drawn)', website: 'A website' }
+
+/** A website graphic's recording (part 6c): made when the graphics are put on, at the length the graphic is on screen. */
+export interface BeatCapture {
+  /** The address it was recorded from: a changed address is recorded again. */
+  url: string
+  /** The space's AI chose the stops (asked for): changing that records it again. */
+  ai?: boolean
+  asset: Asset
+  /** The length it was recorded at (seconds). */
+  rendered: number
+  /** The page's own title. */
+  title?: string
+}
 
 /**
  * A picture's drawing (part 2c). The space's AI writes the drawing once, on a clear background, when the person asks
@@ -63,6 +82,8 @@ export interface Beat {
   side?: GraphicSide
   /** A picture's drawing, once its still has been drawn. */
   drawing?: BeatDrawing
+  /** A website's recording, once made (part 6c). */
+  capture?: BeatCapture
   /** Part 4b: the space's saved graphic this moment uses ("From your library: saved 3 Dec"). */
   library?: { id: string; savedAt: number }
   /** What the moment had before the library's graphic was offered (for "Make a new one"). */
@@ -348,6 +369,7 @@ export function normalizeGraphic(kind: string, raw: Record<string, unknown>): Be
     case 'picture':
       g = { kind, description: clip(raw.description, PICTURE_MAX) }
       break
+    // a website is never the AI's, nor kept in the library: it doesn't come back from either
   }
   return g && graphicIsUsable(g) ? g : null
 }
@@ -372,7 +394,34 @@ export function graphicIsUsable(g: BeatGraphic): boolean {
       return !!g.text
     case 'picture':
       return g.description.trim().length >= 3
+    case 'website':
+      return g.confirmed === true && websiteAddress(g.url) !== null
   }
+}
+
+/**
+ * A website graphic's address as it will be recorded (https:// added when it has no scheme), or null when it isn't a web
+ * address at all. The server checks it properly (webGuard.ts) before anything is fetched.
+ */
+export function websiteAddress(raw: string): string | null {
+  const t = String(raw ?? '').trim()
+  if (!t || t.length > 2048 || /\s/.test(t)) return null
+  try {
+    const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t}`)
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null
+    if (!u.hostname.includes('.') || u.username || u.password) return null
+    return u.href
+  } catch {
+    return null
+  }
+}
+
+/** A website's address shortened for a label: its host and path, no scheme. */
+export function websiteLabel(raw: string): string {
+  const a = websiteAddress(raw)
+  if (!a) return String(raw ?? '').trim()
+  const u = new URL(a)
+  return (u.hostname.replace(/^www\./, '') + (u.pathname === '/' ? '' : u.pathname) + u.search).slice(0, 80)
 }
 
 /**
@@ -405,7 +454,7 @@ export function defaultLayout(g: BeatGraphic): GraphicLayout {
 
 /** The layouts a graphic can have: a picture is a side panel or the whole screen (a band is too low and narrow to draw in). */
 export function layoutsFor(g: BeatGraphic): GraphicLayout[] {
-  return g.kind === 'picture' ? ['panel', 'screen'] : ['panel', 'band', 'screen']
+  return g.kind === 'picture' || g.kind === 'website' ? ['panel', 'screen'] : ['panel', 'band', 'screen']
 }
 
 /** The beat's kind changed by the person: its words carried over where they fit. */
@@ -424,7 +473,9 @@ export function changeBeatKind(b: Beat, kind: BeatKind): Beat {
               ? [g.value, g.label]
               : g.kind === 'picture'
                 ? [g.description.split(/\s+/).slice(0, 6).join(' ')]
-                : [g.text, g.sub ?? '']
+                : g.kind === 'website'
+                  ? [websiteLabel(g.url)]
+                  : [g.text, g.sub ?? '']
   const t = texts.filter(Boolean)
   const title = 'title' in g ? g.title : undefined
   let next: BeatGraphic
@@ -449,6 +500,9 @@ export function changeBeatKind(b: Beat, kind: BeatKind): Beat {
       break
     case 'picture':
       next = { kind, description: [title, ...t].filter(Boolean).join(': ').slice(0, PICTURE_MAX) || b.why }
+      break
+    case 'website':
+      next = { kind, url: g.kind === 'website' ? g.url : '', confirmed: g.kind === 'website' ? g.confirmed : false }
       break
   }
   return { ...b, graphic: next, layout: defaultLayout(next) }

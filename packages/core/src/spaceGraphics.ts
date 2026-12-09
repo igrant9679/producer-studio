@@ -5,7 +5,7 @@
 // instead of drawn again; a card is only data, so it is drawn in the brand's current colours wherever it goes. Pure:
 // the server keeps the graphics (migration v24, space_graphics).
 import type { Asset } from './types'
-import { type Beat, type BeatGraphic, type GraphicLayout, type GraphicSide, layoutsFor } from './beats'
+import { type Beat, type BeatGraphic, type GraphicLayout, type GraphicSide, layoutsFor, websiteLabel } from './beats'
 
 /** A saved picture: its animation (a transparent video of the space), the still it was judged by, its length. */
 export interface SavedPicture {
@@ -102,6 +102,8 @@ export function graphicKey(g: BeatGraphic): string {
       return `term:${norm(g.text)}`
     case 'picture':
       return `picture:${norm(g.description)}`
+    case 'website':
+      return `website:${norm(g.url)}`
   }
 }
 
@@ -122,6 +124,8 @@ export function graphicSummary(g: BeatGraphic): string {
       return g.sub ? `${g.text} (${g.sub})` : g.text
     case 'picture':
       return g.description
+    case 'website':
+      return websiteLabel(g.url)
   }
 }
 
@@ -187,6 +191,8 @@ function shownWords(g: BeatGraphic): string[] {
       return [g.text]
     case 'picture':
       return [g.description]
+    case 'website':
+      return []
   }
 }
 
