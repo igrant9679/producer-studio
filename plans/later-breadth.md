@@ -144,8 +144,9 @@ not shimmer. Hair and fast hands will be the weak spots, and the plan says so in
   project picture; **Put the person in front** (right-click a graphic, title or picture over a recording, or a tick for
   whole-screen graphics in Add graphics) puts the person's cut-out for those seconds on a track above the graphics. Both
   keep the recording underneath with its sound and are one Undo. Refused, with the reason, on reversed, frozen or
-  speed-ramped clips. **Not built:** the still preview before a whole clip is processed (the copy takes a few minutes
-  and Undo takes it off); a person in front of a side-panel graphic (only whole-screen ones are offered, since a side
+  speed-ramped clips. **Built after (10 December, c1a22fc):** the still preview before a whole clip is processed (New
+  background → Preview on a still: one frame cut out by the same model in a second or two, over the chosen background).
+  **Not built:** a person in front of a side-panel graphic (only whole-screen ones are offered, since a side
   panel already sits away from the speaker). Tested: the real model on the real clip (alpha on the face and shirt,
   none on the wall and the sign), a stand-in model for the pacing, blending, sound, cancelling and a failed encoder, the
   layering rules in core, and the three editor routes. 58 mutants, all caught; seven first survived and got tests, and

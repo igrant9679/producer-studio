@@ -12,5 +12,9 @@ Writeups for the owner, kept apart from the app's code: this `reports` branch ne
   all four parts are live (named shots, glow and depth of field, on the beat, new styles). The plans for steps 2 to 4 are beside it, all built.
 - **[plans/later-breadth.md](plans/later-breadth.md)**: the plan for step 6, "Cut-outs, websites, physics and maths",
   approved on 9 December; parts 6a (maths in drawings), 6b (physics in drawings) and 6c (a website as B-roll) and 6d (the speaker cut out) are live; step 6 is complete.
+- **[plans/next-roadmap.md](plans/next-roadmap.md)**: the research of 10 December (what the strongest AI video tools do
+  in late 2026 that Producer doesn't), the roadmap that came out of it (steps 7 to 12: shorts from one recording, ready
+  to post, cutaways, record in Producer, other languages, publish), and the plan for step 7, waiting for the owner's
+  approval.
 - `weekly-writeup.cjs` makes the document: its content is the data at the top. Edit it, then run
   `node weekly-writeup.cjs Producer-Studio-weekly.docx` with the `docx` npm package on the module path.

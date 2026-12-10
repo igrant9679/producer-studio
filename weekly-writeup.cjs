@@ -57,6 +57,8 @@ const AT_A_GLANCE = [
   ['9 Dec', 'What’s new: a banner of the changes since you were last here, and this week’s', 'Live 9 Dec'],
   ['9 Dec', 'Step 6, part 6d: the speaker cut out (graphics behind you, new backgrounds)', 'Live 9 Dec'],
   ['9 Dec', 'Windows app 0.9.0: maths, physics, a website as B-roll, What’s new and the cut-out', 'Released 9 Dec'],
+  ['10 Dec', 'The cut-out on a still: see the edge in a second or two before cutting out a whole clip', 'Live 10 Dec'],
+  ['10 Dec', 'Research and the next roadmap (steps 7 to 12), with the plan for step 7: shorts from one recording', 'Waiting for your approval'],
 ]
 
 const SECTIONS = [
@@ -493,6 +495,32 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'The cut-out on a still (live)',
+    intro: 'The one piece of 6d the plan promised and I hadn’t built: a preview before a whole clip is cut out, which takes about three minutes a minute. Asked for on 10 December (“roadmap and cut-out preview without needing intervention from me”). Deployed on 10 December (c1a22fc) while no jobs were running.',
+    bullets: [
+      ['Where: ', 'select a recording, open its Smart tab, and under New background press Preview on a still. In a second or two the frame under the playhead (or the clip’s middle) appears with the person cut out over the background you chose: your brand colour, the recording blurred, or a picture. Switching the background changes the preview straight away, with no new wait.'],
+      ['Compare: ', 'Show the frame as recorded puts the original frame back, to compare the edge around hair and hands. Preview again at the playhead takes another frame. Nothing is added to the project; Replace the background still does the whole clip.'],
+      ['How: ', 'the server cuts one frame out with the same model, at the same size, as the whole clip would get, so the edge is the one you will get. Only that frame of the file is read. One preview at a time per server, a minute’s limit, and it says so plainly when the server is busy.'],
+      ['Also fixed: ', 'the Tools page still said Remove background was “Coming soon”; it now opens the editor like Stabilise does.'],
+      ['Tested: ', '27 deliberate faults planted in the new code, all caught by the tests; the real model on the real interview clip (face and shirt kept, wall and sign gone), a stand-in model for the frame chosen, the sizes, the refusals and the busy and slow cases, and the panel’s buttons and backgrounds. Looked at in the browser on a local copy with the interview clip: the speaker came out in 1.4 s, and the blur measured exactly as the export draws it.'],
+    ],
+  },
+  {
+    title: 'Research and the next roadmap (10 December)',
+    intro: 'You asked for the next roadmap. I compared what the strongest AI video tools sell in late 2026 (Descript, CapCut, OpusClip, Captions, Submagic, VEED, Riverside, Premiere, DaVinci Resolve, Runway, HeyGen, Synthesia) with what Producer does, from their 2026 release notes and creator reviews, and checked every gap in Producer’s code. The full write-up is on GitHub beside this document: plans/next-roadmap.md on the reports branch.',
+    bullets: [
+      ['The short answer: ', 'Producer already has most of what competitors headline (chat editing, reusable edits, transcript editing, studio sound, AI clips in the timeline), and three things none of them do (the AI checking the export, drawn animations in twenty styles, websites as B-roll). The gaps come after the edit: turning one recording into many posts.'],
+      ['7. Shorts from one recording: ', 'the best moments of a long recording, each a captioned 9:16 short that follows the speaker, with punch-in zooms. Planned in detail, with five decisions for you.'],
+      ['8. Ready to post: ', 'title, description, chapters and three thumbnails, replacing the “Coming soon” tiles.'],
+      ['9. Cutaways: ', 'B-roll over talking footage where the beat map says so.'],
+      ['10. Record in Producer: ', 'camera and screen with a teleprompter, straight into Edit my recording.'],
+      ['11. Other languages: ', 'translated captions, the server hearing other languages, dubbing on the website.'],
+      ['12. Publish: ', 'send finished videos to Publisher, which already posts to social networks.'],
+      ['Not planned: ', 'lip-synced dubbing (needs graphics cards and the open models forbid commercial use), eye-contact correction and AI avatars.'],
+      ['What creators complain about: ', 'credits they can’t predict, AI picks that miss the point, changes made without asking. The plan answers each: prices shown first, a reason beside every pick, nothing changes until you say yes.'],
+    ],
+  },
+  {
     title: 'The Windows app, 0.9.0 (released)',
     intro: 'Released on GitHub on the evening of 9 December, after 6d, so the desktop has everything from this week.',
     bullets: [
@@ -523,7 +551,8 @@ const SECTIONS = [
 ]
 
 const WAITING = [
-  ['Try the cut-out on one of your recordings. ', 'On producerstudio.app, select a recording of yourself, open the Smart tab and press Replace the background with your brand colour; or right-click a title over the recording and choose Put the person in front. Tell me how the edge looks around your hair and hands, and how long it took.'],
+  ['Approve the next roadmap. ', 'Read plans/next-roadmap.md (on GitHub, the reports branch) and tell me the order of steps 7 to 12 and your five decisions for step 7 (shorts from one recording), or just “go with your recommendations”.'],
+  ['Try the cut-out on one of your recordings. ', 'On producerstudio.app, select a recording of yourself, open the Smart tab, press Preview on a still to see the edge first, then Replace the background with your brand colour; or right-click a title over the recording and choose Put the person in front. Tell me how the edge looks around your hair and hands, and how long it took.'],
   ['Install the Windows app 0.9.0. ', 'From the GitHub release (Producer-Studio-Setup-0.9.0.exe), over 0.8.0 or 0.7.4. Tell me if anything you used before is missing or if the new parts misbehave on the desktop.'],
   ['Look at What’s new. ', 'Next time you open producerstudio.app the banner lists this week’s changes. Tell me if a description is unclear or a “where” is wrong.'],
   ['Try a website in a video. ', 'On producerstudio.app, a new video from an idea about your own product: set one scene’s On screen to “Show a website”, give your page’s address and tick that it’s yours. Tell me if the scroll stops in the wrong places.'],
@@ -587,6 +616,7 @@ const HISTORY = [
   ['9 Dec 2026', 'What’s new banner built, tested and deployed (“go ahead, deploy the banner when it’s done”).'],
   ['9 Dec 2026', 'Part 6d (the speaker cut out) built, measured, tested and deployed; step 6 is complete (“proceed all the way through without needing intervention from me”).'],
   ['9 Dec 2026', 'Windows app 0.9.0 released on GitHub (“plz continue”, after I recommended it); the 0.8.0 What’s new entry corrected.'],
+  ['10 Dec 2026', 'The cut-out on a still built, tested and deployed, and the research and next roadmap (steps 7 to 12, with the plan for step 7) added, waiting for your approval (“roadmap and cut-out preview without needing intervention from me”).'],
 ]
 
 // ---------------------------------------------------------------- layout

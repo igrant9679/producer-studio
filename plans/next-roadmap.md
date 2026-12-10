@@ -1,0 +1,212 @@
+# The next roadmap: from one good edit to many posts
+
+*Written 10 December 2026, after steps 1 to 6 of the first roadmap and the Windows app 0.9.0. Status: **waiting for the
+owner's approval**: the order of steps 7 to 12, and the plan for step 7 below with its five decisions. Nothing here is
+built yet.*
+
+## Where Producer stands
+
+The first roadmap (6 December) came from four videos about editing with AI. All six steps are live:
+- **Edit my recording:** retakes, pauses and fillers cut, the voice polished, a look, captions.
+- **Graphics over footage**, beside the speaker or behind them.
+- **A finish check** of the export.
+- **Rules and a graphics library** learned from corrections.
+- **Named shots, glow and the beat** for drawn scenes.
+- **Maths, physics, websites as B-roll, and the speaker cut out.**
+
+This round asked a different question: what do the strongest AI video tools sell in late 2026 that Producer doesn't do,
+and what do creators complain about? The research covered:
+- Descript, CapCut, OpusClip, Captions, Submagic, VEED and Riverside;
+- Premiere Pro, DaVinci Resolve and Runway;
+- HeyGen and Synthesia.
+
+It used vendor changelogs from 2026, review sites and Trustpilot or G2 excerpts. Each gap was then checked against
+Producer's code.
+
+## What the research found
+
+**Producer already has most of the engine.** Competitors headline these, and Producer has its own version of each:
+- **Chat editing:** Descript Underlord, CapCut EditPilot, and the AI Assistant in Premiere 27.0.
+- **Reusable edits:** Descript's "Underlord Skills", which match Producer's rules and graphics library.
+- **Editing by transcript, filler removal, studio-sound cleanup, and word-by-word captions.**
+- **AI video in the timeline:** Premiere's Generative Media Tool and CapCut's Seedance.
+- **AI sound effects, background removal, stabilising, smooth slow motion, and music ducking.**
+
+Three things nobody in the list does at all:
+- the AI checking the finished export;
+- drawn code animations in about twenty styles, maths and physics included;
+- websites recorded as B-roll.
+
+**The gaps come after the edit.** The tools creators pay for in 2026 turn one recording into many posts. They find the
+best moments of a long video, make each a vertical short that follows the speaker, add punch-in zooms and cutaways,
+write the title and the thumbnail, and publish. Producer turns one recording into one video. Every gap below is checked
+against the code: the file that shows it missing, or the "Coming soon" tile that already promises it.
+
+| Gap | Who does it well (2026) | In Producer today |
+|---|---|---|
+| Shorts from a long recording (pick the 3–10 best moments) | OpusClip ClipAnything, Riverside Magic Clips, Captions AI Shorts | missing: one recording makes one video |
+| A 9:16 crop that follows the speaker | OpusClip ReframeAnything | missing: changing the aspect only rescales; the person box is fixed for the whole recording |
+| Punch-in zooms on a talking head | Submagic Magic Zoom (four styles, from the transcript) | missing |
+| B-roll cutaways over talking footage | Submagic Magic B-roll, Captions AI Edit, Riverside "Add magic" | partly: graphics over footage, but no stock or AI clips there |
+| Title, description, chapters, thumbnails | Submagic per-platform metadata; CapCut covers | missing; "Design studio" and "Thumbnails" show *Coming soon* |
+| Publishing and scheduling | Submagic (TikTok, Reels, Shorts), OpusClip, CapCut | missing; a greyed calendar says "Plan and auto-publish…" |
+| Recording in the app with a teleprompter | Descript, Riverside, CapCut, Captions | missing (the microphone only, for dictation) |
+| Other languages: captions, speech, dubbing, lip sync | HeyGen (175+ languages), Descript, Synthesia | desktop dubbing only; the server transcribes English only (`small.en`) |
+| Outside agents driving the editor (MCP) | Descript, OpusClip, Captions, DaVinci Resolve 21.1 | missing (the MCP code is internal to the desktop) |
+| Multicam podcasts that cut to whoever speaks | Riverside, DaVinci SmartSwitch | missing |
+| Eye-contact correction, AI avatars | Captions, VEED, HeyGen, Synthesia | missing |
+
+**What creators complain about**, and how the plan answers it:
+- **Credits they can't predict.** Descript users report running out after three episodes. Premiere's AI assistant
+  spends credits with no estimate first, as one review site found. Producer's answer: show the price before anything
+  costs money, as drawn scenes and the finish look already do.
+- **AI picks that miss the point.** Reviewers say OpusClip picks the wrong moments, and Submagic's B-roll is off-topic.
+  Producer's answer: show *why* each moment or cutaway was chosen, and make swapping it one click.
+- **Changes made without asking.** Creators were angry when YouTube changed Shorts after upload. Producer's answer:
+  nothing changes until the person says yes, as in graphics over footage.
+- **Who owns the work.** CapCut's licence clause caused an outcry. Producer's local desktop edition and plain files
+  (MP4, SRT, stems) are a selling point worth saying out loud.
+- **Effects you can't see working.** One reviewer saw no difference from VEED's eye contact. Producer's answer:
+  before-and-after for every face and voice tool, as the new cut-out preview does.
+
+**Licences decide some of this.** Wav2Lip and NLLB, and the weights of several lip-sync models, can't be used
+commercially. That pushes lip sync and some translation to paid services on a space's own key, or out of scope.
+
+## The roadmap
+
+In the order I would build it. Each step ships on its own, part by part, like steps 1 to 6.
+
+| Step | What you get | Size | Cost to run |
+|---|---|---|---|
+| **7. Shorts from one recording** | The best moments of a long recording, each a captioned 9:16 short that follows the speaker, with punch-in zooms. Planned in detail below. | large | cents of text AI per recording; the rest is the server's processor |
+| **8. Ready to post** | Title, description, chapters and hashtags from the transcript, and three thumbnails (your cut-out, your brand, a headline) for YouTube's thumbnail test. It replaces the *Coming soon* tiles. | medium | cents of text AI; thumbnails use the cut-out (free) or an AI picture (priced first) |
+| **9. Cutaways** | B-roll over talking footage at the moments the beat map picks: stock (the AI looks at each before using it), the media library, or an AI clip (priced first). | small to medium | stock is free; AI clips as today |
+| **10. Record in Producer** | Camera and screen recorded in the browser, with a teleprompter reading the script, then straight into Edit my recording. On the desktop app, screen recordings zoom to where the cursor was. | medium | none |
+| **11. Other languages** | Captions translated into other languages, the server hearing languages other than English, and dubbing on the website with the space's own voice service. No lip sync (see below). | medium | text AI for translation; dubbing on the space's key |
+| **12. Publish** | Send finished videos and shorts to Publisher (MeYouSocial), which already posts to social networks, instead of Producer building its own connection to every platform. | medium to large | none of ours |
+
+**Later, if asked:**
+- Multicam podcasts that cut to whoever is speaking.
+- An MCP server so outside agents such as Claude can drive the editor.
+- Batch edits across many videos (also a *Coming soon* tile).
+
+**Not planned:**
+- Lip-synced dubbing (needs a graphics card, and the open models' licences forbid commercial use).
+- Eye-contact correction (no clean model; step 10's teleprompter fixes the cause).
+- AI avatars.
+
+Why this order:
+- **7 first:** the most-sold AI editing feature for solo creators, and Producer already has its parts (word timings,
+  retakes, the beat map, captions, safe zones, export ranges, and since yesterday a model that finds the person).
+- **8 next:** it is what a short needs to be posted.
+- **9 and 10 are smaller:** they make every video better, not only shorts.
+- **11 and 12 last:** they reach outside Producer (other languages, other apps).
+
+## Step 7 in detail: Shorts from one recording
+
+### What it is
+
+You give Producer a long recording (a talk, a webinar, a podcast episode, a long video you already edited) and ask for
+shorts. Producer reads the transcript and proposes the strongest moments, each 20 to 60 seconds. Each one comes with:
+- a hook line for the first second;
+- why it was picked ("a clear claim with a number", "a story with a turn", "answers a common question");
+- where it starts and ends, on the transcript.
+
+You tick the ones you want, nudge any start or end word, and Producer makes each a vertical short:
+- the speaker kept in frame as they move;
+- the cuts of Edit my recording;
+- captions in your brand's style, placed clear of the platform's buttons;
+- a punch-in zoom where the speaker makes a point.
+
+Each short is its own project, so it can be edited like any video. **Export all** makes every one in one go.
+
+### How each part works
+
+**7a. Pick the moments.**
+- **How they are found:** the space's AI reads the transcript (text only, so cents for an hour) and proposes moments
+  with a reason and a hook. Code then checks each one: it starts and ends on a sentence, it isn't inside a retake that
+  Edit my recording would cut, it is 15–75 seconds, and it doesn't overlap another.
+- **The screen:** the transcript with each moment marked, its reason beside it, a play button, and start and end words
+  you can drag.
+- **What it makes:** for each ticked moment, a new 9:16 project with that part of the recording, its cuts, and
+  captions. Your space's rules for shorts reach the AI as they do today.
+- **Where it starts:** New video → **Make shorts from a recording**, and **Make shorts…** on a recording's right-click
+  menu in the editor.
+
+**7b. Follow the speaker.**
+- **Finding the person:** the cut-out model that shipped yesterday also says where the person is in each frame. A new
+  job runs it about twice a second at its small size and keeps the person's box over time. That is about 40 seconds of
+  processor time for a one-minute short, and no new model or licence.
+- **Moving the crop:** code turns the boxes into a crop that moves like a camera operator would. It holds still while
+  the person stays inside a middle zone, eases across when they leave it, and never jumps faster than a set speed. The
+  crop is written as ordinary position keyframes on the clip, so you can see and change them on the timeline.
+- **More than one person:** the model keeps the main one. Following whoever is talking is in *Later*.
+- **Not only shorts:** the same tracking replaces the fixed person box of graphics over footage, so side panels move
+  aside when the speaker moves.
+
+**7c. Punch-in zooms.**
+- **Where they go:** at the beat map's moments (a number, a claim, a list) and on jump cuts.
+- **How they look:** the frame pushes in 8–15% around the person's face, then eases back. Four styles: smooth, quick,
+  slow push, none.
+- **How to change them:** they are ordinary scale keyframes, and one control per short turns them off.
+- This also lands in Edit my recording, where the first plan left "zoom on jump cuts" off to start.
+
+**7d. Export all.**
+- Every short exports in one go through the export queue. Your plan's limits apply, and Producer says how many fit
+  before it starts.
+- The finish check runs on each export if you ask.
+
+### What Producer already has (and this step reuses)
+
+| Part | Where it lives today |
+|---|---|
+| Word timings, retakes, pauses and fillers | the transcript, `core/retakes.ts` (step 1) |
+| The beat map: numbers, lists, claims | `core/beats.ts` (step 2) |
+| Where the person is (one box per recording) | `core/framing.ts` (step 2) |
+| A model that finds the person in a frame | `media/matting.ts` (step 6) |
+| Captions in the brand's style, platform safe zones | `core/captions.ts`, `core/safeZones.ts` |
+| Exporting a range, and at another aspect | `projectForExport` in `core/exporting.ts`, `setAspect` |
+| Rules for the space, reaching every AI | `core/spaceRules.ts` (step 4) |
+
+### Cost
+
+- **Picking moments:** text AI. An hour of talk is about 10,000 words, a few cents on the server's AI or the space's
+  own key. The price shows before it runs.
+- **Following the speaker:** no AI, no fees. About 40 seconds of processor time per minute of short.
+- **Zooms, captions, export:** as today.
+
+### Risks
+
+- **The AI picks the wrong moments.** This is the most common complaint about clip tools. Producer shows the reason
+  for each pick, lets you change any start or end word, and learns from what you untick through the existing
+  corrections-to-rules path.
+- **The crop jitters or lags.** The camera rules (a still middle zone, a top speed, easing) are tested with moving test
+  clips before any real footage, the way the cut-out was.
+- **Wide shots and two people.** A small figure in a wide shot can be missed, as the cut-out's Help already says, and
+  with two people the model keeps one. The app says so and offers a fixed centre crop instead.
+- **Processor time on a long recording.** Tracking runs only on the moments you ticked, never the whole recording.
+
+### Your decisions
+
+1. **The order of steps 7 to 12:**
+   - **Recommended:** as above.
+   - **Or:** move 8 (ready to post) first, since it is smaller and fills the *Coming soon* tiles.
+2. **Each short as its own project:**
+   - **Recommended:** edit each like any video.
+   - **Or:** all of them in one project, as named ranges.
+3. **Who picks the moments:**
+   - **Recommended:** the space's AI, with code checking the edges.
+   - **Or:** code only (free, but it can only find sentences with numbers and questions).
+4. **Punch-in zooms:**
+   - **Recommended:** on by default for shorts, off for Edit my recording.
+   - **Or:** off everywhere until turned on.
+5. **Following the speaker:**
+   - **Recommended:** with the cut-out model already shipped (no new licence).
+   - **Or:** a separate face detector, faster but one more model to check and vendor.
+
+### Not in this step
+
+- Following whoever is talking when several people are on screen (needs an active-speaker model; in *Later*).
+- Posting the shorts anywhere (step 12) and their titles and thumbnails (step 8).
+- Cutaways over the shorts (step 9 adds them to any video, shorts included).
+- Shorts from someone else's video (copyright): only the space's own recordings.
