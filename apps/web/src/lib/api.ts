@@ -64,6 +64,19 @@ import type {
 import type { FinishCheckResult, LibraryClip, LookResult, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
 import { MULTIPART_FROM_BYTES, rememberUpload, resumeKey, savedUpload, sendParts, UploadPausedError, xhrTransport } from './multipartUpload'
 
+/** The cut-out on one still: the person over transparency, and the frame as recorded (data: URLs, the still's size). */
+export interface CutOutStillResult {
+  /** Seconds into the file (kept inside the clip). */
+  at: number
+  width: number
+  height: number
+  cutout: string
+  frame: string
+  ms: number
+  /** Said when the owner's own removal tool will make the whole clip's cut-out. */
+  note?: string
+}
+
 export class HttpError extends Error {
   status: number
   body: ApiError
@@ -450,6 +463,8 @@ export const api = {
   /** Smart tools (E-21): what this server can do, and a job making a processed copy of a clip's media. */
   smartTools: () => req<SmartToolsInfo>('GET', '/smart-tools'),
   smartTool: (assetId: string, tool: 'stabilise' | 'denoise' | 'remove-background' | 'sketch' | 'voice', body: SmartJobRequest = {}) => reqOnce<Job<SmartJobResult>>('POST', `/assets/${assetId}/${tool}`, body),
+  /** The cut-out on one still (part 6d's preview): `at` seconds into the clip's file, back in a second or two. */
+  cutOutStill: (assetId: string, body: { at: number }) => reqOnce<CutOutStillResult>('POST', `/assets/${assetId}/cut-out-still`, body),
   /** Smooth slow motion (E-17): a copy of source `from`..`to` with frames made in between, at `fps`. */
   smoothSlowMotion: (assetId: string, body: { from: number; to: number; fps: number; projectId?: string }) => reqOnce<Job<SmoothCopyResult>>('POST', `/assets/${assetId}/smooth`, body),
   exports: (projectId: string) => req<ExportRecord[]>('GET', `/exports${qs({ projectId })}`),

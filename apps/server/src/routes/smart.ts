@@ -9,8 +9,12 @@ import { jobDto } from '../dto'
 import { HttpError, body, requireRole } from '../http'
 import { enqueue } from '../jobs/queue'
 import { assertQueueRoom } from '../limits'
+import fs from 'node:fs'
+import { ctx } from '../context'
+import { builtinMatting, cutOutStill } from '../media/matting'
+import { probe } from '../media/process'
 import { smartToolsInfo } from '../media/smartTools'
-import { loadAsset } from '../services/assets'
+import { type AssetRow, loadAsset, localSource, tmpDir } from '../services/assets'
 
 /** Mounted at /api/smart-tools. */
 export const smartToolsRoutes = new Hono<AppEnv>()
@@ -83,4 +87,75 @@ smartRoutes.post('/:id/:tool{stabilise|denoise|remove-background|sketch|voice}',
   await assertQueueRoom(a.workspaceId)
   const j = await enqueue(t.kind, { ...b, assetId: a.id, workspaceId: a.workspaceId }, { workspaceId: a.workspaceId, userId: u.id, projectId: a.projectId, message: `${t.what} ${a.name}` })
   return c.json(jobDto(j))
+})
+
+/** Stills worked out at once on this server, and how many may wait (each holds the processor for a second or two). */
+export const STILL_LIMITS = { running: 1, waiting: 4, seconds: 60 }
+let stillsRunning = 0
+const stillQueue: Array<() => void> = []
+
+/** A turn for one still (waits while another is worked out), released by the function it returns. */
+async function stillTurn(): Promise<() => void> {
+  if (stillsRunning >= STILL_LIMITS.running) {
+    if (stillQueue.length >= STILL_LIMITS.waiting) throw new HttpError(429, 'quota', 'The server is busy with other previews. Try again in a moment.')
+    await new Promise<void>((r) => stillQueue.push(r))
+  }
+  stillsRunning++
+  return () => {
+    stillsRunning--
+    stillQueue.shift()?.()
+  }
+}
+
+/** Where ffmpeg reads the clip from: its file here, or a short-lived link to the bucket (it seeks, so only the frame is read). */
+async function stillInput(row: AssetRow, work: string): Promise<string> {
+  const s = ctx().storage
+  if (!s.localPath && s.presignGet) return s.presignGet(row.sourceKey, { expiresSec: 600 })
+  return localSource(row, work)
+}
+
+/**
+ * The cut-out on one still (part 6d's preview): `at` seconds into the clip's file, the person cut out by the built-in
+ * model, back in a second or two as two pictures (the cut-out with transparency, and the frame for a blurred background).
+ */
+smartRoutes.post('/:id/cut-out-still', async (c) => {
+  const u = requireUser(c)
+  const a = await loadAsset(c.req.param('id'))
+  await requireRole(u.id, a.workspaceId, 'editor')
+  const b = await body(c, z.object({ at: z.number().min(0).max(1e6) }))
+  if (a.kind !== 'video') throw new HttpError(400, 'invalid', WRONG_KIND.removeBackground)
+  if (a.status !== 'ready') throw new HttpError(409, 'conflict', 'This clip is still being processed')
+  const builtin = builtinMatting()
+  if (!builtin.available) throw new HttpError(501, 'server', `The preview needs Producer’s built-in cut-out model: ${builtin.why ?? 'it isn’t on this server.'}`)
+  const release = await stillTurn()
+  const work = tmpDir('still')
+  // a time limit only: a request's own signal can read as aborted once its body has been read on some Node versions
+  const signal = AbortSignal.timeout(STILL_LIMITS.seconds * 1000)
+  try {
+    const src = await stillInput(a, work)
+    const info = await probe(src, signal)
+    const width = info.width ?? a.meta?.width ?? 1920
+    const height = info.height ?? a.meta?.height ?? 1080
+    const duration = info.duration ?? a.meta?.duration
+    // the last frame starts a little before the end
+    const at = duration ? Math.max(0, Math.min(b.at, duration - 0.1)) : b.at
+    const t0 = performance.now()
+    const s = await cutOutStill({ input: src, at, width, height, work, signal })
+    return c.json({
+      at,
+      width: s.width,
+      height: s.height,
+      cutout: `data:image/png;base64,${s.cutout.toString('base64')}`,
+      frame: `data:image/jpeg;base64,${s.frame.toString('base64')}`,
+      ms: Math.round(performance.now() - t0),
+      // the owner's own removal tool makes the whole clip's cut-out, not this model
+      ...(ctx().config.bgRemovalCmd ? { note: 'This preview uses Producer’s built-in model; your server’s own removal tool makes the whole clip’s cut-out, so its edge may differ.' } : {}),
+    })
+  } catch (err) {
+    if (signal.aborted) throw new HttpError(504, 'server', 'The preview took too long. Try again, or cut out the whole clip.')
+    throw err
+  } finally {
+    release()
+    fs.rm(work, { recursive: true, force: true }, () => undefined)
+  }
 })

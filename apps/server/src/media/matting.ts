@@ -14,8 +14,10 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { SERVER_ROOT } from '../config'
 import { ctx } from '../context'
+import { HttpError } from '../http'
 import { CancelledError } from '../jobs/worker'
 import { log } from '../log'
+import { ffmpeg } from './proc'
 
 export const MODNET_PATH = () => path.join(SERVER_ROOT, 'vendor', 'modnet', 'modnet.onnx')
 export const MODNET_SHA256 = '07c308cf0fc7e6e8b2065a12ed7fc07e1de8febb7dc7839d7b7f15dd66584df9'
@@ -265,6 +267,64 @@ export async function matteVideo(o: MatteOptions): Promise<MatteResult> {
     await Promise.race([encDone, new Promise((r) => setTimeout(r, 5_000))])
     throw err
   }
+}
+
+/** The still preview's long side in pixels (never more than the clip's own). */
+export const STILL_LONG_SIDE = 960
+
+/** The still preview's size: the long side STILL_LONG_SIDE (or the clip's, if smaller), both even. */
+export function stillSize(width: number, height: number, long = STILL_LONG_SIDE): { w: number; h: number } {
+  const k = Math.min(1, long / Math.max(width, height, 1))
+  const even = (x: number) => Math.max(2, Math.round((x * k) / 2) * 2)
+  return { w: even(width), h: even(height) }
+}
+
+export interface CutOutStill {
+  /** The person cut out of the frame: PNG with transparency. */
+  cutout: Buffer
+  /** The frame as it is (for a blurred background, and a before): JPEG. */
+  frame: Buffer
+  width: number
+  height: number
+  /** How long the model took. */
+  secondsPerMask: number
+}
+
+/**
+ * The still preview (part 6d's leftover): one frame of the clip at `at` seconds into the file, cut out by the same model
+ * at the same size as the whole clip would be, so the edge can be judged in a second or two instead of after minutes.
+ * Works in `work` (the caller removes it).
+ */
+export async function cutOutStill(o: { input: string; at: number; width: number; height: number; work: string; signal?: AbortSignal }): Promise<CutOutStill> {
+  const model = testModel ?? modnet()
+  const { w, h } = maskSize(o.width, o.height)
+  const out = stillSize(o.width, o.height)
+  const seek = o.at > 0 ? ['-ss', String(Math.round(o.at * 1000) / 1000)] : []
+  // the frame at the model's size, as the video's decoder makes it
+  const small = path.join(o.work, 'small.rgb')
+  await ffmpeg(['-v', 'error', ...seek, '-i', o.input, '-map', '0:v:0', '-frames:v', '1', '-vf', `scale=${w}:${h}:flags=area`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', small], { signal: o.signal })
+  const rgb = fs.existsSync(small) ? fs.readFileSync(small) : Buffer.alloc(0)
+  if (rgb.length < w * h * 3) throw new HttpError(400, 'invalid', 'There’s no picture at that moment of the clip')
+  const t0 = performance.now()
+  const mask = maskBytes(await model(new Uint8Array(rgb.buffer, rgb.byteOffset, w * h * 3), w, h), null)
+  const secondsPerMask = (performance.now() - t0) / 1000
+  if (o.signal?.aborted) throw new CancelledError()
+  const maskFile = path.join(o.work, 'mask.gray')
+  fs.writeFileSync(maskFile, mask)
+  // the mask scaled up as the video's encoder scales it, merged in as transparency; the frame itself beside it
+  const cut = path.join(o.work, 'cutout.png')
+  const frame = path.join(o.work, 'frame.jpg')
+  await ffmpeg(
+    [
+      '-v', 'error', ...seek, '-i', o.input,
+      '-f', 'rawvideo', '-pix_fmt', 'gray', '-s', `${w}x${h}`, '-i', maskFile,
+      '-filter_complex', `[0:v:0]scale=${out.w}:${out.h}:flags=bicubic,format=rgb24,split[v][f];[1:v]scale=${out.w}:${out.h}:flags=bicubic,format=gray[m];[v][m]alphamerge,format=rgba[cut]`,
+      '-map', '[cut]', '-frames:v', '1', cut,
+      '-map', '[f]', '-frames:v', '1', '-q:v', '3', frame,
+    ],
+    { signal: o.signal },
+  )
+  return { cutout: fs.readFileSync(cut), frame: fs.readFileSync(frame), width: out.w, height: out.h, secondsPerMask }
 }
 
 /** The first frame of a decoder, then the decoder is stopped. */

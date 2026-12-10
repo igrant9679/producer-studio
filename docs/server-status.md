@@ -37,6 +37,7 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Clean up a recording | `POST /api/ai/recording/cut-plan {projectId, itemId, assetId, start, end}` → Job `ai.recording.cut` `{plan: CutPlan}` (editor role; no text AI needed) | ✅🧪 |
 | Graphics over footage | `POST /api/ai/recording/graphics-plan {projectId, from, lines: [{start, end, text}], sound?}` → Job `ai.recording.graphics` `{plan: BeatPlan, sounds: GraphicSound[]}` (editor role; lines in timeline seconds; 400 with no words) | 🧪 |
 | Polish the voice | `POST /api/assets/:id/voice {}` → Job `media.voice` `SmartJobResult` with `voice: VoiceReport` (the whole file; editor role; 501 when ffmpeg lacks the filters) | ✅🧪 |
+| Cut-out still | `POST /api/assets/:id/cut-out-still {at}` → `{at, width, height, cutout, frame, ms, note?}` at once (one frame cut out by the built-in model; editor role; 501 without the model, 429 when busy, 504 after 60 s) | ✅🧪 |
 | A space's recording look | `GET /api/ai/recording/look?workspaceId=` → `{look: string \| null}` (viewer) · `PUT /api/ai/recording/look {workspaceId, look: filterId \| null}` (editor; 400 for a look that doesn't exist) | 🧪 |
 | TTS | `POST /api/ai/tts` → Job `{asset, duration}`; `GET /api/ai/voices`; `GET /api/ai/voices/:id/sample` (cached WAV) | ✅ |
 | AI writer | `POST /api/ai/write` SSE `delta`/`done`/`error` | ⚠️ 503 without a key (verified) |
@@ -868,6 +869,15 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   for whole-screen graphics in Graphics over footage: the recording's pieces for those seconds go on a track above the
   graphics). Refused on reversed, frozen or speed-ramped clips. Help → "Cutting out the person". The desktop stages
   `vendor/modnet` with the other vendored files.
+  **The still preview (10 Dec 2026):** `POST /api/assets/:id/cut-out-still {at}` (editor role, video clips, seconds into
+  the file, kept inside it) cuts one frame out with the same model at the same mask size (`cutOutStill` in
+  `media/matting.ts`) and answers in a second or two with `{at, width, height, cutout, frame, ms, note?}`: `cutout` a
+  PNG with transparency and `frame` the frame as a JPEG, both data: URLs at most 960 px on the long side. ffmpeg seeks
+  the file where it is (a short-lived bucket link on S3, so only that part is read). One still at a time per process,
+  four may wait (then 429), 60 s limit (504); 501 without the built-in model; with `BG_REMOVAL_CMD` set, `note` says
+  the preview is the built-in model's. The editor's New background section has **Preview on a still**
+  (`editor/CutOutStill.tsx`): the frame under the playhead (else the clip's middle), shown over the chosen background
+  (the blur as the export draws it), a before/after toggle; nothing is added to the project.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

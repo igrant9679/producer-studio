@@ -1,12 +1,13 @@
 // The speaker cut out in the editor (part 6d): a new background from the Smart tab, and the person put in front of a
 // graphic. The server's job is a stand-in; the layering itself is tested in core (cutOut.test.ts).
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { addAsset, addItem, createProject, createTextItem, createVideoItem, findItem, type Asset, type Job, type Project, type SmartJobResult, type SmartToolsInfo, type VideoItem } from '@producer/core'
+import { addAsset, addItem, createImageItem, createProject, updateItem, createTextItem, createVideoItem, findItem, type Asset, type Job, type Project, type SmartJobResult, type SmartToolsInfo, type VideoItem } from '@producer/core'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import { useSession } from '../../lib/session'
 import { useToasts } from '../../lib/toast'
 import { personInFrontTargets, putPersonInFront } from '../cutOutActions'
+import { blurInStill, stillTime, wholeClipTime } from '../CutOutStill'
 import { PropertiesPanel } from '../PropertiesPanel'
 import { useSmart } from '../smartActions'
 import { useEditor } from '../store'
@@ -171,5 +172,106 @@ describe('the person in front of a graphic', () => {
     await act(() => putPersonInFront(['tt']))
     expect(S().project).toBe(before)
     expect(toasts()).toEqual([])
+  })
+})
+
+describe('the cut-out on a still', () => {
+  const STILL = { at: 6, width: 960, height: 540, cutout: 'data:image/png;base64,Q1VU', frame: 'data:image/jpeg;base64,RlJBTUU=', ms: 1234 }
+  const pic = () => document.querySelector('.ed-still-pic')!
+  const fg = () => pic().querySelector('.ed-still-fg') as HTMLImageElement
+  const bg = () => pic().querySelector('.ed-still-bg') as HTMLElement | null
+
+  it('cuts out the frame under the playhead and shows it over the brand colour, adding nothing to the project', async () => {
+    const call = vi.spyOn(api, 'cutOutStill').mockResolvedValue(STILL)
+    act(() => S().setPlayhead(2))
+    openSmart()
+    await waitFor(() => expect((screen.getByRole('textbox', { name: 'Colour' }) as HTMLInputElement).value.toLowerCase()).toBe('#112233'))
+    const before = S().project
+    fireEvent.click(screen.getByRole('button', { name: 'Preview on a still' }))
+    expect(screen.getByText(/Cutting out one frame/)).toBeTruthy()
+    // 2 s into a clip that starts 4 s into its file
+    expect(call).toHaveBeenCalledWith('a', { at: 6 })
+    await screen.findByRole('figure', { name: 'The cut-out on a still' })
+    expect(fg().getAttribute('src')).toBe(STILL.cutout)
+    expect(fg().alt).toBe('The person cut out, over the new background')
+    expect((screen.getByTestId('still-colour') as HTMLElement).style.background).toBe('rgb(17, 34, 51)')
+    expect((pic() as HTMLElement).style.aspectRatio).toBe('960 / 540')
+    expect(screen.getByText(/The frame at 0:06.0 in the file, cut out in 1.2 s. The whole clip takes about a minute or less./)).toBeTruthy()
+    expect(S().project).toBe(before)
+    expect(screen.getByRole('button', { name: 'Preview again at the playhead' })).toBeTruthy()
+  })
+
+  it('follows the background chosen without asking the server again, and shows the frame as recorded', async () => {
+    const call = vi.spyOn(api, 'cutOutStill').mockResolvedValue(STILL)
+    act(() => S().commit(addAsset(S().project, { id: 'bg', kind: 'image', name: 'beach.jpg', src: '/demo/beach.jpg', width: 1600, height: 900 }), 'add'))
+    openSmart()
+    fireEvent.click(screen.getByRole('button', { name: 'Preview on a still' }))
+    await screen.findByRole('figure', { name: 'The cut-out on a still' })
+    fireEvent.click(screen.getByRole('button', { name: /^Blurred:/ }))
+    expect(bg()!.tagName).toBe('IMG')
+    expect(bg()!.getAttribute('src')).toBe(STILL.frame)
+    expect(bg()!.style.filter).toBe(`blur(${blurInStill(60, 960, 540)})`)
+    // the frame as recorded stands alone, with no blurred copy behind it
+    fireEvent.click(screen.getByRole('button', { name: 'Show the frame as recorded' }))
+    expect(bg()).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Show the cut-out' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Picture:/ }))
+    expect(bg()!.getAttribute('src')).toBe('/demo/beach.jpg')
+    fireEvent.click(screen.getByRole('button', { name: 'Show the frame as recorded' }))
+    expect(fg().getAttribute('src')).toBe(STILL.frame)
+    expect(bg()).toBeNull()
+    expect(screen.getByRole('button', { name: 'Show the cut-out' }).getAttribute('aria-pressed')).toBe('true')
+    expect(call).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Close the preview' }))
+    expect(screen.queryByRole('figure')).toBeNull()
+  })
+
+  it('takes the clip’s middle when the playhead is off it, and says the server’s reason when it fails', async () => {
+    const call = vi.spyOn(api, 'cutOutStill').mockRejectedValue(new Error('The server is busy with other previews. Try again in a moment.'))
+    act(() => S().setPlayhead(50))
+    openSmart()
+    fireEvent.click(screen.getByRole('button', { name: 'Preview on a still' }))
+    expect(call).toHaveBeenCalledWith('a', { at: 8 })
+    expect((await screen.findByRole('alert')).textContent).toBe('Couldn’t preview the cut-out: The server is busy with other previews. Try again in a moment.')
+    expect(screen.queryByRole('figure')).toBeNull()
+  })
+
+  it('drops an answer that comes after the clip changed to another recording', async () => {
+    let answer!: (r: typeof STILL) => void
+    vi.spyOn(api, 'cutOutStill').mockReturnValue(new Promise((r) => (answer = r)))
+    openSmart()
+    fireEvent.click(screen.getByRole('button', { name: 'Preview on a still' }))
+    act(() => {
+      const p = addAsset(S().project, video('b'))
+      S().commit(updateItem<VideoItem>(p, 'va', { assetId: 'b' }), 'swap')
+    })
+    await act(async () => answer(STILL))
+    expect(screen.queryByRole('figure')).toBeNull()
+    expect(screen.queryByText(/Cutting out one frame/)).toBeNull()
+  })
+
+  it('isn’t offered without the cut-out model, or on a freeze frame', () => {
+    useSmart.setState({ tools: { ...TOOLS, removeBackground: { available: false }, why: { removeBackground: 'Background removal isn’t available on this server.' } } })
+    openSmart()
+    expect((screen.getByRole('button', { name: 'Preview on a still' }) as HTMLButtonElement).disabled).toBe(true)
+    cleanup()
+    useSmart.setState({ tools: TOOLS })
+    act(() => S().commit(updateItem<VideoItem>(S().project, 'va', { freezeAt: 5 }), 'freeze'))
+    openSmart()
+    expect((screen.getByRole('button', { name: 'Preview on a still' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('works out the time, the wait and the blur', () => {
+    const fast = { ...(findItem(project(), 'va')!.item as VideoItem), speed: 2 }
+    expect(stillTime(fast, 2)).toBe(8)
+    expect(stillTime(fast, 9)).toBe(12)
+    expect(stillTime({ ...fast, start: 10 }, 12)).toBe(8)
+    expect(wholeClipTime({ ...fast, speed: 1, duration: 60 })).toBe('about 3 minutes')
+    expect(wholeClipTime({ ...fast, speed: 1, duration: 18 })).toBe('about a minute or less')
+    // the file seconds it covers, not the timeline's: 30 s at double speed is a minute of video
+    expect(wholeClipTime({ ...fast, duration: 30 })).toBe('about 3 minutes')
+    // 12 px on a 1080p canvas at 60; the still's short side is 540/960 of its width
+    expect(blurInStill(60, 960, 540)).toBe('0.625cqi')
+    expect(blurInStill(100, 540, 960)).toBe(`${((20 / 1080) * 100).toFixed(3)}cqi`)
   })
 })

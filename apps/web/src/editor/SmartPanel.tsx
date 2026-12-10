@@ -1,7 +1,7 @@
 // The Properties panel's Smart tab (E-21): a shape mask (edited here and with handles on the canvas), a chroma key
 // with an eyedropper, the server tools that make a stabilised, denoised or background-removed copy of the clip, and
 // Sketch it in (a picture drawn in, stroke by stroke, in its place).
-import type { AudioItem, ImageItem, MaskProp, MaskShape, SketchStyleId, VideoItem } from '@producer/core'
+import type { AudioItem, ImageItem, MaskProp, MaskShape, NewBackground, SketchStyleId, VideoItem } from '@producer/core'
 import { DEFAULT_KEY, KEY_PRESETS, MASK_PROPS, SKETCH_SECONDS, SKETCH_STYLES, readMaskProp } from '@producer/core'
 import { Brush, Circle, Loader2, Pipette, RectangleHorizontal, SquareDashedMousePointer, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -26,6 +26,7 @@ import {
   type ToolChoice,
 } from './smartActions'
 import { CUT_OUT_ABOUT, newBackground } from './cutOutActions'
+import { CutOutStill } from './CutOutStill'
 import { usePalette } from './GraphicsOverFootage'
 import { useEditor } from './store'
 import { useShallow } from 'zustand/react/shallow'
@@ -237,10 +238,11 @@ function NewBackgroundSection({ item }: { item: VideoItem }) {
     toolUnavailable(tools, 'removeBackground') ??
     (item.reverse || item.freezeAt !== undefined || item.speedRamp?.length ? 'Not on a reversed, frozen or speed-ramped clip' : undefined) ??
     (choice === 'image' && !pic ? 'Add a picture to the project first (from the media library)' : undefined)
+  // the background chosen (a colour stands in for a picture not added yet, for the preview)
+  const background: NewBackground = choice === 'blur' ? { type: 'blur', amount: blur } : choice === 'image' && pic ? { type: 'image', asset: pic } : { type: 'color', color: shown }
   const go = () => {
-    if (choice === 'color') return void newBackground(item.id, { type: 'color', color: shown })
-    if (choice === 'blur') return void newBackground(item.id, { type: 'blur', amount: blur })
-    if (pic) void newBackground(item.id, { type: 'image', asset: pic })
+    if (choice === 'image' && !pic) return
+    void newBackground(item.id, background)
   }
   return (
     <Section title="New background">
@@ -277,6 +279,7 @@ function NewBackgroundSection({ item }: { item: VideoItem }) {
           )}
         </div>
       </div>
+      <CutOutStill item={item} background={background} why={toolUnavailable(tools, 'removeBackground') ?? (item.freezeAt !== undefined ? 'A freeze frame shows one picture' : undefined) ?? (tools ? undefined : 'Asking the server what it can do')} />
     </Section>
   )
 }

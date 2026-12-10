@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'cut-out-still',
+    at: '2026-12-10T18:29:01-05:00',
+    title: 'See the cut-out on a still first',
+    text: 'Before cutting yourself out of a whole clip, Preview on a still shows one frame cut out in a second or two, over the background you chose, so you can check the edge around your hair and hands.',
+    where: 'A video clip’s Smart tab → New background → Preview on a still',
+  },
+  {
     id: 'desktop-090',
     at: '2026-12-09T17:44:16-05:00',
     title: 'Desktop app 0.9.0',

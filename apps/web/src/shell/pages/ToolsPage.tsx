@@ -62,7 +62,7 @@ const GROUPS: Array<{ title: string; blurb: string; tools: Tool[] }> = [
       { title: 'Effects & filters', body: 'Colour looks, grain, VHS, glow, camera shake.', icon: <SunMedium size={20} />, go: { tab: 'filters' }, tint: AMBER },
       { title: 'Resize video', body: 'Reframe for 16:9, 9:16, 1:1 and more.', icon: <Crop size={20} />, go: { tab: 'media' }, tint: CYAN },
       { title: 'Speed & freeze frame', body: 'Speed changes and ramps, smooth slow motion, the pitch toggle and held frames.', icon: <Gauge size={20} />, go: { tab: 'media' } },
-      { title: 'Remove background', body: 'Cut out people without a green screen.', icon: <Eraser size={20} />, soon: true },
+      { title: 'Remove background', body: 'Cut out people without a green screen, or put a new background behind them: select a clip, then its Smart tab.', icon: <Eraser size={20} />, go: { tab: 'media', name: 'Remove background' } },
       { title: 'Stabilise', body: 'Smooth shaky handheld footage: select a clip, then its Smart tab.', icon: <Zap size={20} />, go: { tab: 'media', name: 'Stabilise' } },
       { title: 'Batch edit', body: 'Apply one edit to many videos at once.', icon: <Scissors size={20} />, soon: true },
     ],

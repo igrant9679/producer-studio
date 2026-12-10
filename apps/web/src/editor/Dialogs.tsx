@@ -771,6 +771,9 @@ function CutOutHelp() {
           <b>Put the person in front</b> (right-click a graphic, a title or a picture over a recording): the graphic goes behind you for the seconds it shows.
         </li>
       </ul>
+      <p>
+        <b>See it on a still first:</b> under New background, <b>Preview on a still</b> cuts the person out of the frame under the playhead (or the clip’s middle) in a second or two and shows them over the background you chose, so you can judge the edge before waiting for the whole clip. <b>Show the frame as recorded</b> compares it with the original. Nothing is added to your project.
+      </p>
       <div className="eyebrow">What it is good at, and what not</div>
       <ul>
         <li>It works best with one person filling a good part of the picture, as in a talking-head recording. A small figure in a wide shot is often missed, and a second person may come out only in part.</li>
