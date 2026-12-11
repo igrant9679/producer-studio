@@ -90,6 +90,11 @@ function modnet(): MaskModel {
   }
 }
 
+/** The model to use: the real one, or the tests' stand-in. */
+export function maskModel(): MaskModel {
+  return testModel ?? modnet()
+}
+
 /** The size the model works at: the short side `short`, the long one in proportion, both multiples of 32. */
 export function maskSize(width: number, height: number, short: number = MASK_SHORT_SIDES[0]): { w: number; h: number } {
   const r32 = (x: number) => Math.max(32, Math.round(x / 32) * 32)
@@ -341,7 +346,7 @@ async function firstFrame(dec: ReturnType<typeof spawn>, bytes: number, signal?:
 }
 
 /** Fixed-size frames from a raw video stream. */
-async function* rawFrames(stream: NodeJS.ReadableStream, bytes: number): AsyncGenerator<Uint8Array> {
+export async function* rawFrames(stream: NodeJS.ReadableStream, bytes: number): AsyncGenerator<Uint8Array> {
   let buf: Buffer = Buffer.alloc(0)
   for await (const chunk of stream as AsyncIterable<Buffer>) {
     buf = buf.length ? Buffer.concat([buf, chunk]) : chunk

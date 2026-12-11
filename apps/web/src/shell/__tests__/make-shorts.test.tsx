@@ -2,7 +2,7 @@
 // moments to tick, rename and nudge, plays each one, warns when two overlap, and makes a 9:16 project for each ticked
 // moment from the recording with its transcript. With no moments it says why and offers to try again.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { SHORT_SIZE, captionTracks, checkMoments, shortLines, type Asset, type AssetRecord, type Job, type Project, type ShortsPlan, type Transcript, type TranscriptWord } from '@producer/core'
+import { SHORT_SIZE, captionTracks, checkMoments, shortLines, type PersonSample, type Asset, type AssetRecord, type Job, type Project, type ShortsPlan, type Transcript, type TranscriptWord } from '@producer/core'
 import { StrictMode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -38,14 +38,27 @@ const twoMoments = (): ShortsPlan => ({
   ]),
 })
 
-function mockAll(plan: ShortsPlan) {
+/** The person over the whole recording: at 0.3 of the width, stepping over to 0.7 at 25 s. */
+const walkingSamples = (): PersonSample[] => Array.from({ length: 341 }, (_, i) => ({ t: i / 2, head: { x: i / 2 < 25 ? 0.3 : 0.7, y: 0.3 } }))
+
+function mockAll(plan: ShortsPlan, follow: { available: boolean; why?: string } = { available: true }, track: 'ok' | 'fail' = 'ok') {
   const start = vi.spyOn(api, 'recordingShorts').mockResolvedValue({ id: 'j1', status: 'queued', progress: 0, message: 'Queued' } as never)
-  vi.spyOn(api, 'job').mockImplementation(async (id: string) => ({ id, status: 'done', progress: 1, result: { plan } }) as unknown as Job as never)
+  vi.spyOn(api, 'job').mockImplementation(async (id: string) =>
+    (id === 'j2'
+      ? track === 'ok'
+        ? { id, status: 'done', progress: 1, result: { samples: walkingSamples(), step: 0.5 } }
+        : { id, status: 'error', progress: 0.4, error: 'The server ran out of room.' }
+      : { id, status: 'done', progress: 1, result: { plan } }) as unknown as Job as never,
+  )
   vi.spyOn(api, 'asset').mockResolvedValue(record() as never)
+  vi.spyOn(api, 'smartTools').mockResolvedValue({ follow, why: {} } as never)
+  const trackPerson = vi.spyOn(api, 'trackPerson').mockResolvedValue({ id: 'j2', status: 'queued', progress: 0 } as never)
   let n = 0
   const create = vi.spyOn(api, 'createProject').mockImplementation(async (b) => ({ summary: { id: `p${++n}`, name: b.name } }) as never)
-  return { start, create }
+  return { start, create, trackPerson }
 }
+
+const videoItems = (p: Project) => p.tracks.flatMap((t) => t.items).filter((i) => i.type === 'video') as Array<{ keyframes?: { x?: Array<{ t: number; value: number }> }; transform: { x: number } }>
 
 function show(node: React.ReactNode) {
   // in StrictMode, as the app runs in development: the window mounts, unmounts and mounts again
@@ -100,9 +113,12 @@ describe('Make shorts from a recording', () => {
     fireEvent.click(within(one).getByRole('button', { name: 'End moment 1 a line later' }))
     expect(one.textContent).toContain(`0:17–0:${Math.round(lines[10].end)}`)
     fireEvent.click(screen.getByRole('checkbox', { name: /Captions, word by word/ }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'The frame follows you when you move' }))
     fireEvent.click(screen.getByRole('button', { name: 'Make 1 short' }))
     expect(await screen.findByRole('heading', { name: '1 short is ready to edit' })).toBeTruthy()
     expect(create).toHaveBeenCalledTimes(1)
+    expect(api.trackPerson).not.toHaveBeenCalled()
+    expect(videoItems(create.mock.calls[0][0].project as Project).every((v) => !v.keyframes?.x)).toBe(true)
     const body = create.mock.calls[0][0]
     expect(body).toMatchObject({ workspaceId: 'w1', name: 'Stop doing this', width: SHORT_SIZE.width, height: SHORT_SIZE.height })
     const p = body.project as Project
@@ -177,5 +193,63 @@ describe('Make shorts from a recording', () => {
     expect(await screen.findByRole('heading', { name: '1 short is ready to edit' })).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toContain('The big mistake: This space has reached its project limit')
     expect(screen.getByText('The number')).toBeTruthy()
+  })
+
+  it('finds where the person is over the ticked moments first, and each short’s frame follows them', async () => {
+    const { create, trackPerson } = mockAll(twoMoments())
+    show(<MakeShortsModal assetId="rec" onClose={() => undefined} />)
+    await screen.findByRole('list', { name: 'Moments' })
+    const box = (await screen.findByRole('checkbox', { name: 'The frame follows you when you move' })) as HTMLInputElement
+    expect(box.checked).toBe(true)
+    expect(screen.getByText(/Finding where you are takes about 1 min on the server first/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Make 2 shorts' }))
+    expect(await screen.findByRole('heading', { name: '2 shorts are ready to edit' })).toBeTruthy()
+    const moments = twoMoments().moments
+    expect(trackPerson).toHaveBeenCalledTimes(1)
+    expect(trackPerson).toHaveBeenCalledWith('rec', moments.map((m) => ({ start: m.start, end: m.end })))
+    // moment 1 (0:17–0:41) spans the step at 25 s: its frame starts left of the middle and pans right
+    const one = videoItems(create.mock.calls[0][0].project as Project)
+    const xs = one.flatMap((v) => v.keyframes?.x?.map((k) => k.value) ?? [v.transform.x])
+    expect(xs[0]).toBeGreaterThan(100)
+    expect(xs[xs.length - 1]).toBeLessThan(-100)
+    // moment 2 (0:41–) is after the step: held still, to the right
+    const two = videoItems(create.mock.calls[1][0].project as Project)
+    expect(two.every((v) => !v.keyframes?.x && v.transform.x < -100)).toBe(true)
+  })
+
+  it('without the cut-out model on the server, says so and frames from the middle', async () => {
+    const { create, trackPerson } = mockAll(twoMoments(), { available: false, why: 'The cut-out model isn’t on this server.' })
+    show(<MakeShortsModal assetId="rec" onClose={() => undefined} />)
+    await screen.findByRole('list', { name: 'Moments' })
+    await waitFor(() => expect((screen.getByRole('checkbox', { name: 'The frame follows you when you move' }) as HTMLInputElement).disabled).toBe(true))
+    expect((screen.getByRole('checkbox', { name: 'The frame follows you when you move' }) as HTMLInputElement).checked).toBe(false)
+    expect(screen.getByText(/This server can’t find you in the picture \(The cut-out model isn’t on this server\)/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Make 2 shorts' }))
+    expect(await screen.findByRole('heading', { name: '2 shorts are ready to edit' })).toBeTruthy()
+    expect(trackPerson).not.toHaveBeenCalled()
+    expect(videoItems(create.mock.calls[0][0].project as Project).every((v) => !v.keyframes?.x && v.transform.x === 0)).toBe(true)
+  })
+
+  it('when finding the person fails, still makes the shorts, from the middle, and says why', async () => {
+    const { create } = mockAll(twoMoments(), { available: true }, 'fail')
+    show(<MakeShortsModal assetId="rec" onClose={() => undefined} />)
+    await screen.findByRole('list', { name: 'Moments' })
+    fireEvent.click(screen.getByRole('button', { name: 'Make 2 shorts' }))
+    expect(await screen.findByRole('heading', { name: '2 shorts are ready to edit' })).toBeTruthy()
+    expect(create).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('status').textContent).toBe('The shorts don’t follow you (The server ran out of room). They are framed from the middle; you can move the picture in each one.')
+    expect(videoItems(create.mock.calls[0][0].project as Project).every((v) => !v.keyframes?.x)).toBe(true)
+  })
+
+  it('finds the person over the ticked moments only', async () => {
+    const { trackPerson } = mockAll(twoMoments())
+    show(<MakeShortsModal assetId="rec" onClose={() => undefined} />)
+    const list = await screen.findByRole('list', { name: 'Moments' })
+    fireEvent.click(within(list).getByRole('checkbox', { name: 'Make a short of moment 1' }))
+    await screen.findByRole('checkbox', { name: 'The frame follows you when you move' })
+    fireEvent.click(screen.getByRole('button', { name: 'Make 1 short' }))
+    expect(await screen.findByRole('heading', { name: '1 short is ready to edit' })).toBeTruthy()
+    const m = twoMoments().moments[1]
+    expect(trackPerson).toHaveBeenCalledWith('rec', [{ start: m.start, end: m.end }])
   })
 })

@@ -17,6 +17,7 @@ import { customizeLibraryJob, makeLibraryJob } from '../services/media-library'
 import { projectMusicJob } from '../services/project-music'
 import { recordingCutJob } from '../ai/recording'
 import { shortsJob } from '../ai/shorts'
+import { trackJob } from '../media/track'
 import { recordingGraphicsJob } from '../ai/graphics'
 import { recordingPictureJob, recordingPictureRenderJob } from '../ai/graphicPicture'
 import { exportCheckJob } from '../render/finishCheck'
@@ -61,6 +62,7 @@ export function registerHandlers() {
   registerHandler('media.denoise', denoiseClip)
   registerHandler('media.voice', polishVoice)
   registerHandler('media.bgremove', removeBackground)
+  registerHandler('media.track', trackJob)
   registerHandler('media.smooth', makeSmoothCopy)
   registerHandler('media.sketch', sketchPicture)
   registerHandler('asset.copy', copyAssetJob)

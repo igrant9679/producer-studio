@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'shorts-follow-you',
+    at: '2026-12-10T21:27:40-05:00',
+    title: 'Shorts that follow you',
+    text: 'When you move around while you talk, each short’s 9:16 frame now follows you: it holds still while you stay near the middle and pans smoothly when you step to one side. Producer finds you with the same model the background cut-out uses, so there is nothing to set up.',
+    where: 'Make shorts from a recording → The frame follows you when you move (on by default)',
+  },
+  {
     id: 'shorts-from-a-recording',
     at: '2026-12-10T20:26:00-05:00',
     title: 'Shorts from one recording',

@@ -12,6 +12,7 @@ import { assertQueueRoom } from '../limits'
 import fs from 'node:fs'
 import { ctx } from '../context'
 import { builtinMatting, cutOutStill } from '../media/matting'
+import { TRACK_LIMITS } from '../media/track'
 import { probe } from '../media/process'
 import { smartToolsInfo } from '../media/smartTools'
 import { type AssetRow, loadAsset, localSource, tmpDir } from '../services/assets'
@@ -113,6 +114,27 @@ async function stillInput(row: AssetRow, work: string): Promise<string> {
   if (!s.localPath && s.presignGet) return s.presignGet(row.sourceKey, { expiresSec: 600 })
   return localSource(row, work)
 }
+
+/**
+ * Follow the speaker (roadmap step 7, part 7b): where the person's head is, about twice a second, over parts of a
+ * video (a short's moments), from the cut-out model. The job ('media.track') returns the samples; the browser makes the
+ * camera from them. 501 without the built-in model.
+ */
+smartRoutes.post('/:id/track', async (c) => {
+  const u = requireUser(c)
+  const a = await loadAsset(c.req.param('id'))
+  await requireRole(u.id, a.workspaceId, 'editor')
+  const range = z.object({ start: z.number().min(0).max(1e6), end: z.number().min(0).max(1e6) }).refine((r) => r.end > r.start && r.end - r.start <= TRACK_LIMITS.rangeSeconds, 'Each part is at most three minutes long')
+  const b = await body(c, z.object({ ranges: z.array(range).min(1).max(TRACK_LIMITS.ranges) }))
+  if (b.ranges.reduce((s, r) => s + r.end - r.start, 0) > TRACK_LIMITS.totalSeconds) throw new HttpError(400, 'invalid', 'At most twenty minutes of a recording can be followed at once')
+  if (a.kind !== 'video') throw new HttpError(400, 'invalid', 'Only a video can be followed')
+  if (a.status !== 'ready') throw new HttpError(409, 'conflict', 'This recording is still being processed')
+  const builtin = builtinMatting()
+  if (!builtin.available) throw new HttpError(501, 'server', builtin.why ?? 'The cut-out model isn’t on this server.')
+  await assertQueueRoom(a.workspaceId)
+  const j = await enqueue('media.track', { workspaceId: a.workspaceId, assetId: a.id, ranges: b.ranges }, { workspaceId: a.workspaceId, userId: u.id, projectId: a.projectId, message: `Finding where you are in ${a.name}` })
+  return c.json(jobDto(j))
+})
 
 /**
  * The cut-out on one still (part 6d's preview): `at` seconds into the clip's file, the person cut out by the built-in

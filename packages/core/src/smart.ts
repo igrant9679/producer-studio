@@ -23,6 +23,8 @@ export interface SmartToolsInfo {
   sketch: { available: boolean }
   /** Polish the voice (Edit my recording, part 1b): this ffmpeg has the filters it needs. */
   voice: { available: boolean }
+  /** Follow the speaker (roadmap step 7b): the built-in cut-out model can find the person (absent from older servers). */
+  follow?: { available: boolean; why?: string }
   /** Why a tool is missing, by tool. */
   why: Partial<Record<SmartTool, string>>
 }

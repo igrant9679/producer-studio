@@ -893,6 +893,16 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   ticked moment with `shortProject`: 1080×1920, the moment's part of the recording `fit: cover`, Edit my recording's
   cut plan applied (pauses, fillers, every repeated line's last take), karaoke captions inside the platforms' safe area,
   and the hook as a title for the first 2.5 s, each switchable.
+  **Follow the speaker** (part 7b). `POST /api/assets/:id/track {ranges: [{start,end}]}` (editor role; a ready video;
+  at most 12 parts of 3 min, 20 min in all; 501 without the built-in cut-out model; queue room) starts `media.track`
+  (`media/track.ts`): each part is decoded on its own (a presigned link, so only those seconds are read) at the
+  cut-out model's small size (256 on the short side), every `step` seconds (0.5, longer past 600 samples), and MODNet's
+  mask gives the head (`headFromMask` in `core/follow.ts`: the run of person columns around the highest point, so a
+  second person beside them doesn't pull it). Result `{samples: [{t, head: {x,y}|null}], step}`, in source seconds;
+  nothing is saved. `GET /api/smart-tools` says `follow.available`. In the browser `applyFollow` turns the samples into
+  a camera (`followCamera`: holds while the head stays in the middle 40% of what is shown, pans after 0.75 s out of it
+  to where it settles, eased, 0.5–1.2 s) and into `keyframes.x` on every piece of the clip after the cut; Make shorts
+  runs it for the ticked moments before making the projects, and makes them from the middle, with a note, when it fails.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

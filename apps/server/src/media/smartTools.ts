@@ -54,7 +54,7 @@ export async function smartToolsInfo(): Promise<SmartToolsInfo> {
   if (!sketch) why.sketch = 'Sketching needs the export’s browser, which isn’t on this server yet.'
   const voice = ['highpass', 'afftdn', 'acompressor', 'agate', 'loudnorm', 'aselect', 'volumedetect', 'astats'].every((x) => f.has(x))
   if (!voice) why.voice = "This server's ffmpeg lacks the filters Polish the voice needs (afftdn, acompressor, agate, loudnorm)."
-  return { stabilise, denoise: { audio: [...audio], video: [...video] }, removeBackground: { available: bg }, sketch: { available: sketch }, voice: { available: voice }, why }
+  return { stabilise, denoise: { audio: [...audio], video: [...video] }, removeBackground: { available: bg }, sketch: { available: sketch }, voice: { available: voice }, follow: { available: builtin.available, ...(builtin.why ? { why: builtin.why } : {}) }, why }
 }
 
 export interface SmartInput extends SmartJobRequest {

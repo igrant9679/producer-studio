@@ -10,6 +10,7 @@ import { addAsset, addItem } from './ops'
 import { CAPTION_PRESETS } from './presets'
 import { applyCutPlan, buildCutPlan } from './retakes'
 import { verticalSafeRect } from './safeZones'
+import { type PersonSample, applyFollow } from './follow'
 import type { Asset, CaptionStyle, Project, Transcript } from './types'
 
 /** A line of what was said (source seconds), as the moments are counted in. */
@@ -142,12 +143,14 @@ export interface ShortOptions {
   captions?: boolean
   /** The hook as a title for the first seconds. */
   hook?: boolean
+  /** Where the person's head is over the moment (the 'media.track' job): the frame follows them. */
+  samples?: PersonSample[]
 }
 
 /** Seconds the hook stays on screen. */
 export const HOOK_SECONDS = 2.5
 
-/** The project for one short: 9:16, the moment filling the frame, cut, captioned, with its hook. */
+/** The project for one short: 9:16, the moment filling the frame (following the person, given samples), cut, captioned, with its hook. */
 export function shortProject(o: ShortOptions): Project {
   const { asset, moment: m } = o
   const { width: W, height: H } = SHORT_SIZE
@@ -156,6 +159,7 @@ export function shortProject(o: ShortOptions): Project {
   const clip = createVideoItem(p.assets[asset.id], 0, { in: m.start, duration: r3(m.end - m.start), fit: 'cover', name: asset.name })
   p = addItem(p, clip)
   if (o.cut !== false && asset.transcript) p = applyCutPlan(p, buildCutPlan(asset.transcript, { itemId: clip.id, assetId: asset.id, range: { start: m.start, end: m.end } }))
+  if (o.samples?.length) p = applyFollow(p, asset.id, o.samples.filter((s) => s.t >= m.start - 1 && s.t <= m.end + 1))
   if (o.captions !== false && asset.transcript) p = generateCaptions(p, { style: shortCaptionStyle() })
   if (o.hook !== false && m.hook.trim()) {
     const safe = verticalSafeRect(W, H)

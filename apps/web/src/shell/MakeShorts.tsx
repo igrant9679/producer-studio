@@ -2,7 +2,7 @@
 // uploaded or picked from the library, goes to the space's AI, which proposes its strongest moments by what is said
 // (job 'ai.recording.shorts'; code checks every one). The person ticks, renames and nudges them a line at a time, plays
 // each one, and every ticked moment becomes its own 9:16 project (core/shorts.ts shortProject): cut, captioned, hooked.
-import { type AssetRecord, type ShortMoment, type ShortsPlan, SHORT_SIZE, momentText, nudgeMoment, overlapping, shortProject } from '@producer/core'
+import { type AssetRecord, type PersonSample, type ShortMoment, type ShortsPlan, SHORT_SIZE, momentText, nudgeMoment, overlapping, shortProject } from '@producer/core'
 import clsx from 'clsx'
 import { Library, Pause, Play, Smartphone, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -13,7 +13,7 @@ import { useSession } from '../lib/session'
 import { toastError } from '../lib/toast'
 import { PickRecording, nameOf } from './EditRecording'
 import { uploadFiles, waitForAssetReady } from './stores'
-import { Modal, Progress, Spinner, useFilePicker } from './ui'
+import { Modal, Progress, Spinner, useAsync, useFilePicker } from './ui'
 import { formatDuration } from './util'
 import './edit-recording.css'
 
@@ -41,17 +41,25 @@ type Stage =
   | { step: 'library' }
   | { step: 'working'; message: string; progress?: number; jobId?: string }
   | { step: 'moments'; rec: AssetRecord; plan: ShortsPlan }
-  | { step: 'making'; done: number; total: number }
-  | { step: 'done'; made: Made[]; failed: string[] }
+  | { step: 'making'; done: number; total: number; following?: number; jobId?: string }
+  | { step: 'done'; made: Made[]; failed: string[]; note?: string }
 
 const secs = (m: Pick<ShortMoment, 'start' | 'end'>) => Math.round(m.end - m.start)
+
+/** Server minutes to follow the person through these moments: two looks a second, about a third of a second each. */
+export function followMinutes(moments: Array<Pick<ShortMoment, 'start' | 'end'>>): number {
+  const seconds = moments.reduce((s, m) => s + (m.end - m.start), 0)
+  return Math.max(1, Math.round((seconds * 2 * 0.35) / 60))
+}
+
+type Options = { cut: boolean; captions: boolean; hook: boolean; follow: boolean }
 
 export function MakeShortsModal({ onClose, assetId }: { onClose: () => void; assetId?: string }) {
   const navigate = useNavigate()
   const workspaceId = useSession((s) => s.workspaceId)
   const [stage, setStage] = useState<Stage>({ step: 'pick' })
   const [rows, setRows] = useState<Row[]>([])
-  const [opts, setOpts] = useState({ cut: true, captions: true, hook: true })
+  const [opts, setOpts] = useState<Options>({ cut: true, captions: true, hook: true, follow: true })
   const [over, setOver] = useState(false)
   // a run that was cancelled or replaced drops its answer
   const run = useRef(0)
@@ -121,21 +129,40 @@ export function MakeShortsModal({ onClose, assetId }: { onClose: () => void; ass
   const pick = useFilePicker('video/*', false, (files) => files[0] && void upload(files[0]))
 
   const cancel = () => {
-    if (stage.step === 'working' && stage.jobId) void api.cancelJob(stage.jobId).catch(() => undefined)
+    if ((stage.step === 'working' || stage.step === 'making') && stage.jobId) void api.cancelJob(stage.jobId).catch(() => undefined)
     run.current++
     onClose()
   }
 
-  const make = async (rec: AssetRecord) => {
+  const make = async (rec: AssetRecord, follow: boolean) => {
     if (!workspaceId) return
     const ticked = rows.filter((r) => r.on)
     const made: Made[] = []
     const failed: string[] = []
-    setStage({ step: 'making', done: 0, total: ticked.length })
+    let samples: PersonSample[] | undefined
+    let note: string | undefined
+    if (follow && ticked.length) {
+      // where the person is over every ticked moment, in one job, before any short is made
+      setStage({ step: 'making', done: 0, total: ticked.length, following: 0 })
+      try {
+        const job = await api.trackPerson(rec.asset.id, ticked.map((r) => ({ start: r.m.start, end: r.m.end })))
+        if (!live.current) return void api.cancelJob(job.id).catch(() => undefined)
+        setStage({ step: 'making', done: 0, total: ticked.length, following: job.progress, jobId: job.id })
+        const done = await waitForJob<{ samples: PersonSample[] }>(job.id, (j) => live.current && setStage({ step: 'making', done: 0, total: ticked.length, following: j.progress, jobId: job.id }))
+        samples = done.result?.samples
+      } catch (e) {
+        if (!live.current) return
+        const why = e instanceof Error ? e.message.replace(/\.$/, '') : 'it failed'
+        if (/cancelled/i.test(why)) return setStage({ step: 'moments', rec, plan: (stage as { plan: ShortsPlan }).plan })
+        note = `The shorts don’t follow you (${why}). They are framed from the middle; you can move the picture in each one.`
+      }
+      if (!live.current) return
+      setStage({ step: 'making', done: 0, total: ticked.length })
+    } else setStage({ step: 'making', done: 0, total: ticked.length })
     for (const [i, r] of ticked.entries()) {
       const name = r.m.title.trim() || `${nameOf(rec.asset.name)} short ${i + 1}`
       try {
-        const project = shortProject({ asset: rec.asset, moment: r.m, name, ...opts })
+        const project = shortProject({ asset: rec.asset, moment: r.m, name, cut: opts.cut, captions: opts.captions, hook: opts.hook, samples })
         const res = await api.createProject({ workspaceId, name, width: SHORT_SIZE.width, height: SHORT_SIZE.height, project })
         made.push({ id: res.summary.id, name: res.summary.name })
       } catch (e) {
@@ -144,12 +171,12 @@ export function MakeShortsModal({ onClose, assetId }: { onClose: () => void; ass
       if (!live.current) return
       setStage({ step: 'making', done: i + 1, total: ticked.length })
     }
-    setStage({ step: 'done', made, failed })
+    setStage({ step: 'done', made, failed, ...(note ? { note } : {}) })
   }
 
   if (stage.step === 'library' && workspaceId) return <PickRecording workspaceId={workspaceId} action="Find its shorts" onClose={() => setStage({ step: 'pick' })} onPick={(rec) => void plan(rec)} />
 
-  if (stage.step === 'moments') return <Moments rec={stage.rec} plan={stage.plan} rows={rows} setRows={setRows} opts={opts} setOpts={setOpts} onClose={cancel} onAgain={() => void plan(stage.rec)} onOther={() => setStage({ step: 'pick' })} onMake={() => void make(stage.rec)} />
+  if (stage.step === 'moments') return <Moments rec={stage.rec} plan={stage.plan} rows={rows} setRows={setRows} opts={opts} setOpts={setOpts} onClose={cancel} onAgain={() => void plan(stage.rec)} onOther={() => setStage({ step: 'pick' })} onMake={(follow) => void make(stage.rec, follow)} />
 
   if (stage.step === 'done') {
     const open = (id: string) => {
@@ -169,6 +196,7 @@ export function MakeShortsModal({ onClose, assetId }: { onClose: () => void; ass
           </>
         }
       >
+        {stage.note && <p className="ps-alert" role="status">{stage.note}</p>}
         {stage.failed.length > 0 && (
           <div className="ps-alert" role="alert">
             {stage.failed.length === 1 ? 'One short couldn’t be made:' : `${stage.failed.length} shorts couldn’t be made:`}
@@ -204,10 +232,17 @@ export function MakeShortsModal({ onClose, assetId }: { onClose: () => void; ass
               <p className="muted" style={{ fontSize: 13 }}>Producer transcribes the recording first (once; it is kept). A long recording takes a few minutes.</p>
             </>
           ) : (
-            <>
-              <p><Spinner /> Making short {Math.min(stage.done + 1, stage.total)} of {stage.total}…</p>
-              <Progress value={stage.total ? stage.done / stage.total : 0} />
-            </>
+            stage.following !== undefined ? (
+              <>
+                <p><Spinner /> Finding where you are in {stage.total === 1 ? 'the moment' : `the ${stage.total} moments`}, so the frame can follow you…</p>
+                <Progress value={stage.following} />
+              </>
+            ) : (
+              <>
+                <p><Spinner /> Making short {Math.min(stage.done + 1, stage.total)} of {stage.total}…</p>
+                <Progress value={stage.total ? stage.done / stage.total : 0} />
+              </>
+            )
           )}
         </div>
       ) : (
@@ -248,13 +283,17 @@ function Moments({ rec, plan, rows, setRows, opts, setOpts, onClose, onAgain, on
   plan: ShortsPlan
   rows: Row[]
   setRows: (f: (r: Row[]) => Row[]) => void
-  opts: { cut: boolean; captions: boolean; hook: boolean }
-  setOpts: (f: (o: { cut: boolean; captions: boolean; hook: boolean }) => { cut: boolean; captions: boolean; hook: boolean }) => void
+  opts: Options
+  setOpts: (f: (o: Options) => Options) => void
   onClose: () => void
   onAgain: () => void
   onOther: () => void
-  onMake: () => void
+  onMake: (follow: boolean) => void
 }) {
+  // whether this server can find the person (the cut-out model); an older server doesn't say, and the job is tried
+  const tools = useAsync(() => api.smartTools(), [])
+  const followable = tools.data?.follow?.available !== false
+  const follow = opts.follow && followable
   const video = useRef<HTMLVideoElement>(null)
   const [playing, setPlaying] = useState<string | null>(null)
   const stopAt = useRef<number | null>(null)
@@ -284,7 +323,7 @@ function Moments({ rec, plan, rows, setRows, opts, setOpts, onClose, onAgain, on
         <>
           <button className="btn ghost" onClick={onOther}>Another recording</button>
           {rows.length > 0 ? (
-            <button className="btn primary" disabled={!ticked.length} onClick={onMake}>
+            <button className="btn primary" disabled={!ticked.length} onClick={() => onMake(follow)}>
               {ticked.length === 1 ? 'Make 1 short' : `Make ${ticked.length} shorts`}
             </button>
           ) : (
@@ -326,7 +365,14 @@ function Moments({ rec, plan, rows, setRows, opts, setOpts, onClose, onAgain, on
               <label><input type="checkbox" checked={opts.cut} onChange={(e) => setOpts((o) => ({ ...o, cut: e.target.checked }))} /> Pauses, fillers and retakes cut</label>
               <label><input type="checkbox" checked={opts.captions} onChange={(e) => setOpts((o) => ({ ...o, captions: e.target.checked }))} /> Captions, word by word</label>
               <label><input type="checkbox" checked={opts.hook} onChange={(e) => setOpts((o) => ({ ...o, hook: e.target.checked }))} /> Its hook on screen for the first seconds</label>
-              <p className="muted">The recording fills a 9:16 frame from its middle. You can move it in each short’s project.</p>
+              <label><input type="checkbox" checked={follow} disabled={!followable} onChange={(e) => setOpts((o) => ({ ...o, follow: e.target.checked }))} /> The frame follows you when you move</label>
+              <p className="muted">
+                {!followable
+                  ? `This server can’t find you in the picture (${tools.data?.follow?.why?.replace(/\.$/, '') ?? 'no cut-out model'}), so the recording fills the frame from its middle. You can move it in each short’s project.`
+                  : follow
+                    ? `Finding where you are takes about ${followMinutes(ticked.map((r) => r.m))} min on the server first. The camera holds still while you stay near the middle and pans when you move.`
+                    : 'The recording fills the 9:16 frame from its middle. You can move it in each short’s project.'}
+              </p>
               {plan.rules ? <p className="muted">Your AI followed {plan.rules === 1 ? 'your space’s rule' : `your space’s ${plan.rules} rules`} for cutting.</p> : null}
             </fieldset>
           </div>
