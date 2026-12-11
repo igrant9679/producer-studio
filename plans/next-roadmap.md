@@ -553,6 +553,21 @@ and where you click. After Stop, **Zoom to where I was working** (ticked for scr
 spots you clicked and pointed at, held while you work there and easing out between, made as ordinary keyframes you can
 change. Released as desktop 0.9.1 by the release workflow, which installs and starts it on CI (never on this machine).
 
+*As built, 10a and 10b (live 11 December, a8dc801):* New video → Edit my recording → **Record now**. Camera, Screen (with the
+microphone) or Screen and camera (the camera cropped square into a ringed circle in the bottom-right corner, drawn into
+the same picture by a timer in a worker so it keeps drawing while Producer is behind other windows). The camera turns on
+by itself; the screen needs a click, as browsers require. Camera and microphone choices, a sound meter, 3-2-1, Pause and
+Stop, a clock; at 60 minutes it stops by itself. A piece a second goes into the browser's storage, so after a closed
+tab or a crash the next Record now offers "A recording from … wasn't finished", Use it or Throw it away. Record again
+throws the take away; Use this recording uploads it like a file (WebM from Chrome and Edge, MP4 from Safari; the server
+reads both) and Edit my recording starts. The teleprompter shows the script at the top of the picture, the word being
+read in yellow, scrolling at a set pace (140 words a minute to start, 80 to 220; − and +, or ↑ and ↓ while recording;
+Space holds it; text size; Mirror for prompter glass). The script stays in the browser for next time. **Write it for me**:
+a topic, a length (30 seconds to 10 minutes) and an optional note; the price is on the button ("Write it (roughly
+$0.01)"); one answer from the space's AI following its writing rules, tidied to only the words to say. Not done from the
+plan: the script is not yet kept with the recording for the cut to prefer the take that follows it (the cut still picks
+the best take by itself); left for later.
+
 ### What Producer already has (and this step reuses)
 
 Uploads and Edit my recording (step 1), the microphone permission flow (dictation), the script writer and the space's

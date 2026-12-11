@@ -69,6 +69,7 @@ const AT_A_GLANCE = [
   ['11 Dec', 'Step 9, part 9a: cutaways (a few seconds of footage of what you are talking about) from free stock', 'Live 11 Dec'],
   ['11 Dec', 'Step 9, part 9b: a cutaway’s footage from your media library, or an AI clip with its price shown first', 'Live 11 Dec'],
   ['11 Dec', 'Step 9, part 9c: cutaways at the end of Edit my recording and in shorts; step 9 complete', 'Live 11 Dec'],
+  ['11 Dec', 'Step 10, parts 10a and 10b: Record now (camera, screen, or both) with a teleprompter and Write it for me', 'Live 11 Dec'],
 ]
 
 const SECTIONS = [
@@ -531,6 +532,20 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Record in Producer, parts 10a and 10b: Record now, with a teleprompter (live)',
+    intro: 'Deployed at 2:37 in the afternoon on 11 December (a8dc801) while no jobs were running. Step 10 was planned this afternoon in the roadmap; its last part, 10c, is the desktop app.',
+    bullets: [
+      ['Where: ', 'Create new → Edit my recording now has a third choice beside Choose a video and From library: Record now. It records your camera, your screen with your microphone, or your screen with your camera in a round bubble in the bottom-right corner, all in one picture.'],
+      ['Recording: ', 'the camera turns on by itself (the screen needs a click, as browsers require), with a camera and microphone choice and a sound meter. Record counts 3, 2, 1; Pause and Stop sit under the picture with a clock. It stops by itself at 60 minutes. Then you watch it back and press Record again or Use this recording, which uploads it and starts Edit my recording.'],
+      ['Nothing lost: ', 'the recording is kept in your browser a second at a time while it is made. If the tab closes or the computer crashes, the next Record now says a recording wasn’t finished and offers Use it or Throw it away.'],
+      ['The teleprompter: ', 'your script runs at the top of the picture, just under the camera, the word you are on in yellow, at a pace you set (140 words a minute to start). Space holds it, the arrow keys change the pace while you record, and Mirror flips it for prompter glass. The script is kept for next time.'],
+      ['Write it for me: ', 'give a topic and a length (30 seconds to 10 minutes), and your space’s AI writes the words to say, following your space’s writing rules. The price is on the button first, roughly a cent for a minute’s script.'],
+      ['Tested: ', 'in a real browser, with a stand-in camera and screen (this computer has no camera): a 22-second camera take recorded, played back, uploaded and opened Edit my recording on it; screen and camera recorded together with the bubble in the right place; a page reloaded in the middle of a take offered the take back, and it played. 30 new tests, and 45 deliberate faults planted in the new code, all caught. All tests pass apart from the two timing checks that fail when the machine is busy.'],
+      ['Not yet: ', 'the plan said the script would stay with the recording so the cut could prefer the take that follows it. That isn’t built; the cut still picks the best take by itself.'],
+      ['Next: ', '10c, the desktop app: its own chooser of screens and windows, and zooms to where your mouse settled while you worked, released as desktop 0.9.1.'],
+    ],
+  },
+  {
     title: 'Cutaways, part 9c: in Edit my recording and in your shorts (live)',
     intro: 'Deployed at 1:25 in the afternoon on 11 December (4a9e620) while no jobs were running. This completes step 9.',
     bullets: [
@@ -752,6 +767,7 @@ const HISTORY = [
   ['11 Dec 2026', '9a, cutaways from free stock, deployed and checked on the live site. Next: 9b, the library and AI clips as sources.'],
   ['11 Dec 2026', '9b, cutaways from the media library or an AI clip, deployed and checked on the live site. Next: 9c.'],
   ['11 Dec 2026', '9c, cutaways in Edit my recording and in shorts, deployed; step 9 complete. The step 10 plan (recording in Producer) added to the roadmap.'],
+  ['11 Dec 2026', '10a and 10b, Record now with a teleprompter and Write it for me, deployed. Next: 10c, the desktop app.'],
 ]
 
 // ---------------------------------------------------------------- layout
