@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'ready-to-post-words',
+    at: '2026-12-11T01:37:59-05:00',
+    title: 'Ready to post: titles, descriptions and captions',
+    text: 'For any export, your AI writes three titles (YouTube can test up to three), a description with chapters, hashtags and a caption for TikTok, Instagram Reels and LinkedIn, from what is said in the video. Producer points out any number the video never says and keeps each platform’s limits. Change anything, save, and copy each platform’s text.',
+    where: 'Exports, or the export window → Ready to post',
+  },
+  {
     id: 'export-all-shorts',
     at: '2026-12-11T00:26:12-05:00',
     title: 'Export all your shorts at once',

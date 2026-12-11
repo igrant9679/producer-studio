@@ -2,7 +2,7 @@
 import type { ExportPreviewResult, ExportRecord, ExportRequest, Job, Project } from '@producer/core'
 import { EXPORT_FPS, EXPORT_PRESETS, EXPORT_RESOLUTIONS, CLIP_LIBRARY, DRAWING_STYLES, MUSIC_LIBRARY, FINISHES, SHOTS, StageRenderer, aspectOf, filledCaptionTracks, isAudioFormat, presetCanvasSize, projectDuration, projectForExport, selectionRange } from '@producer/core'
 import clsx from 'clsx'
-import { AudioLines, BookmarkPlus, Camera, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, Keyboard, ListChecks, Loader2, Music, Play, Plus, Replace, Scissors, TriangleAlert, UserRound, Wand2, X } from 'lucide-react'
+import { AudioLines, BookmarkPlus, Camera, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, Keyboard, ListChecks, Loader2, Megaphone, Music, Play, Plus, Replace, Scissors, TriangleAlert, UserRound, Wand2, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, waitForJob } from '../lib/api'
 import { toast, toastError } from '../lib/toast'
@@ -13,6 +13,7 @@ import { Field, Segmented, useFieldIds } from './controls'
 import { askToNotify, cancelExport, dismissExport, startExport, useExports } from './exportJobs'
 import { makeResolver } from './media'
 import { openFinishCheck } from './FinishCheck'
+import { openReadyToPost } from '../shell/ReadyToPost'
 import { saveForExport } from './persistence'
 import { useEditor } from './store'
 import { timecode } from './timelineMath'
@@ -354,6 +355,7 @@ export function ExportDialog() {
                   {result.captionsUrl && <a className="btn sm" href={downloadUrl(result.captionsUrl)} download><Captions size={14} /> Caption file</a>}
                   <button className="btn sm" onClick={() => copyShare(result.exportId)}><Copy size={14} /> Copy share link</button>
                   <button className="btn sm" onClick={() => void openFinishCheck({ export: { exportId: result.exportId, name: tracked?.name ?? name, url: result.url } })} title="Watch it for faults, each at its second, with a fix for that second"><ListChecks size={14} /> Check this video</button>
+                  {result.format !== 'gif' && <button className="btn sm" onClick={() => openReadyToPost({ exportId: result.exportId, name: tracked?.name ?? name, projectId: project.id, projectName: project.name })} title="Titles, a description with chapters, hashtags and a caption for each platform, written from what is said"><Megaphone size={14} /> Ready to post</button>}
                 </div>
               )}
               {shareUrl && <input className="ed-input" readOnly value={shareUrl} style={{ marginTop: 8 }} onFocus={(e) => e.target.select()} aria-label="Share link" />}
@@ -372,6 +374,7 @@ export function ExportDialog() {
                   {r.captionsUrl && <a className="btn sm icon" href={downloadUrl(r.captionsUrl)} download title="Caption file" aria-label={`Caption file for ${r.name}`}><Captions size={13} /></a>}
                   <button className="btn sm icon" title="Copy share link" aria-label={`Copy share link for ${r.name}`} onClick={() => copyShare(r.exportId)}><Copy size={13} /></button>
                   <button className="btn sm icon" title="Check this video" aria-label={`Check ${r.name}`} onClick={() => void openFinishCheck({ export: { exportId: r.exportId, name: r.name, url: r.url } })}><ListChecks size={13} /></button>
+                  {r.format !== 'gif' && <button className="btn sm icon" title={r.hasPost ? 'Ready to post: the words written for it' : 'Ready to post'} aria-label={`Ready to post: ${r.name}`} onClick={() => openReadyToPost({ exportId: r.exportId, name: r.name, projectId: project.id, projectName: project.name })}><Megaphone size={13} /></button>}
                 </div>
               ))}
             </div>
@@ -696,6 +699,10 @@ function EditRecordingHelp() {
       <div className="eyebrow">Shorts from a long recording</div>
       <p>
         <b>Create new → Make shorts from a recording</b> (also under <b>New from recording</b>, or right-click a video clip → <b>Make shorts from this recording…</b>): your AI reads what is said and picks the moments that stand on their own, 15 to 75 seconds each, whole sentences only. Each comes with a title, a hook and why it was picked. Play any of them, tick the ones you want, change the title or hook, and move a start or end by a sentence. Each ticked moment becomes its own 9:16 project with the recording filling the frame, the pauses, fillers and retakes cut, captions above the apps’ buttons and the hook on screen for the first seconds. With <b>The frame follows you when you move</b> (on by default), Producer first finds where you are in each moment, about twice a second (a minute or two on the server), and the 9:16 frame holds still while you stay near the middle and pans smoothly when you move. You can change any pan in the short’s project like any other keyframe. <b>Punch-in zooms</b> (Smooth unless you pick another) push in a little after each jump cut, every other shot, and on the moments that matter (a number, a list, a comparison), around your face. Quick snaps in, Slow push creeps in through each shot, None leaves the picture as it is. In any project, right-click the recording → <b>Punch-in zooms…</b> to change the style or take them off; in Edit my recording the same choice sits beside the cut, off to start. When the shorts are made, <b>Export all</b> exports every one as an MP4 for Shorts, Reels and TikTok through the export queue. Before it starts it says how many your plan lets start at once; the rest start as those finish, as long as Producer stays open. Tick <b>Run the finish check on each one</b> to have every export checked, and each short shows what it found and a Download button.
+      </p>
+      <div className="eyebrow">Ready to post</div>
+      <p>
+        On a finished export (in the export window, or on the Exports page) press <b>Ready to post</b>: your AI reads what is said and writes three titles (YouTube can test up to three against each other), a description with chapters for a video of three minutes or more, hashtags, and a caption for TikTok, Instagram Reels and LinkedIn. Each title shows the line it is built on. Producer points out any number the video never says, keeps each platform’s limits (Instagram takes five hashtags), and puts the chapters where YouTube accepts them. Change anything, press Save, and copy each platform’s text. <b>Write them again…</b> takes what should change; say the same thing twice and it is offered as a rule for posts. Nothing is posted for you.
       </p>
     </div>
   )

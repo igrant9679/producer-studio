@@ -17,6 +17,7 @@ import { customizeLibraryJob, makeLibraryJob } from '../services/media-library'
 import { projectMusicJob } from '../services/project-music'
 import { recordingCutJob } from '../ai/recording'
 import { shortsJob } from '../ai/shorts'
+import { postWordsJob } from '../ai/postWords'
 import { trackJob } from '../media/track'
 import { recordingGraphicsJob } from '../ai/graphics'
 import { recordingPictureJob, recordingPictureRenderJob } from '../ai/graphicPicture'
@@ -77,4 +78,5 @@ export function registerHandlers() {
   registerHandler('export.check', exportCheckJob)
   registerHandler('export.look', exportLookJob)
   registerHandler('media.website', websiteJob)
+  registerHandler('ai.export.post', postWordsJob)
 }

@@ -61,7 +61,7 @@ import type {
   Workspace,
   WriteRequest,
 } from '@producer/core'
-import type { ExportRoom, FinishCheckResult, PersonSample, ShortsPlan, LibraryClip, LookResult, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
+import type { ExportRoom, PostEdit, PostWords, FinishCheckResult, PersonSample, ShortsPlan, LibraryClip, LookResult, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
 import { MULTIPART_FROM_BYTES, rememberUpload, resumeKey, savedUpload, sendParts, UploadPausedError, xhrTransport } from './multipartUpload'
 
 /** The cut-out on one still: the person over transparency, and the frame as recorded (data: URLs, the still's size). */
@@ -474,6 +474,11 @@ export const api = {
   exportRoom: (workspaceId: string) => req<ExportRoom>('GET', `/usage/export-room${qs({ workspaceId })}`),
   checkExport: (exportId: string) => reqOnce<Job<FinishCheckResult>>('POST', `/exports/${encodeURIComponent(exportId)}/check`),
   lookExport: (exportId: string) => reqOnce<Job<LookResult>>('POST', `/exports/${encodeURIComponent(exportId)}/look`),
+  /** Ready to post (step 8a): the words to post kept on an export (null before any were written). */
+  postWords: (exportId: string) => req<{ post: PostWords | null }>('GET', `/exports/${encodeURIComponent(exportId)}/post`),
+  /** Have the space's AI write them (again, with what should change). */
+  writePost: (exportId: string, note?: string) => reqOnce<Job<{ post: PostWords }>>('POST', `/exports/${encodeURIComponent(exportId)}/post`, note ? { note } : {}),
+  savePost: (exportId: string, edit: PostEdit) => req<{ post: PostWords }>('PUT', `/exports/${encodeURIComponent(exportId)}/post`, edit),
   /** Every export of a space, newest first, a page at a time (A-19). */
   spaceExports: (workspaceId: string, opts: { q?: string; format?: string; cursor?: string; limit?: number } = {}) =>
     req<Page<SpaceExport>>('GET', `/exports${qs({ workspaceId, q: opts.q || undefined, format: opts.format || undefined, cursor: opts.cursor, limit: opts.limit })}`),

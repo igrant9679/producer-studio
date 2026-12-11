@@ -1,6 +1,6 @@
 // The space-wide exports list and export deletes (A-19, P-23), and search across a space (A-11).
 import { Hono } from 'hono'
-import { type SQL, and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
+import { type SQL, and, desc, eq, getTableColumns, inArray, isNull, or, sql } from 'drizzle-orm'
 import { VOICES, searchSnippet, searchWords, type DeleteExportResult, type SearchHit, type SearchResults, type SpaceExport } from '@producer/core'
 import { type AppEnv, requireUser } from '../auth'
 import { ctx } from '../context'
@@ -21,6 +21,9 @@ function allWords(expr: SQL, words: string[]): SQL {
 }
 
 /** Mounted at /api/exports before the per-project list: `?workspaceId=` lists every export of the space. */
+/** An export's columns without its words to post (a list only says whether there are any). */
+const { post: _post, ...exportColumns } = getTableColumns(exportsTable)
+
 export const spaceExportRoutes = new Hono<AppEnv>()
 
 const EXPORT_FORMATS = ['mp4', 'webm', 'gif', 'mp3', 'wav']
@@ -38,7 +41,8 @@ spaceExportRoutes.get('/', async (c, next) => {
   if (words.length) conds.push(allWords(sql`(${exportsTable.name} || ' ' || ${projects.name})`, words))
   const rows = await ctx()
     .db.select({
-      ex: exportsTable,
+      ex: exportColumns,
+      hasPost: sql<boolean>`${exportsTable.post} IS NOT NULL`,
       projectName: projects.name,
       thumbnail: projects.thumbnail,
       captions: sql<boolean>`EXISTS (SELECT 1 FROM assets a WHERE a.id = ${exportsTable.assetId} AND a.meta -> 'captions' IS NOT NULL)`,
@@ -55,7 +59,7 @@ spaceExportRoutes.get('/', async (c, next) => {
       limit,
       (r) => [r.ex.createdAt, r.ex.id],
       (r): SpaceExport => ({
-        ...exportDto(r.ex, !!r.captions),
+        ...exportDto(r.ex, !!r.captions, !!r.hasPost),
         projectName: r.projectName,
         ...(r.thumbnail ? { projectThumbnailUrl: mediaPath(r.thumbnail, 'thumb') } : {}),
         assetId: r.ex.assetId,

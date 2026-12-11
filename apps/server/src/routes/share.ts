@@ -1,8 +1,8 @@
 import { Hono, type Context } from 'hono'
 import crypto from 'node:crypto'
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import { ASPECT_RATIOS, isAudioFormat, SHARE_PASSWORD_MAX, SHARE_PASSWORD_MIN, type ShareLinkDetails, type ShareLinkSettings, type SharedPage } from '@producer/core'
+import { ASPECT_RATIOS, CHAPTERS_MAX, POST_TITLES, applyPostEdit, isAudioFormat, SHARE_PASSWORD_MAX, SHARE_PASSWORD_MIN, type ShareLinkDetails, type ShareLinkSettings, type SharedPage } from '@producer/core'
 import { type AppEnv, clientIp, hashPassword, requireUser, verifyPassword } from '../auth'
 import { ctx } from '../context'
 import { assets, exportsTable, jobs, projects, shareLinks, users } from '../db/schema'
@@ -19,6 +19,7 @@ import { loadAsset } from '../services/assets'
 import { addComment, announceComment, commentDtos, NewCommentSchema, projectComments } from '../services/comments'
 import { loadProjectRow } from '../services/projects'
 import { variantTarget } from './assets'
+import { whisperAvailable } from '../ai/whisper'
 
 const ExportSchema = z.object({
   resolution: z.enum(['720p', '1080p', '1440p', '4k']).default('1080p'),
@@ -194,11 +195,12 @@ exportRoutes.get('/', async (c) => {
   if (!projectId) throw invalid('projectId is required')
   const row = await loadProjectRow(projectId)
   await requireRole(u.id, row.workspaceId, 'viewer')
-  const rows = await ctx().db.select().from(exportsTable).where(eq(exportsTable.projectId, projectId)).orderBy(desc(exportsTable.createdAt)).limit(100)
+  const { post: _post, ...cols } = getTableColumns(exportsTable)
+  const rows = await ctx().db.select({ ...cols, hasPost: sql<boolean>`${exportsTable.post} IS NOT NULL` }).from(exportsTable).where(eq(exportsTable.projectId, projectId)).orderBy(desc(exportsTable.createdAt)).limit(100)
   // which exports have a sidecar caption file beside them
   const files = rows.length ? await ctx().db.select({ id: assets.id, meta: assets.meta }).from(assets).where(inArray(assets.id, rows.map((r) => r.assetId))) : []
   const withCaptions = new Set(files.filter((f) => f.meta?.captions).map((f) => f.id))
-  return c.json(rows.map((r) => exportDto(r, withCaptions.has(r.assetId))))
+  return c.json(rows.map((r) => exportDto(r, withCaptions.has(r.assetId), !!r.hasPost)))
 })
 
 /** The finish check (roadmap step 3): watch an export for faults the timeline doesn't explain (job export.check). */
@@ -226,6 +228,59 @@ exportRoutes.post('/:id/look', async (c) => {
   await limitAi(u.id, ex.workspaceId)
   const j = await enqueue('export.look', { exportId: ex.id }, { workspaceId: ex.workspaceId, userId: u.id, projectId: ex.projectId, message: 'Waiting for the AI to look at the export' })
   return c.json(jobDto(j))
+})
+
+/** An export by id, with the caller's role checked (and its project not deleted). */
+async function exportFor(c: Context<AppEnv>, role: 'viewer' | 'editor') {
+  const u = requireUser(c)
+  const ex = (await ctx().db.select().from(exportsTable).where(eq(exportsTable.id, c.req.param('id') ?? '')).limit(1))[0]
+  if (!ex) throw notFound('Export not found')
+  await requireRole(u.id, ex.workspaceId, role)
+  await loadProjectRow(ex.projectId)
+  return { u, ex }
+}
+
+/**
+ * Ready to post (roadmap step 8, part 8a): the space's AI writes three titles, a description, chapters, hashtags and a
+ * caption per platform from the export's transcript (job ai.export.post), kept on the export. `note`: "write them
+ * again" with what should change.
+ */
+exportRoutes.post('/:id/post', async (c) => {
+  const { u, ex } = await exportFor(c, 'editor')
+  const b = await body(c, z.object({ note: z.string().trim().max(500).optional() }))
+  if (ex.format === 'gif') throw new HttpError(400, 'invalid', 'A GIF has no sound, so there is nothing said to write about')
+  const a = await loadAsset(ex.assetId)
+  if (a.meta?.hasAudio === false) throw new HttpError(400, 'invalid', 'This export has no sound, so there is nothing said to write about')
+  if (!a.meta?.transcript && !whisperAvailable()) throw new HttpError(503, 'server', 'Transcription is not configured on this server')
+  await assertQueueRoom(ex.workspaceId)
+  await limitAi(u.id, ex.workspaceId)
+  const j = await enqueue('ai.export.post', { workspaceId: ex.workspaceId, exportId: ex.id, ...(b.note ? { note: b.note } : {}) }, { workspaceId: ex.workspaceId, userId: u.id, projectId: ex.projectId, message: `Writing the words to post for ${ex.name}` })
+  return c.json(jobDto(j))
+})
+
+/** The words to post for an export, or null before any were written. */
+exportRoutes.get('/:id/post', async (c) => {
+  const { ex } = await exportFor(c, 'viewer')
+  return c.json({ post: ex.post ?? null })
+})
+
+const Title = z.object({ text: z.string().max(300), line: z.number().int().min(0).max(1e6), quote: z.string().max(4000) })
+const PostEditSchema = z.object({
+  titles: z.array(Title).max(POST_TITLES).optional(),
+  description: z.string().max(10_000).optional(),
+  chapters: z.array(z.object({ at: z.number().min(0).max(1e6), title: z.string().max(200) })).max(CHAPTERS_MAX).optional(),
+  hashtags: z.array(z.string().max(100)).max(40).optional(),
+  captions: z.object({ youtube: z.string().max(10_000), tiktok: z.string().max(10_000), instagram: z.string().max(10_000), linkedin: z.string().max(10_000) }).partial().optional(),
+})
+
+/** The person's edits to the words (the one Save). */
+exportRoutes.put('/:id/post', async (c) => {
+  const { ex } = await exportFor(c, 'editor')
+  if (!ex.post) throw new HttpError(409, 'conflict', 'Nothing has been written for this export yet')
+  const e = await body(c, PostEditSchema)
+  const next = applyPostEdit(ex.post, e, Date.now())
+  await ctx().db.update(exportsTable).set({ post: next }).where(eq(exportsTable.id, ex.id))
+  return c.json({ post: next })
 })
 
 /** An export's sidecar captions (SRT or WebVTT), saved as a file. */

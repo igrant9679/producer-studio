@@ -923,6 +923,20 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   Shorts are now made with captions and hook clear of the right-hand button column (the vertical safe area isn't
   centred), and the finish check offers **Make the captions narrower** (`caption-width` fix op) when captions overhang a
   side, where moving them up or down couldn't help.
+  **Ready to post** (roadmap step 8, part 8a; migration v27 `exports.post`). `POST /api/exports/:id/post {note?}`
+  (editor; not a GIF or a silent export; AI-limited) → Job `ai.export.post` (`ai/postWords.ts`): the export's own
+  transcript (kept on its file, so chapter times are the export's), numbered lines, one structured question to the
+  space's AI with the `posts` rules (a new rule area): three titles each tied to a line, a description, chapters by
+  line, hashtags, captions for TikTok, Instagram Reels and LinkedIn. `core/postWords.ts` `checkPostWords` checks it:
+  titles deduped and quoted from their line, hashtags moved off caption ends and cleaned, chapters by `checkChapters`
+  (whole seconds at line starts, the first at 0:00, ≥ 10 s apart and from the end, ≥ 3 or none with the reason, none
+  under 3 minutes). Kept on the export (`GET` → `{post}` or null, viewer; `PUT` the person's edits, editor); a failed
+  rewrite keeps the words there were. `postProblems` (run in the browser on every edit) flags numbers the video never
+  says (`numbersNotSaid`: digits, and numbers said in words, years in halves included), lengths over `POST_LIMITS`
+  (one table: YouTube title 100 / description 5,000 / 3 hashtags; Instagram 2,200 / 5; TikTok 2,200 / 5; LinkedIn
+  3,000 / 5) and chapters YouTube would refuse. Export lists carry `hasPost` without loading the words.
+  `shell/ReadyToPost.tsx` (from the export window, its previous exports and the Exports page): copy per platform
+  (`postText`), one Save, "Write them again" with a note kept as a correction (where `posts`, source `ready-to-post`).
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

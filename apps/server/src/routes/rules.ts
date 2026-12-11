@@ -22,10 +22,10 @@ import { deleteRule, getRule, insertRule, listRules, saveRule } from '../service
 
 export const ruleRoutes = new Hono<AppEnv>()
 
-const Where = z.enum(['everywhere', 'writing', 'graphics', 'cutting', 'drawings', 'check'])
+const Where = z.enum(['everywhere', 'writing', 'graphics', 'cutting', 'drawings', 'check', 'posts'])
 const Text = z.string().trim().min(2).max(RULE_TEXT_MAX)
 const From = z.object({
-  source: z.enum(['rewrite', 'assistant', 'brief', 'voice-studio', 'settings', 'suggestion']),
+  source: z.enum(['rewrite', 'assistant', 'brief', 'voice-studio', 'settings', 'suggestion', 'ready-to-post']),
   projectId: z.string().max(100).optional(),
   projectName: z.string().max(200).optional(),
 })

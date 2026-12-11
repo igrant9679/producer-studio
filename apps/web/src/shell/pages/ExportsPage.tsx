@@ -1,6 +1,7 @@
 import type { ExportRequest, SpaceExport } from '@producer/core'
-import { CalendarClock, Check, ChevronLeft, ChevronRight, Download, ExternalLink, Film, ImageDown, Link2, Link2Off, ListChecks, RotateCcw, Search, Send, Trash2, X } from 'lucide-react'
+import { CalendarClock, Check, ChevronLeft, ChevronRight, Download, ExternalLink, Film, ImageDown, Link2, Link2Off, ListChecks, Megaphone, RotateCcw, Search, Send, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { openReadyToPost } from '../ReadyToPost'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../../lib/api'
 import { collabApi } from '../../lib/collabApi'
@@ -234,6 +235,11 @@ export default function ExportsPage() {
                     <a className="btn sm" href={downloadUrl(`/api/media/${r.assetId}/thumb`)} download data-tip="Download its thumbnail" data-tip-desc="The cover picked when it was exported (branded, when Brand the cover was ticked)" aria-label={`Thumbnail of ${title}`}>
                       <ImageDown size={13} /> Thumbnail
                     </a>
+                  )}
+                  {r.format !== 'gif' && (
+                    <button className="btn sm" onClick={() => openReadyToPost({ exportId: r.exportId, name: title, projectId: r.projectId, projectName: r.projectName })} data-tip="Ready to post" data-tip-desc="Three titles, a description with chapters, hashtags and a caption for each platform, written from what is said" aria-label={`Ready to post: ${title}`}>
+                      <Megaphone size={13} /> {r.hasPost ? 'Words to post' : 'Ready to post'}
+                    </button>
                   )}
                   <button className="btn sm primary" onClick={() => share(r)} disabled={sharing === r.exportId || !gate.canEdit} data-tip={gate.tip}>
                     {sharing === r.exportId ? <Spinner size={13} /> : copied === r.exportId ? <Check size={13} /> : <Link2 size={13} />} {copied === r.exportId ? 'Copied' : 'Copy link'}

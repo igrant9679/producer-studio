@@ -5,8 +5,8 @@
 // in a request win over a rule, and the AI is told so. Pure: the server keeps the rules (migration v23, space_rules).
 
 /** The parts of Producer a rule can be kept to. */
-export type RuleArea = 'writing' | 'graphics' | 'cutting' | 'drawings' | 'check'
-export const RULE_AREAS: RuleArea[] = ['writing', 'graphics', 'cutting', 'drawings', 'check']
+export type RuleArea = 'writing' | 'graphics' | 'cutting' | 'drawings' | 'check' | 'posts'
+export const RULE_AREAS: RuleArea[] = ['writing', 'graphics', 'cutting', 'drawings', 'check', 'posts']
 export type RuleWhere = 'everywhere' | RuleArea
 
 /** What each area covers, in the person's words (the Save box and the rules page). */
@@ -17,10 +17,11 @@ export const RULE_AREA_NAMES: Record<RuleWhere, string> = {
   cutting: 'Cutting recordings',
   drawings: 'Drawings',
   check: 'The finish check',
+  posts: 'Posts (titles, descriptions, captions)',
 }
 
 /** Where a rule was saved from (shown on the rules page: "from the rewrite box, in Launch video"). */
-export type RuleSource = 'rewrite' | 'assistant' | 'brief' | 'voice-studio' | 'settings' | 'suggestion'
+export type RuleSource = 'rewrite' | 'assistant' | 'brief' | 'voice-studio' | 'settings' | 'suggestion' | 'ready-to-post'
 export const RULE_SOURCE_NAMES: Record<RuleSource, string> = {
   rewrite: 'the rewrite box',
   assistant: 'the assistant',
@@ -28,6 +29,7 @@ export const RULE_SOURCE_NAMES: Record<RuleSource, string> = {
   'voice-studio': 'Voice Studio’s writer',
   settings: 'the rules page',
   suggestion: 'a suggestion from your corrections',
+  'ready-to-post': 'Ready to post',
 }
 
 export interface RuleFrom {

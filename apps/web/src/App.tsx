@@ -1,4 +1,5 @@
 import { Suspense, lazy, useRef } from 'react'
+import { ReadyToPostHost } from './shell/ReadyToPost'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useSession } from './lib/session'
 import { Toasts } from './lib/Toasts'
@@ -58,6 +59,7 @@ export function App() {
         />
         <Route path="/*" element={<RequireAuth><ShellRoutes /></RequireAuth>} />
       </Routes>
+      <ReadyToPostHost />
       <Toasts />
       <TooltipLayer />
     </AppErrorBoundary>
