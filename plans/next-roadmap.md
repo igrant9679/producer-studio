@@ -173,6 +173,18 @@ Each short is its own project, so it can be edited like any video. **Export all*
   slow push, none.
 - **How to change them:** they are ordinary scale keyframes, and one control per short turns them off.
 - This also lands in Edit my recording, where the first plan left "zoom on jump cuts" off to start.
+- **As built (live 10 December, f8b9137):** as planned. Smooth: every other shot 8% closer after a jump cut, a key
+  moment (a number, a list or a comparison found by the beat map's code, held at most 3 seconds, one every 6 seconds)
+  eased in to 12% and back. Quick: 10% and 15%, snapped. Slow push: each shot creeps in 1.2% a second, at most 10%.
+  The zoom keeps the face where it is on screen (the tracked head's height, or 38% down when nobody was tracked) and
+  the picture filling the frame. Shorts get Smooth unless another is picked, before following; Edit my recording's cut
+  step has the same choice, None to start; a video clip's right-click menu → Punch-in zooms… changes the style or
+  takes them off for the whole recording in one undo step, and shows the current one. Tested: 23 new tests, 31
+  deliberate faults (30 caught, five after new tests; the last only skips wasted work); two bits of code no test could
+  tell apart were removed. Looked at on a local copy: a short with five jump cuts and "40 percent" said; the shots
+  alternate, the number's shot eases in to 12% and back, and the right-click dialog showed the style and took the
+  zooms off (that check found the dialog calling a just-made short's zooms "your own": a saved project's fields come
+  back in another order; fixed and tested before release).
 
 **7d. Export all.**
 - Every short exports in one go through the export queue. Your plan's limits apply, and Producer says how many fit
