@@ -41,21 +41,38 @@ export function whisperMultilingual(model = ctx().config.whisperModel ?? ''): bo
 }
 
 /**
+ * The multilingual model to use for other languages (step 11b): WHISPER_MODEL itself when it is multilingual, else
+ * WHISPER_MODEL_MULTI beside it when that is there and multilingual; undefined when the server hears English only.
+ */
+export function multiModel(): string | undefined {
+  const { whisperModel, whisperModelMulti } = ctx().config
+  if (whisperModel && whisperMultilingual(whisperModel)) return whisperModel
+  if (whisperModelMulti && whisperMultilingual(whisperModelMulti) && fs.existsSync(whisperModelMulti)) return whisperModelMulti
+  return undefined
+}
+
+/**
  * What transcription on this server can do (P-20), for the language picker and for saying so: the model installed,
  * whether it hears more than English (and can tell which language is spoken), the languages it can be asked for.
  */
 export function transcriptionInfo(): TranscriptionInfo {
   const model = ctx().config.whisperModel
   const available = whisperAvailable()
-  const multilingual = available && whisperMultilingual(model)
+  const multi = available ? multiModel() : undefined
+  const multilingual = Boolean(multi)
   const codes = multilingual ? [...WHISPER_LANGUAGES] : ['en']
   const languages = codes.map((code) => ({ code, name: languageName(code) })).sort((a, b) => (a.code === 'en' ? -1 : b.code === 'en' ? 1 : a.name.localeCompare(b.name)))
-  const file = model ? path.basename(model) : undefined
+  const main = model ? path.basename(model) : undefined
+  // two models: English on the English one, everything else on the multilingual one beside it
+  const both = multi && multi !== model ? path.basename(multi) : undefined
+  const file = both ? `${main} + ${both}` : main
   const summary = !available
     ? 'Transcription isn’t set up on this server.'
-    : multilingual
-      ? `The speech model (${file}) understands about 100 languages and can tell which one is spoken.`
-      : `The speech model (${file}) understands English only: speech in another language comes out as English-sounding nonsense. A multilingual model (such as ggml-small.bin) is needed for other languages.`
+    : both
+      ? `English is transcribed with ${main}; about 100 other languages with ${both}, which also tells which language is spoken.`
+      : multilingual
+        ? `The speech model (${main}) understands about 100 languages and can tell which one is spoken.`
+        : `The speech model (${main}) understands English only: speech in another language comes out as English-sounding nonsense. A multilingual model (such as ggml-small.bin) is needed for other languages.`
   return { available, ...(file ? { model: file } : {}), multilingual, detect: multilingual, languages, summary }
 }
 
@@ -73,7 +90,8 @@ function languageName(code: string): string {
  * transcribed as English gibberish.
  */
 export function whisperLanguage(requested: string | undefined, model?: string): string {
-  const multi = whisperMultilingual(model)
+  // a model named: that model alone; none: what this server can hear, with both its models
+  const multi = model !== undefined ? whisperMultilingual(model) : Boolean(multiModel())
   const code = (requested ?? '').trim().toLowerCase().split(/[-_]/)[0]
   if (!code || code === 'auto') return multi ? 'auto' : 'en'
   if (!WHISPER_LANGUAGES.has(code)) throw invalid(`Transcription doesn't support the language "${requested}".`)
@@ -120,16 +138,27 @@ export function mapWhisperJson(data: { transcription?: WhisperSegment[]; result?
 export async function transcribeFile(file: string, opts: { language?: string; workDir: string; signal?: AbortSignal; progress?: (f: number) => void }): Promise<Transcript> {
   const cfg = ctx().config
   if (!whisperAvailable()) throw new HttpError(503, 'server', 'Transcription is not configured on this server (set WHISPER_CLI and WHISPER_MODEL)')
-  const lang = whisperLanguage(opts.language, cfg.whisperModel)
+  let lang = whisperLanguage(opts.language)
   // a screen recording without a microphone has nothing to hear (ffmpeg would fail to extract audio from it)
   const info = await probe(file, opts.signal).catch(() => undefined)
   if (info && !info.hasAudio) return silentTranscript(lang)
   const wav = path.join(opts.workDir, 'speech-16k.wav')
   await ffmpeg(['-i', file, '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', wav], { signal: opts.signal })
+  // which model hears it (step 11b): English on the English model (the best for English), other languages on the
+  // multilingual one; not said, the multilingual one tells which language it is first, from the first 30 seconds
+  let model = cfg.whisperModel!
+  const multi = multiModel()
+  if (multi && multi !== model) {
+    if (lang === 'auto') {
+      const heard = await detectLanguage(wav, multi, opts.workDir, opts.signal)
+      lang = heard ?? 'auto'
+    }
+    if (lang !== 'en') model = multi
+  }
   const base = path.join(opts.workDir, 'whisper')
   await runOk(
     cfg.whisperCli!,
-    ['-m', cfg.whisperModel!, '-f', wav, '-l', lang, '-t', String(cfg.whisperThreads), '-ojf', '-of', base, '-pp'],
+    ['-m', model, '-f', wav, '-l', lang, '-t', String(cfg.whisperThreads), '-ojf', '-of', base, '-pp'],
     {
       signal: opts.signal,
       cwd: path.dirname(cfg.whisperCli!),
@@ -142,6 +171,26 @@ export async function transcribeFile(file: string, opts: { language?: string; wo
   )
   const json = JSON.parse(fs.readFileSync(base + '.json', 'utf8'))
   return mapWhisperJson(json, lang === 'auto' ? 'und' : lang)
+}
+
+/** The language spoken in the first 30 seconds, as whisper.cpp's `-dl` tells it; undefined when it can't say. */
+export async function detectLanguage(wav: string, model: string, workDir: string, signal?: AbortSignal): Promise<string | undefined> {
+  const cfg = ctx().config
+  const head = path.join(workDir, 'speech-head.wav')
+  try {
+    await ffmpeg(['-i', wav, '-t', '30', '-c:a', 'pcm_s16le', head], { signal })
+    const r = await runOk(cfg.whisperCli!, ['-m', model, '-f', head, '-l', 'auto', '-dl', '-t', String(cfg.whisperThreads)], { signal, cwd: path.dirname(cfg.whisperCli!) }, 'whisper.cpp')
+    return heardLanguage(`${r.stdout ?? ''}\n${r.stderr ?? ''}`)
+  } catch (err) {
+    if (signal?.aborted) throw err
+    return undefined
+  }
+}
+
+/** whisper.cpp's "auto-detected language: fr (p = 0.98)" line, as a language code it knows. */
+export function heardLanguage(output: string): string | undefined {
+  const code = output.match(/auto-detected language:\s*([a-z]{2,3})\b/i)?.[1]?.toLowerCase()
+  return code && WHISPER_LANGUAGES.has(code) ? code : undefined
 }
 
 /** The transcript of a clip with no sound: no speech, nothing to fail on. */

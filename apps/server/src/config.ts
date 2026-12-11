@@ -53,6 +53,8 @@ export interface Config {
   ffprobePath: string
   whisperCli?: string
   whisperModel?: string
+  /** A multilingual model beside an English-only WHISPER_MODEL (step 11b): other languages, and telling which is spoken. */
+  whisperModelMulti?: string
   whisperThreads: number
   kokoroCache?: string
   producerSkillDir: string
@@ -182,6 +184,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     env.WHISPER_CLI ||
     firstExisting([path.join(whisperDir, 'Release', 'whisper-cli.exe'), path.join(whisperDir, 'Release', 'main.exe'), '/usr/local/bin/whisper-cli'])
   const whisperModel = env.WHISPER_MODEL || firstExisting([path.join(whisperDir, 'ggml-small.en.bin'), '/opt/whisper/ggml-small.en.bin'])
+  const whisperModelMulti = env.WHISPER_MODEL_MULTI || firstExisting([path.join(whisperDir, 'ggml-small-q5_1.bin'), '/opt/whisper/ggml-small-q5_1.bin'])
   const producerModels = path.join(PRODUCER_APP, 'offline', 'models')
   const kokoroCache =
     env.KOKORO_CACHE || (fs.existsSync(path.join(producerModels, 'onnx-community', 'Kokoro-82M-v1.0-ONNX')) ? producerModels : path.join(dataDir, 'models'))
@@ -231,6 +234,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ffprobePath: env.FFPROBE_PATH || ffprobeStatic || 'ffprobe',
     whisperCli,
     whisperModel,
+    whisperModelMulti,
     whisperThreads: Number(env.WHISPER_THREADS ?? Math.max(2, Math.min(8, os.cpus().length - 1))),
     kokoroCache,
     // the user's installed skill wins; apps/server/skill is a vendored snapshot (looks + house rules) for deploys

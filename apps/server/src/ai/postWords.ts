@@ -3,6 +3,7 @@
 // text only: three titles each built on a line, a description, chapters by line, hashtags and a caption per platform.
 // Code checks the answer (core/postWords.ts checkPostWords) and the words are kept on the export (exports.post), where
 // the person edits and copies them, and Publisher reads them in step 12. Nothing is posted here.
+import { spokenLanguageNote } from './spokenLanguage'
 import { eq } from 'drizzle-orm'
 import { CHAPTERS_MIN_SECONDS, POST_LIMITS, POST_PLATFORMS, POST_PLATFORM_NAMES, type PostWords, checkPostWords, noPostWords, shortLines } from '@producer/core'
 import * as z from 'zod/v4'
@@ -114,7 +115,7 @@ export async function writePostWords(jc: JobContext, i: PostWordsInput): Promise
   jc.progress(0.65, 'Writing the titles and captions')
   const { prompt, shown } = postPrompt(lines, { name, duration: ex.duration, note: i.note })
   try {
-    const out = await provider.structured({ system: POST_SYSTEM, prompt, images: [], schema: Answer, signal: jc.signal, onActivity: () => jc.progress(0.8, 'Writing the titles and captions'), effort: 'low' })
+    const out = await provider.structured({ system: [POST_SYSTEM, spokenLanguageNote(transcript.language)].filter(Boolean).join('\n\n'), prompt, images: [], schema: Answer, signal: jc.signal, onActivity: () => jc.progress(0.8, 'Writing the titles and captions'), effort: 'low' })
     // chapters and titles only on lines the AI was shown
     const seen = lines.slice(0, shown)
     const w = checkPostWords(seen, out, ex.duration, Date.now(), {

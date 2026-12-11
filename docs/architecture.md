@@ -107,6 +107,8 @@ packages/core Shared project model, pure editing ops, evaluate() frame evaluator
   clips' in-points are moved to match. HyperFrames' frame cache lives on the data volume (`RENDER_CACHE_DIR`).
 - **Transcription** (`ai/whisper.ts`): `GET /api/ai/transcription` says which model is installed, whether it hears
   more than English and can detect the language, and which languages it can be asked for; the editor's picker uses it.
+  Since step 11b production has two models: English on `ggml-small.en.bin`, other languages (and telling which is
+  spoken, `-dl` on the first 30 s) on `ggml-small-q5_1.bin` (`WHISPER_MODEL_MULTI`).
 
 ## Library: trash, exports, search, copies (migration v13; contract in `packages/core/src/library.ts`)
 - **Media trash** (`assets.trashed_at`, `services/library.ts`, `routes/assets.ts`): `DELETE /api/assets/:id` only

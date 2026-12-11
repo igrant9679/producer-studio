@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'hears-other-languages',
+    at: '2026-12-11T17:32:30-05:00',
+    title: 'Recordings in other languages',
+    text: 'Producer now hears about 100 languages, not only English, and tells which one you speak. Captions, Edit my recording, shorts and Ready to post work in your language, and your AI writes in it.',
+    where: 'Transcribe, Edit my recording, Make shorts',
+  },
+  {
     id: 'captions-translated',
     at: '2026-12-11T16:41:17-05:00',
     title: 'Captions in other languages',

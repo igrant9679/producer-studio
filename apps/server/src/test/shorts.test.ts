@@ -82,6 +82,12 @@ beforeAll(async () => {
 afterEach(() => setProvider(undefined))
 
 describe('picking the moments', () => {
+  it('a recording in another language: the titles and hooks are asked for in it (step 11b)', async () => {
+    const asked = fakeAi(() => ({ moments: [] }))
+    await plan(await addRecording({ transcript: { ...talk(40), language: 'es' } }))
+    expect(asked[0].system).toBe(`${SHORTS_SYSTEM}\n\nThe recording is in Spanish. Write every word you give back in Spanish, as its speakers would say it; don't translate anything into English.`)
+  })
+
   it('the AI sees every line by number with its time, and its picks come back checked, best first', async () => {
     const asked = fakeAi(() => ({
       moments: [

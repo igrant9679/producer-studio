@@ -13,7 +13,7 @@ import { assets } from '../db/schema'
 import { produceScript } from '../ai/produce'
 import * as provider from '../ai/provider'
 import { transcribeAsset } from '../ai/speech'
-import { whisperLanguage } from '../ai/whisper'
+import { heardLanguage, whisperLanguage } from '../ai/whisper'
 import { inlineContext } from '../jobs/worker'
 import * as proc from '../media/proc'
 import { processAsset } from '../media/process'
@@ -26,7 +26,7 @@ let userId = ''
 let dir = ''
 let silent = ''
 let talk = ''
-const saved: { cli?: string; model?: string } = {}
+const saved: { cli?: string; model?: string; multi?: string } = {}
 
 const jc = (kind = 'asset.process') => inlineContext({ id: `t-${kind}`, kind, workspaceId, userId, projectId: null, input: {} })
 
@@ -43,13 +43,22 @@ function useModel(name: string) {
   ctx().config.whisperModel = model
 }
 
-/** Stands in for whisper.cpp: records the arguments and writes the JSON it would. */
-function fakeWhisper(language = 'en') {
+/** A multilingual model beside the English one (step 11b), of this name. */
+function useMulti(name: string | undefined) {
+  if (!name) return void (ctx().config.whisperModelMulti = undefined)
+  const model = path.join(dir, name)
+  fs.writeFileSync(model, 'not a model')
+  ctx().config.whisperModelMulti = model
+}
+
+/** Stands in for whisper.cpp: records the arguments and writes the JSON it would; `-dl` says `heard`. */
+function fakeWhisper(language = 'en', heard: string | null = language) {
   const real = proc.runOk
   const calls: string[][] = []
   vi.spyOn(proc, 'runOk').mockImplementation(async (cmd, args, opts, what) => {
     if (cmd !== ctx().config.whisperCli) return real(cmd, args, opts, what)
     calls.push(args)
+    if (args.includes('-dl')) return { code: 0, stdout: '', stderr: heard ? `whisper_full_with_state: auto-detected language: ${heard} (p = 0.981234)\n` : 'something else\n' }
     const base = args[args.indexOf('-of') + 1]
     const json = { result: { language }, transcription: [{ text: ' Bonjour à tous', offsets: { from: 0, to: 900 }, tokens: [{ text: ' Bonjour', offsets: { from: 0, to: 400 } }, { text: ' à', offsets: { from: 400, to: 500 } }, { text: ' tous', offsets: { from: 500, to: 900 } }] }] }
     fs.writeFileSync(`${base}.json`, JSON.stringify(json))
@@ -66,6 +75,8 @@ beforeAll(async () => {
   userId = (await client.json('GET', '/api/auth/me')).body.user.id
   saved.cli = ctx().config.whisperCli
   saved.model = ctx().config.whisperModel
+  saved.multi = ctx().config.whisperModelMulti
+  ctx().config.whisperModelMulti = undefined
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ps-stt-'))
   // a screen recording without a microphone, and a clip with sound
   silent = path.join(dir, 'screen.mp4')
@@ -77,6 +88,10 @@ afterEach(() => {
   vi.restoreAllMocks()
   ctx().config.whisperCli = saved.cli
   ctx().config.whisperModel = saved.model
+  ctx().config.whisperModelMulti = undefined
+})
+afterAll(() => {
+  ctx().config.whisperModelMulti = saved.multi
 })
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
 
@@ -237,5 +252,63 @@ describe('transcription languages (PIP-31)', () => {
     expect(auto.transcript.segments[0].text).toBe('Bonjour à tous')
     await transcribeAsset(row.id, 'fr-CA', jc('ai.transcribe'))
     expect(calls[1][calls[1].indexOf('-l') + 1]).toBe('fr')
+  })
+
+  it('two models (step 11b): English on the English model, other languages on the multilingual one, told apart first', async () => {
+    useModel('ggml-small.en.bin')
+    useMulti('ggml-small-q5_1.bin')
+    const model = (args: string[]) => path.basename(args[args.indexOf('-m') + 1])
+    // nothing said: the multilingual model tells which language from the first 30 seconds, then that one transcribes
+    let calls = fakeWhisper('fr')
+    const row = await clip(talk, 'talk-two.mp4')
+    const fr = await transcribeAsset(row.id, undefined, jc('ai.transcribe'))
+    expect(calls.map(model)).toEqual(['ggml-small-q5_1.bin', 'ggml-small-q5_1.bin'])
+    expect(calls[0]).toEqual(expect.arrayContaining(['-dl', '-l', 'auto']))
+    expect(calls[0][calls[0].indexOf('-f') + 1]).toMatch(/speech-head\.wav$/)
+    expect(calls[1][calls[1].indexOf('-l') + 1]).toBe('fr')
+    expect(fr.transcript.language).toBe('fr')
+    vi.restoreAllMocks()
+    // heard as English: the English model transcribes it
+    calls = fakeWhisper('en')
+    await transcribeAsset(row.id, undefined, jc('ai.transcribe'))
+    expect(calls.map(model)).toEqual(['ggml-small-q5_1.bin', 'ggml-small.en.bin'])
+    expect(calls[1][calls[1].indexOf('-l') + 1]).toBe('en')
+    vi.restoreAllMocks()
+    // said: no telling apart needed
+    calls = fakeWhisper('de')
+    await transcribeAsset(row.id, 'de', jc('ai.transcribe'))
+    await transcribeAsset(row.id, 'en', jc('ai.transcribe'))
+    expect(calls.map(model)).toEqual(['ggml-small-q5_1.bin', 'ggml-small.en.bin'])
+    expect(calls.some((c) => c.includes('-dl'))).toBe(false)
+    vi.restoreAllMocks()
+    // it can't tell: the multilingual model works it out as it goes
+    calls = fakeWhisper('es', null)
+    await transcribeAsset(row.id, undefined, jc('ai.transcribe'))
+    expect(calls.map(model)).toEqual(['ggml-small-q5_1.bin', 'ggml-small-q5_1.bin'])
+    expect(calls[1][calls[1].indexOf('-l') + 1]).toBe('auto')
+  })
+
+  it('with two models, French is taken, and the picker is told about both', async () => {
+    useModel('ggml-small.en.bin')
+    useMulti('ggml-small-q5_1.bin')
+    expect(whisperLanguage('fr')).toBe('fr')
+    expect(whisperLanguage(undefined)).toBe('auto')
+    const info = (await client.json('GET', '/api/ai/transcription')).body
+    expect(info).toMatchObject({ available: true, model: 'ggml-small.en.bin + ggml-small-q5_1.bin', multilingual: true, detect: true })
+    expect(info.languages.length).toBeGreaterThan(90)
+    expect(info.summary).toMatch(/English is transcribed with ggml-small\.en\.bin; about 100 other languages with ggml-small-q5_1\.bin/)
+    // a second model that is missing, or English-only, adds nothing
+    useMulti(undefined)
+    ctx().config.whisperModelMulti = path.join(dir, 'gone.bin')
+    expect((await client.json('GET', '/api/ai/transcription')).body.multilingual).toBe(false)
+    useMulti('ggml-base.en.bin')
+    expect(() => whisperLanguage('fr')).toThrow(/only understands English/)
+  })
+
+  it('reads the language whisper.cpp heard, only a language it knows', () => {
+    expect(heardLanguage('whisper_full_with_state: auto-detected language: pt (p = 0.912345)')).toBe('pt')
+    expect(heardLanguage('auto-detected language: EN (p = 1.0)')).toBe('en')
+    expect(heardLanguage('auto-detected language: xx (p = 0.5)')).toBeUndefined()
+    expect(heardLanguage('nothing here')).toBeUndefined()
   })
 })

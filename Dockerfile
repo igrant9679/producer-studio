@@ -17,6 +17,10 @@ RUN cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NAT
  && mkdir -p /opt/whisper \
  && cp build/bin/whisper-cli /opt/whisper/whisper-cli
 RUN curl -fsSL -o /opt/whisper/ggml-${WHISPER_MODEL}.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-${WHISPER_MODEL}.bin
+# Other languages (roadmap step 11b): a multilingual model beside the English one (about 190 MB, 5-bit), which hears
+# about 100 languages and tells which one is spoken; English stays on the English model.
+ARG WHISPER_MODEL_MULTI=small-q5_1
+RUN curl -fsSL -o /opt/whisper/ggml-${WHISPER_MODEL_MULTI}.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-${WHISPER_MODEL_MULTI}.bin
 
 # ---------- dependencies + web build ----------
 FROM node:22-bookworm-slim AS build
@@ -62,6 +66,7 @@ ENV NODE_ENV=production \
     FFPROBE_PATH=/usr/bin/ffprobe \
     WHISPER_CLI=/opt/whisper/whisper-cli \
     WHISPER_MODEL=/opt/whisper/ggml-small.en.bin \
+    WHISPER_MODEL_MULTI=/opt/whisper/ggml-small-q5_1.bin \
     KOKORO_CACHE=/opt/kokoro \
     PRODUCER_SKILL_DIR=/app/apps/server/skill \
     HYPERFRAMES_NO_TELEMETRY=1

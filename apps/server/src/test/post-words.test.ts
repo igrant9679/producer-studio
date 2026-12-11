@@ -106,12 +106,20 @@ beforeAll(async () => {
 afterEach(() => setProvider(undefined))
 
 describe('writing the words', () => {
+  it('a recording in another language: the AI is told to write in it (step 11b)', async () => {
+    const asked = fakeAi(() => ANSWER)
+    await write(await addExport({ transcript: { ...talk(48), language: 'fr' } }))
+    expect(asked[0].system.startsWith(POST_SYSTEM)).toBe(true)
+    expect(asked[0].system).toContain('The recording is in French. Write every word you give back in French')
+  })
+
   it('the AI sees the video and every line by number, and its answer comes back checked and kept on the export', async () => {
     const asked = fakeAi(() => ANSWER)
     const id = await addExport()
     const w = await write(id)
     expect(asked).toHaveLength(1)
     expect(asked[0].system).toBe(POST_SYSTEM)
+    expect(asked[0].system).not.toContain('The recording is in')
     expect(asked[0].prompt).toContain('THE VIDEO: “Launch talk”, 3:20 long')
     expect(asked[0].prompt).toContain('THE TRANSCRIPT (48 lines)')
     expect(asked[0].prompt).toContain('L3 [0:12] forty percent s3w2')

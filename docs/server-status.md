@@ -908,6 +908,14 @@ ask for), the missing lines asked once more. The editor makes the language's cap
 (core `addTranslatedTrack`, long lines split over their own time by `splitForWidth`), one undoable edit per language.
 Exports (unless captions are left out) keep a caption file per language (core `languageCaptions`, asset meta
 `captionLanguages`), and the post kit adds them as "name.<lang>.srt".
+
+**Other languages, part 11b (11 Dec 2026): the server hears other languages.** Production keeps the English-only
+`ggml-small.en.bin` for English and adds `ggml-small-q5_1.bin` (multilingual, 190 MB) as `WHISPER_MODEL_MULTI`
+(`config.ts`, the Dockerfile's whisper stage). `ai/whisper.ts`: `multiModel()` is the main model if it is multilingual,
+else the second one; a language asked for that isn't English goes to it; none asked for, whisper.cpp `-dl` on the first
+30 s (`detectLanguage`, `heardLanguage`) says which, English then goes to the English model, anything else (or a
+language it couldn't tell) to the multilingual one. `/api/ai/transcription` names both models. Shorts and Ready to post
+tell the AI the recording's language and to write in it (`ai/spokenLanguage.ts`).
 - **The speaker cut out ("Cut-outs, websites, physics and maths", part 6d, 9 Dec 2026)**: Remove background works with
   nothing installed. `media/matting.ts` runs MODNet (portrait matting, Apache-2.0, `vendor/modnet/modnet.onnx`, float32,
   hash tested; it measured faster than the 8-bit export on the processor) through `onnxruntime-node` on the server's CPU

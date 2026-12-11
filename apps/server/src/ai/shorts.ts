@@ -3,6 +3,7 @@
 // runs of whole lines would stand on their own as a short, best first, each with a title, a hook and why. Code checks
 // every answer (core/shorts.ts checkMoments) and the plan goes back to the person, who ticks and nudges; nothing here
 // makes a project. Without a usable AI there are no moments, and the note says why.
+import { spokenLanguageNote } from './spokenLanguage'
 import { MAX_SHORTS, SHORT_SECONDS, type ShortLine, type ShortsPlan, checkMoments, shortLines } from '@producer/core'
 import * as z from 'zod/v4'
 import { CancelledError, type JobContext, subContext } from '../jobs/worker'
@@ -83,7 +84,7 @@ export async function shortsPlan(jc: JobContext, i: ShortsInput): Promise<Shorts
   jc.progress(0.65, `Picking the best moments of ${lines.length} lines`)
   const { prompt, shown } = shortsPrompt(lines)
   try {
-    const out = await provider.structured({ system: SHORTS_SYSTEM, prompt, images: [], schema: MomentsSchema, signal: jc.signal, onActivity: () => jc.progress(0.8, 'Picking the best moments'), effort: 'low' })
+    const out = await provider.structured({ system: [SHORTS_SYSTEM, spokenLanguageNote(transcript.language)].filter(Boolean).join('\n\n'), prompt, images: [], schema: MomentsSchema, signal: jc.signal, onActivity: () => jc.progress(0.8, 'Picking the best moments'), effort: 'low' })
     // only lines the AI was shown
     const moments = checkMoments(lines.slice(0, shown), out.moments)
     jc.progress(1, 'Moments ready')
