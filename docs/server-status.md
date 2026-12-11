@@ -50,6 +50,7 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Rules for the AI ("Memory") | `GET /api/workspaces/:id/rules` (viewer) → `{rules, canAdd}`; `POST` `{text, where?, from?}` (editor); `PATCH /:ruleId {text?, where?, on?}` and `DELETE /:ruleId` (an owner, or whoever saved it); `POST /rules/word {text}` → `{text}` (editor; the writer AI, metered). 409 past 30 rules or 2,000 characters for the rules that are on. Part 4c: `POST /rules/corrections` `{kind:'note', text, where?, occasion?, from?}` or `{kind:'graphic-off', graphics, occasion?, from?}` → `{kept, suggestion?}` (editor); `GET /rules/suggestions` → `{suggestions}` (none for a viewer); `POST /rules/suggestions/dismiss {ids}` (editor); `POST /rules` takes `corrections` (ids put aside) | ✅🧪 |
 | Graphics library ("Memory") | `GET /api/workspaces/:id/graphics` (viewer) → `{graphics, canAdd}` (a picture with its `asset` while the file is there, `canRender` when its drawing was kept; never the code); `POST /graphics/keep {projectId?, projectName?, graphics: KeepGraphic[]}` → `{added, used, full}` (editor); `PATCH /:graphicId {name}` and `DELETE /:graphicId` (an owner, or whoever kept it). `POST /api/ai/recording/graphics-picture/render` also takes `savedId` in place of `stillJobId` | ✅🧪 |
 | A website as B-roll (part 6c) | `GET /api/website` → `{available, why?}`; `POST /api/website {projectId, url, confirmed: true, width, height, duration ≤ 60, words?, ai?}` (editor; the address checked before queueing) → job `media.website` → `{asset, title, url, holds}` | ✅🧪 |
+| Write it for me (step 10b) | `POST /api/record/script {workspaceId, topic (3–400), minutes 0.5–10, note?}` (editor) → job `ai.record.script` → `{script, words, rules?}` | ✅🧪 |
 | Cutaways (step 9a, 9b) | `GET /api/cutaways[?workspaceId]` → `{available, why?, sources?: {stock, library, ai?: {provider, model, pricePerSecond?, maxSeconds}}}`; `POST /api/cutaways {projectId, search, said?, seconds ≤ 12, avoid?, source?: stock\|library\|ai}` (editor) → job `media.cutaway` → `{asset, credit?, passedOver, url, photo?, source, clipId?, title?}` | ✅🧪 |
 | What's new | `GET /api/account/whats-new` → `{seenAt}` (when they last closed it; the account's creation if never); `POST /api/account/whats-new/seen {at?}` → `{seenAt}` (only forward, never past now) | ✅🧪 |
 | Share | `POST /api/projects/:id/share {exportId?}` → `ShareLink` (that export or the latest; reuses its link; 409 before any export); `GET /api/projects/:id/shares`; `DELETE /api/share/:token` (editor: stop sharing); `GET /api/share/:token` → `SharedVideo` (public: name, size, duration only) and `/api/share/:token/video` (public, Range). Links made before 26 Oct are pinned to their export on first view | ✅🧪 |
@@ -879,6 +880,15 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   `Cutaway · …`, placed by the source second they start over) and `shortProject({cutaways})` lays those inside each
   moment over the same words (`timelineAtSource` on the cut pieces) on a `Cutaways` track under the captions and hook,
   cut at the short's end, none under 1.5 s.
+- **Record in Producer (roadmap step 10, parts 10a and 10b, 11 Dec 2026)**: New video → Edit my recording → **Record now**
+  (`shell/RecordNow.tsx`, `lib/recorder.ts`): camera, screen with the microphone, or screen with the camera drawn into a
+  round bubble (a canvas fed by a worker's timer, so it keeps drawing behind other windows). MediaRecorder in the first
+  format the browser has (WebM VP9/VP8, else MP4), 5 Mb/s, a piece a second kept in IndexedDB (`producer-recordings`) so a
+  closed tab offers what was left; at most 60 minutes. Use this recording is the ordinary upload, then Edit my recording.
+  The teleprompter scrolls at a set pace (core `prompter.ts`; Space holds it, ↑ ↓ change it). Write it for me is job
+  `ai.record.script` (`ai/recordScript.ts`, `routes/record.ts`): one structured answer from the space's script AI with the
+  writing rules, `tidyScript` keeps only the words to say; the price is shown first (`scriptPrice`). Browser-only: the
+  server sees an ordinary upload.
 - **The speaker cut out ("Cut-outs, websites, physics and maths", part 6d, 9 Dec 2026)**: Remove background works with
   nothing installed. `media/matting.ts` runs MODNet (portrait matting, Apache-2.0, `vendor/modnet/modnet.onnx`, float32,
   hash tested; it measured faster than the 8-bit export on the processor) through `onnxruntime-node` on the server's CPU

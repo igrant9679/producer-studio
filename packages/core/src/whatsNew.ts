@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'record-now',
+    at: '2026-12-11T14:32:21-05:00',
+    title: 'Record in Producer, with a teleprompter',
+    text: 'Record your camera, your screen, or both with your camera in a corner, without leaving Producer. Your script scrolls at the top of the picture, just under the camera, and Write it for me has your AI write one. Watch it back, then Producer edits it with you.',
+    where: 'Create new → Edit my recording → Record now',
+  },
+  {
     id: 'cutaways-everywhere',
     at: '2026-12-11T13:24:49-05:00',
     title: 'Cutaways at the end of Edit my recording, and in your shorts',

@@ -48,6 +48,7 @@ import { templateRoutes } from './routes/templates'
 import { usageRoutes } from './routes/usage'
 import { websiteRoutes } from './routes/website'
 import { cutawayRoutes } from './routes/cutaways'
+import { recordRoutes } from './routes/record'
 import { inviteRoutes, workspaceRoutes } from './routes/workspaces'
 import { desktopGuard, desktopRoutes } from './desktop'
 import { withActor } from './services/metering'
@@ -148,6 +149,7 @@ export function createApp() {
   app.route('/api/media', mediaRoutes)
   app.route('/api/website', websiteRoutes)
   app.route('/api/cutaways', cutawayRoutes)
+  app.route('/api/record', recordRoutes)
   app.route('/api/jobs', jobRoutes)
   app.route('/api/usage', usageRoutes)
   app.route('/api/events', eventRoutes)

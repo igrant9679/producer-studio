@@ -485,6 +485,8 @@ export const api = {
   /** Ready to post (step 8a): the words to post kept on an export (null before any were written). */
   postWords: (exportId: string) => req<{ post: PostWords | null }>('GET', `/exports/${encodeURIComponent(exportId)}/post`),
   /** Have the space's AI write them (again, with what should change). */
+  /** Step 10b: the teleprompter's "Write it for me" (job 'ai.record.script'). */
+  recordScript: (workspaceId: string, topic: string, minutes: number, note?: string) => reqOnce<Job<RecordScript>>('POST', '/record/script', { workspaceId, topic, minutes, ...(note ? { note } : {}) }),
   writePost: (exportId: string, note?: string) => reqOnce<Job<{ post: PostWords }>>('POST', `/exports/${encodeURIComponent(exportId)}/post`, note ? { note } : {}),
   savePost: (exportId: string, edit: PostEdit) => req<{ post: PostWords }>('PUT', `/exports/${encodeURIComponent(exportId)}/post`, edit),
   /** Ready to post (step 8b): an export's thumbnails (null before any), and what an AI picture behind would cost. */
@@ -635,6 +637,13 @@ async function uploadResumable(workspaceId: string, file: File, onProgress?: (f:
  * long before the failure is passed on, because it is the question that failed, not the job. `onRetry` hears of each
  * such failure, and may throw to stop waiting.
  */
+/** A script the space's AI wrote for the teleprompter, and how many of the space's rules it followed. */
+export interface RecordScript {
+  script: string
+  words: number
+  rules?: number
+}
+
 export async function waitForJob<R>(id: string, onUpdate?: (j: Job<R>) => void, intervalMs = 1000, opts: { patienceMs?: number; onRetry?: (err: unknown) => void } = {}): Promise<Job<R>> {
   let lostAt = 0
   for (;;) {

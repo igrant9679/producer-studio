@@ -112,6 +112,7 @@ const WHAT: Partial<Record<JobKind, string>> = {
   'export.look': 'The AI looking at the export',
   'media.website': 'Recording the website',
   'media.cutaway': 'Finding footage',
+  'ai.record.script': 'Writing your script',
   'ai.export.post': 'Writing the words to post',
   'ai.export.thumbs': 'Making the thumbnails',
 }
@@ -121,7 +122,7 @@ const WHAT: Partial<Record<JobKind, string>> = {
  * script is one of them: it is one AI answer (under a minute) the person watches a progress screen for, and it used to
  * wait behind two half-hour assemblies.
  */
-export const QUICK_KINDS: readonly JobKind[] = ['asset.process', 'ai.transcribe', 'ai.tts', 'media.scenes', 'asset.copy', 'ai.produce.script', 'ai.recording.cut', 'ai.recording.shorts', 'ai.export.post']
+export const QUICK_KINDS: readonly JobKind[] = ['asset.process', 'ai.transcribe', 'ai.tts', 'media.scenes', 'asset.copy', 'ai.produce.script', 'ai.recording.cut', 'ai.recording.shorts', 'ai.export.post', 'ai.record.script']
 
 /** The longest a job of this kind may run: renders long, processing medium, voice short. */
 export function maxRunMs(kind: string): number {

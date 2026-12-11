@@ -4,12 +4,14 @@
 // /edit/:id?recording=<assetId> (EditorPage puts it on the timeline and opens "Clean up this recording").
 import type { AssetRecord } from '@producer/core'
 import clsx from 'clsx'
-import { Check, Library, Upload } from 'lucide-react'
+import { Check, Circle, Library, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, mediaUrl } from '../lib/api'
 import { useSession } from '../lib/session'
 import { toastError } from '../lib/toast'
+import { recorderDeps } from '../lib/recorder'
+import { RecordNow } from './RecordNow'
 import { uploadFiles, waitForAssetReady } from './stores'
 import { Modal, Progress, Spinner, Thumb, useAsync, useFilePicker } from './ui'
 import { formatDuration } from './util'
@@ -23,7 +25,7 @@ export function canvasFor(a: Pick<AssetRecord['asset'], 'width' | 'height'>): { 
 
 export const nameOf = (file: string) => file.replace(/\.[a-z0-9]{2,5}$/i, '').trim().slice(0, 120) || 'My recording'
 
-type Stage = { step: 'pick' } | { step: 'library' } | { step: 'working'; message: string; progress?: number }
+type Stage = { step: 'pick' } | { step: 'library' } | { step: 'record' } | { step: 'working'; message: string; progress?: number }
 
 export function EditRecordingModal({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()
@@ -49,13 +51,18 @@ export function EditRecordingModal({ onClose }: { onClose: () => void }) {
     }
   }
   const upload = async (file: File) => {
-    if (!workspaceId) return
+    if (!workspaceId) return false
     setStage({ step: 'working', message: 'Uploading your recording' })
     const [rec] = await uploadFiles(workspaceId, [file])
-    if (!rec) return setStage({ step: 'pick' })
+    if (!rec) {
+      setStage({ step: 'pick' })
+      return false
+    }
     await open(rec)
+    return true
   }
   const pick = useFilePicker('video/*', false, (files) => files[0] && void upload(files[0]))
+  if (stage.step === 'record' && workspaceId) return <RecordNow workspaceId={workspaceId} onBack={() => setStage({ step: 'pick' })} onUse={upload} />
   if (stage.step === 'library' && workspaceId) return <PickRecording workspaceId={workspaceId} onClose={() => setStage({ step: 'pick' })} onPick={(rec) => void open(rec)} />
   return (
     <Modal
@@ -92,6 +99,7 @@ export function EditRecordingModal({ onClose }: { onClose: () => void }) {
           <div className="row" style={{ marginTop: 10 }}>
             <button className="btn primary" onClick={pick}><Upload size={15} /> Choose a video</button>
             <button className="btn" onClick={() => setStage({ step: 'library' })}><Library size={15} /> From library</button>
+            {recorderDeps.available() && <button className="btn" onClick={() => setStage({ step: 'record' })}><Circle size={13} fill="currentColor" color="#e5484d" /> Record now</button>}
           </div>
         </div>
       )}

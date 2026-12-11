@@ -679,6 +679,12 @@ function EditRecordingHelp() {
           <b>Create new → Edit my recording</b> (also a choice under <b>New from recording</b>): upload the recording or pick it from your library. A project the recording’s size opens with it on the timeline, and the steps start.
         </li>
         <li>
+          Or <b>Record now</b> there: your <b>Camera</b>, your <b>Screen</b> (with your microphone), or <b>Screen and camera</b> (your camera in a round bubble in the bottom-right corner, recorded into the same picture). The browser asks for the camera, microphone or screen first. Press <b>Record</b>, and after 3, 2, 1 it records; <b>Pause</b> and <b>Stop</b> sit under the picture, with a clock and a sound meter. Then watch it back and press <b>Record again</b> or <b>Use this recording</b>, which uploads it and starts the steps. Up to 60 minutes. The recording is kept in your browser as it is made, so if the tab closes the next Record now offers what was left.
+        </li>
+        <li>
+          <b>The teleprompter:</b> type or paste your script under the picture, and it scrolls at the top of the picture, just under your camera, while you record (140 words a minute to start; − and +, or ↑ and ↓ while recording, change the pace; Space holds it). <b>Mirror</b> flips it for prompter glass. <b>Write it for me</b> has your space’s AI write a script from a topic and a length, its price shown first, following your space’s writing rules; every word can be changed before you record.
+        </li>
+        <li>
           Or right-click a video or sound clip already on the timeline and choose <b>Clean up this recording…</b>
         </li>
       </ul>
