@@ -606,6 +606,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Approve the plan for step 8, Ready to post. ', 'It is in plans/next-roadmap.md on the reports branch, under “Step 8 in detail”: three titles, a description with chapters, hashtags and a caption per platform, and three thumbnails for every export, checked by code before you see them. Five decisions, each with a recommendation; say “go with your recommendations” or change any of them.'],
   ['Try Make shorts on a long recording. ', 'On producerstudio.app, Create new → Make shorts from a recording, with a talk or webinar of yours. Tell me whether the AI’s picks are the moments you would have picked, and whether the hooks sound like you.'],
   ['Try the cut-out on one of your recordings. ', 'On producerstudio.app, select a recording of yourself, open the Smart tab, press Preview on a still to see the edge first, then Replace the background with your brand colour; or right-click a title over the recording and choose Put the person in front. Tell me how the edge looks around your hair and hands, and how long it took.'],
   ['Install the Windows app 0.9.0. ', 'From the GitHub release (Producer-Studio-Setup-0.9.0.exe), over 0.8.0 or 0.7.4. Tell me if anything you used before is missing or if the new parts misbehave on the desktop.'],
@@ -673,6 +674,7 @@ const HISTORY = [
   ['9 Dec 2026', 'Windows app 0.9.0 released on GitHub (“plz continue”, after I recommended it); the 0.8.0 What’s new entry corrected.'],
   ['10 Dec 2026', 'The cut-out on a still built, tested and deployed, and the research and next roadmap (steps 7 to 12, with the plan for step 7) added, waiting for your approval (“roadmap and cut-out preview without needing intervention from me”).'],
   ['10 Dec 2026', 'Roadmap approved with every recommendation (“go with your recommendations, without needing intervention from me”). Step 7a, shorts from one recording, built, tested and deployed; then 7b, each short’s frame follows you, and 7c, punch-in zooms, deployed the same evening, and 7d, export all, just after midnight: step 7 complete.'],
+  ['11 Dec 2026', 'Step 7d, export all, deployed; step 7 complete. The plan for step 8, Ready to post, written and added to the list of what I’m waiting on.'],
 ]
 
 // ---------------------------------------------------------------- layout

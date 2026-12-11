@@ -3,7 +3,8 @@
 *Written 10 December 2026, after steps 1 to 6 of the first roadmap and the Windows app 0.9.0. Status: **approved by the
 owner on 10 December with all recommendations** (order 7 to 12; each short its own project; the space's AI picks the
 moments with code checking the edges; punch-in zooms on for shorts, off for Edit my recording; following the speaker
-with the cut-out model). Step 7 is being built.*
+with the cut-out model). Step 7 is live (7a–7d, 10–11 December). Step 8's plan, below step 7, was written on
+11 December and waits for the owner's approval.*
 
 ## Where Producer stands
 
@@ -256,3 +257,135 @@ Each short is its own project, so it can be edited like any video. **Export all*
 - Posting the shorts anywhere (step 12) and their titles and thumbnails (step 8).
 - Cutaways over the shorts (step 9 adds them to any video, shorts included).
 - Shorts from someone else's video (copyright): only the space's own recordings.
+
+## Step 8 in detail: Ready to post
+
+*Written 11 December 2026, after step 7 went live. Waiting for approval.*
+
+### What it is
+
+A finished video, or a short, needs more than the file before it can be posted. For any export, Producer writes what
+goes with it and draws its thumbnails:
+- **three titles**, because YouTube's A/B test takes up to three titles and thumbnails and keeps the one with the most
+  watch time;
+- **a description**, with **chapters** for a longer video;
+- **hashtags**, and **a caption for each platform**: YouTube, TikTok, Instagram Reels and LinkedIn;
+- **three thumbnails** in different designs: you cut out, your brand, and a big headline.
+
+Code checks everything before you see it. Nothing is posted: Producer gives you the words to copy and the files to
+download (posting is step 12). It replaces the *Design studio* tile that says *Coming soon*.
+
+### How each part works
+
+**8a. The words to post.**
+- **Where:** *Ready to post…* on a finished export (in the export window and on the Exports page) and in the editor's
+  Export menu.
+- **One question to the space's AI** about the transcript, as Make shorts asks. Its price shows before it runs, and the
+  space's rules reach it through a new *Posts* area on the rules page.
+- **What comes back:**
+  - three titles, each with the line of the video it is built on, so you can see it isn't invented;
+  - a description whose first two lines stand on their own, as they show above *more*;
+  - chapters, for a video over about three minutes;
+  - hashtags;
+  - a caption for each platform.
+- **Chapters follow YouTube's rules.** The AI names them by line; code puts each at the start of a sentence. The first
+  is at 0:00, there are at least three, each is at least 10 seconds long, and they run in order. If they can't meet
+  these rules, there are no chapters and Producer says why.
+- **Code checks every number.** A number in a title or caption that the video never says is flagged beside it: the
+  research found AI picks that miss the point are creators' top complaint. Each platform's limits come from one table:
+  - YouTube: a 100-character title and a 5,000-character description;
+  - Instagram: a 2,200-character caption and **at most five hashtags** (down from 30 since December 2025);
+  - TikTok: its caption length.
+- **Kept on the project** with the export it was written for, and editable, with a copy button beside each part.
+  Publisher reads it from there in step 12.
+- **Your edits teach it.** An edited title counts as a correction (step 4c), so "no emojis in titles" or "never start
+  with a question" can become a rule.
+
+**8b. Three thumbnails.**
+- **The size:** 1280×720 JPG under 2 MB, YouTube's limit. A short gets a 1080×1920 cover too, because Reels and
+  TikTok take a cover. YouTube's A/B test doesn't work on Shorts.
+- **The frame:** Producer offers six frames from the key moments the beat map found. You pick one, or any frame from
+  the player.
+- **The thumbnail text:** two to five words from the AI that add to the title instead of repeating it. You can change
+  them.
+- **Three designs, drawn by fixed code** in the sandboxed browser, as today's branded cover is:
+  1. **You, cut out:** you, cut out by the model from step 6 (free), large on one side with an outline, over your brand
+     colour, with the thumbnail text beside you.
+  2. **Brand:** the frame itself, with your brand's fade, the words and your logo. This is today's branded cover,
+     improved.
+  3. **Headline:** the words huge over a bold colour, with the cut-out small at the edge.
+  - **Optional:** an AI picture behind the cut-out, on the space's own picture key, with its price shown first.
+- **Checked at the size people see them.** A thumbnail is often about 170 pixels wide in a list, so code shrinks each
+  one to that size and checks four things before showing it:
+  - the words are tall enough to read;
+  - they stand out from what's behind them (at least the contrast web pages are required to have);
+  - they don't cover your face;
+  - nothing sits in the bottom-right corner, where YouTube prints the video's length.
+  (A lesson from Publisher: "inside the box" checks pass on layouts nobody can read; measure at the real size.)
+- **The thumbnail you choose** becomes the export's thumbnail and the share page's poster.
+
+**8c. Shorts, the post kit and the tiles.**
+- **Make shorts' last step** offers *Write their posts*: the words and a cover for every short. Its total price shows,
+  and it starts unticked.
+- **A post kit download:** the video, its thumbnails, its caption file and a text file with the words, in one zip. The
+  zip is made in the browser, with no new library: the files are already compressed.
+- **The tiles:** Tools → *Design studio* goes live as *Thumbnails*. The scheduling calendar on the Exports page keeps
+  *Coming soon* until step 12.
+
+### What Producer already has (and this step reuses)
+
+| Part | Where it lives today |
+|---|---|
+| The transcript in sentences, and the AI picking by line with code checking | `core/shorts.ts` (step 7) |
+| The key moments: numbers, lists, comparisons | `core/beats.ts` (step 2) |
+| The speaker cut out, free, on the server | `media/matting.ts` (step 6) |
+| A cover drawn by code in the brand's fonts, logo and colours | `render/cover.ts`, `media/drawing.ts` |
+| An export's thumbnail and the share page's poster | `render/export.ts`, `routes/share.ts` |
+| Measuring text and the platforms' safe zones | `core/finishCheck.ts`, `core/safeZones.ts` |
+| Rules per area, and corrections that become rules | `core/spaceRules.ts`, `core/spaceCorrections.ts` (step 4) |
+| AI pictures on the space's own key | `ai/generate/images.ts` |
+
+### Cost
+
+- **The words:** text AI. A 10-minute video is about 1,500 words: a cent or two on the server's AI or the space's own
+  key. The price shows before it runs.
+- **Thumbnails:** free. The cut-out takes a few seconds of the server's processor per frame.
+- **The optional AI picture:** the space's picture key, priced first.
+
+### Risks
+
+- **Titles that promise what the video doesn't say.** Each title shows the line it is built on, and code flags any
+  number that isn't said. Nothing is used until you pick it.
+- **Thumbnails that all look alike.** There are three different designs in the brand's own fonts and colours, with
+  editable words. Picking the same design every time can become a rule.
+- **Ragged cut-out edges on a busy background.** The outline hides small errors, and you see the thumbnail before
+  using it. The brand design needs no cut-out.
+- **Platforms change their rules.** Instagram cut hashtags from 30 to 5 in December 2025. The limits live in one table,
+  so a change is one line.
+- **Search traffic.** YouTube says a *title* test can get a video looked at again for search. Help says so, and
+  suggests testing thumbnails only on a video that gets much of its traffic from search.
+
+### Your decisions
+
+1. **Where it lives:**
+   - **Recommended:** on each export, kept on the project, because the words belong to what was exported.
+   - **Or:** a separate *Design studio* page.
+2. **Captions for which platforms:**
+   - **Recommended:** YouTube, TikTok, Instagram Reels and LinkedIn.
+   - **Or:** also X and Facebook.
+3. **Thumbnails:**
+   - **Recommended:** three designs drawn by code, plus an optional AI background priced first.
+   - **Or:** AI-drawn thumbnails only. Each picture costs money, and the AI controls the text less reliably.
+4. **Chapters:**
+   - **Recommended:** the AI names them, and code places them at sentence starts and keeps YouTube's rules.
+   - **Or:** code only, from changes of topic. It's free, but the names are rougher.
+5. **Posts for shorts:**
+   - **Recommended:** offered at the end of Make shorts with its price, unticked.
+   - **Or:** ticked, so each short is ready to post as soon as it's made.
+
+### Not in this step
+
+- Posting, scheduling and uploading thumbnails to YouTube (step 12, through Publisher).
+- The words in other languages (step 11).
+- Reading the A/B test's results back from YouTube.
+- AI-made pictures of a real person's face: the cut-out is always the person's own footage.
