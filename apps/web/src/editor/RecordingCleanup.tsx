@@ -15,6 +15,9 @@ import {
   RECORDING_LOOK_INTENSITY,
   adjustToFilter,
   applyCutPlan,
+  applyPunchIns,
+  PUNCH_STYLES,
+  type PunchStyle,
   applyRecordingLook,
   applyWholeFileCopy,
   brandCaptionStyle,
@@ -234,6 +237,8 @@ function PlanReview({ itemId, plan }: { itemId: string; plan: CutPlan }) {
   const formId = useId()
   const [on, setOn] = useState<Set<string>>(() => new Set(plan.cuts.filter((c) => c.on).map((c) => c.id)))
   const [show, setShow] = useState<CutKind | 'all'>('all')
+  // punch-in zooms (part 7c): off to start in Edit my recording, a choice beside the cut
+  const [punch, setPunch] = useState<PunchStyle>('none')
   const counts = useMemo(() => Object.fromEntries(KINDS.map((k) => [k.kind, plan.cuts.filter((c) => c.kind === k.kind)])) as Record<CutKind, CutPlan['cuts']>, [plan])
   const cutSecs = planCutSeconds(plan, on)
   const length = plan.range.end - plan.range.start
@@ -259,15 +264,17 @@ function PlanReview({ itemId, plan }: { itemId: string; plan: CutPlan }) {
     }
     const n = plan.cuts.filter((c) => on.has(c.id)).length
     if (!n) return closeRecordingCleanup()
-    const after = applyCutPlan(s.project, plan, on)
-    if (after === s.project) {
+    const cut = applyCutPlan(s.project, plan, on)
+    const after = cut !== s.project && punch !== 'none' ? applyPunchIns(cut, plan.assetId, { style: punch }) : cut
+    if (cut === s.project) {
       toast('Nothing could be cut from this clip')
       return closeRecordingCleanup()
     }
     s.setPlaying(false)
     s.commit(captionsAtLeastOneFrame(after), 'Clean up recording')
-    toast(`Cut ${n} ${n === 1 ? 'stretch' : 'stretches'}, ${secs(cutSecs)} in all. Undo puts them back.`)
-    note(`The cut: ${n} ${n === 1 ? 'stretch' : 'stretches'} cut, ${secs(cutSecs)} in all.`)
+    const zoom = punch === 'none' ? '' : `, with ${PUNCH_STYLES.find((x) => x.style === punch)!.label.toLowerCase()} punch-in zooms`
+    toast(`Cut ${n} ${n === 1 ? 'stretch' : 'stretches'}, ${secs(cutSecs)} in all${zoom}. Undo puts them back.`)
+    note(`The cut: ${n} ${n === 1 ? 'stretch' : 'stretches'} cut, ${secs(cutSecs)} in all${zoom}.`)
     toSound()
   }
   if (!plan.cuts.length)
@@ -320,6 +327,14 @@ function PlanReview({ itemId, plan }: { itemId: string; plan: CutPlan }) {
           )
         })}
       </fieldset>
+      <label className="ed-cleanup-punch" title={PUNCH_STYLES.find((x) => x.style === punch)?.hint}>
+        Zoom in at the cuts and key moments{' '}
+        <select value={punch} onChange={(e) => setPunch(e.target.value as PunchStyle)}>
+          {PUNCH_STYLES.map((x) => (
+            <option key={x.style} value={x.style}>{x.style === 'none' ? 'No' : x.label}</option>
+          ))}
+        </select>
+      </label>
       <div className="ed-cleanup-filter" role="group" aria-label="Show">
         {(['all', ...KINDS.filter((k) => counts[k.kind].length).map((k) => k.kind)] as const).map((k) => (
           <button key={k} type="button" aria-pressed={show === k} onClick={() => setShow(k)}>

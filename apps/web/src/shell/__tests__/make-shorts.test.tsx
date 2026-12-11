@@ -252,4 +252,27 @@ describe('Make shorts from a recording', () => {
     const m = twoMoments().moments[1]
     expect(trackPerson).toHaveBeenCalledWith('rec', [{ start: m.start, end: m.end }])
   })
+
+  it('punches in at the cuts smoothly by default, and None leaves every piece its size', async () => {
+    const { create } = mockAll(twoMoments(), { available: false })
+    show(<MakeShortsModal assetId="rec" onClose={() => undefined} />)
+    await screen.findByRole('list', { name: 'Moments' })
+    const zoom = screen.getByRole('combobox', { name: /Punch-in zooms/ }) as HTMLSelectElement
+    expect(zoom.value).toBe('smooth')
+    fireEvent.click(screen.getByRole('button', { name: 'Make 2 shorts' }))
+    expect(await screen.findByRole('heading', { name: '2 shorts are ready to edit' })).toBeTruthy()
+    const zoomed = videoItems(create.mock.calls[0][0].project as Project) as unknown as Array<{ transform: { scale: number } }>
+    expect(zoomed.length).toBeGreaterThan(1)
+    expect(zoomed[0].transform.scale).toBe(1)
+    expect(zoomed[1].transform.scale).toBeGreaterThan(1)
+    cleanup()
+    create.mockClear()
+    show(<MakeShortsModal assetId="rec" onClose={() => undefined} />)
+    await screen.findByRole('list', { name: 'Moments' })
+    fireEvent.change(screen.getByRole('combobox', { name: /Punch-in zooms/ }), { target: { value: 'none' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Make 2 shorts' }))
+    expect(await screen.findByRole('heading', { name: '2 shorts are ready to edit' })).toBeTruthy()
+    const plain = videoItems(create.mock.calls[0][0].project as Project) as unknown as Array<{ transform: { scale: number }; keyframes: { scale?: unknown } }>
+    expect(plain.every((v) => v.transform.scale === 1 && !v.keyframes.scale)).toBe(true)
+  })
 })

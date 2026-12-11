@@ -10,7 +10,8 @@ import { addAsset, addItem } from './ops'
 import { CAPTION_PRESETS } from './presets'
 import { applyCutPlan, buildCutPlan } from './retakes'
 import { verticalSafeRect } from './safeZones'
-import { type PersonSample, applyFollow } from './follow'
+import { type PersonSample, applyFollow, headHeight } from './follow'
+import { FACE_Y, type PunchStyle, applyPunchIns } from './punchIn'
 import type { Asset, CaptionStyle, Project, Transcript } from './types'
 
 /** A line of what was said (source seconds), as the moments are counted in. */
@@ -145,6 +146,8 @@ export interface ShortOptions {
   hook?: boolean
   /** Where the person's head is over the moment (the 'media.track' job): the frame follows them. */
   samples?: PersonSample[]
+  /** Punch-in zooms at the jump cuts and key moments (part 7c); smooth unless said. */
+  punch?: PunchStyle
 }
 
 /** Seconds the hook stays on screen. */
@@ -159,7 +162,11 @@ export function shortProject(o: ShortOptions): Project {
   const clip = createVideoItem(p.assets[asset.id], 0, { in: m.start, duration: r3(m.end - m.start), fit: 'cover', name: asset.name })
   p = addItem(p, clip)
   if (o.cut !== false && asset.transcript) p = applyCutPlan(p, buildCutPlan(asset.transcript, { itemId: clip.id, assetId: asset.id, range: { start: m.start, end: m.end } }))
-  if (o.samples?.length) p = applyFollow(p, asset.id, o.samples.filter((s) => s.t >= m.start - 1 && s.t <= m.end + 1))
+  const samples = o.samples?.filter((s) => s.t >= m.start - 1 && s.t <= m.end + 1) ?? []
+  // zooms first: following reads the zoom to keep the person in the middle and the frame filled
+  const punch = o.punch ?? 'smooth'
+  if (punch !== 'none') p = applyPunchIns(p, asset.id, { style: punch, faceY: samples.some((s) => s.head) ? headHeight(samples) : FACE_Y })
+  if (samples.length) p = applyFollow(p, asset.id, samples)
   if (o.captions !== false && asset.transcript) p = generateCaptions(p, { style: shortCaptionStyle() })
   if (o.hook !== false && m.hook.trim()) {
     const safe = verticalSafeRect(W, H)

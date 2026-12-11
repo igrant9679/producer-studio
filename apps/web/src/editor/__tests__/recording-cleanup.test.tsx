@@ -2,7 +2,7 @@
 // the recording, lists every cut with its reason, lets a kind or a single cut be switched off, and applies the rest as
 // one undo step. A clip that changed meanwhile is left alone.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { NEUTRAL_ADJUST, addAsset, addItem, adjustToFilter, buildCutPlan, createAudioItem, createProject, createVideoItem, itemEnd, planCutSeconds, type Asset, type AssetRecord, type CutPlan, type Job, type Project, type SmartJobResult, type Transcript, type TranscriptWord } from '@producer/core'
+import { NEUTRAL_ADJUST, PUNCH, type VideoItem, addAsset, addItem, adjustToFilter, buildCutPlan, createAudioItem, createProject, createVideoItem, itemEnd, planCutSeconds, type Asset, type AssetRecord, type CutPlan, type Job, type Project, type SmartJobResult, type Transcript, type TranscriptWord } from '@producer/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import { useSession } from '../../lib/session'
@@ -83,6 +83,40 @@ describe('Clean up this recording', () => {
     expect(toasts().at(-1)).toMatch(/^Cut \d+ stretches, .* in all\. Undo puts them back\.$/)
     act(() => S().undo())
     expect(clipEnd()).toBeCloseTo(before, 2)
+  })
+
+  it('zooms are off to start; a style chosen puts punch-ins on the cut pieces in the same undo step', async () => {
+    const plan = thePlan()
+    mockPlan(plan)
+    render(<RecordingCleanupHost />)
+    await act(() => openRecordingCleanup('va'))
+    const dialog = await screen.findByRole('dialog', { name: 'Clean up this recording' })
+    const zoom = within(dialog).getByRole('combobox', { name: /Zoom in at the cuts and key moments/ }) as HTMLSelectElement
+    expect(zoom.value).toBe('none')
+    fireEvent.change(zoom, { target: { value: 'quick' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: `Apply ${plan.cuts.length} cuts` }))
+    await screen.findByText('Step 2 of 4: the sound')
+    const pieces = S().project.tracks.flatMap((t) => t.items).filter((i) => i.type === 'video') as VideoItem[]
+    expect(pieces.length).toBeGreaterThan(1)
+    // the first shot as it was, the next closer (after the jump cut, here inside the price said: the key moment's zoom)
+    expect(pieces[0].transform.scale).toBe(1)
+    expect([PUNCH.quick.cut, PUNCH.quick.moment]).toContain(pieces[1].transform.scale)
+    expect(toasts().at(-1)).toMatch(/with quick punch-in zooms\. Undo puts them back\.$/)
+    expect(S().history.past.at(-1)?.label).toBe('Clean up recording')
+    act(() => S().undo())
+    expect((S().project.tracks.flatMap((t) => t.items).find((i) => i.id === 'va') as VideoItem).transform.scale).toBe(1)
+  })
+
+  it('with no zoom chosen, the cut pieces keep their size', async () => {
+    const plan = thePlan()
+    mockPlan(plan)
+    render(<RecordingCleanupHost />)
+    await act(() => openRecordingCleanup('va'))
+    const dialog = await screen.findByRole('dialog', { name: 'Clean up this recording' })
+    fireEvent.click(within(dialog).getByRole('button', { name: `Apply ${plan.cuts.length} cuts` }))
+    await screen.findByText('Step 2 of 4: the sound')
+    const pieces = S().project.tracks.flatMap((t) => t.items).filter((i) => i.type === 'video') as VideoItem[]
+    expect(pieces.every((i) => i.transform.scale === 1 && !i.keyframes.scale)).toBe(true)
   })
 
   it('a kind switched off is not cut, and the total says how much will go', async () => {

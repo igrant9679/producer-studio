@@ -42,3 +42,4 @@
 .ps-ms-made li { display: flex; align-items: center; gap: 8px; }
 .ps-ms-made li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 720px) { .ps-ms-top, .ps-ms-fields { grid-template-columns: 1fr; } }
+.ps-ms-punch select { margin-left: auto; font: inherit; }

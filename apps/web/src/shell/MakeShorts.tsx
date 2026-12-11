@@ -2,7 +2,7 @@
 // uploaded or picked from the library, goes to the space's AI, which proposes its strongest moments by what is said
 // (job 'ai.recording.shorts'; code checks every one). The person ticks, renames and nudges them a line at a time, plays
 // each one, and every ticked moment becomes its own 9:16 project (core/shorts.ts shortProject): cut, captioned, hooked.
-import { type AssetRecord, type PersonSample, type ShortMoment, type ShortsPlan, SHORT_SIZE, momentText, nudgeMoment, overlapping, shortProject } from '@producer/core'
+import { type AssetRecord, PUNCH_STYLES, type PersonSample, type PunchStyle, type ShortMoment, type ShortsPlan, SHORT_SIZE, momentText, nudgeMoment, overlapping, shortProject } from '@producer/core'
 import clsx from 'clsx'
 import { Library, Pause, Play, Smartphone, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -52,14 +52,14 @@ export function followMinutes(moments: Array<Pick<ShortMoment, 'start' | 'end'>>
   return Math.max(1, Math.round((seconds * 2 * 0.35) / 60))
 }
 
-type Options = { cut: boolean; captions: boolean; hook: boolean; follow: boolean }
+type Options = { cut: boolean; captions: boolean; hook: boolean; follow: boolean; punch: PunchStyle }
 
 export function MakeShortsModal({ onClose, assetId }: { onClose: () => void; assetId?: string }) {
   const navigate = useNavigate()
   const workspaceId = useSession((s) => s.workspaceId)
   const [stage, setStage] = useState<Stage>({ step: 'pick' })
   const [rows, setRows] = useState<Row[]>([])
-  const [opts, setOpts] = useState<Options>({ cut: true, captions: true, hook: true, follow: true })
+  const [opts, setOpts] = useState<Options>({ cut: true, captions: true, hook: true, follow: true, punch: 'smooth' })
   const [over, setOver] = useState(false)
   // a run that was cancelled or replaced drops its answer
   const run = useRef(0)
@@ -162,7 +162,7 @@ export function MakeShortsModal({ onClose, assetId }: { onClose: () => void; ass
     for (const [i, r] of ticked.entries()) {
       const name = r.m.title.trim() || `${nameOf(rec.asset.name)} short ${i + 1}`
       try {
-        const project = shortProject({ asset: rec.asset, moment: r.m, name, cut: opts.cut, captions: opts.captions, hook: opts.hook, samples })
+        const project = shortProject({ asset: rec.asset, moment: r.m, name, cut: opts.cut, captions: opts.captions, hook: opts.hook, punch: opts.punch, samples })
         const res = await api.createProject({ workspaceId, name, width: SHORT_SIZE.width, height: SHORT_SIZE.height, project })
         made.push({ id: res.summary.id, name: res.summary.name })
       } catch (e) {
@@ -365,6 +365,14 @@ function Moments({ rec, plan, rows, setRows, opts, setOpts, onClose, onAgain, on
               <label><input type="checkbox" checked={opts.cut} onChange={(e) => setOpts((o) => ({ ...o, cut: e.target.checked }))} /> Pauses, fillers and retakes cut</label>
               <label><input type="checkbox" checked={opts.captions} onChange={(e) => setOpts((o) => ({ ...o, captions: e.target.checked }))} /> Captions, word by word</label>
               <label><input type="checkbox" checked={opts.hook} onChange={(e) => setOpts((o) => ({ ...o, hook: e.target.checked }))} /> Its hook on screen for the first seconds</label>
+              <label className="ps-ms-punch">
+                Punch-in zooms{' '}
+                <select value={opts.punch} onChange={(e) => setOpts((o) => ({ ...o, punch: e.target.value as PunchStyle }))} title={PUNCH_STYLES.find((x) => x.style === opts.punch)?.hint}>
+                  {PUNCH_STYLES.map((x) => (
+                    <option key={x.style} value={x.style}>{x.label}</option>
+                  ))}
+                </select>
+              </label>
               <label><input type="checkbox" checked={follow} disabled={!followable} onChange={(e) => setOpts((o) => ({ ...o, follow: e.target.checked }))} /> The frame follows you when you move</label>
               <p className="muted">
                 {!followable

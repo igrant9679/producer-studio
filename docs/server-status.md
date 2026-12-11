@@ -903,6 +903,15 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   a camera (`followCamera`: holds while the head stays in the middle 40% of what is shown, pans after 0.75 s out of it
   to where it settles, eased, 0.5–1.2 s) and into `keyframes.x` on every piece of the clip after the cut; Make shorts
   runs it for the ticked moments before making the projects, and makes them from the middle, with a note, when it fails.
+  **Punch-in zooms** (part 7c; browser only, no server call). `core/punchIn.ts`: `jumpCuts` (a piece straight after
+  another of the same recording that skips part of it), `punchMoments` (the beat map's code-found moments, `beatCandidates`
+  over `recordingWords`: a number, a list, a comparison; held at most 3 s, one per 6 s), and `applyPunchIns(p, assetId,
+  {style, faceY})`: smooth (every other shot 1.08 after a jump cut, a key moment eased to 1.12), quick (1.10 / 1.15,
+  `hold` keyframes), slow (each shot creeps 1.2% a second, at most 1.10), none (takes them off). Scale and y keyframes
+  on every piece, y keeping the face (`faceY`, from the tracked head's height, else 0.38) where it is on screen and the
+  picture filling the frame; existing x keyframes are pulled back inside the picture at the new scale. Shorts get it
+  before following (smooth unless chosen); Edit my recording's cut step offers it, none to start; a video clip's
+  right-click menu → Punch-in zooms… (`editor/PunchIns.tsx`) restyles or removes it for the whole recording in one undo step.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

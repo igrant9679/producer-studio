@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'punch-in-zooms',
+    at: '2026-12-10T23:00:04-05:00',
+    title: 'Punch-in zooms',
+    text: 'Shorts now push in a little after each jump cut and on the moments that matter, a number, a list or a comparison, around your face, so a cut reads as a new shot instead of a skip. Pick Smooth, Quick, Slow push or None, change it later in any project, or add it to Edit my recording’s cut.',
+    where: 'Make shorts from a recording → Punch-in zooms; right-click a video clip → Punch-in zooms…; Edit my recording, step 1',
+  },
+  {
     id: 'shorts-follow-you',
     at: '2026-12-10T21:27:40-05:00',
     title: 'Shorts that follow you',

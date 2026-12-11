@@ -163,3 +163,15 @@ describe('a short’s project', () => {
     expect(s.position).toBeLessThan(1 - 0.22)
   })
 })
+
+describe('punch-in zooms in a short', () => {
+  it('a short gets smooth punch-ins unless told otherwise, and none when asked for none', () => {
+    const asset = { id: 'rec', kind: 'video' as const, name: 't.mp4', src: '/t.mp4', duration: 170, width: 1920, height: 1080, hasAudio: true, transcript: T }
+    const moment = checkMoments(lines, [{ fromLine: 4, toLine: 9, title: 'A', hook: 'B', why: 'C' }])[0]
+    const vids = (p: ReturnType<typeof shortProject>) => p.tracks.flatMap((t) => t.items).filter((i) => i.type === 'video') as Array<{ transform: { scale: number }; keyframes: { scale?: unknown } }>
+    const zoomed = vids(shortProject({ asset, moment }))
+    expect(zoomed.length).toBeGreaterThan(1)
+    expect(zoomed.some((v) => v.transform.scale > 1 || v.keyframes.scale)).toBe(true)
+    expect(vids(shortProject({ asset, moment, punch: 'none' })).every((v) => v.transform.scale === 1 && !v.keyframes.scale)).toBe(true)
+  })
+})

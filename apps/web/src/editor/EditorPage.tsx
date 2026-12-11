@@ -12,6 +12,7 @@ import { FinishCheckHost, openFinishCheckFor } from './FinishCheck'
 import { GraphicsHost } from './GraphicsOverFootage'
 import { RecordingCleanupHost, startRecordingEdit } from './RecordingCleanup'
 import { MakeShortsHost } from '../shell/MakeShorts'
+import { PunchInsHost } from './PunchIns'
 import { SmoothJobsHost } from './SpeedPanel'
 import './editor.css'
 import { StorageBanner } from '../shell/StorageBanner'
@@ -258,6 +259,7 @@ function EditorShell() {
       <PasteAttributesHost />
       <RecordingCleanupHost />
       <MakeShortsHost />
+      <PunchInsHost />
       <GraphicsHost />
       <FinishCheckHost />
       <SmoothJobsHost />
