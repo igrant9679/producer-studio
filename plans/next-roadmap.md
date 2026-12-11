@@ -190,6 +190,17 @@ Each short is its own project, so it can be edited like any video. **Export all*
 - Every short exports in one go through the export queue. Your plan's limits apply, and Producer says how many fit
   before it starts.
 - The finish check runs on each export if you ask.
+- **As built (live 11 December, cdde0e0):** as planned, on the "shorts are ready" step of Make shorts. Before anything
+  starts it says how many fit (`GET /api/usage/export-room`: what is waiting against the plan's queue limit, and the
+  month's processing minutes): "Your plan lets this space have 10 … waiting at once, and 2 are waiting now: 8 start now
+  and the other 4 as those finish. Keep Producer open until the last one has started." Each short exports with the
+  Shorts preset; one refused for room waits in the tab until one of its own finishes; once the month's minutes are used
+  the rest are refused by name. With the finish check ticked each export is checked as it finishes, and each short shows
+  what was found and a Download button. Building it found a 7a bug: shorts were made with their captions (and a long
+  hook's background) under the right-hand button column, because the platforms' clear part of the frame isn't centred;
+  and the finish check's only fix moved the captions to where they already were. Both fixed: shorts now fit, and the
+  check offers "Make the captions narrower". Tested: 22 new tests, 28 deliberate faults, all caught; looked at on a
+  local copy, two shorts exported and checked end to end ("Checked: fine", the files downloaded).
 
 ### What Producer already has (and this step reuses)
 

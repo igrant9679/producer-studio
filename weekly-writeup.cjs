@@ -62,6 +62,7 @@ const AT_A_GLANCE = [
   ['10 Dec', 'Step 7, part 7a: shorts from one recording (your AI picks the moments, each becomes a 9:16 short)', 'Live 10 Dec'],
   ['10 Dec', 'Step 7, part 7b: each short’s frame follows you when you move', 'Live 10 Dec'],
   ['10 Dec', 'Step 7, part 7c: punch-in zooms at the cuts and the moments that matter', 'Live 10 Dec'],
+  ['11 Dec', 'Step 7, part 7d: export all your shorts at once (and their captions kept clear of the apps’ buttons)', 'Live 11 Dec'],
 ]
 
 const SECTIONS = [
@@ -524,6 +525,18 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Export all your shorts, part 7d (live)',
+    intro: 'Deployed just after midnight on 11 December (cdde0e0) while no jobs were running. This completes step 7.',
+    bullets: [
+      ['What it does: ', 'when Make shorts has made your shorts, Export all exports every one as an MP4 for Shorts, Reels and TikTok (9:16, 1080p, captions drawn on), through the same export queue as any export. Each short shows how its export is going, then a Download button.'],
+      ['Your plan’s limits: ', 'before anything starts it says how many fit, for example: “Your plan lets this space have 10 exports, voiceovers or AI runs waiting at once, and 2 are waiting now: 8 start now and the other 4 as those finish. Keep Producer open until the last one has started.” If the month’s processing minutes are used up it says so and doesn’t start. Any short that couldn’t be exported says why beside its name.'],
+      ['The finish check: ', 'tick “Run the finish check on each one” and every export is checked as it finishes; each short then says “Checked: fine” or how many things to look at.'],
+      ['A bug it found, fixed: ', 'every short made since 7a had its captions sitting a little under the TikTok, Reels and Shorts buttons on the right (the part of the frame those apps leave clear isn’t centred), and a long hook’s dark background did the same. The finish check spotted it, but its fix (“Move the captions down”) put them back where they were. Shorts are now made clear of the buttons, and the finish check offers “Make the captions narrower” instead. Shorts made before today keep their old captions; the finish check fixes one in a click.'],
+      ['Tested: ', '22 new tests and 28 deliberate faults planted in the new code, all caught. 2,642 tests pass. Looked at on a local copy: two shorts made, Export all with the finish check, both rendered, both “Checked: fine”, and both files downloaded.'],
+      ['Next: ', 'step 7 is complete. The plan for step 8, Ready to post, comes to you for approval before anything is built.'],
+    ],
+  },
+  {
     title: 'Punch-in zooms, part 7c (live)',
     intro: 'Deployed late on 10 December (f8b9137) while no jobs were running.',
     bullets: [
@@ -533,7 +546,7 @@ const SECTIONS = [
       ['Your say: ', 'the zooms are ordinary keyframes on the timeline, so any one can be moved or deleted; one Undo takes them all off.'],
       ['Cost: ', 'none: it is worked out in your browser from what is said and where the cuts are.'],
       ['Tested: ', '23 new tests and 31 deliberate faults (30 caught, five only after I added tests; the last only skips wasted work). Looked at on a local copy with a short that says “40 percent”: the shots alternate, the number’s shot eases in and back, and taking the zooms off from the right-click menu put every shot back to full size. That check found a bug before release: the dialog called a short’s own zooms “zooms of your own” once the project had been saved, because the server hands the keyframes back with their fields in another order; fixed and tested.'],
-      ['Not yet: ', 'Export all (7d) is next.'],
+      ['Not yet: ', 'nothing left in this part; Export all (7d) went live just after.'],
     ],
   },
   {
@@ -659,7 +672,7 @@ const HISTORY = [
   ['9 Dec 2026', 'Part 6d (the speaker cut out) built, measured, tested and deployed; step 6 is complete (“proceed all the way through without needing intervention from me”).'],
   ['9 Dec 2026', 'Windows app 0.9.0 released on GitHub (“plz continue”, after I recommended it); the 0.8.0 What’s new entry corrected.'],
   ['10 Dec 2026', 'The cut-out on a still built, tested and deployed, and the research and next roadmap (steps 7 to 12, with the plan for step 7) added, waiting for your approval (“roadmap and cut-out preview without needing intervention from me”).'],
-  ['10 Dec 2026', 'Roadmap approved with every recommendation (“go with your recommendations, without needing intervention from me”). Step 7a, shorts from one recording, built, tested and deployed; then 7b, each short’s frame follows you, and 7c, punch-in zooms, deployed the same evening.'],
+  ['10 Dec 2026', 'Roadmap approved with every recommendation (“go with your recommendations, without needing intervention from me”). Step 7a, shorts from one recording, built, tested and deployed; then 7b, each short’s frame follows you, and 7c, punch-in zooms, deployed the same evening, and 7d, export all, just after midnight: step 7 complete.'],
 ]
 
 // ---------------------------------------------------------------- layout
