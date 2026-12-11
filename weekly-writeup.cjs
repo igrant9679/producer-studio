@@ -58,7 +58,8 @@ const AT_A_GLANCE = [
   ['9 Dec', 'Step 6, part 6d: the speaker cut out (graphics behind you, new backgrounds)', 'Live 9 Dec'],
   ['9 Dec', 'Windows app 0.9.0: maths, physics, a website as B-roll, What’s new and the cut-out', 'Released 9 Dec'],
   ['10 Dec', 'The cut-out on a still: see the edge in a second or two before cutting out a whole clip', 'Live 10 Dec'],
-  ['10 Dec', 'Research and the next roadmap (steps 7 to 12), with the plan for step 7: shorts from one recording', 'Waiting for your approval'],
+  ['10 Dec', 'Research and the next roadmap (steps 7 to 12), with the plan for step 7: shorts from one recording', 'Approved 10 Dec'],
+  ['10 Dec', 'Step 7, part 7a: shorts from one recording (your AI picks the moments, each becomes a 9:16 short)', 'Live 10 Dec'],
 ]
 
 const SECTIONS = [
@@ -521,6 +522,19 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Shorts from one recording, part 7a (live)',
+    intro: 'You approved the roadmap with every recommendation on 10 December (“go with your recommendations, without needing intervention from me”), so step 7 is being built in its four parts. The first is live: deployed on 10 December (82305b2) while no jobs were running.',
+    bullets: [
+      ['Where: ', 'Create new → Make shorts from a recording; also a tile under New from recording, and Make shorts from this recording… on a video clip’s right-click menu in the editor.'],
+      ['What happens: ', 'upload a long recording or pick one from the library. Producer transcribes it (once; it is kept) and your AI reads what is said and picks the moments that stand on their own, best first, up to ten, each 15 to 75 seconds of whole sentences. Each comes with a title, a hook (the words on screen in the first seconds) and why it was picked.'],
+      ['Your say: ', 'play any moment from the recording beside the list, untick the ones you don’t want, change a title or hook, and move a start or end by one sentence. It warns when two you kept overlap.'],
+      ['What it makes: ', 'one project per moment, 9:16: the recording filling the frame from its middle, its pauses, fillers and retakes cut as Edit my recording cuts them, captions lit word by word above the apps’ buttons, and the hook on screen for 2.5 seconds. Each can be switched off first. Then it is an ordinary project to change and export.'],
+      ['Cost: ', 'one question to your AI about the transcript, text only, about as much as writing a short script. Nothing is made until you choose.'],
+      ['Not yet: ', 'the frame doesn’t follow you when you move (7b, next), no punch-in zooms (7c), and each short is exported on its own (7d).'],
+      ['Tested: ', '23 new tests, and 39 deliberate faults planted in the new code, all caught. One of them found a real bug before release: when the AI named a moment past the part of a very long recording it had read, it was pulled onto the last lines it did read; now it is dropped. Looking at it in the browser found another: in the development build the window never showed the moments (React mounts it twice there); fixed, and the tests now run the same way. Looked at on a local copy with a 90-second recording: the real job without an AI (it says why and where to fix it), then, with the AI’s answer stood in, the list, playback from the moment’s start, and three shorts made and opened (cut from 21.7 to 19.2 seconds, captions and hook in place). 2,566 tests pass; one drawing timing check failed once with the machine busy and passed alone.'],
+    ],
+  },
+  {
     title: 'The Windows app, 0.9.0 (released)',
     intro: 'Released on GitHub on the evening of 9 December, after 6d, so the desktop has everything from this week.',
     bullets: [
@@ -551,7 +565,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
-  ['Approve the next roadmap. ', 'Read plans/next-roadmap.md (on GitHub, the reports branch) and tell me the order of steps 7 to 12 and your five decisions for step 7 (shorts from one recording), or just “go with your recommendations”.'],
+  ['Try Make shorts on a long recording. ', 'On producerstudio.app, Create new → Make shorts from a recording, with a talk or webinar of yours. Tell me whether the AI’s picks are the moments you would have picked, and whether the hooks sound like you.'],
   ['Try the cut-out on one of your recordings. ', 'On producerstudio.app, select a recording of yourself, open the Smart tab, press Preview on a still to see the edge first, then Replace the background with your brand colour; or right-click a title over the recording and choose Put the person in front. Tell me how the edge looks around your hair and hands, and how long it took.'],
   ['Install the Windows app 0.9.0. ', 'From the GitHub release (Producer-Studio-Setup-0.9.0.exe), over 0.8.0 or 0.7.4. Tell me if anything you used before is missing or if the new parts misbehave on the desktop.'],
   ['Look at What’s new. ', 'Next time you open producerstudio.app the banner lists this week’s changes. Tell me if a description is unclear or a “where” is wrong.'],
@@ -617,6 +631,7 @@ const HISTORY = [
   ['9 Dec 2026', 'Part 6d (the speaker cut out) built, measured, tested and deployed; step 6 is complete (“proceed all the way through without needing intervention from me”).'],
   ['9 Dec 2026', 'Windows app 0.9.0 released on GitHub (“plz continue”, after I recommended it); the 0.8.0 What’s new entry corrected.'],
   ['10 Dec 2026', 'The cut-out on a still built, tested and deployed, and the research and next roadmap (steps 7 to 12, with the plan for step 7) added, waiting for your approval (“roadmap and cut-out preview without needing intervention from me”).'],
+  ['10 Dec 2026', 'Roadmap approved with every recommendation (“go with your recommendations, without needing intervention from me”). Step 7a, shorts from one recording, built, tested and deployed; 7b (follow the speaker) under way.'],
 ]
 
 // ---------------------------------------------------------------- layout

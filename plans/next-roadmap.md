@@ -1,8 +1,9 @@
 # The next roadmap: from one good edit to many posts
 
-*Written 10 December 2026, after steps 1 to 6 of the first roadmap and the Windows app 0.9.0. Status: **waiting for the
-owner's approval**: the order of steps 7 to 12, and the plan for step 7 below with its five decisions. Nothing here is
-built yet.*
+*Written 10 December 2026, after steps 1 to 6 of the first roadmap and the Windows app 0.9.0. Status: **approved by the
+owner on 10 December with all recommendations** (order 7 to 12; each short its own project; the space's AI picks the
+moments with code checking the edges; punch-in zooms on for shorts, off for Edit my recording; following the speaker
+with the cut-out model). Step 7 is being built.*
 
 ## Where Producer stands
 
@@ -132,6 +133,17 @@ Each short is its own project, so it can be edited like any video. **Export all*
   captions. Your space's rules for shorts reach the AI as they do today.
 - **Where it starts:** New video → **Make shorts from a recording**, and **Make shorts…** on a recording's right-click
   menu in the editor.
+
+- **As built (live 10 December, 82305b2):** as planned, with these differences. The moments are whole lines of the
+  transcript (sentences, split at pauses) rather than draggable words: each moment's start and end move a line at a
+  time, and a moment can be played from the recording beside the list. A moment isn't checked against retakes; instead
+  each short gets Edit my recording's cuts, which remove the retakes inside it. The AI gets the space's rules for
+  cutting. Each short also gets its hook as a title for its first 2.5 seconds, and captions, cuts and hook can each be
+  switched off before the shorts are made. The AI reads at most 24,000 words (about two and a half hours); a longer
+  recording's first part is read and the window says so. Tested: 23 tests over the three layers and 39 deliberate
+  faults, all caught (one survivor found a real bug, fixed before release: a pick past the end of what the AI read was
+  pulled onto its last lines). Looked at on a local copy: the window, the real job without an AI (it says why), and,
+  with the AI's answer stood in, the moments list, playback and three shorts made and opened.
 
 **7b. Follow the speaker.**
 - **Finding the person:** the cut-out model that shipped yesterday also says where the person is in each frame. A new
