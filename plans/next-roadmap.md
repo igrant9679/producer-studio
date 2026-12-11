@@ -659,3 +659,55 @@ are not slower.
 
 - Lip sync.
 - Translating the words on screen in graphics and drawings (the captions and the voice only).
+
+## Step 12 in detail: Publish through Publisher
+
+Planned on 11 December, after step 11's plan; built with my recommendations, as you asked.
+
+### What it is
+
+A finished video or short goes from Producer to Publisher with its words, and Publisher posts it to the social networks
+it is already connected to, at the times it already uses. Producer doesn't build its own connection to each platform.
+
+### How each part works
+
+**12a. Publisher takes a video in.** A new endpoint on Publisher's API, `POST /api/v1/social-posts` (a workspace API
+token with write scope, the same tokens Publisher already has under Settings → API tokens): the text, a caption for each
+platform, and a download link for the video and its thumbnail. Publisher fetches the video itself, only from Producer's
+own address (no other address is fetched), up to Publisher's video size limit, keeps it in its storage, and makes a
+social post that **waits for a person's approval in Publisher**, whatever the workspace's approval setting is. It
+answers with the post's link. A repeat send of the same export makes no second post.
+
+**12b. Producer sends it.** Settings → **Publisher**: Publisher's address (myspublisher.app to start) and a workspace API
+token, kept encrypted like AI keys, with **Check** to see it works. Then **Send to Publisher** on a finished export, in
+Ready to post (its words go with it: the text and each platform's caption) and on shorts (**Send all**). Producer makes a
+download link that lasts an hour for Publisher to fetch, runs the send as a job, and shows the result with **Open in
+Publisher**. Each send is written on the export, so it's shown as sent and isn't sent twice by mistake.
+
+### What already exists
+
+Publisher: social posts with video from its storage, approvals, posting slots, 15 networks through Zernio, workspace
+API tokens. Producer: exports, Ready to post's words for each platform (step 8), the post kit, shorts (step 7),
+encrypted keys, jobs, and signed media links.
+
+### Cost
+
+None of ours: no AI. Publisher's posting is what it already is.
+
+### Risks
+
+- **A large video and a slow fetch**: Publisher fetches in the background and the post shows its media as it arrives;
+  a fetch that fails says so on both sides.
+- **A token in the wrong hands**: write scope only makes drafts that wait for approval; nothing is posted without a
+  person in Publisher.
+
+### My decisions (as recommended)
+
+- Posts wait for approval in Publisher every time; Producer never posts by itself.
+- Publisher fetches the video from Producer, only from Producer's address, not sent through the browser.
+- The connection is per space, with the space's own Publisher token; no shared account.
+
+### Not in this step
+
+- Posting from Producer straight to each network.
+- Reading the posts' results back into Producer (Publisher's Measure has them).
