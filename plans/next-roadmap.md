@@ -596,3 +596,66 @@ Recording is free. Write it for me is one AI answer, priced before it runs.
 - Remote guests (recording two people in different places).
 - Recording sound only (Voice Studio already records the voice).
 - Eye-contact correction (the teleprompter under the camera is the fix for its cause).
+
+## Step 11 in detail: Other languages
+
+Planned on 11 December, after step 10; built with my recommendations, as you asked ("proceed through step 12 without
+needing intervention from me").
+
+### What it is
+
+One video, several languages: captions translated into the languages you pick, recordings in languages other than
+English transcribed and edited like English ones, and the video dubbed: your words spoken in another language over the
+picture, with that language's captions.
+
+### How each part works
+
+**11a. Captions in other languages.** On the Captions tab, **Add a language…**: tick up to five languages and the
+space's AI translates the caption lines, a batch at a time, keeping each line's timing. Code checks every line came back
+(none dropped or merged) and that it fits the caption's width, splitting a long one across the same time. Each language
+is its own caption track (caption tracks with a language each already exist), shown instead of the first when picked;
+the export burns in the one showing, and each language downloads as its own SRT or VTT. The post kit (step 8) includes
+every language's captions. The price is shown first.
+
+**11b. The server hears other languages.** Production transcribes with Whisper's English-only model, which hears every
+language as English. The server gets the multilingual model as well: a recording is first checked for its language
+(Whisper's own detection, a few seconds), English goes on to the English model (the best for English), anything else to
+the multilingual one. The person can also say the language when they start. The cut, captions, shorts, graphics and post
+words then work from that language's transcript, and the AI's questions say which language it is.
+
+**11c. Dubbing.** From a translated caption track, **Dub into …**: each caption line spoken by a voice from the space's
+own Gemini key (Gemini's speech voices speak many languages), fitted into the line's time (sped up a little when it runs
+long), on its own audio track named for the language, with the recording's own voice turned down under it. The music and
+sound effects stay. The price is shown first; a space with no Gemini key is told so, and the desktop app's Voice Studio
+dubbing (with cloned voices) stays for those who want their own voice.
+
+### What Producer already has (and this step reuses)
+
+Caption tracks with a language each, SRT/VTT import and export, the transcription job and its language setting, the
+space's AI and its rules, the space's Gemini key (clips, music), mixing and ducking, the post kit.
+
+### Cost
+
+Translation is one small AI answer per language per few minutes of captions. Dubbing costs what Gemini charges for the
+spoken words, shown first. The multilingual model makes the server's image about 200 MB larger; English recordings
+are not slower.
+
+### Risks
+
+- **Translations that read long**: checked by code against the caption width, and split across the line's time.
+- **Speech that runs past its line** (other languages often take more words): sped up to 1.15× at most, then allowed to
+  run into the pause after; the dub's track shows where it overlaps.
+- **Wrong language detected** on a short or noisy recording: the person can say the language, and the transcript names
+  the language it heard.
+
+### My decisions (as recommended)
+
+- Two Whisper models on the server (English stays on the English one), not one multilingual model for everything.
+- Dubbing with Gemini voices on the space's own key on the website; cloned-voice dubbing stays on the desktop.
+- No lip sync: no model good enough runs on our servers or the space's keys today, and a dub with captions is the
+  common way.
+
+### Not in this step
+
+- Lip sync.
+- Translating the words on screen in graphics and drawings (the captions and the voice only).
