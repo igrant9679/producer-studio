@@ -510,3 +510,67 @@ are free. AI clips cost what they cost today, shown first.
 
 - Cutaways that replace the sound as well (a music bed under B-roll is already possible by hand).
 - Searching your own uploads by what is in them (they have no descriptions yet).
+
+## Step 10 in detail: Record in Producer
+
+Planned on 11 December, after step 9; built with my recommendations, as you asked ("proceed through step 12 without
+needing intervention from me").
+
+### What it is
+
+Record yourself without leaving Producer: your camera, your screen, or your screen with your camera in a corner, with a
+teleprompter reading your script just under the camera, so you look at the lens while you read. Stop, watch it back,
+and either record again or go straight into Edit my recording (the cut, the sound, the look, captions), as if you had
+uploaded the file.
+
+### How each part works
+
+**10a. The recorder.** New video → Edit my recording gets a third choice beside Choose a video and From library:
+**Record now**. It asks the browser for the camera and microphone (or the screen), shows the picture and a sound meter,
+and lets you pick the camera and microphone. Three kinds: camera; screen (with the microphone); screen with your camera in
+a round corner bubble (drawn together into one picture as it records, so the file is one video). A 3-2-1 count, then
+Record; Pause and Stop; a clock with the time recorded. After Stop: play it back, **Record again**, or **Use this
+recording**, which uploads it as an ordinary file and opens Edit my recording on it. Recordings are kept in the browser
+in pieces as they are made (IndexedDB), so a closed tab or a crash doesn't lose them: the next Record now offers what
+was left. At most 60 minutes.
+
+**10b. The teleprompter.** Your script in large type at the top of the window, under the camera, scrolling at a pace you
+set (words a minute, 140 to start; faster and slower while recording), Space to pause it, a mirror switch for
+prompter glass, and the text size. The script is typed or pasted, or **Write it for me**: a topic and a length and the
+space's AI writes something to say in your words (its price shown first, the space's rules for scripts followed). The
+script stays with the recording, so the cut can prefer the take that follows it.
+
+**10c. The desktop app: screen recordings that zoom to where you were.** On the desktop app the screen choice lists your
+screens and windows (the browser picks for itself on the website), and while recording the app notes where your mouse is
+and where you click. After Stop, **Zoom to where I was working** (ticked for screen recordings) adds smooth zooms to the
+spots you clicked and pointed at, held while you work there and easing out between, made as ordinary keyframes you can
+change. Released as desktop 0.9.1 by the release workflow, which installs and starts it on CI (never on this machine).
+
+### What Producer already has (and this step reuses)
+
+Uploads and Edit my recording (step 1), the microphone permission flow (dictation), the script writer and the space's
+rules, punch-in zooms (step 7c, the same easing), and the desktop release workflow.
+
+### Cost
+
+Recording is free. Write it for me is one AI answer, priced before it runs.
+
+### Risks
+
+- **Browsers differ**: Chrome and Edge record WebM; Safari records MP4. The server already converts both. A browser with no
+  recorder says so and offers an upload.
+- **Long recordings in memory**: kept in pieces in the browser's storage, and the upload is the existing resumable one.
+- **The screen picker on the desktop** needs the app's own chooser (Windows has no system one for Electron).
+
+### My decisions (as recommended)
+
+- One window for all three kinds, not three tools.
+- The teleprompter scrolls at a set pace (it doesn't follow your voice: voice-following is unreliable across browsers).
+- The camera bubble is drawn into the picture as it records (one file to edit), not recorded as a second file.
+- Zoom to where I was working only on the desktop app, where the app can see the mouse.
+
+### Not in this step
+
+- Remote guests (recording two people in different places).
+- Recording sound only (Voice Studio already records the voice).
+- Eye-contact correction (the teleprompter under the camera is the fix for its cause).
