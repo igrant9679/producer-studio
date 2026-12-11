@@ -208,7 +208,25 @@ export function ticker(ms: number, tick: () => void): () => void {
   }
 }
 
+/** A screen or window the desktop app can record (10c). */
+export interface CaptureSource {
+  id: string
+  name: string
+  kind: 'screen' | 'window'
+  thumbnail: string
+}
+
+/** The desktop app's capture bridge (preload `producerDesktop.capture`). */
+export interface DesktopCapture {
+  sources(): Promise<CaptureSource[]>
+  choose(id: string): Promise<boolean>
+  /** Where the mouse is on the chosen screen (0..1), null off it or for a window. */
+  cursor(): Promise<{ x: number; y: number } | null>
+}
+
 export interface RecorderDeps {
+  /** The desktop app's own screen chooser and mouse position; undefined on the website. */
+  desktop(): DesktopCapture | undefined
   /** Whether this browser can record at all (a recorder and a camera). */
   available(): boolean
   /** Whether it can share the screen. */
@@ -286,6 +304,7 @@ function composeStreams(screen: MediaStream, camera: MediaStream): { stream: Med
 
 /** The real browser. Replace its members in tests. */
 export const recorderDeps: RecorderDeps = {
+  desktop: () => (globalThis as { producerDesktop?: { capture?: DesktopCapture } }).producerDesktop?.capture,
   available: () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && !!pickMime(),
   canShareScreen: () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia,
   userMedia: (c) => navigator.mediaDevices.getUserMedia(c),

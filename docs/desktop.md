@@ -141,7 +141,7 @@ refuses an unsigned new program (`spawn UNKNOWN`; the CodeIntegrity log shows th
   no webview, DevTools only in dev. Navigation is locked to `http://127.0.0.1:<port>`; other http(s) links open in the
   default browser via `shell.openExternal`; every other scheme is denied. `window.open` of local media/share pages opens
   a sandboxed viewer window; anything else local is denied. Permission requests are denied except clipboard-write,
-  fullscreen and microphone-only media (Voice Studio records reference clips for voice cloning) for the local origin. Downloads always show a save dialog.
+  fullscreen, the microphone (voice cloning, dictation) and, since 0.9.1, the camera (Record now) for the local origin. The screen is shared only through the app's own chooser (`capture.ts`: `setDisplayMediaRequestHandler` answers a local page with the source picked in Record now, else nothing), and the mouse position is answered only for a chosen whole screen. Downloads always show a save dialog.
 - Preload exposes only `window.producerDesktop = { version, platform, openExternal(url), showItemInFolder(path),
   setNativeTheme(mode), moveDataFolder(), app: { settings, setSettings }, dictation: { configure, result, cancel,
   toggle, onCommand } }` (system-wide dictation: global shortcut, the `/dictate` widget window, clipboard + paste:

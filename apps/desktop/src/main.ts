@@ -11,6 +11,7 @@ import { dataDirProblem, defaultDataDir, moveDataDir, moveProblem, writeSettings
 import { backupDatabase, backupsDir, dbDir, listBackups, needsBackup } from './backup'
 import { readBuildInfo } from './build-info'
 import { crashReporterOptions, diagnosticsText, listCrashDumps, tailLog } from './diagnostics'
+import { setupCapture } from './capture'
 import { setupDictation } from './dictation'
 import { fetchToolReport, toolsWarning } from './health'
 import { deviceKey, keystoreProblem, resetDeviceKey } from './keystore'
@@ -696,6 +697,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(async () => {
     hardenSession(session.defaultSession)
+    setupCapture(session.defaultSession, () => BrowserWindow.getAllWindows().map((w) => w.getMediaSourceId()))
     splash = createSplash()
     if (!(await checkKeystore())) return
     if (!(await startServer())) return

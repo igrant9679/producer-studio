@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom'
 import { api, mediaUrl } from '../lib/api'
 import { useSession } from '../lib/session'
 import { toastError } from '../lib/toast'
+import { keepZoomsFor, type WaitingZoom } from '../editor/cursorZoomActions'
 import { recorderDeps } from '../lib/recorder'
 import { RecordNow } from './RecordNow'
 import { uploadFiles, waitForAssetReady } from './stores'
@@ -50,7 +51,7 @@ export function EditRecordingModal({ onClose }: { onClose: () => void }) {
       setStage({ step: 'pick' })
     }
   }
-  const upload = async (file: File) => {
+  const upload = async (file: File, extra?: { zoom?: WaitingZoom }) => {
     if (!workspaceId) return false
     setStage({ step: 'working', message: 'Uploading your recording' })
     const [rec] = await uploadFiles(workspaceId, [file])
@@ -58,6 +59,7 @@ export function EditRecordingModal({ onClose }: { onClose: () => void }) {
       setStage({ step: 'pick' })
       return false
     }
+    if (extra?.zoom) keepZoomsFor(rec.asset.id, extra.zoom)
     await open(rec)
     return true
   }

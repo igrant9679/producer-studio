@@ -28,6 +28,12 @@ const api = Object.freeze({
   }),
   /** Make the native window frame and menus follow the app theme ('system' | 'dark' | 'light'). */
   setNativeTheme: (mode: string): Promise<boolean> => ipcRenderer.invoke('desktop:set-native-theme', String(mode)),
+  /** Record now (10c): the screens and windows to record, the one chosen, and where the mouse is on a chosen screen. */
+  capture: Object.freeze({
+    sources: (): Promise<Array<{ id: string; name: string; kind: 'screen' | 'window'; thumbnail: string }>> => ipcRenderer.invoke('capture:sources'),
+    choose: (id: string): Promise<boolean> => ipcRenderer.invoke('capture:choose', String(id)),
+    cursor: (): Promise<{ x: number; y: number } | null> => ipcRenderer.invoke('capture:cursor'),
+  }),
   /** System-wide dictation (global shortcut + floating widget + paste into the focused app). */
   dictation: Object.freeze({
     configure: (cfg: { enabled: boolean; shortcut: string; paste: boolean }): Promise<{ ok: boolean; error?: string }> =>

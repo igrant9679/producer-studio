@@ -685,6 +685,9 @@ function EditRecordingHelp() {
           <b>The teleprompter:</b> type or paste your script under the picture, and it scrolls at the top of the picture, just under your camera, while you record (140 words a minute to start; − and +, or ↑ and ↓ while recording, change the pace; Space holds it). <b>Mirror</b> flips it for prompter glass. <b>Write it for me</b> has your space’s AI write a script from a topic and a length, its price shown first, following your space’s writing rules; every word can be changed before you record.
         </li>
         <li>
+          <b>In the desktop app</b>, Choose what to share shows your screens and windows to pick from. Record a whole <b>Screen</b> and Producer notes where your mouse settles as you work; after Stop, <b>Zoom to where I was working</b> (ticked) adds smooth zooms to those places when the recording opens, held while you worked there. They are ordinary keyframes you can change; Undo takes them off. A window, or Screen and camera (the zoom would cut your camera off), records without them.
+        </li>
+        <li>
           Or right-click a video or sound clip already on the timeline and choose <b>Clean up this recording…</b>
         </li>
       </ul>

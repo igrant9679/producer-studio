@@ -108,16 +108,17 @@ const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write', 'fullscreen'])
 export function hardenSession(s: Session) {
   s.setPermissionRequestHandler((wc, permission, cb, details) => {
     if (!isLocal(wc.getURL())) return cb(false)
-    // the microphone only (Voice Studio records reference clips for voice cloning); never the camera or screen
+    // the microphone (voice cloning, dictation) and the camera (Record now). The screen goes through the app's own
+    // chooser (capture.ts), never a page's own pick
     if (permission === 'media') {
       const types = (details as { mediaTypes?: string[] }).mediaTypes ?? []
-      return cb(types.length > 0 && types.every((t) => t === 'audio'))
+      return cb(types.length > 0 && types.every((t) => t === 'audio' || t === 'video'))
     }
     cb(ALLOWED_PERMISSIONS.has(permission))
   })
   s.setPermissionCheckHandler((_wc, permission, origin, details) => {
     if (!isLocal(origin)) return false
-    if (permission === 'media') return (details as { mediaType?: string }).mediaType === 'audio'
+    if (permission === 'media') return ['audio', 'video'].includes((details as { mediaType?: string }).mediaType ?? '')
     return ALLOWED_PERMISSIONS.has(permission)
   })
   s.setDevicePermissionHandler(() => false)

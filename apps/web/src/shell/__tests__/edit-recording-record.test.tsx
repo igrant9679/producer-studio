@@ -106,6 +106,25 @@ describe('Record now in Edit my recording (step 10a)', () => {
     expect(screen.getByTestId('where').textContent).toBe('/edit/p_new?recording=a_rec')
   })
 
+  it('a desktop screen recording’s zooms wait for the editor, under the uploaded recording’s id', async () => {
+    vi.spyOn(api, 'createProject').mockResolvedValue({ summary: { id: 'p_new' } } as never)
+    const mod = await import('../RecordNow')
+    const seen: Array<(f: File, extra?: unknown) => Promise<boolean>> = []
+    vi.spyOn(mod, 'RecordNow').mockImplementation(((props: { onUse: (f: File, extra?: unknown) => Promise<boolean> }) => {
+      seen.push(props.onUse)
+      return null
+    }) as never)
+    show()
+    fireEvent.click(screen.getByRole('button', { name: /Record now/ }))
+    expect(seen.length).toBeGreaterThan(0)
+    const zoom = { samples: [{ t: 1, x: 0.5, y: 0.5 }], duration: 9 }
+    await act(async () => {
+      await seen[0](new File(['x'], 'Recording.webm', { type: 'video/webm' }), { zoom })
+    })
+    expect(JSON.parse(sessionStorage.getItem('producer.zoom.a_rec')!)).toEqual(zoom)
+    sessionStorage.clear()
+  })
+
   it('Back returns to the choices; a browser that can’t record isn’t offered it', () => {
     show()
     fireEvent.click(screen.getByRole('button', { name: /Record now/ }))

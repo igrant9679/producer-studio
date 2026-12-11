@@ -36,6 +36,7 @@ import {
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { api, mediaUrl, waitForJob } from '../lib/api'
+import { putWaitingZooms } from './cursorZoomActions'
 import { toast, toastError } from '../lib/toast'
 import './recording.css'
 import { LOCKED_NOTE, addAssetAt, captionsAtLeastOneFrame, demoBlocked } from './actions'
@@ -143,6 +144,8 @@ export async function startRecordingEdit(assetId: string) {
     const s = S()
     const existing = recordingItemIds(s.project, [assetId])[0]
     const itemId = existing ?? addAssetAt(rec.asset, 0)
+    // a screen recorded in the desktop app: the zooms to where the mouse settled (10c), before the cut
+    if (itemId) putWaitingZooms(assetId)
     if (itemId) await openRecordingCleanup(itemId)
   } catch (e) {
     toastError(e)

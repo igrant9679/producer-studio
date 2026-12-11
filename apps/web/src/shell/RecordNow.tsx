@@ -3,15 +3,17 @@
 // teleprompter at the top of the picture, under the camera. Stop, watch it back, Record again or Use this recording
 // (an ordinary upload, then Edit my recording). The pieces are kept in the browser's storage as they are made
 // (lib/recorder.ts), so a closed tab or a crash offers what was left the next time.
-import { PROMPTER_SCRIPT, scriptPrice } from '@producer/core'
+import { type CursorSample, PROMPTER_SCRIPT, focusSpans, scriptPrice } from '@producer/core'
 import clsx from 'clsx'
 import { Camera, Circle, FlipHorizontal, Mic, Monitor, MonitorPlay, Pause, Play, RotateCcw, Sparkles, Square, Upload } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usableScriptAi } from '../editor/FinishCheck'
+import type { WaitingZoom } from '../editor/cursorZoomActions'
 import { api, waitForJob, type RecordScript } from '../lib/api'
 import {
   MAX_RECORD_MINUTES,
   PROMPTER_WPM,
+  type CaptureSource,
   type ChunkStore,
   type MiniRecorder,
   type RecordKind,
@@ -24,6 +26,7 @@ import {
   ticker,
 } from '../lib/recorder'
 import { toastError } from '../lib/toast'
+import { ScreenChooser } from './ScreenChooser'
 import { systemApi } from './system'
 import { Modal, Progress, Spinner } from './ui'
 import './record-now.css'
@@ -37,7 +40,7 @@ const KINDS: Array<{ id: RecordKind; label: string; icon: typeof Camera }> = [
 const SCRIPT_KEY = 'producer.prompter.script'
 const SIZES = [28, 36, 46, 58]
 
-type Phase = { at: 'setup' } | { at: 'count'; n: number } | { at: 'rec' } | { at: 'review'; blob: Blob; url: string; mime: string; session: string; seconds: number }
+type Phase = { at: 'setup' } | { at: 'count'; n: number } | { at: 'rec' } | { at: 'review'; blob: Blob; url: string; mime: string; session: string; seconds: number; zoom?: WaitingZoom }
 type Left = { session: string; startedAt: number; mime: string; bytes: number }
 
 const sizeWords = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`)
@@ -51,8 +54,13 @@ export function scriptPriceWords(ai: { provider: string; model?: string }, minut
   return `roughly $${usd < 0.01 ? '0.01' : usd.toFixed(2)}`
 }
 
-export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string; onUse: (file: File) => Promise<boolean>; onBack: () => void }) {
+export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string; onUse: (file: File, extra?: { zoom?: WaitingZoom }) => Promise<boolean>; onBack: () => void }) {
   const deps = recorderDeps
+  const desktop = deps.desktop()
+  // the desktop app: its own chooser, and (for a whole screen) where the mouse settles, for the zooms
+  const [choosing, setChoosing] = useState(false)
+  const follow = useRef(false)
+  const [zoomOn, setZoomOn] = useState(true)
   const store = useRef<ChunkStore>(deps.store())
   const [kind, setKind] = useState<RecordKind>('camera')
   const [phase, setPhase] = useState<Phase>({ at: 'setup' })
@@ -207,6 +215,20 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
       state.chunks.push(e.data)
       state.puts.push(store.current.put(session, i++, e.data).catch(() => undefined))
     }
+    // where the mouse is, by the recording's own seconds (not while paused)
+    const cursor: CursorSample[] = []
+    // a screen alone: with the camera bubble drawn in, a zoom would cut the bubble off
+    const cap = follow.current && kind === 'screen' ? desktop : undefined
+    const stopMouse = cap
+      ? ticker(100, () => {
+          if (r.state !== 'recording') return
+          const t = (state.ms + (Date.now() - state.last)) / 1000
+          void cap
+            .cursor()
+            .then((pt) => pt && cursor.push({ t: Math.round(t * 1000) / 1000, x: pt.x, y: pt.y }))
+            .catch(() => undefined)
+        })
+      : () => undefined
     const stopTick = ticker(250, () => {
       const now = Date.now()
       if (r.state === 'recording') state.ms += now - state.last
@@ -217,11 +239,14 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
     })
     r.onstop = () => {
       stopTick()
+      stopMouse()
       rec.current = null
       void Promise.all(state.puts).then(() => {
         const blob = new Blob(state.chunks, { type: mime.split(';')[0] })
         stopPreview()
-        setPhase({ at: 'review', blob, url: URL.createObjectURL(blob), mime, session, seconds: state.ms / 1000 })
+        const seconds = state.ms / 1000
+        const zoom = cap && focusSpans(cursor, seconds).length ? { samples: cursor, duration: seconds } : undefined
+        setPhase({ at: 'review', blob, url: URL.createObjectURL(blob), mime, session, seconds, ...(zoom ? { zoom } : {}) })
       })
     }
     state.stop = () => {
@@ -239,7 +264,7 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
     setPaused(false)
     r.start(1000)
     setPhase({ at: 'rec' })
-  }, [deps, preview, stopPreview])
+  }, [deps, desktop, kind, preview, stopPreview])
 
   // 3, 2, 1
   useEffect(() => {
@@ -314,9 +339,9 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
     if (kind === 'camera') void turnOn('camera')
   }
 
-  const use = async (blob: Blob, mime: string, at: Date, session: string) => {
+  const use = async (blob: Blob, mime: string, at: Date, session: string, zoom?: WaitingZoom) => {
     setUsing(true)
-    const ok = await onUse(new File([blob], recordingName(at, mime), { type: mime.split(';')[0] })).catch((e) => {
+    const ok = await onUse(new File([blob], recordingName(at, mime), { type: mime.split(';')[0] }), zoom ? { zoom } : undefined).catch((e) => {
       toastError(e)
       return false
     })
@@ -341,7 +366,7 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
         <button className="btn ghost" onClick={() => void again()} disabled={using}>
           <RotateCcw size={15} /> Record again
         </button>
-        <button className="btn primary" onClick={() => void use(phase.blob, phase.mime, new Date(), phase.session)} disabled={using}>
+        <button className="btn primary" onClick={() => void use(phase.blob, phase.mime, new Date(), phase.session, zoomOn ? phase.zoom : undefined)} disabled={using}>
           {using ? <Spinner /> : <Upload size={15} />} Use this recording
         </button>
       </>
@@ -363,6 +388,11 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
           <p className="muted">
             {clock(phase.seconds)} recorded. Watch it back; when it’s right, Use this recording and Producer cuts the mistakes and pauses, polishes your voice and adds captions with you.
           </p>
+          {phase.zoom && (
+            <label className="ps-rec-zoom">
+              <input type="checkbox" checked={zoomOn} onChange={(e) => setZoomOn(e.target.checked)} /> Zoom to where I was working ({focusSpans(phase.zoom.samples, phase.zoom.duration).length} {focusSpans(phase.zoom.samples, phase.zoom.duration).length === 1 ? 'place' : 'places'} your mouse settled; smooth zooms you can change in the editor)
+            </label>
+          )}
         </div>
       ) : (
         <>
@@ -410,7 +440,22 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
                 ))}
               </div>
               <div className="ps-rec-stage">
-                <div className="ps-rec-picture">
+                {choosing && desktop && (
+                  <ScreenChooser
+                    capture={desktop}
+                    zooms={kind === 'screen'}
+                    onCancel={() => setChoosing(false)}
+                    onPick={(src: CaptureSource) => {
+                      setChoosing(false)
+                      void desktop.choose(src.id).then((ok) => {
+                        follow.current = ok && src.kind === 'screen'
+                        if (ok) void turnOn(kind)
+                        else setProblem('That screen or window is gone. Choose again.')
+                      })
+                    }}
+                  />
+                )}
+                <div className="ps-rec-picture" hidden={choosing}>
                   {preview ? <Preview stream={preview} mirror={kind === 'camera'} /> : <div className="ps-rec-empty">{kind === 'camera' && !problem ? <Spinner /> : null}</div>}
                   {words.length > 0 && (phase.at !== 'setup' || preview) && <Prompter words={words} at={prompt.word} size={SIZES[size]} mirror={mirror} held={prompt.held && recording} />}
                   {phase.at === 'count' && <div className="ps-rec-count" aria-live="assertive">{phase.n}</div>}
@@ -427,8 +472,8 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
                   </p>
                 )}
                 <div className="ps-rec-bar">
-                  {!preview && kind !== 'camera' && phase.at === 'setup' && (
-                    <button className="btn primary" onClick={() => void turnOn(kind)}>
+                  {!preview && kind !== 'camera' && phase.at === 'setup' && !choosing && (
+                    <button className="btn primary" onClick={() => (desktop ? setChoosing(true) : void turnOn(kind))}>
                       <Monitor size={15} /> Choose what to share
                     </button>
                   )}

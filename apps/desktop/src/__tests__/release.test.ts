@@ -140,6 +140,9 @@ describe('Linux build, macOS prepared (D-17)', () => {
     expect(yml).toMatch(/^mac:\n {2}target: \[dmg, zip\]/m)
     const ent = /entitlements: (\S+)/.exec(yml)![1]
     expect(fs.readFileSync(path.resolve(here, '..', '..', ent), 'utf8')).toContain('com.apple.security.device.audio-input')
+    // Record now (10c): the camera, and the words macOS shows when it asks
+    expect(fs.readFileSync(path.resolve(here, '..', '..', ent), 'utf8')).toContain('com.apple.security.device.camera')
+    expect(yml).toMatch(/NSCameraUsageDescription: .*Record now/)
   })
 })
 

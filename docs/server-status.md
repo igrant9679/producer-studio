@@ -889,6 +889,15 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   `ai.record.script` (`ai/recordScript.ts`, `routes/record.ts`): one structured answer from the space's script AI with the
   writing rules, `tidyScript` keeps only the words to say; the price is shown first (`scriptPrice`). Browser-only: the
   server sees an ordinary upload.
+  **Part 10c (11 Dec 2026), the desktop app (0.9.1)**: `apps/desktop/src/capture.ts` lists screens and windows
+  (`desktopCapturer`, the app's own windows left out) for Record now's chooser (`shell/ScreenChooser.tsx`), hands the
+  chosen one to the page's getDisplayMedia (`setDisplayMediaRequestHandler`, local pages only, only what was chosen),
+  and answers where the mouse is as a share of a chosen whole screen. The camera is now allowed for local pages.
+  Record now polls it ten times a second while a Screen recording runs (by the recording's own seconds); core
+  `cursorZoom.ts` finds where it settled (`focusSpans`) and makes the zoom (`zoomCurve`, 1.8×, eased, pans between
+  close spans), which `editor/cursorZoomActions.ts` puts on the recording when Edit my recording opens on it
+  (`applyCursorZooms`, keyframes by source time, so the cut keeps them in place). Clicks aren't seen: Electron has no
+  global mouse-click event without a native module.
 - **The speaker cut out ("Cut-outs, websites, physics and maths", part 6d, 9 Dec 2026)**: Remove background works with
   nothing installed. `media/matting.ts` runs MODNet (portrait matting, Apache-2.0, `vendor/modnet/modnet.onnx`, float32,
   hash tested; it measured faster than the 8-bit export on the processor) through `onnxruntime-node` on the server's CPU

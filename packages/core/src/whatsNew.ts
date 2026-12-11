@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'desktop-091',
+    at: '2026-12-11T15:09:57-05:00',
+    title: 'Desktop app 0.9.1: record your screen and zoom to where you worked',
+    text: 'The desktop app has Record now with its own chooser of screens and windows, and for a whole screen, smooth zooms to where your mouse settled while you worked. It also has this week’s shorts, Ready to post and cutaways. Download it from GitHub; it doesn’t update itself yet.',
+    where: 'github.com/igrant9679/producer-studio/releases',
+  },
+  {
     id: 'record-now',
     at: '2026-12-11T14:32:21-05:00',
     title: 'Record in Producer, with a teleprompter',

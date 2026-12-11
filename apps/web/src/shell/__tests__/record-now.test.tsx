@@ -55,6 +55,7 @@ function use(over: Partial<RecorderDeps> = {}) {
   deps = {
     available: () => true,
     canShareScreen: () => true,
+    desktop: () => undefined,
     userMedia: vi.fn(async (c: MediaStreamConstraints) => (c.video ? stream(track('video'), track('audio')) : stream(track('audio')))),
     screen: vi.fn(async () => stream(track('video'))),
     devices: async () => [],
@@ -263,6 +264,105 @@ describe('Record now (step 10a)', () => {
     use({ canShareScreen: () => false })
     await start()
     expect(screen.getAllByRole('radio').map((r) => r.textContent?.trim())).toEqual(['Camera'])
+  })
+})
+
+describe('Record now in the desktop app (step 10c)', () => {
+  function desktopApp(sources = [
+    { id: 'screen:0:0', name: 'Your whole screen', kind: 'screen' as const, thumbnail: 'data:image/png;base64,AA==' },
+    { id: 'window:7:0', name: 'Spreadsheet', kind: 'window' as const, thumbnail: 'data:image/png;base64,AA==' },
+  ]) {
+    // the mouse rests at 70% across, 30% down from 2 s to 6 s, and moves about otherwise
+    let n = 0
+    const cap = {
+      sources: vi.fn(async () => sources),
+      choose: vi.fn(async (_id: string) => true),
+      cursor: vi.fn(async () => {
+        const t = n++ / 10
+        return t >= 2 && t <= 6 ? { x: 0.7, y: 0.3 } : { x: (t * 0.37) % 1, y: (t * 0.53) % 1 }
+      }),
+    }
+    use({ desktop: () => cap })
+    return cap
+  }
+
+  async function shareAndRecord(name: RegExp, seconds: number) {
+    fireEvent.click(screen.getByRole('radio', { name: /^Screen$/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Choose what to share/ }))
+    await tick(0)
+    fireEvent.click(screen.getByRole('radio', { name }))
+    fireEvent.click(screen.getByRole('button', { name: 'Share this' }))
+    await tick(0)
+    fireEvent.click(screen.getByRole('button', { name: /^Record$/ }))
+    await tick(3000)
+    await tick(seconds * 1000, 100)
+    fireEvent.click(screen.getByRole('button', { name: /Stop/ }))
+    await tick(0)
+  }
+
+  it('its own chooser instead of the browser’s; a whole screen zooms to where the mouse settled', async () => {
+    const cap = desktopApp()
+    const onUse = await start()
+    await shareAndRecord(/Your whole screen/, 9)
+    expect(cap.choose).toHaveBeenCalledWith('screen:0:0')
+    expect(deps.screen).toHaveBeenCalledTimes(1)
+    const box = screen.getByRole('checkbox', { name: /Zoom to where I was working \(1 place/ }) as HTMLInputElement
+    expect(box.checked).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: /Use this recording/ }))
+    await tick(0)
+    const extra = (onUse.mock.calls[0] as unknown as [File, { zoom: { samples: Array<{ t: number }>; duration: number } }])[1]
+    expect(extra.zoom.duration).toBeCloseTo(9, 0)
+    // by the recording's own seconds, about ten a second
+    expect(extra.zoom.samples.length).toBeGreaterThan(80)
+    expect(extra.zoom.samples[0].t).toBeLessThan(0.3)
+  })
+
+  it('unticked, the recording goes without zooms; a window has none to offer', async () => {
+    desktopApp()
+    let onUse = await start()
+    await shareAndRecord(/Your whole screen/, 9)
+    fireEvent.click(screen.getByRole('checkbox', { name: /Zoom to where I was working/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Use this recording/ }))
+    await tick(0)
+    expect((onUse.mock.calls[0] as unknown[])[1]).toBeUndefined()
+    cleanup()
+    const cap = desktopApp()
+    onUse = await start()
+    await shareAndRecord(/Spreadsheet/, 9)
+    expect(cap.cursor).not.toHaveBeenCalled()
+    expect(screen.queryByRole('checkbox', { name: /Zoom to where/ })).toBeNull()
+  })
+
+  it('Screen and camera follows no mouse: a zoom would cut the camera bubble off', async () => {
+    const cap = desktopApp()
+    await start()
+    fireEvent.click(screen.getByRole('radio', { name: /Screen and camera/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Choose what to share/ }))
+    await tick(0)
+    expect(screen.queryByText(/notes where your mouse settles/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Share this' }))
+    await tick(0)
+    fireEvent.click(screen.getByRole('button', { name: /^Record$/ }))
+    await tick(8000)
+    expect(cap.cursor).not.toHaveBeenCalled()
+  })
+
+  it('Cancel goes back; nothing to share says how to allow it', async () => {
+    desktopApp([])
+    await start()
+    fireEvent.click(screen.getByRole('radio', { name: /^Screen$/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Choose what to share/ }))
+    await tick(0)
+    expect(screen.getByRole('alert').textContent).toMatch(/Screen Recording/)
+    cleanup()
+    desktopApp()
+    await start()
+    fireEvent.click(screen.getByRole('radio', { name: /^Screen$/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Choose what to share/ }))
+    await tick(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('button', { name: /Choose what to share/ })).toBeTruthy()
+    expect(deps.screen).not.toHaveBeenCalled()
   })
 })
 

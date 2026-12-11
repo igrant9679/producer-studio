@@ -29,6 +29,14 @@ describe('zoom to where I was working (step 10c)', () => {
     expect(focusSpans(path([0, 0, 0.5, 0.5], [29.9, 30, 0.1, 0.1]), 30)).toEqual([])
   })
 
+  it('a rest has to last before it counts, and a span has to be long enough to zoom', () => {
+    // two half-second pauses at one place, a second apart: neither is a settle, so nothing joins them
+    expect(focusSpans(path([1, 1.5, 0.4, 0.6], [2.5, 3, 0.4, 0.6]), 10)).toEqual([])
+    // one settle of a second: a settle, but too short to be worth a zoom
+    expect(focusSpans(path([1, 2, 0.4, 0.6]), 10)).toEqual([])
+    expect(focusSpans(path([1, 2.4, 0.4, 0.6]), 10)).toHaveLength(1)
+  })
+
   it('joins close settles at the same place into one span, keeps far ones apart', () => {
     // typing in one box: pauses with small moves between
     const near = focusSpans(path([1, 2, 0.5, 0.5], [2.6, 3.8, 0.52, 0.51]), 10)
