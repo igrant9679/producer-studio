@@ -68,6 +68,7 @@ const AT_A_GLANCE = [
   ['11 Dec', 'Step 8, part 8c: the post kit (one zip with everything a post needs) and posts for every short; step 8 complete', 'Live 11 Dec'],
   ['11 Dec', 'Step 9, part 9a: cutaways (a few seconds of footage of what you are talking about) from free stock', 'Live 11 Dec'],
   ['11 Dec', 'Step 9, part 9b: a cutaway’s footage from your media library, or an AI clip with its price shown first', 'Live 11 Dec'],
+  ['11 Dec', 'Step 9, part 9c: cutaways at the end of Edit my recording and in shorts; step 9 complete', 'Live 11 Dec'],
 ]
 
 const SECTIONS = [
@@ -530,6 +531,16 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Cutaways, part 9c: in Edit my recording and in your shorts (live)',
+    intro: 'Deployed at 1:25 in the afternoon on 11 December (4a9e620) while no jobs were running. This completes step 9.',
+    bullets: [
+      ['Edit my recording: ', 'the last step now has a With cutaways tick beside Add graphics next. It starts unticked, as the plan said: the graphics window then lists your AI’s cutaways switched off, one click each to turn on. Ticked, they are on as your AI suggested.'],
+      ['Shorts: ', 'Make shorts from this recording… on a clip’s menu now takes your edit’s cutaways with it. Each short keeps the ones that fall inside its moment, over the same words (also after its pauses are cut), silent and under its captions and hook. One that would be cut to less than a second and a half at the end of a short is left out. The window says how many there are, ticked to start; untick it to leave them out.'],
+      ['Tested: ', '8 new tests and 21 deliberate faults planted in the new code, all caught (two only after I tightened a test). All tests pass, apart from two timing checks that fail when the machine is busy (both pass on their own). Not looked at in a browser this time: Edit my recording and Make shorts both need an AI key, which the local copy doesn’t have; the tests drive both windows.'],
+      ['Next: ', 'step 10, recording in Producer: camera, screen or both, with a teleprompter under the camera, straight into Edit my recording. The plan is in the roadmap.'],
+    ],
+  },
+  {
     title: 'Cutaways, part 9b: from your media library, or an AI clip (live)',
     intro: 'Deployed at 12:48 in the afternoon on 11 December (7e8c735) while no jobs were running.',
     bullets: [
@@ -537,7 +548,7 @@ const SECTIONS = [
       ['Your media library: ', 'the library clip whose title and description share the most words with the cutaway’s search words (“typing on a laptop” finds Typing at Work). If no clip shares a word, it says so and suggests stock or an AI clip rather than putting an unrelated clip on.'],
       ['An AI clip: ', 'made from the search words by your space’s own video model, at the cutaway’s length and in the video’s shape, with no words on screen and nobody talking to the camera. Its price is shown before anything is made (for example “about $0.40 for 5 s”; on Gemini, that it is billed to your Google key), and it is counted on the Usage page like every AI clip.'],
       ['Tested: ', '8 new tests and 28 deliberate faults planted in the new code, all caught (two only after I tightened a test). Checked on a local copy: a space with only stock gets no choice, and asking for an AI clip without a video model, or a library clip with no match, is refused with a plain reason. All tests pass, apart from the voice-engine timing check that fails when the machine is busy (it passes on its own).'],
-      ['Next: ', '9c: cutaways offered at the end of Edit my recording (off to start), and shorts keep the cutaways that fall inside them.'],
+      ['Next: ', '9c: cutaways offered at the end of Edit my recording (off to start), and shorts keep the cutaways that fall inside them (live the same afternoon).'],
     ],
   },
   {
@@ -740,6 +751,7 @@ const HISTORY = [
   ['11 Dec 2026', '8c, the post kit and posts for every short, deployed; step 8 complete. Asked to carry on through step 12 without stopping for approval (“proceed through Step 12 without needing intervention from me”); the step 9 plan (cutaways) added to the roadmap.'],
   ['11 Dec 2026', '9a, cutaways from free stock, deployed and checked on the live site. Next: 9b, the library and AI clips as sources.'],
   ['11 Dec 2026', '9b, cutaways from the media library or an AI clip, deployed and checked on the live site. Next: 9c.'],
+  ['11 Dec 2026', '9c, cutaways in Edit my recording and in shorts, deployed; step 9 complete. The step 10 plan (recording in Producer) added to the roadmap.'],
 ]
 
 // ---------------------------------------------------------------- layout

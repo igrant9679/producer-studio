@@ -482,6 +482,13 @@ source no longer counts once the source changes.
 in Edit my recording; a short gets the cutaways that fall inside it when it is made from an edited recording). What's
 new, help text and the server-status doc.
 
+*As built (live 11 December, 4a9e620; step 9 complete):* Edit my recording's last step has **With cutaways** beside Add
+graphics next, unticked to start; unticked, the AI's cutaways are listed switched off in the graphics window (one click
+each to turn on), ticked they are on as the AI suggested. **Make shorts from this recording…** on a clip's menu takes
+the edit's cutaways over that recording with it, and each short keeps the ones inside its moment, over the same words
+(also after the pauses are cut), silent, under the captions and the hook, cut at the short's end and left out when less
+than 1.5 seconds would be left; a tick in the window (on to start, shown only when there are cutaways) leaves them out.
+
 ### What Producer already has (and this step reuses)
 
 The beat map and its one AI call (step 2), spacing and placing (`placeBeats`), silent full-screen clips over footage
