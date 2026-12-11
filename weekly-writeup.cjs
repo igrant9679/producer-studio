@@ -67,6 +67,7 @@ const AT_A_GLANCE = [
   ['11 Dec', 'Step 8, part 8b: three thumbnails for each export, checked at the size people see them', 'Live 11 Dec'],
   ['11 Dec', 'Step 8, part 8c: the post kit (one zip with everything a post needs) and posts for every short; step 8 complete', 'Live 11 Dec'],
   ['11 Dec', 'Step 9, part 9a: cutaways (a few seconds of footage of what you are talking about) from free stock', 'Live 11 Dec'],
+  ['11 Dec', 'Step 9, part 9b: a cutaway’s footage from your media library, or an AI clip with its price shown first', 'Live 11 Dec'],
 ]
 
 const SECTIONS = [
@@ -529,6 +530,17 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Cutaways, part 9b: from your media library, or an AI clip (live)',
+    intro: 'Deployed at 12:48 in the afternoon on 11 December (7e8c735) while no jobs were running.',
+    bullets: [
+      ['What it does: ', 'on the stills, beside each cutaway, you can choose where its footage comes from: Stock (free, still the default), Your media library, or An AI clip. Each is offered only when your space has it, so a space with no video model never sees an AI clip it can’t make.'],
+      ['Your media library: ', 'the library clip whose title and description share the most words with the cutaway’s search words (“typing on a laptop” finds Typing at Work). If no clip shares a word, it says so and suggests stock or an AI clip rather than putting an unrelated clip on.'],
+      ['An AI clip: ', 'made from the search words by your space’s own video model, at the cutaway’s length and in the video’s shape, with no words on screen and nobody talking to the camera. Its price is shown before anything is made (for example “about $0.40 for 5 s”; on Gemini, that it is billed to your Google key), and it is counted on the Usage page like every AI clip.'],
+      ['Tested: ', '12 new tests and 28 deliberate faults planted in the new code, all caught (two only after I tightened a test). Checked on a local copy: a space with only stock gets no choice, and asking for an AI clip without a video model, or a library clip with no match, is refused with a plain reason. All tests pass, apart from the voice-engine timing check that fails when the machine is busy (it passes on its own).'],
+      ['Next: ', '9c: cutaways offered at the end of Edit my recording (off to start), and shorts keep the cutaways that fall inside them.'],
+    ],
+  },
+  {
     title: 'Cutaways, part 9a: footage of what you are talking about, from free stock (live)',
     intro: 'Deployed at 11:47 in the morning on 11 December (5981da5) while no jobs were running. The first part of step 9, planned and built without stopping for approval, as you asked.',
     bullets: [
@@ -536,7 +548,7 @@ const SECTIONS = [
       ['Finding the footage: ', 'Producer searches the free stock libraries and your AI looks at each clip before using it, so a search for a harbour doesn’t come back as a car park. On the stills, Find it now shows the clip it chose, who made it, its licence and what it passed over; Another finds a different one. If no clip shows it, a photo is used instead, pushed in on slowly. The footage is silent and fades in and out.'],
       ['Found on the local check and fixed before release: ', 'a Wikimedia credit showed the maker’s web address in brackets after their name, and the Done message called the footage “ordinary shapes and text”. Both fixed; a clip replaced with Another now goes to the trash rather than staying in the project’s media.'],
       ['Tested: ', '16 new tests and 36 deliberate faults planted in the new code: 35 caught, and the 36th was a line that did nothing (removed). Looked at on a local copy with real searches of Wikimedia Commons: ocean waves found a surfing clip, Another a sunset over the sea, and it went on the timeline as a 3.5-second silent cutaway. All 2,748 tests pass, apart from two timing checks that fail when the machine is busy (both pass on their own).'],
-      ['Next: ', '9b: a choice of where each cutaway’s footage comes from: stock, your media library, or an AI clip with its price shown first.'],
+      ['Next: ', '9b: a choice of where each cutaway’s footage comes from: stock, your media library, or an AI clip with its price shown first (live the same day).'],
     ],
   },
   {
@@ -727,6 +739,7 @@ const HISTORY = [
   ['11 Dec 2026', '8b, three thumbnails for each export, deployed and checked on the live site. Next: 8c.'],
   ['11 Dec 2026', '8c, the post kit and posts for every short, deployed; step 8 complete. Asked to carry on through step 12 without stopping for approval (“proceed through Step 12 without needing intervention from me”); the step 9 plan (cutaways) added to the roadmap.'],
   ['11 Dec 2026', '9a, cutaways from free stock, deployed and checked on the live site. Next: 9b, the library and AI clips as sources.'],
+  ['11 Dec 2026', '9b, cutaways from the media library or an AI clip, deployed and checked on the live site. Next: 9c.'],
 ]
 
 // ---------------------------------------------------------------- layout

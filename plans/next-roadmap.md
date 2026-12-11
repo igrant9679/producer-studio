@@ -470,6 +470,14 @@ price a second times the seconds; for Gemini, that it is billed to the space's G
 like every AI clip. The choice is offered only for what the space has: the library when it has made clips, an AI clip
 when the space has a video model.
 
+*As built (live 11 December, 7e8c735):* on the stills, beside a cutaway, **Where the footage comes from**: Stock (free),
+Your media library, An AI clip, each offered only when the space has it (the library once it has made clips; an AI clip
+when the space has a video model). Choosing An AI clip says its price before anything is made (about $0.40 for 5 s on a
+fal.ai Wan at $0.08 a second; on Gemini, billed to the space's Google key) and Make it now makes it; otherwise it is made
+when the graphics go on. The library clip is the made one whose title and description share the most plain words with
+the search; with none sharing a word, the window says so and suggests stock or an AI clip. Footage found for another
+source no longer counts once the source changes.
+
 **9c. Everywhere it makes sense.** Edit my recording's last step and the shorts window offer cutaways (off by default
 in Edit my recording; a short gets the cutaways that fall inside it when it is made from an edited recording). What's
 new, help text and the server-status doc.
