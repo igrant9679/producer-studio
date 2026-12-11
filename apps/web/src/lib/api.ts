@@ -61,7 +61,7 @@ import type {
   Workspace,
   WriteRequest,
 } from '@producer/core'
-import type { ExportRoom, ExportThumbs, PostEdit, PostWords, ThumbDesign, FinishCheckResult, PersonSample, ShortsPlan, LibraryClip, LookResult, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
+import type { FootageSource, ExportRoom, ExportThumbs, PostEdit, PostWords, ThumbDesign, FinishCheckResult, PersonSample, ShortsPlan, LibraryClip, LookResult, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
 import { MULTIPART_FROM_BYTES, rememberUpload, resumeKey, savedUpload, sendParts, UploadPausedError, xhrTransport } from './multipartUpload'
 
 /** The cut-out on one still: the person over transparency, and the frame as recorded (data: URLs, the still's size). */
@@ -404,9 +404,10 @@ export const api = {
   recordingGraphicsPictureRender: (body: { projectId: string; stillJobId?: string; savedId?: string; duration: number; name?: string }) => reqOnce<Job<{ asset: Asset }>>('POST', '/ai/recording/graphics-picture/render', body),
   /** Part 6c: a public page recorded as a scroll (a website graphic over footage), once the person says it is theirs to show. */
   /** Step 9: one cutaway's footage from the free stock libraries (job 'media.cutaway'). */
-  findCutaway: (body: { projectId: string; search: string; said?: string; seconds: number; avoid?: string[] }) =>
-    reqOnce<Job<{ asset: Asset; credit: { author?: string; url?: string; source?: string; licence?: string }; passedOver: string[]; url: string; photo?: boolean }>>('POST', '/cutaways', body),
-  cutawaysAvailable: () => req<{ available: boolean; why?: string }>('GET', '/cutaways'),
+  findCutaway: (body: { projectId: string; search: string; said?: string; seconds: number; avoid?: string[]; source?: FootageSource }) =>
+    reqOnce<Job<CutawayFound>>('POST', '/cutaways', body),
+  /** Whether this server can find stock footage; with a space, where its cutaways can come from (step 9b). */
+  cutawaysAvailable: (workspaceId?: string) => req<{ available: boolean; why?: string; sources?: CutawaySources }>('GET', `/cutaways${qs({ workspaceId })}`),
   recordWebsite: (body: { projectId: string; url: string; confirmed: true; width: number; height: number; duration: number; words?: Array<{ w: string; start: number }>; ai?: boolean }) => reqOnce<Job<{ asset: Asset; title: string; url: string; note?: string }>>('POST', '/website', body),
   /** Whether this server can record a website. */
   websiteInfo: () => req<{ available: boolean; why?: string }>('GET', '/website'),
@@ -655,4 +656,23 @@ export async function waitForJob<R>(id: string, onUpdate?: (j: Job<R>) => void, 
     if (j.status === 'error' || j.status === 'cancelled') throw new Error(j.error || `Job ${j.status}`)
     await new Promise((r) => setTimeout(r, intervalMs))
   }
+}
+
+/** What a cutaway's footage job gives back (step 9). */
+export interface CutawayFound {
+  asset: Asset
+  credit?: { author?: string; url?: string; source?: string; licence?: string }
+  passedOver: string[]
+  url: string
+  photo?: boolean
+  source?: FootageSource
+  clipId?: string
+  title?: string
+}
+
+/** Where a space's cutaways can come from (step 9b): stock, the media library's made clips, an AI clip (with its price). */
+export interface CutawaySources {
+  stock: boolean
+  library: number
+  ai?: { provider: string; model: string; pricePerSecond?: number; maxSeconds: number }
 }

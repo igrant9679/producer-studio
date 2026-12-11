@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'cutaways-sources',
+    at: '2026-12-11T12:48:50-05:00',
+    title: 'Cutaways from your media library, or an AI clip',
+    text: 'A cutaway’s footage can now come from your media library (the clip that best matches its words) or be an AI clip made from them by your space’s video model, its price shown before anything is made. Free stock is still the default.',
+    where: 'Graphics over footage → See the stills, beside a cutaway',
+  },
+  {
     id: 'cutaways-stock',
     at: '2026-12-11T11:47:22-05:00',
     title: 'Cutaways: footage of what you’re talking about',

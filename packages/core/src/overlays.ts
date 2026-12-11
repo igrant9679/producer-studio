@@ -5,7 +5,7 @@
 // at 12 px on a 720p canvas), its text sized to the canvas so a phone can read it, one text item per row so a graphic
 // adds few tracks.
 import type { Beat, BeatGraphic, GraphicLayout, GraphicSide } from './beats'
-import { CUTAWAY_SECONDS, defaultLayout, websiteLabel } from './beats'
+import { CUTAWAY_SECONDS, defaultLayout, footageFor, websiteLabel } from './beats'
 import { createAudioItem, createImageItem, createShapeItem, createTextItem, createTrack, createVideoItem } from './factory'
 import { clone, itemEnd, projectDuration } from './ops'
 import { musicBeats, revealsOnBeat } from './onBeat'
@@ -294,9 +294,7 @@ function websiteItems(pb: PlacedBeat, canvas: { width: number; height: number },
 function cutawayItems(pb: PlacedBeat, canvas: { width: number; height: number }, pal: Palette, label: string): Placed[] {
   const { start, duration } = pb
   const box: GraphicBox = { x: 0, y: 0, w: canvas.width, h: canvas.height }
-  const g = pb.beat.graphic
-  const f = pb.beat.footage
-  const asset = g.kind === 'cutaway' && f && f.search === g.search ? f.asset : undefined
+  const asset = footageFor(pb.beat)?.asset
   const anim: ItemAnimations = { in: { preset: 'fade', duration: 0.25 }, out: { preset: 'fade', duration: 0.25 } }
   if (!asset?.width || !asset.height) {
     const S = Math.min(canvas.width, canvas.height) / 1080

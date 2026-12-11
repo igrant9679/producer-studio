@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import { useSession } from '../../lib/session'
 import { useToasts } from '../../lib/toast'
-import { GraphicsHost, addBeatAtPlayhead, creditLine, doneSentence, openGraphics, useGraphics } from '../GraphicsOverFootage'
+import { GraphicsHost, addBeatAtPlayhead, aiClipPrice, creditLine, doneSentence, forgetCutawaySources, openGraphics, useGraphics } from '../GraphicsOverFootage'
 import { RecordingCleanupHost, useRecordingCleanup } from '../RecordingCleanup'
 import { graphicsApi } from '../../lib/graphicsApi'
 import { useSmart } from '../smartActions'
@@ -70,6 +70,7 @@ beforeEach(() => {
   useSession.setState({ status: 'ready', user: undefined, workspaces: [], workspaceId: undefined } as never)
   useToasts.setState({ toasts: [] })
   useGraphics.setState({ open: false })
+  forgetCutawaySources()
   S().load({ project: project(), version: 1, projectId: 'p1', demo: false, workspaceId: 'w1' })
 })
 afterEach(() => {
@@ -368,6 +369,74 @@ describe('Graphics over footage', () => {
     expect(creditLine(undefined)).toBe('')
     expect(doneSentence({ count: 2, cutaways: 2 })).toBe('2 cutaways added over the footage: stock footage, silent, so your voice goes on underneath. Move one or change its timing by hand.')
     expect(doneSentence({ count: 3, pictures: 1 })).toMatch(/^3 graphics added .* They are ordinary shapes and text \(the picture is a drawn video\)/)
+  })
+
+  it('step 9b: the footage can come from the media library or an AI clip, its price said first; footage from elsewhere is not used', async () => {
+    mockPlan({ beats: (lines) => [{ id: 'c1', start: lines[2].start, end: lines[2].end, graphic: { kind: 'cutaway', search: 'a busy workshop' }, why: 'a place: the workshop', on: true, from: 'ai' }] })
+    const sources = vi.spyOn(api, 'cutawaysAvailable').mockResolvedValue({ available: true, sources: { stock: true, library: 4, ai: { provider: 'fal', model: 'wan-2.2', maxSeconds: 8, pricePerSecond: 0.08 } } } as never)
+    render(<GraphicsHost />)
+    await act(() => openGraphics({ itemId: 'va' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Graphics over footage' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'See the stills' }))
+    const still = within(within(dialog).getByRole('list', { name: 'The stills' })).getAllByRole('listitem')[0]
+    const where = await within(still).findByRole('group', { name: 'Where the footage comes from' })
+    expect(sources).toHaveBeenCalledWith('w1')
+    expect(within(where).getAllByRole('button').map((b) => b.textContent)).toEqual(['Stock (free)', 'Your media library', 'An AI clip'])
+    expect(within(where).getByRole('button', { name: 'Stock (free)' }).getAttribute('aria-pressed')).toBe('true')
+    // an AI clip: the price before anything is made
+    fireEvent.click(within(where).getByRole('button', { name: 'An AI clip' }))
+    expect(useGraphics.getState().beats[0].graphic).toEqual({ kind: 'cutaway', search: 'a busy workshop', source: 'ai' })
+    const make = within(still).getByRole('button', { name: /^Make it now \(about \$0\.\d\d for \d s\)$/ })
+    within(still).getByText(/made from the search words by your space’s video model: about \$/)
+    const clip: Asset = { id: 'aiclip', kind: 'video', name: 'Cutaway', src: '/ai.mp4', duration: 5, width: 1280, height: 720 }
+    const lib: Asset = { id: 'libclip', kind: 'video', name: 'Typing at Work', src: '/lib.mp4', duration: 8, width: 1280, height: 720 }
+    const found = vi.spyOn(api, 'findCutaway').mockImplementation(async (b) => ({ id: b.source === 'ai' ? 'ja' : 'jl', status: 'queued', progress: 0 }) as never)
+    vi.spyOn(api, 'job').mockImplementation(async (id: string) =>
+      (id === 'ja'
+        ? { id, status: 'done', progress: 1, result: { asset: clip, passedOver: [], url: 'ai:ja', source: 'ai' } }
+        : { id, status: 'done', progress: 1, result: { asset: lib, passedOver: [], url: 'library:laptop-typing', source: 'library', clipId: 'laptop-typing', title: 'Typing at Work' } }) as unknown as Job as never,
+    )
+    fireEvent.click(make)
+    await within(still).findByText('An AI clip made from your words. Silent: your voice goes on underneath.')
+    expect(found.mock.calls[0][0]).toMatchObject({ search: 'a busy workshop', source: 'ai' })
+    within(still).getByRole('button', { name: /^Make another \(about \$/ })
+    // the library instead: the AI clip no longer counts, and the library clip is found
+    // (the choice is hidden while a clip is made: found again)
+    const where2 = () => within(still).getByRole('group', { name: 'Where the footage comes from' })
+    fireEvent.click(within(where2()).getByRole('button', { name: 'Your media library' }))
+    within(still).getByText(/Not found yet/)
+    // back to stock: no source kept on the graphic; then the library again
+    fireEvent.click(within(where2()).getByRole('button', { name: 'Stock (free)' }))
+    expect(useGraphics.getState().beats[0].graphic).toEqual({ kind: 'cutaway', search: 'a busy workshop' })
+    fireEvent.click(within(where2()).getByRole('button', { name: 'Your media library' }))
+    // put on without looking: the library clip is found then (the AI clip made for it no longer counts)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Put the graphic on' }))
+    await waitFor(() => expect(S().project.assets.libclip).toBeTruthy())
+    expect(found.mock.calls[1][0]).toMatchObject({ source: 'library' })
+    expect(found.mock.calls[1][0].avoid).toBeUndefined()
+    expect(useGraphics.getState().beats[0].footage).toMatchObject({ source: 'library', clipId: 'laptop-typing', tried: ['library:laptop-typing'], credit: { author: 'Typing at Work' } })
+    const video = S().project.tracks.flatMap((t) => t.items).find((it) => it.type === 'video' && it.assetId === 'libclip')
+    expect(video).toMatchObject({ volume: 0, fit: 'cover' })
+    expect(S().project.tracks.flatMap((t) => t.items).some((it) => it.type === 'video' && it.assetId === 'aiclip')).toBe(false)
+  })
+
+  it('step 9b: an AI clip’s price in words', () => {
+    expect(aiClipPrice({ provider: 'fal', model: 'wan', maxSeconds: 8, pricePerSecond: 0.08 }, 4.3)).toBe('about $0.40 for 5 s')
+    expect(aiClipPrice({ provider: 'gemini', model: 'veo', maxSeconds: 8 }, 3)).toBe('3 s, billed to your space’s Google key')
+    expect(aiClipPrice({ provider: 'openai', model: 'sora', maxSeconds: 8 }, 3)).toBe('3 s, billed to your space’s key')
+    expect(aiClipPrice(undefined, 3)).toBe('')
+  })
+
+  it('step 9b: a space with only stock is offered no choice', async () => {
+    mockPlan({ beats: (lines) => [{ id: 'c1', start: lines[2].start, end: lines[2].end, graphic: { kind: 'cutaway', search: 'a busy workshop' }, why: 'a place', on: true, from: 'ai' }] })
+    vi.spyOn(api, 'cutawaysAvailable').mockResolvedValue({ available: true, sources: { stock: true, library: 0 } } as never)
+    render(<GraphicsHost />)
+    await act(() => openGraphics({ itemId: 'va' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Graphics over footage' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'See the stills' }))
+    await act(() => Promise.resolve())
+    within(dialog).getByRole('button', { name: 'Find it now' })
+    expect(within(dialog).queryByRole('group', { name: 'Where the footage comes from' })).toBeNull()
   })
 
   it('step 9: a cutaway not looked at on the stills is found when the graphics go on; one nothing shows stops and says why', async () => {

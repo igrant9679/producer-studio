@@ -1,7 +1,7 @@
 // Graphics over footage, part 2a: the beat map's candidates, the AI's answer cleaned, spacing, and the words as they
 // play on the timeline after cuts.
 import { describe, expect, it } from 'vitest'
-import { AI_BEAT_KINDS, BEAT_KINDS, PERSON_BEAT_KINDS, type Beat, type BeatLine, beatCandidates, beatsFromCandidates, changeBeatKind, defaultLayout, graphicIsUsable, layoutsFor, normalizeGraphic, recordingWords, spaceBeats, wordLines } from './beats'
+import { AI_BEAT_KINDS, BEAT_KINDS, PERSON_BEAT_KINDS, type Beat, type BeatLine, beatCandidates, beatsFromCandidates, changeBeatKind, cutawaySource, defaultLayout, footageFor, graphicIsUsable, layoutsFor, normalizeGraphic, recordingWords, spaceBeats, wordLines } from './beats'
 import { addAsset, addItem, createProject, createVideoItem, cutSourceRanges } from './index'
 import type { Asset, TranscriptWord } from './types'
 
@@ -121,6 +121,23 @@ describe('the words as they play on the timeline', () => {
     expect(ws.map((w) => w.w)).toEqual(['one', 'two', 'five', 'six', 'seven', 'eight'])
     const five = ws.find((w) => w.w === 'five')!
     expect(five.start).toBeCloseTo(2, 2)
+  })
+})
+
+describe('where a cutaway’s footage comes from (step 9b)', () => {
+  it('keeps a library or AI source, stock when absent; footage counts only while its words and source are the cutaway’s', () => {
+    expect(normalizeGraphic('cutaway', { search: 'harbour at dawn', source: 'ai' })).toEqual({ kind: 'cutaway', search: 'harbour at dawn', source: 'ai' })
+    expect(normalizeGraphic('cutaway', { search: 'harbour at dawn', source: 'library' })).toEqual({ kind: 'cutaway', search: 'harbour at dawn', source: 'library' })
+    expect(normalizeGraphic('cutaway', { search: 'harbour at dawn', source: 'stock' })).toEqual({ kind: 'cutaway', search: 'harbour at dawn' })
+    expect(normalizeGraphic('cutaway', { search: 'harbour at dawn', source: 'elsewhere' })).toEqual({ kind: 'cutaway', search: 'harbour at dawn' })
+    expect(cutawaySource({ kind: 'cutaway', search: 'x' })).toBe('stock')
+    const asset = { id: 'a1', kind: 'video' as const, name: 'Cutaway', src: '/a.mp4', duration: 8 }
+    const footage = { search: 'harbour at dawn', source: 'stock' as const, asset }
+    expect(footageFor({ graphic: { kind: 'cutaway', search: 'harbour at dawn' }, footage })).toBe(footage)
+    expect(footageFor({ graphic: { kind: 'cutaway', search: 'harbour at dawn', source: 'ai' }, footage })).toBeUndefined()
+    expect(footageFor({ graphic: { kind: 'cutaway', search: 'harbour at night' }, footage })).toBeUndefined()
+    expect(footageFor({ graphic: { kind: 'cutaway', search: 'harbour at dawn', source: 'library' }, footage: { ...footage, source: 'library' } })).toBeTruthy()
+    expect(footageFor({ graphic: { kind: 'term', text: 'x' }, footage })).toBeUndefined()
   })
 })
 

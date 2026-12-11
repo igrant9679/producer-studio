@@ -176,3 +176,36 @@ export interface LibraryItemStatus {
   /** The newest job that made or is making it. */
   job?: { id: string; status: 'queued' | 'running' | 'done' | 'error' | 'cancelled'; progress: number; message: string; error?: string | null }
 }
+
+// ---------------- cutaways from the library (step 9, part 9b) ----------------
+
+const CUT_STOP = new Set(['the', 'and', 'for', 'with', 'your', 'our', 'their', 'its', 'are', 'from', 'this', 'that', 'into', 'over', 'shot', 'video', 'footage', 'clip', 'close', 'slow', 'motion'])
+/** The plain words of a text, each in a simple base form (lower case, a plural's s dropped), as a set. */
+function cutWords(text: string): Set<string> {
+  const out = new Set<string>()
+  for (const raw of text.toLowerCase().match(/[a-z]+/g) ?? []) {
+    if (raw.length < 3 || CUT_STOP.has(raw)) continue
+    out.add(raw.length > 3 && raw.endsWith('s') && !raw.endsWith('ss') ? raw.slice(0, -1) : raw)
+  }
+  return out
+}
+
+/**
+ * The library clips that could be a cutaway of `search`, best first: a word of the search in a clip's title counts
+ * twice, in what it shows once. A clip sharing no word is left out (an unrelated clip is worse than none).
+ */
+export function libraryClipsFor<T extends Pick<LibraryClip, 'id' | 'title' | 'prompt'>>(search: string, clips: readonly T[]): T[] {
+  const want = cutWords(search)
+  if (!want.size) return []
+  const scored = clips.map((c, i) => {
+    const title = cutWords(c.title)
+    const about = cutWords(libraryClipAbout(c))
+    let score = 0
+    for (const w of want) score += title.has(w) ? 2 : about.has(w) ? 1 : 0
+    return { c, i, score }
+  })
+  return scored
+    .filter((s) => s.score > 0)
+    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .map((s) => s.c)
+}

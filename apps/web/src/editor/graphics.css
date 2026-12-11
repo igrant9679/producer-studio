@@ -29,3 +29,11 @@
 /* "Memory", part 4b: a moment offered a graphic from the space's library */
 .ed-gfx-lib { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 4px; font-size: 12px; color: var(--accent, #35e0ff); }
 .ed-gfx-lib .btn { padding: 2px 8px; }
+
+/* step 9b: where a cutaway's footage comes from */
+.ed-gfx-where {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}

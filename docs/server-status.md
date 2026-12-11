@@ -50,7 +50,7 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Rules for the AI ("Memory") | `GET /api/workspaces/:id/rules` (viewer) → `{rules, canAdd}`; `POST` `{text, where?, from?}` (editor); `PATCH /:ruleId {text?, where?, on?}` and `DELETE /:ruleId` (an owner, or whoever saved it); `POST /rules/word {text}` → `{text}` (editor; the writer AI, metered). 409 past 30 rules or 2,000 characters for the rules that are on. Part 4c: `POST /rules/corrections` `{kind:'note', text, where?, occasion?, from?}` or `{kind:'graphic-off', graphics, occasion?, from?}` → `{kept, suggestion?}` (editor); `GET /rules/suggestions` → `{suggestions}` (none for a viewer); `POST /rules/suggestions/dismiss {ids}` (editor); `POST /rules` takes `corrections` (ids put aside) | ✅🧪 |
 | Graphics library ("Memory") | `GET /api/workspaces/:id/graphics` (viewer) → `{graphics, canAdd}` (a picture with its `asset` while the file is there, `canRender` when its drawing was kept; never the code); `POST /graphics/keep {projectId?, projectName?, graphics: KeepGraphic[]}` → `{added, used, full}` (editor); `PATCH /:graphicId {name}` and `DELETE /:graphicId` (an owner, or whoever kept it). `POST /api/ai/recording/graphics-picture/render` also takes `savedId` in place of `stillJobId` | ✅🧪 |
 | A website as B-roll (part 6c) | `GET /api/website` → `{available, why?}`; `POST /api/website {projectId, url, confirmed: true, width, height, duration ≤ 60, words?, ai?}` (editor; the address checked before queueing) → job `media.website` → `{asset, title, url, holds}` | ✅🧪 |
-| Cutaways (step 9a) | `GET /api/cutaways` → `{available, why?}`; `POST /api/cutaways {projectId, search, said?, seconds ≤ 12, avoid?}` (editor) → job `media.cutaway` → `{asset, credit, passedOver, url, photo?}` | ✅🧪 |
+| Cutaways (step 9a, 9b) | `GET /api/cutaways[?workspaceId]` → `{available, why?, sources?: {stock, library, ai?: {provider, model, pricePerSecond?, maxSeconds}}}`; `POST /api/cutaways {projectId, search, said?, seconds ≤ 12, avoid?, source?: stock\|library\|ai}` (editor) → job `media.cutaway` → `{asset, credit?, passedOver, url, photo?, source, clipId?, title?}` | ✅🧪 |
 | What's new | `GET /api/account/whats-new` → `{seenAt}` (when they last closed it; the account's creation if never); `POST /api/account/whats-new/seen {at?}` → `{seenAt}` (only forward, never past now) | ✅🧪 |
 | Share | `POST /api/projects/:id/share {exportId?}` → `ShareLink` (that export or the latest; reuses its link; 409 before any export); `GET /api/projects/:id/shares`; `DELETE /api/share/:token` (editor: stop sharing); `GET /api/share/:token` → `SharedVideo` (public: name, size, duration only) and `/api/share/:token/video` (public, Range). Links made before 26 Oct are pinned to their export on first view | ✅🧪 |
 | Templates | `GET /api/templates?workspaceId=` (8 built-in `tpl:<look>` + workspace templates); `GET /api/templates/tpl:<id>/preview` (PNG) | ✅🧪 |
@@ -865,6 +865,14 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   `search` is the graphic's); `cutawayItems` in `overlays.ts` lays a clip as a cover-fit silent video from 0.5 s in, or a
   photo with a slow push (scale 1 → `CUTAWAY_PUSH`). In the window, the stills' **Find it now** / **Another**, else found
   when the graphics go on; never kept in the graphics library. A cutaway turned off again and again is offered as a rule.
+  **Part 9b (11 Dec 2026)**: the graphic keeps a `source` (`library` | `ai`; absent = stock) and footage counts only while
+  its words and source are the graphic's (`footageFor`). `source: 'library'`: the media library's made clips ranked by the
+  plain words their titles and prompts share with the search (`libraryClipsFor` in core `mediaLibrary.ts`, a title word
+  twice), skipping `avoid`'s `library:<id>`; none sharing a word is a 404 before any job (no unrelated clip), else the
+  space's copy (`addLibraryItem`). `source: 'ai'`: 400 without a video model (`generationCapabilities`), else
+  `makeAiClip(cutawayPrompt(search))` at the cutaway's whole seconds and the project's shape, origin `ai`, counted on Usage
+  by `generateVideo`. The window offers each only where the space has it (`GET ?workspaceId` → `sources`) and says an AI
+  clip's price first (fal's price a second × seconds; Gemini: billed to the space's Google key).
 - **The speaker cut out ("Cut-outs, websites, physics and maths", part 6d, 9 Dec 2026)**: Remove background works with
   nothing installed. `media/matting.ts` runs MODNet (portrait matting, Apache-2.0, `vendor/modnet/modnet.onnx`, float32,
   hash tested; it measured faster than the 8-bit export on the processor) through `onnxruntime-node` on the server's CPU

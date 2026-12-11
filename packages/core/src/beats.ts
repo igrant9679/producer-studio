@@ -20,8 +20,9 @@ export type BeatGraphic =
    * they say the page is theirs or one they have the right to show (`confirmed`). */
   | { kind: 'website'; url: string; confirmed: boolean; /** The space's AI chooses where it stops (a few cents). */ ai?: boolean }
   /** Step 9: a cutaway: a few seconds of footage of what is said (stock, the library or an AI clip), over the whole
-   * screen while the voice goes on. `search` is what the footage should show, in a few words. */
-  | { kind: 'cutaway'; search: string }
+   * screen while the voice goes on. `search` is what the footage should show, in a few words; `source` where it comes
+   * from (part 9b: the media library or an AI clip; absent, free stock). */
+  | { kind: 'cutaway'; search: string; source?: Exclude<FootageSource, 'stock'> }
 
 export type BeatKind = BeatGraphic['kind']
 /** The graphics the space's library keeps. A website is only ever the person's; a cutaway is footage, not a graphic. */
@@ -34,6 +35,16 @@ export const BEAT_KIND_NAMES: Record<BeatKind, string> = { stat: 'A number', lis
 
 /** Where a cutaway's footage comes from: free stock (the default), the media library, or an AI clip (priced first). */
 export type FootageSource = 'stock' | 'library' | 'ai'
+
+/** Where this cutaway's footage is to come from (stock when it doesn't say). */
+export const cutawaySource = (g: Extract<BeatGraphic, { kind: 'cutaway' }>): FootageSource => g.source ?? 'stock'
+
+/** The footage found for this beat, while it is still what the cutaway asks for (the same words, from the same place). */
+export function footageFor(b: Pick<Beat, 'graphic' | 'footage'>): BeatFootage | undefined {
+  const g = b.graphic
+  const f = b.footage
+  return g.kind === 'cutaway' && f && f.search === g.search && f.source === cutawaySource(g) ? f : undefined
+}
 
 /** A cutaway's footage, once found (step 9). */
 export interface BeatFootage {
@@ -396,7 +407,7 @@ export function normalizeGraphic(kind: string, raw: Record<string, unknown>): Be
       g = { kind, description: clip(raw.description, PICTURE_MAX) }
       break
     case 'cutaway':
-      g = { kind, search: words(raw.search, CUTAWAY_WORDS, 60) }
+      g = { kind, search: words(raw.search, CUTAWAY_WORDS, 60), ...(raw.source === 'library' || raw.source === 'ai' ? { source: raw.source } : {}) }
       break
     // a website is never the AI's, nor kept in the library: it doesn't come back from either
   }
