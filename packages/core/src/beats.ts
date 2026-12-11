@@ -19,13 +19,37 @@ export type BeatGraphic =
   /** Part 6c: a public web page, recorded as a scroll over the footage (B-roll). Only the person adds one, and only once
    * they say the page is theirs or one they have the right to show (`confirmed`). */
   | { kind: 'website'; url: string; confirmed: boolean; /** The space's AI chooses where it stops (a few cents). */ ai?: boolean }
+  /** Step 9: a cutaway: a few seconds of footage of what is said (stock, the library or an AI clip), over the whole
+   * screen while the voice goes on. `search` is what the footage should show, in a few words. */
+  | { kind: 'cutaway'; search: string }
 
 export type BeatKind = BeatGraphic['kind']
-/** The kinds the space's AI picks from (and the library keeps). A website is only ever the person's. */
-export const BEAT_KINDS: Exclude<BeatKind, 'website'>[] = ['stat', 'list', 'compare', 'bars', 'timeline', 'term', 'picture']
-/** The kinds a person can choose for a graphic. */
-export const PERSON_BEAT_KINDS: BeatKind[] = [...BEAT_KINDS, 'website']
-export const BEAT_KIND_NAMES: Record<BeatKind, string> = { stat: 'A number', list: 'A list', compare: 'A comparison', bars: 'Bars', timeline: 'A timeline', term: 'A term or name', picture: 'A picture (AI-drawn)', website: 'A website' }
+/** The graphics the space's library keeps. A website is only ever the person's; a cutaway is footage, not a graphic. */
+export const BEAT_KINDS: Exclude<BeatKind, 'website' | 'cutaway'>[] = ['stat', 'list', 'compare', 'bars', 'timeline', 'term', 'picture']
+/** The kinds the space's AI picks from: the graphics and (step 9) cutaways. */
+export const AI_BEAT_KINDS: Exclude<BeatKind, 'website'>[] = [...BEAT_KINDS, 'cutaway']
+/** The kinds a person can choose for a moment. */
+export const PERSON_BEAT_KINDS: BeatKind[] = [...BEAT_KINDS, 'cutaway', 'website']
+export const BEAT_KIND_NAMES: Record<BeatKind, string> = { stat: 'A number', list: 'A list', compare: 'A comparison', bars: 'Bars', timeline: 'A timeline', term: 'A term or name', picture: 'A picture (AI-drawn)', website: 'A website', cutaway: 'A cutaway (footage)' }
+
+/** Where a cutaway's footage comes from: free stock (the default), the media library, or an AI clip (priced first). */
+export type FootageSource = 'stock' | 'library' | 'ai'
+
+/** A cutaway's footage, once found (step 9). */
+export interface BeatFootage {
+  /** What was searched for: other search words find it again. */
+  search: string
+  source: FootageSource
+  asset: Asset
+  /** Who made it and where it is from (stock and library clips). */
+  credit?: { author?: string; url?: string; source?: string; licence?: string }
+  /** What the space's AI turned down before this one, each in a few words. */
+  passedOver?: string[]
+  /** The stock results already used here (their addresses): Another skips them. */
+  tried?: string[]
+  /** The library clip it is (source 'library'). */
+  clipId?: string
+}
 
 /** A website graphic's recording (part 6c): made when the graphics are put on, at the length the graphic is on screen. */
 export interface BeatCapture {
@@ -84,6 +108,8 @@ export interface Beat {
   drawing?: BeatDrawing
   /** A website's recording, once made (part 6c). */
   capture?: BeatCapture
+  /** A cutaway's footage, once found (step 9). */
+  footage?: BeatFootage
   /** Part 4b: the space's saved graphic this moment uses ("From your library: saved 3 Dec"). */
   library?: { id: string; savedAt: number }
   /** What the moment had before the library's graphic was offered (for "Make a new one"). */
@@ -369,10 +395,16 @@ export function normalizeGraphic(kind: string, raw: Record<string, unknown>): Be
     case 'picture':
       g = { kind, description: clip(raw.description, PICTURE_MAX) }
       break
+    case 'cutaway':
+      g = { kind, search: words(raw.search, CUTAWAY_WORDS, 60) }
+      break
     // a website is never the AI's, nor kept in the library: it doesn't come back from either
   }
   return g && graphicIsUsable(g) ? g : null
 }
+
+/** A cutaway's search is a few words: what the footage shows, not a sentence. */
+export const CUTAWAY_WORDS = 8
 
 /** The longest description of a picture kept (a sentence or two for the animator). */
 export const PICTURE_MAX = 300
@@ -396,6 +428,8 @@ export function graphicIsUsable(g: BeatGraphic): boolean {
       return g.description.trim().length >= 3
     case 'website':
       return g.confirmed === true && websiteAddress(g.url) !== null
+    case 'cutaway':
+      return g.search.trim().length >= 3
   }
 }
 
@@ -432,15 +466,25 @@ export function spaceBeats(beats: Beat[], opts: { minGap?: number; lead?: number
   const minGap = opts.minGap ?? BEAT_MIN_GAP
   const lead = (opts.from ?? 0) + (opts.lead ?? BEAT_LEAD)
   let last = -Infinity
+  let lastCut = -Infinity
   return [...beats]
     .sort((a, b) => a.start - b.start)
     .map((b) => {
       if (!b.on) return b
-      if (b.from !== 'person' && (b.start < lead || b.start - last < minGap)) return { ...b, on: false }
+      // step 9: a cutaway also waits for the opening to settle, and two are kept well apart
+      const cut = b.graphic.kind === 'cutaway'
+      const tooSoon = cut && (b.start < (opts.from ?? 0) + CUTAWAY_LEAD || b.start - lastCut < CUTAWAY_GAP)
+      if (b.from !== 'person' && (b.start < lead || b.start - last < minGap || tooSoon)) return { ...b, on: false }
       last = b.start
+      if (cut) lastCut = b.start
       return b
     })
 }
+
+/** Cutaways (step 9): none in a recording's first seconds, at most one in this many seconds, each this long on screen. */
+export const CUTAWAY_LEAD = 5
+export const CUTAWAY_GAP = 30
+export const CUTAWAY_SECONDS = { min: 3, max: 6 }
 
 /** The words of a beat, for its graphic's reveals (timeline seconds). */
 export function beatWords(words: TranscriptWord[], b: Pick<Beat, 'start' | 'end'>): TranscriptWord[] {
@@ -449,11 +493,12 @@ export function beatWords(words: TranscriptWord[], b: Pick<Beat, 'start' | 'end'
 
 /** The layout a graphic gets unless the person picks another: a band for a term, else a side panel. */
 export function defaultLayout(g: BeatGraphic): GraphicLayout {
-  return g.kind === 'term' ? 'band' : 'panel'
+  return g.kind === 'cutaway' ? 'screen' : g.kind === 'term' ? 'band' : 'panel'
 }
 
 /** The layouts a graphic can have: a picture is a side panel or the whole screen (a band is too low and narrow to draw in). */
 export function layoutsFor(g: BeatGraphic): GraphicLayout[] {
+  if (g.kind === 'cutaway') return ['screen']
   return g.kind === 'picture' || g.kind === 'website' ? ['panel', 'screen'] : ['panel', 'band', 'screen']
 }
 
@@ -475,7 +520,9 @@ export function changeBeatKind(b: Beat, kind: BeatKind): Beat {
                 ? [g.description.split(/\s+/).slice(0, 6).join(' ')]
                 : g.kind === 'website'
                   ? [websiteLabel(g.url)]
-                  : [g.text, g.sub ?? '']
+                  : g.kind === 'cutaway'
+                    ? [g.search]
+                    : [g.text, g.sub ?? '']
   const t = texts.filter(Boolean)
   const title = 'title' in g ? g.title : undefined
   let next: BeatGraphic
@@ -503,6 +550,9 @@ export function changeBeatKind(b: Beat, kind: BeatKind): Beat {
       break
     case 'website':
       next = { kind, url: g.kind === 'website' ? g.url : '', confirmed: g.kind === 'website' ? g.confirmed : false }
+      break
+    case 'cutaway':
+      next = { kind, search: (g.kind === 'picture' ? g.description : [title, ...t].filter(Boolean).join(' ')).split(/\s+/).slice(0, CUTAWAY_WORDS).join(' ').slice(0, 60) || b.why.slice(0, 60) }
       break
   }
   return { ...b, graphic: next, layout: defaultLayout(next) }

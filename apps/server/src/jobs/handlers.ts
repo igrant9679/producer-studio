@@ -25,6 +25,7 @@ import { recordingPictureJob, recordingPictureRenderJob } from '../ai/graphicPic
 import { exportCheckJob } from '../render/finishCheck'
 import { exportLookJob } from '../render/finishLook'
 import { websiteJob } from '../media/website'
+import { cutawayJob } from '../media/cutaway'
 import { limitMessage, registerHandler, stopReason } from './worker'
 
 let done = false
@@ -79,6 +80,7 @@ export function registerHandlers() {
   registerHandler('export.check', exportCheckJob)
   registerHandler('export.look', exportLookJob)
   registerHandler('media.website', websiteJob)
+  registerHandler('media.cutaway', cutawayJob)
   registerHandler('ai.export.post', postWordsJob)
   registerHandler('ai.export.thumbs', thumbsJob)
 }

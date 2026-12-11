@@ -110,14 +110,14 @@ async function lookAt(file: string, photo: boolean, work: string, signal: AbortS
  */
 export async function findStock(
   jc: Pick<JobContext, 'signal' | 'progress' | 'check'>,
-  o: { workspaceId: string; photo: boolean; query: string; aspect: Parameters<typeof searchStock>[0]['aspect']; seconds: number; scene: Pick<ScriptScene, 'headline' | 'narration'>; work: string },
-): Promise<{ file: { file: string; mime: string; provider: string; model: string }; credit: MediaCredit; passedOver: string[] }> {
+  o: { workspaceId: string; photo: boolean; query: string; aspect: Parameters<typeof searchStock>[0]['aspect']; seconds: number; scene: Pick<ScriptScene, 'headline' | 'narration'>; work: string; /** Results already used (their addresses): skipped, for "Another". */ avoid?: string[] },
+): Promise<{ file: { file: string; mime: string; provider: string; model: string }; credit: MediaCredit; passedOver: string[]; url: string }> {
   const what = o.photo ? 'photo' : 'footage'
   jc.progress(0.05, o.photo ? 'Searching stock photos' : 'Searching stock footage')
   let lastErr: unknown
   const passed: string[] = []
   // a result looked at under one search isn't looked at again under a shorter one
-  const seen = new Set<string>()
+  const seen = new Set<string>(o.avoid ?? [])
   let looks = 0
   let searched = false
   for (const query of searchesFor(o.query)) {
@@ -154,7 +154,7 @@ export async function findStock(
           continue
         }
         const credit: MediaCredit = { author: pick.author, url: pick.pageUrl, source: SOURCE_NAMES[pick.source ?? 'pexels'], ...(pick.licence ? { licence: pick.licence } : {}) }
-        return { file: got, credit, passedOver: passed }
+        return { file: got, credit, passedOver: passed, url: pick.url }
       }
     }
   }

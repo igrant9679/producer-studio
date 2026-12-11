@@ -5,8 +5,8 @@
 // at 12 px on a 720p canvas), its text sized to the canvas so a phone can read it, one text item per row so a graphic
 // adds few tracks.
 import type { Beat, BeatGraphic, GraphicLayout, GraphicSide } from './beats'
-import { defaultLayout, websiteLabel } from './beats'
-import { createAudioItem, createShapeItem, createTextItem, createTrack, createVideoItem } from './factory'
+import { CUTAWAY_SECONDS, defaultLayout, websiteLabel } from './beats'
+import { createAudioItem, createImageItem, createShapeItem, createTextItem, createTrack, createVideoItem } from './factory'
 import { clone, itemEnd, projectDuration } from './ops'
 import { musicBeats, revealsOnBeat } from './onBeat'
 import { type Placed, type SceneFrame, markReveals, revealTimes, slotIndex } from './sceneLayout'
@@ -89,15 +89,17 @@ export function placeBeats(beats: Beat[], words: TranscriptWord[], until: number
     const ws = words.filter((w) => w.start >= b.start - 0.05 && w.start <= b.end + 0.05)
     const start = round(Math.max(0, b.start - 0.2), 3)
     const lastWord = ws.length ? Math.max(...ws.map((w) => w.end)) : b.end
-    const cap = Math.max(MAX_ON, b.end - b.start + 2)
-    let end = Math.min(Math.max(lastWord + AFTER, start + MIN_ON), start + cap)
+    // step 9: a cutaway is a few seconds of footage, not as long as its words
+    const cut = b.graphic.kind === 'cutaway'
+    const cap = cut ? CUTAWAY_SECONDS.max : Math.max(MAX_ON, b.end - b.start + 2)
+    let end = Math.min(Math.max(lastWord + (cut ? 0.3 : AFTER), start + (cut ? CUTAWAY_SECONDS.min : MIN_ON)), start + cap)
     const next = on[i + 1]
     if (next) end = Math.min(end, next.start - 0.4)
     end = Math.min(end, until)
     if (end - start < 1.5) return []
     const layout = b.layout ?? defaultLayout(b.graphic)
     // a picture or a website is never a band (too low and narrow to draw in): a side panel instead
-    return [{ beat: b, start, duration: round(end - start, 3), words: ws, layout: (b.graphic.kind === 'picture' || b.graphic.kind === 'website') && layout === 'band' ? 'panel' : layout, side: b.side ?? 'right' }]
+    return [{ beat: b, start, duration: round(end - start, 3), words: ws, layout: cut ? 'screen' : (b.graphic.kind === 'picture' || b.graphic.kind === 'website') && layout === 'band' ? 'panel' : layout, side: b.side ?? 'right' }]
   })
 }
 
@@ -143,7 +145,8 @@ export function graphicItems(pb: PlacedBeat, canvas: { width: number; height: nu
   const box = graphicBox(canvas, pb.layout, pb.side)
   const { start, duration } = pb
   const g = pb.beat.graphic
-  const label = (g.kind === 'term' ? g.text : g.kind === 'stat' ? g.value : g.kind === 'picture' ? g.description : g.kind === 'website' ? websiteLabel(g.url) : ('title' in g && g.title) || pb.beat.why).slice(0, 30)
+  const label = (g.kind === 'term' ? g.text : g.kind === 'stat' ? g.value : g.kind === 'picture' ? g.description : g.kind === 'website' ? websiteLabel(g.url) : g.kind === 'cutaway' ? g.search : ('title' in g && g.title) || pb.beat.why).slice(0, 30)
+  if (g.kind === 'cutaway') return cutawayItems(pb, canvas, pal, label)
   if (g.kind === 'picture') return pictureItems(pb, canvas, pal, label)
   if (g.kind === 'website') return websiteItems(pb, canvas, pal, label)
   if (pb.layout === 'band' || (g.kind === 'term' && pb.layout !== 'screen')) {
@@ -282,6 +285,61 @@ function websiteItems(pb: PlacedBeat, canvas: { width: number; height: number },
   })
   return out
 }
+
+/**
+ * A cutaway (step 9): its footage over the whole screen, filling it (cut to the frame's shape), silent, the voice going
+ * on underneath, fading in and out. It starts a moment into the clip (a stock clip's first frames are often a fade or a
+ * shake). Before its footage is found, a card with what it will show (the stills show where it goes).
+ */
+function cutawayItems(pb: PlacedBeat, canvas: { width: number; height: number }, pal: Palette, label: string): Placed[] {
+  const { start, duration } = pb
+  const box: GraphicBox = { x: 0, y: 0, w: canvas.width, h: canvas.height }
+  const g = pb.beat.graphic
+  const f = pb.beat.footage
+  const asset = g.kind === 'cutaway' && f && f.search === g.search ? f.asset : undefined
+  const anim: ItemAnimations = { in: { preset: 'fade', duration: 0.25 }, out: { preset: 'fade', duration: 0.25 } }
+  if (!asset?.width || !asset.height) {
+    const S = Math.min(canvas.width, canvas.height) / 1080
+    return [
+      card(`Cutaway · ${label}`, start, duration, box, pal, 0, anim, 1),
+      text(label, round(start + 0.1, 3), round(duration - 0.1, 3), `Footage of: ${label}`, 0, 0, labelStyle(pal, box.w * 0.8, Math.round(Math.min(box.h * 0.06, 40 * S)), { align: 'center', boxWidth: Math.round(box.w * 0.8) }), anim),
+    ]
+  }
+  // a photo (when no clip showed it): a slow push in, so it doesn't sit still over a moving recording
+  if (asset.kind === 'image')
+    return [
+      {
+        layer: 'shape',
+        item: createImageItem(asset, start, {
+          name: `Cutaway · ${label}`,
+          duration: round(duration, 3),
+          fit: 'cover',
+          transform: { x: 0, y: 0, scale: 1, rotation: 0 },
+          keyframes: { scale: [{ t: 0, value: 1 }, { t: round(duration, 3), value: CUTAWAY_PUSH }] },
+          animations: anim,
+        }),
+      },
+    ]
+  const long = asset.duration ?? duration
+  const skip = long > duration + 1 ? Math.min(0.5, long - duration) : 0
+  return [
+    {
+      layer: 'shape',
+      item: createVideoItem(asset, start, {
+        name: `Cutaway · ${label}`,
+        in: round(skip, 3),
+        duration: round(Math.min(duration, long - skip), 3),
+        volume: 0,
+        fit: 'cover',
+        transform: { x: 0, y: 0, scale: 1, rotation: 0 },
+        animations: anim,
+      }),
+    },
+  ]
+}
+
+/** A photo cutaway grows this much over its time on screen. */
+export const CUTAWAY_PUSH = 1.08
 
 /** Text on the whole screen is this much larger than in a side panel. */
 const SCREEN_SCALE = 1.45
@@ -432,6 +490,7 @@ export function applyGraphics(p0: Project, placed: PlacedBeat[], pal: Palette, s
   // the pictures' drawings are media of the project
   for (const pb of placed) if (pb.beat.drawing?.asset) p.assets[pb.beat.drawing.asset.id] = pb.beat.drawing.asset
   for (const pb of placed) if (pb.beat.capture?.asset) p.assets[pb.beat.capture.asset.id] = pb.beat.capture.asset
+  for (const pb of placed) if (pb.beat.footage?.asset) p.assets[pb.beat.footage.asset.id] = pb.beat.footage.asset
   // on the music's beat when the project has music (and its switch is on)
   const beats = revealsOnBeat(p) ? musicBeats(p) : []
   const itemsByBeat: Record<string, string[]> = {}

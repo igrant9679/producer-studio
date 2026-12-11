@@ -50,6 +50,7 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Rules for the AI ("Memory") | `GET /api/workspaces/:id/rules` (viewer) → `{rules, canAdd}`; `POST` `{text, where?, from?}` (editor); `PATCH /:ruleId {text?, where?, on?}` and `DELETE /:ruleId` (an owner, or whoever saved it); `POST /rules/word {text}` → `{text}` (editor; the writer AI, metered). 409 past 30 rules or 2,000 characters for the rules that are on. Part 4c: `POST /rules/corrections` `{kind:'note', text, where?, occasion?, from?}` or `{kind:'graphic-off', graphics, occasion?, from?}` → `{kept, suggestion?}` (editor); `GET /rules/suggestions` → `{suggestions}` (none for a viewer); `POST /rules/suggestions/dismiss {ids}` (editor); `POST /rules` takes `corrections` (ids put aside) | ✅🧪 |
 | Graphics library ("Memory") | `GET /api/workspaces/:id/graphics` (viewer) → `{graphics, canAdd}` (a picture with its `asset` while the file is there, `canRender` when its drawing was kept; never the code); `POST /graphics/keep {projectId?, projectName?, graphics: KeepGraphic[]}` → `{added, used, full}` (editor); `PATCH /:graphicId {name}` and `DELETE /:graphicId` (an owner, or whoever kept it). `POST /api/ai/recording/graphics-picture/render` also takes `savedId` in place of `stillJobId` | ✅🧪 |
 | A website as B-roll (part 6c) | `GET /api/website` → `{available, why?}`; `POST /api/website {projectId, url, confirmed: true, width, height, duration ≤ 60, words?, ai?}` (editor; the address checked before queueing) → job `media.website` → `{asset, title, url, holds}` | ✅🧪 |
+| Cutaways (step 9a) | `GET /api/cutaways` → `{available, why?}`; `POST /api/cutaways {projectId, search, said?, seconds ≤ 12, avoid?}` (editor) → job `media.cutaway` → `{asset, credit, passedOver, url, photo?}` | ✅🧪 |
 | What's new | `GET /api/account/whats-new` → `{seenAt}` (when they last closed it; the account's creation if never); `POST /api/account/whats-new/seen {at?}` → `{seenAt}` (only forward, never past now) | ✅🧪 |
 | Share | `POST /api/projects/:id/share {exportId?}` → `ShareLink` (that export or the latest; reuses its link; 409 before any export); `GET /api/projects/:id/shares`; `DELETE /api/share/:token` (editor: stop sharing); `GET /api/share/:token` → `SharedVideo` (public: name, size, duration only) and `/api/share/:token/video` (public, Range). Links made before 26 Oct are pinned to their export on first view | ✅🧪 |
 | Templates | `GET /api/templates?workspaceId=` (8 built-in `tpl:<look>` + workspace templates); `GET /api/templates/tpl:<id>/preview` (PNG) | ✅🧪 |
@@ -852,6 +853,18 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   addresses and plain WebSockets, and connects to the address it checked (no DNS rebinding). Needs the export's
   Chrome (`GET /api/website` says; the capabilities list `website` only then). Help → "Graphics over footage" →
   "Showing a website".
+- **Cutaways (step 9, part 9a, 11 Dec 2026)**: a moment of graphics over footage can be a cutaway, `BeatGraphic`
+  `{kind:'cutaway', search}` (core `beats.ts`): a few seconds (`CUTAWAY_SECONDS` 3–6) of footage over the whole screen,
+  silent, the voice going on. The graphics AI picks them in the same answer as the graphics (`AI_BEAT_KINDS`; `search` is
+  two to six plain words of what is literally in the shot); `spaceBeats` keeps them out of the first 5 s and 30 s apart
+  (`CUTAWAY_LEAD`, `CUTAWAY_GAP`), on top of the graphics' own spacing. `POST /api/cutaways {projectId, search, said?,
+  seconds, avoid?}` (editor) → job `media.cutaway` (`media/cutaway.ts`): `findStock` (the stock libraries in order, the
+  space's AI looking at up to six results, `avoid` skipping the addresses already used for Another), a clip first, else a
+  photo; kept in the project's media with its credit and what was passed over → `{asset, credit, passedOver, url,
+  photo?}`. `GET /api/cutaways` → `{available, why?}`. The footage sits on the beat (`Beat.footage`, used while its
+  `search` is the graphic's); `cutawayItems` in `overlays.ts` lays a clip as a cover-fit silent video from 0.5 s in, or a
+  photo with a slow push (scale 1 → `CUTAWAY_PUSH`). In the window, the stills' **Find it now** / **Another**, else found
+  when the graphics go on; never kept in the graphics library. A cutaway turned off again and again is offered as a rule.
 - **The speaker cut out ("Cut-outs, websites, physics and maths", part 6d, 9 Dec 2026)**: Remove background works with
   nothing installed. `media/matting.ts` runs MODNet (portrait matting, Apache-2.0, `vendor/modnet/modnet.onnx`, float32,
   hash tested; it measured faster than the 8-bit export on the processor) through `onnxruntime-node` on the server's CPU

@@ -755,6 +755,10 @@ function GraphicsHelp() {
       <p>
         For something you can picture but not write (an object, a process with things in it), a moment can be a picture: your AI draws it beside you, or over the whole screen. Drawing costs your AI’s credit (the price is shown), so the pictures your AI suggests start switched off. On the stills, press Draw it: your AI draws it once, in a few minutes, and shows you the still over your own frame. The animation is made when you put the graphics on. In a side panel it sits straight over the video, with no card behind it.
       </p>
+      <div className="eyebrow">Cutaways</div>
+      <p>
+        A moment better shown than said (a place, an object, people doing something) can be a <b>cutaway</b>: a few seconds of footage over the whole screen while you keep talking. Your AI suggests some with the graphics, at most one in 30 seconds; or choose <b>A cutaway (footage)</b> in a moment’s Edit and say what it shows in a few plain words. Producer searches the free stock libraries and your AI looks at each clip before using it (up to six small pictures a cutaway), so a search for a harbour doesn’t come back as a car park. On the stills, <b>Find it now</b> shows the clip it chose, who made it and what was passed over; <b>Another</b> finds the next one. When no clip shows it, a photo is used, pushed in on slowly. The footage is silent: your voice goes on underneath.
+      </p>
       <div className="eyebrow">Showing a website</div>
       <p>
         A moment can show a public web page: in a moment’s Edit, choose <b>A website</b> and give its address. In a video made from an idea, a scene’s <b>On screen</b> choice has <b>Show a website</b> too. Producer opens the page in its own browser at the video’s size, declines the cookie banner (or hides it when it has no decline), and records a smooth scroll that stops on the headings and pictures you name, as you say them.

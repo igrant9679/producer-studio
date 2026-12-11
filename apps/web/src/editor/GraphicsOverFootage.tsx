@@ -38,7 +38,7 @@ type Phase =
   | { step: 'failed'; message: string; back?: 'stills' }
   | { step: 'beats' }
   | { step: 'stills' }
-  | { step: 'done'; count: number; pictures?: number; kept?: string; suggest?: RuleSuggestion }
+  | { step: 'done'; count: number; pictures?: number; cutaways?: number; kept?: string; suggest?: RuleSuggestion }
 
 interface GraphicsState {
   open: boolean
@@ -168,6 +168,47 @@ const setWork = (id: string, w: PictureWork | null) =>
     return { drawing }
   })
 
+/** What a cutaway's footage is found with: its search words, and what is said over it (the AI checks it fits). */
+export function footageWanted(pb: PlacedBeat): boolean {
+  const g = pb.beat.graphic
+  return g.kind === 'cutaway' && pb.beat.footage?.search !== g.search
+}
+
+/**
+ * Step 9: find a cutaway's footage (free stock, the space's AI looking at each result first). `again` finds another:
+ * the ones already used for these search words are skipped. Says so beside the cutaway when nothing showed it.
+ */
+export async function findFootage(pb: PlacedBeat, again = false): Promise<boolean> {
+  const g = pb.beat.graphic
+  const id = pb.beat.id
+  const already = G().drawing[id]
+  if (g.kind !== 'cutaway' || (already && !already.error)) return false
+  const session = G().session
+  const mine = () => G().session === session && G().open
+  const prev = G().beats.find((b) => b.id === id)?.footage
+  const avoid = again && prev?.search === g.search ? (prev.tried ?? []) : []
+  setWork(id, { progress: 0, message: 'Searching stock footage' })
+  try {
+    const job = await api.findCutaway({ projectId: S().project.id, search: g.search, said: pb.words.map((w) => w.w).join(' ').slice(0, 600), seconds: Math.round(pb.duration * 100) / 100, ...(avoid.length ? { avoid } : {}) })
+    if (!mine()) return void api.cancelJob(job.id).catch(() => undefined), false
+    setWork(id, { jobId: job.id, progress: job.progress, message: 'Searching stock footage' })
+    const done = await waitForJob<{ asset: NonNullable<Beat['footage']>['asset']; credit: NonNullable<Beat['footage']>['credit']; passedOver: string[]; url: string }>(job.id, (j) => mine() && setWork(id, { jobId: job.id, progress: j.progress, message: j.message ?? '' }))
+    if (!mine()) return false
+    const r = done.result
+    if (!r?.asset) throw new Error('The footage didn’t come back')
+    // the clip this one replaces was only ever on the stills: to the trash (restorable), not left in the project's media
+    if (prev?.asset && prev.asset.id !== r.asset.id && !S().project.tracks.some((t) => t.items.some((it) => 'assetId' in it && it.assetId === prev.asset.id)))
+      void api.deleteAsset(prev.asset.id).catch(() => undefined)
+    setBeat(id, { footage: { search: g.search, source: 'stock', asset: r.asset, ...(r.credit ? { credit: r.credit } : {}), ...(r.passedOver?.length ? { passedOver: r.passedOver } : {}), tried: [...avoid, r.url] } })
+    setWork(id, null)
+    return true
+  } catch (e) {
+    if (!mine()) return false
+    setWork(id, { progress: 0, message: '', error: e instanceof Error ? e.message : 'It failed' })
+    return false
+  }
+}
+
 /** The words said while a graphic shows, from when it appears (a picture's drawing is timed to them). */
 const wordsFrom = (pb: PlacedBeat) => pb.words.map((w) => ({ w: w.w, start: Math.max(0, Math.round((w.start - pb.start) * 1000) / 1000), end: Math.max(0, Math.round((w.end - pb.start) * 1000) / 1000) }))
 
@@ -221,8 +262,18 @@ async function putGraphicsOn(pal: Palette) {
     const c = pb.beat.capture
     return g.kind === 'website' && (!c || c.url !== g.url || c.rendered !== pb.duration || !!c.ai !== !!g.ai)
   })
+  // step 9: each cutaway's footage, found now if it wasn't on the stills
+  const cuts = placedNow().filter(footageWanted)
   let doing = 'render the picture'
   try {
+    for (const [k, pb] of cuts.entries()) {
+      doing = 'find the footage'
+      const g = pb.beat.graphic
+      useGraphics.setState({ phase: { step: 'working', progress: 0, message: `Finding footage${cuts.length > 1 ? ` (${k + 1} of ${cuts.length})` : ''}: ${g.kind === 'cutaway' ? g.search : ''}` } })
+      const ok = await findFootage(pb)
+      if (!mine()) return
+      if (!ok) throw new Error(`${(G().drawing[pb.beat.id]?.error ?? 'nothing showed it').replace(/\.$/, '')}. Change its search words, or drop it.`)
+    }
     for (const [k, pb] of sites.entries()) {
       const g = pb.beat.graphic
       if (g.kind !== 'website' || !g.confirmed) continue
@@ -258,7 +309,7 @@ async function putGraphicsOn(pal: Palette) {
     // part 6d: the whole-screen ones go behind the speaker once the person is cut out (it runs on; the panel can close)
     const behind = G().inFront ? placed.filter((pb) => pb.layout === 'screen').flatMap((pb) => r.itemsByBeat[pb.beat.id] ?? []) : []
     if (behind.length) void putPersonInFront(behind)
-    const done = { step: 'done' as const, count: r.count, pictures: placed.filter((pb) => pb.beat.graphic.kind === 'picture').length }
+    const done = { step: 'done' as const, count: r.count, pictures: placed.filter((pb) => pb.beat.graphic.kind === 'picture').length, cutaways: placed.filter((pb) => pb.beat.graphic.kind === 'cutaway').length }
     useGraphics.setState({ phase: done })
     // kept in the space's library meanwhile; the last step says so when it's done
     void keepInLibrary(placed).then((kept) => {
@@ -296,8 +347,8 @@ export function keepOf(pb: PlacedBeat): KeepGraphic {
  */
 export async function keepInLibrary(placed: PlacedBeat[]): Promise<string | undefined> {
   const { workspaceId, demo, project } = S()
-  // a website is the person's page for this video: never kept in the library
-  const keep = placed.filter((pb) => pb.beat.graphic.kind !== 'website')
+  // a website is the person's page for this video, and a cutaway is footage: never kept in the library
+  const keep = placed.filter((pb) => pb.beat.graphic.kind !== 'website' && pb.beat.graphic.kind !== 'cutaway')
   if (demo || !workspaceId || !keep.length) return undefined
   try {
     const r = await graphicsApi.keep(workspaceId, { projectId: project.id, projectName: project.name, graphics: keep.map(keepOf) })
@@ -422,9 +473,7 @@ function GraphicsDialog() {
         <>
           <div className="ed-cleanup-body">
             <p className="ed-cleanup-step">Done</p>
-            <p>
-              {phase.count} {phase.count === 1 ? 'graphic' : 'graphics'} added on their own tracks above the footage. They are ordinary shapes and text{phase.pictures ? ` (${phase.pictures === 1 ? 'the picture is a drawn video' : 'the pictures are drawn videos'})` : ''}: change a word, move one or change its timing by hand.
-            </p>
+            <p>{doneSentence(phase)}</p>
             {phase.kept && <p>{phase.kept}</p>}
             <p className="muted">One Undo takes them all off again.</p>
             {phase.suggest && <RuleSuggestionCard suggestion={phase.suggest} workspaceId={useEditor.getState().workspaceId ?? undefined} onDone={() => useGraphics.setState((st) => ({ phase: { ...st.phase, suggest: undefined } as GraphicsState['phase'] }))} />}
@@ -645,6 +694,15 @@ function BeatEditor({ beat }: { beat: Beat }) {
           <textarea rows={3} defaultValue={g.description} maxLength={PICTURE_MAX} onChange={(e) => set({ kind: 'picture', description: e.target.value })} />
         </label>
       )}
+      {g.kind === 'cutaway' && (
+        <>
+          <label>
+            What the footage shows (a few plain words, like “harbour at dawn”)
+            <input value={g.search} maxLength={60} onChange={(e) => set({ kind: 'cutaway', search: e.target.value })} />
+          </label>
+          <span className="muted">A few seconds of free stock footage over the whole screen while you keep talking. Your AI looks at each clip it finds before using it (up to six small pictures), and you see the one it chose on the next step.</span>
+        </>
+      )}
       {g.kind === 'website' && (
         <>
           <label>
@@ -745,6 +803,7 @@ function Stills({ pal }: { pal: Palette | null }) {
               <li key={pb.beat.id}>
                 <GraphicStill project={project} pb={pb} pal={pal} />
                 {pb.beat.graphic.kind === 'picture' && <PictureControls pb={pb} work={drawing[pb.beat.id]} price={price} />}
+                {pb.beat.graphic.kind === 'cutaway' && <CutawayControls pb={pb} work={drawing[pb.beat.id]} />}
                 {pb.layout !== 'screen' && faceCovered(graphicBox(project, pb.layout, pb.side), project, person) > COVER_LIMIT && (
                   <p className="ed-cleanup-note" role="note">
                     This covers your face: move it to the other side, or make it a band or the whole screen.
@@ -784,7 +843,63 @@ function Stills({ pal }: { pal: Palette | null }) {
   )
 }
 
+/** What went on, in words: graphics are shapes and text to change by hand; cutaways are silent stock footage. */
+export function doneSentence(d: { count: number; pictures?: number; cutaways?: number }): string {
+  const cuts = d.cutaways ?? 0
+  const graphics = d.count - cuts
+  const g = graphics
+    ? `${graphics} ${graphics === 1 ? 'graphic' : 'graphics'} added on their own tracks above the footage. ${graphics === 1 ? 'It is' : 'They are'} ordinary shapes and text${d.pictures ? ` (${d.pictures === 1 ? 'the picture is a drawn video' : 'the pictures are drawn videos'})` : ''}: change a word, move one or change its timing by hand.`
+    : ''
+  const c = cuts ? `${cuts === 1 ? 'A cutaway' : `${cuts} cutaways`} added over the footage: stock footage, silent, so your voice goes on underneath. Move ${cuts === 1 ? 'it' : 'one'} or change ${cuts === 1 ? 'its' : 'its'} timing by hand.` : ''
+  return [g, c].filter(Boolean).join(' ')
+}
+
+/** A stock clip's credit as one line: its maker (without the web address some libraries put beside the name) and library. */
+export function creditLine(c: { author?: string; source?: string } | undefined): string {
+  const author = (c?.author ?? '').replace(/\s*\(\s*https?:\/\/[^)]*\)\s*/g, ' ').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim()
+  return [author, c?.source].filter(Boolean).join(' on ')
+}
+
 const LAYOUT_NAMES: Record<GraphicLayout, string> = { panel: 'Side panel', band: 'Lower band', screen: 'Whole screen' }
+
+/** Under a cutaway's still (step 9): find its footage, what was found and from where, what was passed over, Another. */
+export function CutawayControls({ pb, work }: { pb: PlacedBeat; work?: PictureWork }) {
+  const f = pb.beat.footage
+  const g = pb.beat.graphic
+  const found = !!f && g.kind === 'cutaway' && f.search === g.search
+  if (work && !work.error)
+    return (
+      <div className="ed-gfx-picture" role="status">
+        <p>{work.message || 'Searching stock footage'}…</p>
+        <progress max={1} value={work.progress >= 0 ? work.progress : undefined} aria-label="Finding footage" />
+      </div>
+    )
+  const credit = creditLine(f?.credit)
+  return (
+    <div className="ed-gfx-picture">
+      {work?.error && <p role="alert">Couldn’t find footage: {work.error}</p>}
+      {found ? (
+        <>
+          <p className="muted">
+            {f.asset.kind === 'image' ? 'A photo (no clip showed it), pushed in on slowly' : 'Stock footage'}
+            {credit ? `: ${credit}` : ''}
+            {f.credit?.licence ? ` (${f.credit.licence})` : ''}. Silent: your voice goes on underneath.
+          </p>
+          {!!f.passedOver?.length && (
+            <p className="muted">
+              Your AI passed over {f.passedOver.length === 1 ? 'one' : f.passedOver.length}: {f.passedOver.join('; ')}.
+            </p>
+          )}
+        </>
+      ) : (
+        !work?.error && <p className="muted">Not found yet. It’s found when you put the graphics on, or now to see it first.</p>
+      )}
+      <button type="button" className={found ? 'btn sm ghost' : 'btn sm'} onClick={() => void findFootage(pb, found)}>
+        {found ? 'Another' : 'Find it now'}
+      </button>
+    </div>
+  )
+}
 
 /** Under a picture's still: draw it (with its price), what the drawing is doing, or why it failed. */
 function PictureControls({ pb, work, price }: { pb: PlacedBeat; work?: PictureWork; price: string | null }) {

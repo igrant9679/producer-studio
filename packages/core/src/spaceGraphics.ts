@@ -104,6 +104,8 @@ export function graphicKey(g: BeatGraphic): string {
       return `picture:${norm(g.description)}`
     case 'website':
       return `website:${norm(g.url)}`
+    case 'cutaway':
+      return `cutaway:${norm(g.search)}`
   }
 }
 
@@ -126,6 +128,8 @@ export function graphicSummary(g: BeatGraphic): string {
       return g.description
     case 'website':
       return websiteLabel(g.url)
+    case 'cutaway':
+      return g.search
   }
 }
 
@@ -192,6 +196,7 @@ function shownWords(g: BeatGraphic): string[] {
     case 'picture':
       return [g.description]
     case 'website':
+    case 'cutaway':
       return []
   }
 }

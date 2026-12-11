@@ -68,6 +68,7 @@ export const GRAPHIC_KIND_NAMES: Record<GraphicKind, string> = {
   term: 'word cards',
   picture: 'AI-drawn pictures',
   website: 'websites',
+  cutaway: 'cutaways',
 }
 
 /** The rule offered for a kind of graphic turned off again and again. */

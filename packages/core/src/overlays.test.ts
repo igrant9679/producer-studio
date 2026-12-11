@@ -211,3 +211,72 @@ describe('putting graphics on', () => {
     expect(twice.tracks.filter((t) => /^Graphics \d$/.test(t.name ?? '')).map((t) => t.name)).toEqual(['Graphics 1', 'Graphics 2'])
   })
 })
+
+describe('cutaways (step 9)', () => {
+  const said = words('and the harbour at dawn is where it all began for us that year', 20)
+  const cut = (o: Partial<Beat> = {}): Beat => ({ id: 'c1', start: 20, end: 26, graphic: { kind: 'cutaway', search: 'harbour at dawn' }, why: 'a place: the harbour', on: true, from: 'ai', ...o })
+  const clip: Asset = { id: 'as_clip', kind: 'video', name: 'harbour.mp4', src: '/h.mp4', duration: 12, width: 1280, height: 720 }
+  const photo: Asset = { id: 'as_photo', kind: 'image', name: 'harbour.jpg', src: '/h.jpg', width: 1600, height: 900 }
+
+  it('is a few seconds on the whole screen, whatever layout it was given, never into the next moment', () => {
+    const [pb] = placeBeats([cut({ layout: 'panel' })], said, 100)
+    expect(pb.layout).toBe('screen')
+    expect(pb.duration).toBeGreaterThanOrEqual(3)
+    expect(pb.duration).toBeLessThanOrEqual(6)
+    // its words run for 7 s: a cutaway still stops at 6
+    expect(pb.start + pb.duration).toBeCloseTo(pb.start + 6, 5)
+    const short = placeBeats([cut({ end: 20.5 })], words('the harbour', 20), 100)[0]
+    expect(short.duration).toBeGreaterThanOrEqual(3)
+    const [first] = placeBeats([cut(), { ...cut(), id: 'n', start: 24, graphic: { kind: 'term', text: 'Next' } }], said, 100)
+    expect(first.start + first.duration).toBeLessThanOrEqual(24 - 0.4 + 1e-9)
+  })
+
+  it('found footage covers the frame, silent, a moment into the clip, fading in and out', () => {
+    const [pb] = placeBeats([cut({ footage: { search: 'harbour at dawn', source: 'stock', asset: clip } })], said, 100)
+    const parts = graphicItems(pb, W, HOUSE_PALETTE)
+    expect(parts).toHaveLength(1)
+    const v = parts[0].item as import('./types').VideoItem
+    expect(v.type).toBe('video')
+    expect(v.assetId).toBe('as_clip')
+    expect(v.volume).toBe(0)
+    expect(v.fit).toBe('cover')
+    expect(v.in).toBe(0.5)
+    expect(v.start).toBe(pb.start)
+    expect(v.duration).toBeCloseTo(pb.duration, 3)
+    expect(v.animations?.in?.preset).toBe('fade')
+    expect(v.animations?.out?.preset).toBe('fade')
+    // a clip shorter than the moment starts at its beginning and is never stretched past its end
+    const tiny = graphicItems({ ...pb, beat: { ...pb.beat, footage: { search: 'harbour at dawn', source: 'stock', asset: { ...clip, duration: 2 } } } }, W, HOUSE_PALETTE)[0].item as import('./types').VideoItem
+    expect(tiny.in).toBe(0)
+    expect(tiny.duration).toBe(2)
+  })
+
+  it('a photo pushes in slowly; footage found for other words, or none, shows a card saying what it will be', () => {
+    const [pb] = placeBeats([cut({ footage: { search: 'harbour at dawn', source: 'stock', asset: photo } })], said, 100)
+    const img = graphicItems(pb, W, HOUSE_PALETTE)[0].item as import('./types').ImageItem
+    expect(img.type).toBe('image')
+    expect(img.fit).toBe('cover')
+    expect(img.keyframes.scale?.map((k) => k.value)).toEqual([1, 1.08])
+    expect(img.keyframes.scale?.at(-1)?.t).toBeCloseTo(pb.duration, 3)
+    const stale = graphicItems({ ...pb, beat: { ...pb.beat, graphic: { kind: 'cutaway', search: 'a crowded train' } } }, W, HOUSE_PALETTE)
+    expect(stale.map((p) => p.item.type)).toEqual(['shape', 'text'])
+    expect(JSON.stringify(stale)).toContain('Footage of: a crowded train')
+  })
+
+  it('goes on with its footage in the project’s media, over the recording and under the captions', () => {
+    const p0 = addAsset(createProject({ width: 1920, height: 1080 }), { id: 'rec', kind: 'video', name: 'rec.mp4', src: '/r.mp4', duration: 60, width: 1920, height: 1080 })
+    const p = addItem(p0, createVideoItem(p0.assets.rec, 0, { duration: 60 }))
+    const placed = placeBeats([cut({ footage: { search: 'harbour at dawn', source: 'stock', asset: clip } })], said, 60)
+    const r = applyGraphics(p, placed, HOUSE_PALETTE)
+    expect(r.project.assets.as_clip).toEqual(clip)
+    const at = evaluate(r.project, placed[0].start + 1).layers
+    const rec = at.findIndex((l) => l.assetId === 'rec')
+    const over = at.findIndex((l) => l.assetId === 'as_clip')
+    // drawn over the recording (layers go bottom to top), from half a second into the clip
+    expect(rec).toBeGreaterThanOrEqual(0)
+    expect(over).toBeGreaterThan(rec)
+    expect(at[over].mediaTime).toBeCloseTo(1.5, 2)
+    // and silent: only the recording is heard
+    expect(evaluate(r.project, placed[0].start + 1).audio.every((a) => a.assetId !== 'as_clip' || a.volume === 0)).toBe(true)
+  })
+})

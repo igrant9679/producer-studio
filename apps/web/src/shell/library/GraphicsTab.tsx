@@ -16,7 +16,7 @@ export function SavedGraphicThumb({ saved, pal }: { saved: SavedGraphic; pal?: P
   const g = saved.graphic
   if (g.kind === 'picture')
     return <div className="ps-gfx-thumb pic">{saved.picture?.still ? <img src={saved.picture.still} alt="" /> : <span>No still</span>}</div>
-  const main = g.kind === 'stat' ? g.value : g.kind === 'term' ? g.text : g.kind === 'compare' ? `${g.left.title} / ${g.right.title}` : g.kind === 'website' ? websiteLabel(g.url) : (g.title ?? BEAT_KIND_NAMES[g.kind])
+  const main = g.kind === 'stat' ? g.value : g.kind === 'term' ? g.text : g.kind === 'compare' ? `${g.left.title} / ${g.right.title}` : g.kind === 'website' ? websiteLabel(g.url) : g.kind === 'cutaway' ? g.search : (g.title ?? BEAT_KIND_NAMES[g.kind])
   const sub = g.kind === 'stat' ? g.label : g.kind === 'term' ? (g.sub ?? '') : g.kind === 'list' ? g.items.slice(0, 3).join(' · ') : g.kind === 'bars' || g.kind === 'timeline' ? g.items.slice(0, 3).map((i) => i.label).join(' · ') : ''
   return (
     <div className="ps-gfx-thumb" style={pal ? { background: pal.canvas, color: pal.ink, borderColor: pal.accent } : undefined}>

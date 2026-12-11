@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'cutaways-stock',
+    at: '2026-12-11T11:47:22-05:00',
+    title: 'Cutaways: footage of what you’re talking about',
+    text: 'Graphics over footage can now cut away to a few seconds of footage while you keep talking: a place, an object, people at work. Your AI suggests them, finds free stock footage and looks at each clip before using it, and you see the one it chose, who made it and what it passed over. Another finds a different one.',
+    where: 'Right-click a recording → Add graphics…, or Edit my recording → Add graphics next',
+  },
+  {
     id: 'ready-to-post-kit',
     at: '2026-12-11T10:40:30-05:00',
     title: 'A post kit, and posts for every short',

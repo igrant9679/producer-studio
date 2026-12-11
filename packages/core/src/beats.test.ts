@@ -1,7 +1,7 @@
 // Graphics over footage, part 2a: the beat map's candidates, the AI's answer cleaned, spacing, and the words as they
 // play on the timeline after cuts.
 import { describe, expect, it } from 'vitest'
-import { type Beat, type BeatLine, beatCandidates, beatsFromCandidates, changeBeatKind, graphicIsUsable, normalizeGraphic, recordingWords, spaceBeats, wordLines } from './beats'
+import { AI_BEAT_KINDS, BEAT_KINDS, PERSON_BEAT_KINDS, type Beat, type BeatLine, beatCandidates, beatsFromCandidates, changeBeatKind, defaultLayout, graphicIsUsable, layoutsFor, normalizeGraphic, recordingWords, spaceBeats, wordLines } from './beats'
 import { addAsset, addItem, createProject, createVideoItem, cutSourceRanges } from './index'
 import type { Asset, TranscriptWord } from './types'
 
@@ -121,5 +121,39 @@ describe('the words as they play on the timeline', () => {
     expect(ws.map((w) => w.w)).toEqual(['one', 'two', 'five', 'six', 'seven', 'eight'])
     const five = ws.find((w) => w.w === 'five')!
     expect(five.start).toBeCloseTo(2, 2)
+  })
+})
+
+describe('cutaways in the beat map (step 9)', () => {
+  const cut = (id: string, start: number, from: Beat['from'] = 'ai'): Beat => ({ id, start, end: start + 3, graphic: { kind: 'cutaway', search: 'harbour at dawn' }, why: '', on: true, from })
+
+  it('keeps its search to a few plain words, and needs some', () => {
+    expect(normalizeGraphic('cutaway', { search: '  the old   harbour at dawn with fishing boats coming in slowly today ' })).toEqual({ kind: 'cutaway', search: 'the old harbour at dawn with fishing boats' })
+    expect(normalizeGraphic('cutaway', { search: 'ab' })).toBeNull()
+    expect(normalizeGraphic('cutaway', {})).toBeNull()
+    expect(graphicIsUsable({ kind: 'cutaway', search: 'boats' })).toBe(true)
+  })
+
+  it('none in the first 5 seconds, and two at least 30 seconds apart; a graphic between them is fine; the person’s own are kept', () => {
+    // b is 20 s after a: far enough for a graphic, too soon for another cutaway
+    const out = spaceBeats([cut('early', 3), cut('a', 10), cut('b', 30), beat('g', 31), cut('c', 46), cut('mine', 50, 'person')])
+    const on = Object.fromEntries(out.map((b) => [b.id, b.on]))
+    expect(on).toEqual({ early: false, a: true, b: false, g: true, c: true, mine: true })
+    // a graphic's own spacing is unchanged by cutaways
+    expect(spaceBeats([beat('x', 5), beat('y', 21)]).map((b) => b.on)).toEqual([true, true])
+  })
+
+  it('is always on the whole screen, and a person can turn any moment into one and back', () => {
+    expect(layoutsFor({ kind: 'cutaway', search: 'boats' })).toEqual(['screen'])
+    expect(defaultLayout({ kind: 'cutaway', search: 'boats' })).toBe('screen')
+    const list: Beat = { ...beat('l', 10), graphic: { kind: 'list', title: 'Morning routine', items: ['coffee', 'a walk'] } }
+    const made = changeBeatKind(list, 'cutaway')
+    expect(made.graphic).toEqual({ kind: 'cutaway', search: 'Morning routine coffee a walk' })
+    expect(made.layout).toBe('screen')
+    expect(changeBeatKind(made, 'term').graphic).toEqual({ kind: 'term', text: 'Morning routine coffee a walk' })
+    expect(PERSON_BEAT_KINDS).toContain('cutaway')
+    expect(AI_BEAT_KINDS).toContain('cutaway')
+    // the library keeps graphics, not footage
+    expect(BEAT_KINDS as string[]).not.toContain('cutaway')
   })
 })

@@ -403,6 +403,10 @@ export const api = {
   /** …and its animation, rendered from that still's drawing as a transparent video of the project. */
   recordingGraphicsPictureRender: (body: { projectId: string; stillJobId?: string; savedId?: string; duration: number; name?: string }) => reqOnce<Job<{ asset: Asset }>>('POST', '/ai/recording/graphics-picture/render', body),
   /** Part 6c: a public page recorded as a scroll (a website graphic over footage), once the person says it is theirs to show. */
+  /** Step 9: one cutaway's footage from the free stock libraries (job 'media.cutaway'). */
+  findCutaway: (body: { projectId: string; search: string; said?: string; seconds: number; avoid?: string[] }) =>
+    reqOnce<Job<{ asset: Asset; credit: { author?: string; url?: string; source?: string; licence?: string }; passedOver: string[]; url: string; photo?: boolean }>>('POST', '/cutaways', body),
+  cutawaysAvailable: () => req<{ available: boolean; why?: string }>('GET', '/cutaways'),
   recordWebsite: (body: { projectId: string; url: string; confirmed: true; width: number; height: number; duration: number; words?: Array<{ w: string; start: number }>; ai?: boolean }) => reqOnce<Job<{ asset: Asset; title: string; url: string; note?: string }>>('POST', '/website', body),
   /** Whether this server can record a website. */
   websiteInfo: () => req<{ available: boolean; why?: string }>('GET', '/website'),

@@ -7,7 +7,7 @@
 // the editor shows the beat map and the stills, and puts the graphics on on a yes.
 import fs from 'node:fs'
 import path from 'node:path'
-import { type Beat, type BeatLine, type BeatPlan, type Framing, type GraphicSound, type SavedGraphic, BEAT_KINDS, BEAT_KIND_NAMES, SAVED_OFFERED, beatCandidates, beatsForFraming, beatsFromCandidates, cleanPersonBox, framingFromFrames, freeSideOf, fromSaved, graphicSummary, normalizeGraphic, offerSaved, rankSaved, savedFits, savedUsable, sfxKitFor, spaceBeats } from '@producer/core'
+import { type Beat, type BeatLine, type BeatPlan, type Framing, type GraphicSound, type SavedGraphic, AI_BEAT_KINDS, BEAT_KIND_NAMES, SAVED_OFFERED, beatCandidates, beatsForFraming, beatsFromCandidates, cleanPersonBox, framingFromFrames, freeSideOf, fromSaved, graphicSummary, normalizeGraphic, offerSaved, rankSaved, savedFits, savedUsable, sfxKitFor, spaceBeats } from '@producer/core'
 import { and, eq } from 'drizzle-orm'
 import * as z from 'zod/v4'
 import { ctx } from '../context'
@@ -40,7 +40,7 @@ const BeatsSchema = z.object({
       z.object({
         from: z.number().int().min(1).describe('The first line the graphic belongs to (its L number)'),
         to: z.number().int().min(1).describe('The last line it belongs to (the same as from for one line)'),
-        kind: z.enum(BEAT_KINDS as [string, ...string[]]),
+        kind: z.enum(AI_BEAT_KINDS as [string, ...string[]]),
         why: z.string().max(120).describe('A few words a person can check, starting with the kind: "a number: 3× faster"'),
         value: z.string().max(20).optional().describe('stat: the figure as shown ("40%", "3×", "$1,200")'),
         label: z.string().max(80).optional().describe('stat: a few words saying what the figure is'),
@@ -62,6 +62,7 @@ const BeatsSchema = z.object({
         text: z.string().max(60).optional().describe('term: the term or name as written'),
         sub: z.string().max(70).optional().describe('term: a short second line (what it means, or a role), or none'),
         picture: z.string().max(300).optional().describe('picture: what to draw, in one or two sentences: the thing described, and what it does while it is spoken about'),
+        search: z.string().max(80).optional().describe('cutaway: what the footage shows, in two to six plain words a stock library would find ("harbour at dawn", "hands typing on a laptop")'),
         saved: z.string().max(12).optional().describe('the id of one of the space’s saved graphics (G1, G2 …) when it fits this moment exactly; otherwise leave it out'),
         whole_screen: z.boolean().optional().describe('true only for the biggest moment that needs the room (a list, bars, a comparison or a timeline with many parts); the footage steps aside for it'),
       }),
@@ -79,6 +80,7 @@ A graphic only where it adds something the words alone don't:
 - timeline: dates or stages said in order.
 - term: a name, a product, or a term worth seeing written (with a short second line, or none).
 - picture: something the speaker describes that can be pictured but not written: an object, a process with things in it, a small scene. An AI animator draws it beside them, and that costs money, so at most two in a recording and only where seeing it really helps; never for a number, a list or a name (the kinds above do those for free). Describe what to draw: the thing itself and what it does, not a style.
+- cutaway: a few seconds of real footage over the whole screen while the speaker keeps talking, for a moment better shown than said: a place, an object, people doing something ("the harbour at dawn", "a crowded train", "hands typing on a laptop"). Give search: two to six plain words a stock footage library would find, of what is literally in the shot (never an idea, a feeling, a brand or a person's name). Never for a number, a list or a comparison (those are graphics). At most one in 30 seconds, none in the first 5 seconds, and none at all in a recording under 40 seconds.
 
 Rules:
 - Never decoration. If in doubt, leave it out. About one graphic a minute at most; never two within 15 seconds.
