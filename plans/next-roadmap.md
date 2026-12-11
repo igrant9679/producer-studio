@@ -443,11 +443,32 @@ about 30 seconds, none in the first 5 seconds, 3 to 6 seconds each).
   on top.
 - Price: finding footage asks your AI to look at up to six small pictures for each cutaway, said before it starts.
 
+*As built (live 11 December, 5981da5):* a moment's Edit has **A cutaway (footage)** with its search words, and the
+graphics AI suggests cutaways in the same answer as the graphics (none in the first 5 s, 30 s apart, two to six plain
+words of what is literally in the shot). On the stills, **Find it now** searches the free stock libraries, the space's AI
+looking at each result, and shows the clip it chose, who made it and its licence, and what it passed over; **Another**
+skips the ones already used (the one it replaces goes to the trash). When no clip shows it, a photo, pushed in on
+slowly. Cutaways not looked at are found when the graphics go on; one nothing shows stops with the reason. The footage
+lies over the whole screen, filling it, silent, fading in and out, 3–6 s; it is never kept in the graphics library.
+Found on the local look and fixed before release: a Commons credit carried the author's web address in brackets, and the
+Done message called footage "shapes and text".
+
 **9b. Your library and AI clips.** Each cutaway gets a choice of where its footage comes from:
 - **Stock** (free, the default).
 - **Your library**: the media library's clips, the ones whose descriptions best match the search words first.
 - **An AI clip**: made from the search words by your space's video model (Gemini or Wan on fal.ai), in the video's
   shape, the price shown before it is made (fal's price per second; for Gemini, that it is on your space's Google key).
+
+*How 9b is built (decided 11 December, no question for the owner):* the cutaway graphic keeps the source the person
+chose (`source`, stock when absent), and footage is used only while its search words and source are the graphic's. The
+same job (`media.cutaway`) takes the source. **Your library** ranks the media library's made clips by the plain words
+their titles and prompts share with the search, best first, skipping the ones already used (Another); with no clip
+sharing a word it says so and suggests stock or an AI clip, rather than putting an unrelated clip on. **An AI clip** is
+made from the search words (a shot of them, no words on screen, nobody talking to the camera) at the cutaway's length
+and the video's shape, by the space's own video model; the source choice shows its price before anything is made (fal's
+price a second times the seconds; for Gemini, that it is billed to the space's Google key), and it is counted on Usage
+like every AI clip. The choice is offered only for what the space has: the library when it has made clips, an AI clip
+when the space has a video model.
 
 **9c. Everywhere it makes sense.** Edit my recording's last step and the shorts window offer cutaways (off by default
 in Edit my recording; a short gets the cutaways that fall inside it when it is made from an edited recording). What's

@@ -66,6 +66,7 @@ const AT_A_GLANCE = [
   ['11 Dec', 'Step 8, part 8a: Ready to post, the titles, description, chapters, hashtags and captions for an export', 'Live 11 Dec'],
   ['11 Dec', 'Step 8, part 8b: three thumbnails for each export, checked at the size people see them', 'Live 11 Dec'],
   ['11 Dec', 'Step 8, part 8c: the post kit (one zip with everything a post needs) and posts for every short; step 8 complete', 'Live 11 Dec'],
+  ['11 Dec', 'Step 9, part 9a: cutaways (a few seconds of footage of what you are talking about) from free stock', 'Live 11 Dec'],
 ]
 
 const SECTIONS = [
@@ -528,6 +529,17 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Cutaways, part 9a: footage of what you are talking about, from free stock (live)',
+    intro: 'Deployed at 11:47 in the morning on 11 December (5981da5) while no jobs were running. The first part of step 9, planned and built without stopping for approval, as you asked.',
+    bullets: [
+      ['What it does: ', 'in Graphics over footage, a moment can now be a cutaway: a few seconds of footage of what you are talking about (a place, an object, people at work) over the whole screen while your voice carries on underneath. Your AI suggests them with the graphics, never in the first five seconds and at most one every 30 seconds. You can also choose A cutaway (footage) in a moment’s Edit and type what it should show in a few words.'],
+      ['Finding the footage: ', 'Producer searches the free stock libraries and your AI looks at each clip before using it, so a search for a harbour doesn’t come back as a car park. On the stills, Find it now shows the clip it chose, who made it, its licence and what it passed over; Another finds a different one. If no clip shows it, a photo is used instead, pushed in on slowly. The footage is silent and fades in and out.'],
+      ['Found on the local check and fixed before release: ', 'a Wikimedia credit showed the maker’s web address in brackets after their name, and the Done message called the footage “ordinary shapes and text”. Both fixed; a clip replaced with Another now goes to the trash rather than staying in the project’s media.'],
+      ['Tested: ', '16 new tests and 36 deliberate faults planted in the new code: 35 caught, and the 36th was a line that did nothing (removed). Looked at on a local copy with real searches of Wikimedia Commons: ocean waves found a surfing clip, Another a sunset over the sea, and it went on the timeline as a 3.5-second silent cutaway. All 2,748 tests pass, apart from two timing checks that fail when the machine is busy (both pass on their own).'],
+      ['Next: ', '9b: a choice of where each cutaway’s footage comes from: stock, your media library, or an AI clip with its price shown first.'],
+    ],
+  },
+  {
     title: 'Ready to post, part 8c: the post kit and posts for every short (live)',
     intro: 'Deployed at 10:40 in the morning on 11 December (7bb6d20) while no jobs were running. This completes step 8. You asked me to carry on through step 12 without stopping for approval (“proceed through Step 12 without needing intervention from me”), so step 9 is planned and being built.',
     bullets: [
@@ -536,7 +548,7 @@ const SECTIONS = [
       ['Posts for every short: ', 'at the end of Make shorts, beside Export all, tick Write their posts. It starts unticked and says the price first (two questions to your AI for each short). As the exports finish, each short gets its words and three thumbnails, one short at a time so your AI isn’t asked too much at once, and the first design that passes its checks is chosen. Each short then has Post and Kit buttons, and anything that couldn’t be done is said beside its name.'],
       ['Tools: ', 'the Design studio tile (“Coming soon”) is now a live Thumbnails tile that opens the Exports page. The scheduling calendar there stays “Coming soon” until step 12.'],
       ['Tested: ', '13 new tests and 33 deliberate faults planted in the new code, all caught (one only after I tightened a test). One test downloads a real kit and has Python unpack it, checking every file is intact. Looked at on a local copy: the Post kit button on an export, the kit downloaded with the video and its picture, and the Tools tile. All 2,732 tests pass, apart from the voice-engine timing check that fails when the machine is busy (it passes on its own).'],
-      ['Next: ', 'step 9, cutaways: footage of what you are talking about over your recording for a few seconds, from free stock first.'],
+      ['Next: ', 'step 9, cutaways: footage of what you are talking about over your recording for a few seconds, from free stock first (9a live the same morning).'],
     ],
   },
   {
@@ -714,6 +726,7 @@ const HISTORY = [
   ['11 Dec 2026', 'Step 8 approved with every recommendation (“go with your recommendations, without needing intervention from me”); 8a, Ready to post’s words, deployed. Removed the approval from the waiting list.'],
   ['11 Dec 2026', '8b, three thumbnails for each export, deployed and checked on the live site. Next: 8c.'],
   ['11 Dec 2026', '8c, the post kit and posts for every short, deployed; step 8 complete. Asked to carry on through step 12 without stopping for approval (“proceed through Step 12 without needing intervention from me”); the step 9 plan (cutaways) added to the roadmap.'],
+  ['11 Dec 2026', '9a, cutaways from free stock, deployed and checked on the live site. Next: 9b, the library and AI clips as sources.'],
 ]
 
 // ---------------------------------------------------------------- layout
