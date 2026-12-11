@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'shorts-from-a-recording',
+    at: '2026-12-10T20:26:00-05:00',
+    title: 'Shorts from one recording',
+    text: 'Give Producer a long talk, webinar or podcast and your AI picks the moments that stand on their own, each with a title, a hook and why. Tick the ones you want, change a word or move an edge by a sentence, and each becomes its own 9:16 short: cut, captioned, with the hook on screen.',
+    where: 'Create new → Make shorts from a recording, or right-click a video clip → Make shorts from this recording',
+  },
+  {
     id: 'cut-out-still',
     at: '2026-12-10T18:29:01-05:00',
     title: 'See the cut-out on a still first',

@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest'
+import { captionTracks } from './captions'
+import { itemEnd } from './ops'
+import { verticalSafeRect } from './safeZones'
+import { HOOK_SECONDS, MAX_SHORTS, SHORT_SECONDS, SHORT_SIZE, checkMoments, momentText, nudgeMoment, overlapping, shortCaptionStyle, shortLines, shortProject } from './shorts'
+import type { Asset, TextItem, Transcript, TranscriptWord, VideoItem } from './types'
+
+/** `n` sentences of ten words, each ending in a full stop, 0.6 s apart: about 4.1 s a line. */
+function talk(n: number): Transcript {
+  const words: TranscriptWord[] = []
+  let t = 0.5
+  for (let s = 0; s < n; s++) {
+    for (let k = 0; k < 10; k++) {
+      words.push({ w: k === 9 ? `point${s}.` : k === 0 ? `Sentence${s}` : `w${s}x${k}`, start: Math.round(t * 1000) / 1000, end: Math.round((t + 0.3) * 1000) / 1000 })
+      t += 0.35
+    }
+    t += 0.6
+  }
+  return { language: 'en', engine: 'whisper', segments: [{ start: words[0].start, end: words[words.length - 1].end, text: words.map((w) => w.w).join(' '), words }] }
+}
+
+const T = talk(40)
+const lines = shortLines(T)
+const asset: Asset = { id: 'rec', kind: 'video', name: 'talk.mp4', src: '/talk.mp4', duration: 170, width: 1920, height: 1080, hasAudio: true, transcript: T }
+
+describe('the lines', () => {
+  it('are the recording’s sentences with their times', () => {
+    expect(lines).toHaveLength(40)
+    expect(lines[0].text).toBe('Sentence0 w0x1 w0x2 w0x3 w0x4 w0x5 w0x6 w0x7 w0x8 point0.')
+    expect(lines[0].start).toBe(0.5)
+    expect(lines[1].start).toBeCloseTo(0.5 + 10 * 0.35 + 0.6, 3)
+    expect(shortLines({ language: 'en', engine: 'whisper', segments: [] })).toEqual([])
+  })
+})
+
+describe('checking the AI’s moments', () => {
+  it('keeps a good moment as whole lines, with its words tidied', () => {
+    const [m] = checkMoments(lines, [{ fromLine: 2, toLine: 9, title: '  The   big idea ', hook: 'Stop doing this', why: 'a clear claim' }])
+    expect(m).toEqual({ id: 'm2-9', fromLine: 2, toLine: 9, start: lines[2].start, end: lines[9].end, title: 'The big idea', hook: 'Stop doing this', why: 'a clear claim' })
+    expect(m.end - m.start).toBeGreaterThanOrEqual(SHORT_SECONDS.min)
+    expect(momentText(lines, m).startsWith('Sentence2 ')).toBe(true)
+    expect(momentText(lines, m).endsWith('point9.')).toBe(true)
+  })
+
+  it('lengthens one that is too short with the lines after, and shortens one that is too long from its end', () => {
+    const [short] = checkMoments(lines, [{ fromLine: 5, toLine: 5 }])
+    expect(short.fromLine).toBe(5)
+    expect(short.end - short.start).toBeGreaterThanOrEqual(SHORT_SECONDS.min)
+    expect(short.toLine).toBe(8) // four lines of about 4.1 s
+    // at the very end there are no lines after: it takes the ones before
+    const [last] = checkMoments(lines, [{ fromLine: 39, toLine: 39 }])
+    expect(last.toLine).toBe(39)
+    expect(last.fromLine).toBe(36)
+    const [long] = checkMoments(lines, [{ fromLine: 0, toLine: 39 }])
+    expect(long.fromLine).toBe(0)
+    expect(long.end - long.start).toBeLessThanOrEqual(SHORT_SECONDS.max)
+    expect(long.end - long.start).toBeGreaterThan(SHORT_SECONDS.max - 5)
+  })
+
+  it('drops one overlapping a moment listed before it, swaps reversed lines, keeps line numbers inside, and stops at the most', () => {
+    const ms = checkMoments(lines, [
+      { fromLine: 10, toLine: 16 },
+      { fromLine: 14, toLine: 20 },
+      { fromLine: 30, toLine: 24 },
+      { fromLine: 35, toLine: 400 },
+    ])
+    expect(ms.map((m) => m.id)).toEqual(['m10-16', 'm24-30', 'm35-39'])
+    const many = checkMoments(
+      lines,
+      Array.from({ length: 13 }, (_, i) => ({ fromLine: i * 3, toLine: i * 3 + 3 })),
+      3,
+    )
+    expect(many).toHaveLength(3)
+    expect(MAX_SHORTS).toBe(10)
+    expect(checkMoments([], [{ fromLine: 0, toLine: 3 }])).toEqual([])
+    expect(checkMoments(lines, [{ fromLine: Number.NaN, toLine: 3 }])).toEqual([])
+    // wholly past the end, or before the start: dropped, not pulled onto the last or first lines
+    expect(checkMoments(lines, [{ fromLine: 45, toLine: 50 }, { fromLine: -9, toLine: -2 }])).toEqual([])
+  })
+
+  it('names one with no title by its first words, and uses the title as the hook when there is none', () => {
+    const [m] = checkMoments(lines, [{ fromLine: 2, toLine: 6, title: ' ', why: '' }])
+    expect(m.title).toBe(lines[2].text.slice(0, 60))
+    expect(m.hook).toBe(m.title)
+    expect(m.why).toBe('')
+  })
+})
+
+describe('nudging', () => {
+  const [m] = checkMoments(lines, [{ fromLine: 4, toLine: 9, title: 'T', hook: 'H', why: 'W' }])
+  it('moves an edge by a line and keeps the words', () => {
+    expect(nudgeMoment(lines, m, 'start', -1)).toMatchObject({ id: 'm3-9', fromLine: 3, toLine: 9, start: lines[3].start, title: 'T', hook: 'H', why: 'W' })
+    expect(nudgeMoment(lines, m, 'end', 1)).toMatchObject({ fromLine: 4, toLine: 10, end: lines[10].end })
+    expect(nudgeMoment(lines, m, 'start', 1)).toMatchObject({ fromLine: 5 })
+    expect(nudgeMoment(lines, m, 'end', -1)).toMatchObject({ toLine: 8 })
+  })
+  it('refuses past the recording’s edges, crossing over, or below 5 or above 120 seconds', () => {
+    const first = checkMoments(lines, [{ fromLine: 0, toLine: 4 }])[0]
+    expect(nudgeMoment(lines, first, 'start', -1)).toBeNull()
+    const end = checkMoments(lines, [{ fromLine: 35, toLine: 39 }])[0]
+    expect(nudgeMoment(lines, end, 'end', 1)).toBeNull()
+    const one = { ...m, fromLine: 4, toLine: 5 }
+    expect(nudgeMoment(lines, one, 'end', -1)).toBeNull() // a single line of 3.4 s
+    const huge = { ...m, fromLine: 0, toLine: 28 }
+    expect(nudgeMoment(lines, huge, 'end', 1)).toBeNull() // 30 lines is past two minutes
+  })
+  it('says which moments overlap after nudging', () => {
+    const a = checkMoments(lines, [{ fromLine: 0, toLine: 5 }])[0]
+    const b = checkMoments(lines, [{ fromLine: 6, toLine: 11 }])[0]
+    expect(overlapping([a, b]).size).toBe(0)
+    const b2 = nudgeMoment(lines, b, 'start', -1)!
+    expect([...overlapping([b2, a])]).toEqual([b2.id])
+  })
+})
+
+describe('a short’s project', () => {
+  const [m] = checkMoments(lines, [{ fromLine: 10, toLine: 17, title: 'Why it works', hook: 'Nobody tells you this', why: 'a claim' }])
+
+  it('is 9:16 with the moment filling the frame, its pauses cut, captions above the buttons, and the hook on top', () => {
+    const p = shortProject({ asset, moment: m })
+    expect([p.width, p.height]).toEqual([SHORT_SIZE.width, SHORT_SIZE.height])
+    expect(p.name).toBe('Why it works')
+    const main = p.tracks.find((t) => t.main)!
+    const pieces = main.items as VideoItem[]
+    // the 0.6 s pauses between sentences are cut: one piece per sentence, back to back
+    expect(pieces.length).toBe(8)
+    expect(pieces.every((v) => v.fit === 'cover' && v.assetId === 'rec')).toBe(true)
+    expect(pieces[0].in).toBeGreaterThanOrEqual(m.start)
+    const last = pieces[pieces.length - 1]
+    expect(last.in + last.duration).toBeLessThanOrEqual(m.end + 0.2)
+    const total = itemEnd(last)
+    // seven pauses of 0.65 s, each cut leaving 0.12 s of breath either side
+    expect(total).toBeCloseTo(m.end - m.start - 7 * 0.41, 1)
+    // captions: lit word by word, above the platforms' buttons
+    const [cap] = captionTracks(p)
+    expect(cap.captionStyle).toMatchObject({ mode: 'karaoke', position: 0.66 })
+    expect(cap.items.length).toBeGreaterThan(5)
+    expect(cap.items[0].start).toBeLessThan(1)
+    // the hook, for the first seconds, inside what every platform leaves clear
+    const hook = p.tracks.flatMap((t) => t.items).find((i) => i.type === 'text') as TextItem
+    expect(hook).toMatchObject({ text: 'Nobody tells you this', start: 0, duration: HOOK_SECONDS })
+    const safe = verticalSafeRect(1080, 1920)
+    const top = hook.transform.y + 1920 / 2
+    expect(top).toBeGreaterThan(safe.top)
+    expect(top).toBeLessThan(1920 / 4)
+    expect(hook.style.boxWidth).toBe(safe.right - safe.left)
+  })
+
+  it('leaves out what is switched off, and needs a transcript for cuts and captions', () => {
+    const p = shortProject({ asset, moment: m, cut: false, captions: false, hook: false, name: 'Plain' })
+    expect(p.name).toBe('Plain')
+    const [v] = p.tracks.find((t) => t.main)!.items as VideoItem[]
+    expect(p.tracks.flatMap((t) => t.items)).toHaveLength(1)
+    expect([v.in, v.duration]).toEqual([m.start, Math.round((m.end - m.start) * 1000) / 1000])
+    const bare = shortProject({ asset: { ...asset, transcript: undefined }, moment: m, hook: false })
+    expect(bare.tracks.flatMap((t) => t.items)).toHaveLength(1)
+  })
+
+  it('captions fit the part of the frame every platform leaves clear', () => {
+    const s = shortCaptionStyle()
+    const safe = verticalSafeRect(1080, 1920)
+    expect(s.style.boxWidth).toBe(safe.right - safe.left)
+    expect(s.position).toBeLessThan(1 - 0.22)
+  })
+})

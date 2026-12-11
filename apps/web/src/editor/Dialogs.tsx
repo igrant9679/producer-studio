@@ -693,6 +693,10 @@ function EditRecordingHelp() {
       <p>
         At the end it lists what was done. It is an ordinary project from then on: each step is one Undo, the look is an adjustment layer you can change or delete, and the captions are edited in the Captions tab. The original recording is never changed. <b>Add graphics next</b> goes on to graphics over the footage.
       </p>
+      <div className="eyebrow">Shorts from a long recording</div>
+      <p>
+        <b>Create new → Make shorts from a recording</b> (also under <b>New from recording</b>, or right-click a video clip → <b>Make shorts from this recording…</b>): your AI reads what is said and picks the moments that stand on their own, 15 to 75 seconds each, whole sentences only. Each comes with a title, a hook and why it was picked. Play any of them, tick the ones you want, change the title or hook, and move a start or end by a sentence. Each ticked moment becomes its own 9:16 project with the recording filling the frame, the pauses, fillers and retakes cut, captions above the apps’ buttons and the hook on screen for the first seconds.
+      </p>
     </div>
   )
 }

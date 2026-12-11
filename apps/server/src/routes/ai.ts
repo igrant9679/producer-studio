@@ -69,6 +69,26 @@ aiRoutes.post('/recording/cut-plan', async (c) => {
   return c.json(jobDto(j))
 })
 
+/**
+ * Shorts from one recording (roadmap step 7, part 7a): the space's AI picks the moments of a recording that would work
+ * as shorts on their own, from its transcript. The job returns the plan; the person ticks and nudges, and the browser
+ * makes a project for each short. Nothing here changes a project.
+ */
+aiRoutes.post('/recording/shorts', async (c) => {
+  const u = requireUser(c)
+  const b = await body(c, z.object({ assetId: z.string().min(1) }))
+  const a = await loadAsset(b.assetId)
+  await requireRole(u.id, a.workspaceId, 'editor')
+  if (a.kind !== 'video') throw new HttpError(400, 'invalid', 'Shorts are made from a video recording')
+  if (a.status !== 'ready') throw new HttpError(409, 'conflict', 'This recording is still being processed')
+  if (a.meta?.hasAudio === false) throw new HttpError(400, 'invalid', 'This recording has no sound, so there is nothing said to pick moments by')
+  if (!a.meta?.transcript && !whisperAvailable()) throw new HttpError(503, 'server', 'Transcription is not configured on this server')
+  await assertQueueRoom(a.workspaceId)
+  await limitAi(u.id, a.workspaceId)
+  const j = await enqueue('ai.recording.shorts', { assetId: a.id, workspaceId: a.workspaceId }, { workspaceId: a.workspaceId, userId: u.id, projectId: a.projectId, message: `Picking moments for shorts from ${a.name}` })
+  return c.json(jobDto(j))
+})
+
 // The look a space last chose for its recordings (Edit my recording, part 1c), offered first next time. Kept in the
 // space's settings document (space_settings.doc.recordingLook): a filter id, or absent.
 aiRoutes.get('/recording/look', async (c) => {

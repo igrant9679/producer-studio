@@ -22,6 +22,7 @@ import {
   RefreshCw,
   RotateCcw,
   Scissors,
+  Smartphone,
   Sparkles,
   Square,
   Trash2,
@@ -101,6 +102,7 @@ import { brandApi } from '../../lib/brandApi'
 import { toast } from '../../lib/toast'
 import { loadSaved, useTtsDraft } from '../voicestudio/ttsDraft'
 import { EditRecordingModal } from '../EditRecording'
+import { MakeShortsModal } from '../MakeShorts'
 import { RulesFollowed, SaveRuleButton } from '../rules/SaveRule'
 import { noteCorrection, RuleSuggestionCard } from '../rules/SuggestRule'
 import './producer.css'
@@ -518,6 +520,7 @@ function StartStep({ s, workspaceId }: { s: WizardState; workspaceId: string }) 
   const locked = s.scenes.length > 0
   const choose = (source: 'recordings' | 'idea') => patch((st) => ({ brief: { ...st.brief, source } }))
   const [own, setOwn] = useState(false)
+  const [shorts, setShorts] = useState(false)
   return (
     <div className="ps-wz-body">
       <div className="ps-source" role="radiogroup" aria-label="Make the video from">
@@ -536,8 +539,14 @@ function StartStep({ s, workspaceId }: { s: WizardState; workspaceId: string }) 
           <strong>Edit my recording</strong>
           <span>Keep your own voice and face. Producer cuts the mistakes and pauses, polishes the voice, gives it a look and adds captions, with a yes from you at each step.</span>
         </button>
+        <button className="ps-source-opt" disabled={locked} onClick={() => setShorts(true)}>
+          <Smartphone size={22} />
+          <strong>Shorts from a recording</strong>
+          <span>A long talk, webinar or podcast. Your AI picks the moments that stand on their own, and each one you choose becomes a 9:16 short with captions.</span>
+        </button>
       </div>
       {own && <EditRecordingModal onClose={() => setOwn(false)} />}
+      {shorts && <MakeShortsModal onClose={() => setShorts(false)} />}
       {idea ? <IdeaPanel s={s} workspaceId={workspaceId} /> : <UploadStep s={s} workspaceId={workspaceId} />}
     </div>
   )

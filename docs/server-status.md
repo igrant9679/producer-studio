@@ -37,6 +37,7 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Clean up a recording | `POST /api/ai/recording/cut-plan {projectId, itemId, assetId, start, end}` → Job `ai.recording.cut` `{plan: CutPlan}` (editor role; no text AI needed) | ✅🧪 |
 | Graphics over footage | `POST /api/ai/recording/graphics-plan {projectId, from, lines: [{start, end, text}], sound?}` → Job `ai.recording.graphics` `{plan: BeatPlan, sounds: GraphicSound[]}` (editor role; lines in timeline seconds; 400 with no words) | 🧪 |
 | Polish the voice | `POST /api/assets/:id/voice {}` → Job `media.voice` `SmartJobResult` with `voice: VoiceReport` (the whole file; editor role; 501 when ffmpeg lacks the filters) | ✅🧪 |
+| Shorts from a recording | `POST /api/ai/recording/shorts {assetId}` → Job `ai.recording.shorts` `{plan: ShortsPlan}` (editor role; the space's AI picks moments by line; none without it, with a note) | ✅🧪 |
 | Cut-out still | `POST /api/assets/:id/cut-out-still {at}` → `{at, width, height, cutout, frame, ms, note?}` at once (one frame cut out by the built-in model; editor role; 501 without the model, 429 when busy, 504 after 60 s) | ✅🧪 |
 | A space's recording look | `GET /api/ai/recording/look?workspaceId=` → `{look: string \| null}` (viewer) · `PUT /api/ai/recording/look {workspaceId, look: filterId \| null}` (editor; 400 for a look that doesn't exist) | 🧪 |
 | TTS | `POST /api/ai/tts` → Job `{asset, duration}`; `GET /api/ai/voices`; `GET /api/ai/voices/:id/sample` (cached WAV) | ✅ |
@@ -878,6 +879,20 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   the preview is the built-in model's. The editor's New background section has **Preview on a still**
   (`editor/CutOutStill.tsx`): the frame under the playhead (else the clip's middle), shown over the chosen background
   (the blur as the export draws it), a before/after toggle; nothing is added to the project.
+  **Shorts from one recording** (roadmap step 7, part 7a, 10 Dec 2026; plan in `plans/next-roadmap.md` on the `reports`
+  branch). `POST /api/ai/recording/shorts {assetId}` (editor role; a ready video with sound; whisper or a stored
+  transcript; queue room and the AI rate limit) starts the quick job `ai.recording.shorts` (`ai/shorts.ts`): the
+  transcript is made once if missing, split into lines as Clean up this recording splits them (`shortLines` in
+  `core/shorts.ts`), and the space's AI (the 'cutting' rules) is asked once, from text only (`L12 [0:49] …`, at most
+  24,000 words; a longer recording's first part, and the note says so), for whole-line moments, best first, each with a
+  title, a hook and why. `checkMoments` makes them safe: lines inside the transcript, lengthened to 15 s with the lines
+  after (or before), shortened to 75 s from the end, none overlapping one listed before, at most 10. Without a usable AI,
+  or when it fails, the plan has no moments and its `note` says why. Nothing is saved by the job. The browser's **Make
+  shorts** window (`shell/MakeShorts.tsx`; Create new, the New from recording tiles, a video clip's right-click menu)
+  lists the moments to tick, rename, play and nudge a line at a time (`nudgeMoment`, 5–120 s), and makes one project per
+  ticked moment with `shortProject`: 1080×1920, the moment's part of the recording `fit: cover`, Edit my recording's
+  cut plan applied (pauses, fillers, every repeated line's last take), karaoke captions inside the platforms' safe area,
+  and the hook as a title for the first 2.5 s, each switchable.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

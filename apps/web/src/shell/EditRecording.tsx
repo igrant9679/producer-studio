@@ -21,7 +21,7 @@ export function canvasFor(a: Pick<AssetRecord['asset'], 'width' | 'height'>): { 
   return a.width && a.height ? { width: even(a.width), height: even(a.height) } : { width: 1920, height: 1080 }
 }
 
-const nameOf = (file: string) => file.replace(/\.[a-z0-9]{2,5}$/i, '').trim().slice(0, 120) || 'My recording'
+export const nameOf = (file: string) => file.replace(/\.[a-z0-9]{2,5}$/i, '').trim().slice(0, 120) || 'My recording'
 
 type Stage = { step: 'pick' } | { step: 'library' } | { step: 'working'; message: string; progress?: number }
 
@@ -99,7 +99,7 @@ export function EditRecordingModal({ onClose }: { onClose: () => void }) {
   )
 }
 
-function PickRecording({ workspaceId, onClose, onPick }: { workspaceId: string; onClose: () => void; onPick: (rec: AssetRecord) => void }) {
+export function PickRecording({ workspaceId, onClose, onPick, action = 'Edit this recording' }: { workspaceId: string; onClose: () => void; onPick: (rec: AssetRecord) => void; action?: string }) {
   const { data, loading, error, reload } = useAsync(() => api.assets(workspaceId, 'video'), [workspaceId])
   const [sel, setSel] = useState<string | null>(null)
   const list = (data ?? []).filter((a) => a.asset.kind === 'video' && a.status !== 'error')
@@ -113,7 +113,7 @@ function PickRecording({ workspaceId, onClose, onPick }: { workspaceId: string; 
       footer={
         <>
           <button className="btn ghost" onClick={onClose}>Back</button>
-          <button className="btn primary" disabled={!chosen} onClick={() => chosen && onPick(chosen)}>Edit this recording</button>
+          <button className="btn primary" disabled={!chosen} onClick={() => chosen && onPick(chosen)}>{action}</button>
         </>
       }
     >

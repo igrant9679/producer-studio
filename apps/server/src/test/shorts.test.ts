@@ -1,0 +1,161 @@
+// Shorts from one recording (roadmap step 7, part 7a): the route checks the recording, the job numbers its transcript's
+// lines, the space's AI picks moments by line number, code checks them, and without a usable AI there are none and the
+// note says why. The transcript is stored on the asset, so no whisper runs here.
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { type ShortsPlan, type Transcript, type TranscriptWord, uid } from '@producer/core'
+import { ctx } from '../context'
+import { assets } from '../db/schema'
+import { type AiProvider, setProvider } from '../ai/provider'
+import { SHORTS_MAX_WORDS, SHORTS_SYSTEM, shortsJob, shortsPrompt } from '../ai/shorts'
+import { getJob } from '../jobs/queue'
+import { inlineContext } from '../jobs/worker'
+import { type Client, setup, signup } from './helpers'
+
+let client: Client
+let workspaceId = ''
+let otherClient: Client
+const userId = 'u_shorts_test'
+
+/** `n` distinct sentences of ten words, 0.6 s apart (about 4.1 s a line). */
+function talk(n: number, wordsEach = 10): Transcript {
+  const words: TranscriptWord[] = []
+  let t = 0.5
+  for (let s = 0; s < n; s++) {
+    for (let k = 0; k < wordsEach; k++) {
+      words.push({ w: k === wordsEach - 1 ? `end${s}.` : `s${s}w${k}`, start: Math.round(t * 1000) / 1000, end: Math.round((t + 0.3) * 1000) / 1000 })
+      t += 0.35
+    }
+    t += 0.6
+  }
+  return { language: 'en', engine: 'whisper', segments: [{ start: words[0].start, end: words[words.length - 1].end, text: '', words }] }
+}
+
+async function addRecording(opts: { kind?: string; hasAudio?: boolean; transcript?: Transcript | null; status?: string } = {}): Promise<string> {
+  const id = uid('as')
+  const now = Date.now()
+  await ctx().db.insert(assets).values({
+    id,
+    workspaceId,
+    kind: opts.kind ?? 'video',
+    name: 'my talk.mp4',
+    mime: opts.kind === 'image' ? 'image/png' : 'video/mp4',
+    status: opts.status ?? 'ready',
+    sourceKey: `ws/${workspaceId}/assets/${id}/source.mp4`,
+    meta: { duration: 200, hasAudio: opts.hasAudio ?? true, ...(opts.transcript === null ? {} : { transcript: opts.transcript ?? talk(40) }) },
+    createdBy: userId,
+    createdAt: now,
+    updatedAt: now,
+  })
+  return id
+}
+
+async function plan(assetId: string): Promise<ShortsPlan> {
+  const r = await client.json<{ id: string }>('POST', '/api/ai/recording/shorts', { assetId })
+  expect(r.status, JSON.stringify(r.body)).toBe(200)
+  const job = (await getJob(r.body.id))!
+  expect(job.kind).toBe('ai.recording.shorts')
+  return (await shortsJob(inlineContext({ id: job.id, kind: job.kind, workspaceId: job.workspaceId, userId: job.userId, projectId: job.projectId, input: job.input }))).plan
+}
+
+function fakeAi(answer: (req: { system: string; prompt: string }) => unknown, available = true) {
+  const asked: Array<{ system: string; prompt: string }> = []
+  setProvider({
+    id: 'anthropic-key',
+    status: async () => (available ? { available: true, detail: 'fake', model: 'fake' } : { available: false, detail: 'No AI key is set.', model: '' }),
+    write: async () => '',
+    runAgent: async () => ({ text: '' }),
+    structured: (async (req: { system: string; prompt: string }) => {
+      asked.push(req)
+      return answer(req)
+    }) as AiProvider['structured'],
+  } as AiProvider)
+  return asked
+}
+
+beforeAll(async () => {
+  const t = await setup()
+  const u = await signup(t.app, 'Shorts')
+  client = u.client
+  workspaceId = u.workspaceId
+  otherClient = (await signup(t.app, 'Someone else')).client
+})
+afterEach(() => setProvider(undefined))
+
+describe('picking the moments', () => {
+  it('the AI sees every line by number with its time, and its picks come back checked, best first', async () => {
+    const asked = fakeAi(() => ({
+      moments: [
+        { fromLine: 12, toLine: 19, title: 'The turn', hook: 'This changed everything', why: 'a story with a turn' },
+        { fromLine: 15, toLine: 22, title: 'Overlaps', hook: 'x', why: 'x' },
+        { fromLine: 30, toLine: 30, title: 'Too short', hook: 'Wait for it', why: 'a number' },
+      ],
+    }))
+    const p = await plan(await addRecording())
+    expect(asked).toHaveLength(1)
+    expect(asked[0].system).toBe(SHORTS_SYSTEM)
+    expect(asked[0].prompt).toContain('THE TRANSCRIPT (40 lines)')
+    expect(asked[0].prompt).toContain('L0 [0:00] s0w0 s0w1')
+    expect(asked[0].prompt).toContain('L12 [0:49] s12w0')
+    expect(asked[0].prompt).toContain('L39 [2:40] s39w0')
+    expect(p.decidedBy).toBe('ai')
+    expect(p.lines).toHaveLength(40)
+    expect(p.moments.map((m) => [m.id, m.title, m.hook])).toEqual([
+      ['m12-19', 'The turn', 'This changed everything'],
+      ['m30-33', 'Too short', 'Wait for it'],
+    ])
+    expect(p.moments[0].start).toBe(p.lines[12].start)
+    expect(p.note).toMatch(/1 of your AI’s picks overlapped or couldn’t be made 15–75 seconds long/)
+  })
+
+  it('without a usable AI there are no moments, and the note says why and where to fix it', async () => {
+    fakeAi(() => ({ moments: [] }), false)
+    const p = await plan(await addRecording())
+    expect(p).toMatchObject({ decidedBy: 'none', moments: [] })
+    expect(p.note).toMatch(/needs your AI, and it isn’t available \(No AI key is set\)\. Settings → AI\./)
+    expect(p.lines).toHaveLength(40)
+  })
+
+  it('says so when the AI fails, finds nothing, or the recording says too little', async () => {
+    fakeAi(() => {
+      throw new Error('overloaded')
+    })
+    expect((await plan(await addRecording())).note).toMatch(/couldn’t pick the moments \(overloaded\)/)
+    fakeAi(() => ({ moments: [] }))
+    expect((await plan(await addRecording())).note).toBe('Your AI found no moment that would stand on its own as a short.')
+    const asked = fakeAi(() => ({ moments: [] }))
+    const short = await plan(await addRecording({ transcript: talk(2) }))
+    expect(short.note).toMatch(/lasts 8 seconds: too short to cut shorts from/)
+    expect(asked).toHaveLength(0)
+  })
+
+  it('reads at most SHORTS_MAX_WORDS words of a very long recording, and only picks from what it read', () => {
+    const lines = Array.from({ length: 4000 }, (_, i) => ({ start: i * 4, end: i * 4 + 3.5, text: Array.from({ length: 10 }, (_, k) => `w${k}`).join(' ') }))
+    const { prompt, shown } = shortsPrompt(lines)
+    expect(shown).toBe(SHORTS_MAX_WORDS / 10)
+    expect(prompt).toContain(`(4000 lines, the first ${shown} shown)`)
+    expect(prompt).not.toContain(`L${shown} [`)
+  })
+
+  it('on a recording too long to read whole, a pick past what the AI read is left out, and the note says how much it read', async () => {
+    const asked = fakeAi(() => ({ moments: [{ fromLine: 2450, toLine: 2456, title: 'Unseen', hook: 'x', why: 'x' }, { fromLine: 100, toLine: 106, title: 'Seen', hook: 'y', why: 'y' }] }))
+    const p = await plan(await addRecording({ transcript: talk(2500) }))
+    expect(asked[0].prompt).toContain('(2500 lines, the first 2400 shown)')
+    expect(p.lines).toHaveLength(2500)
+    expect(p.moments.map((m) => m.title)).toEqual(['Seen'])
+    expect(p.note).toMatch(/^The recording is long, so your AI read its first 164 minutes\./)
+  })
+
+  it('refuses what isn’t a ready video with sound, and anyone outside the space', async () => {
+    const pic = await addRecording({ kind: 'image' })
+    expect((await client.json('POST', '/api/ai/recording/shorts', { assetId: pic })).status).toBe(400)
+    const silent = await addRecording({ hasAudio: false })
+    const r = await client.json<{ error: string }>('POST', '/api/ai/recording/shorts', { assetId: silent })
+    expect(r.status).toBe(400)
+    expect(r.body.error).toMatch(/no sound/)
+    const busy = await addRecording({ status: 'processing' })
+    expect((await client.json('POST', '/api/ai/recording/shorts', { assetId: busy })).status).toBe(409)
+    const mine = await addRecording()
+    expect((await otherClient.json('POST', '/api/ai/recording/shorts', { assetId: mine })).status).toBe(404)
+    expect((await client.json('POST', '/api/ai/recording/shorts', {})).status).toBe(400)
+  })
+})

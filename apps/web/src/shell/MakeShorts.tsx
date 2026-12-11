@@ -1,0 +1,387 @@
+// Make shorts from a recording (roadmap step 7, part 7a; plans/next-roadmap.md on the reports branch). A long recording,
+// uploaded or picked from the library, goes to the space's AI, which proposes its strongest moments by what is said
+// (job 'ai.recording.shorts'; code checks every one). The person ticks, renames and nudges them a line at a time, plays
+// each one, and every ticked moment becomes its own 9:16 project (core/shorts.ts shortProject): cut, captioned, hooked.
+import { type AssetRecord, type ShortMoment, type ShortsPlan, SHORT_SIZE, momentText, nudgeMoment, overlapping, shortProject } from '@producer/core'
+import clsx from 'clsx'
+import { Library, Pause, Play, Smartphone, Upload } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { create } from 'zustand'
+import { api, mediaUrl, waitForJob } from '../lib/api'
+import { useSession } from '../lib/session'
+import { toastError } from '../lib/toast'
+import { PickRecording, nameOf } from './EditRecording'
+import { uploadFiles, waitForAssetReady } from './stores'
+import { Modal, Progress, Spinner, useFilePicker } from './ui'
+import { formatDuration } from './util'
+import './edit-recording.css'
+
+/** Open Make shorts from anywhere (the editor's right-click menu), on a recording already in the space. */
+export const useMakeShorts = create<{ assetId: string | null }>(() => ({ assetId: null }))
+export const openMakeShorts = (assetId: string) => useMakeShorts.setState({ assetId })
+
+export function MakeShortsHost() {
+  const assetId = useMakeShorts((s) => s.assetId)
+  return assetId ? <MakeShortsModal assetId={assetId} onClose={() => useMakeShorts.setState({ assetId: null })} /> : null
+}
+
+interface Row {
+  /** Stays the same when the moment is nudged (the moment's id follows its lines). */
+  key: string
+  m: ShortMoment
+  on: boolean
+}
+interface Made {
+  id: string
+  name: string
+}
+type Stage =
+  | { step: 'pick' }
+  | { step: 'library' }
+  | { step: 'working'; message: string; progress?: number; jobId?: string }
+  | { step: 'moments'; rec: AssetRecord; plan: ShortsPlan }
+  | { step: 'making'; done: number; total: number }
+  | { step: 'done'; made: Made[]; failed: string[] }
+
+const secs = (m: Pick<ShortMoment, 'start' | 'end'>) => Math.round(m.end - m.start)
+
+export function MakeShortsModal({ onClose, assetId }: { onClose: () => void; assetId?: string }) {
+  const navigate = useNavigate()
+  const workspaceId = useSession((s) => s.workspaceId)
+  const [stage, setStage] = useState<Stage>({ step: 'pick' })
+  const [rows, setRows] = useState<Row[]>([])
+  const [opts, setOpts] = useState({ cut: true, captions: true, hook: true })
+  const [over, setOver] = useState(false)
+  // a run that was cancelled or replaced drops its answer
+  const run = useRef(0)
+  const live = useRef(true)
+  useEffect(() => {
+    // set again on mount: React's development double-mount runs the cleanup once before the window is really shown
+    live.current = true
+    return () => {
+      live.current = false
+    }
+  }, [])
+
+  const plan = async (rec0: AssetRecord) => {
+    const mine = ++run.current
+    const ok = () => live.current && run.current === mine
+    try {
+      let rec = rec0
+      if (rec.status !== 'ready') {
+        setStage({ step: 'working', message: 'Getting your recording ready' })
+        rec = await waitForAssetReady(rec.asset.id)
+      }
+      if (rec.status === 'error') throw new Error(rec.error ?? 'The recording couldn’t be read')
+      if (!ok()) return
+      setStage({ step: 'working', message: 'Starting' })
+      const job = await api.recordingShorts(rec.asset.id)
+      if (!ok()) return void api.cancelJob(job.id).catch(() => undefined)
+      setStage({ step: 'working', message: job.message ?? 'Waiting to start', progress: job.progress, jobId: job.id })
+      const done = await waitForJob<{ plan: ShortsPlan }>(job.id, (j) => ok() && setStage({ step: 'working', message: j.message ?? '', progress: j.progress, jobId: job.id }))
+      if (!ok()) return
+      const p = done.result?.plan
+      if (!p) throw new Error('The moments didn’t come back')
+      // the transcript is on the recording now (the job made it): the shorts are cut and captioned from it
+      const full = await api.asset(rec.asset.id)
+      if (!ok()) return
+      setRows(p.moments.map((m) => ({ key: m.id, m, on: true })))
+      setStage({ step: 'moments', rec: full, plan: p })
+    } catch (e) {
+      if (!ok()) return
+      if (!/cancelled/i.test(e instanceof Error ? e.message : '')) toastError(e)
+      setStage({ step: 'pick' })
+    }
+  }
+
+  // opened on a recording (the editor's right-click menu): straight to its moments
+  const started = useRef(false)
+  useEffect(() => {
+    if (!assetId || started.current) return
+    started.current = true
+    setStage({ step: 'working', message: 'Opening the recording' })
+    api.asset(assetId).then(
+      (rec) => void plan(rec),
+      (e) => {
+        toastError(e)
+        setStage({ step: 'pick' })
+      },
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [assetId])
+
+  const upload = async (file: File) => {
+    if (!workspaceId) return
+    setStage({ step: 'working', message: 'Uploading your recording' })
+    const [rec] = await uploadFiles(workspaceId, [file])
+    if (!rec) return setStage({ step: 'pick' })
+    await plan(rec)
+  }
+  const pick = useFilePicker('video/*', false, (files) => files[0] && void upload(files[0]))
+
+  const cancel = () => {
+    if (stage.step === 'working' && stage.jobId) void api.cancelJob(stage.jobId).catch(() => undefined)
+    run.current++
+    onClose()
+  }
+
+  const make = async (rec: AssetRecord) => {
+    if (!workspaceId) return
+    const ticked = rows.filter((r) => r.on)
+    const made: Made[] = []
+    const failed: string[] = []
+    setStage({ step: 'making', done: 0, total: ticked.length })
+    for (const [i, r] of ticked.entries()) {
+      const name = r.m.title.trim() || `${nameOf(rec.asset.name)} short ${i + 1}`
+      try {
+        const project = shortProject({ asset: rec.asset, moment: r.m, name, ...opts })
+        const res = await api.createProject({ workspaceId, name, width: SHORT_SIZE.width, height: SHORT_SIZE.height, project })
+        made.push({ id: res.summary.id, name: res.summary.name })
+      } catch (e) {
+        failed.push(`${name}: ${e instanceof Error ? e.message : 'it failed'}`)
+      }
+      if (!live.current) return
+      setStage({ step: 'making', done: i + 1, total: ticked.length })
+    }
+    setStage({ step: 'done', made, failed })
+  }
+
+  if (stage.step === 'library' && workspaceId) return <PickRecording workspaceId={workspaceId} action="Find its shorts" onClose={() => setStage({ step: 'pick' })} onPick={(rec) => void plan(rec)} />
+
+  if (stage.step === 'moments') return <Moments rec={stage.rec} plan={stage.plan} rows={rows} setRows={setRows} opts={opts} setOpts={setOpts} onClose={cancel} onAgain={() => void plan(stage.rec)} onOther={() => setStage({ step: 'pick' })} onMake={() => void make(stage.rec)} />
+
+  if (stage.step === 'done') {
+    const open = (id: string) => {
+      onClose()
+      navigate(`/edit/${id}`)
+    }
+    return (
+      <Modal
+        title={stage.made.length ? `${stage.made.length} ${stage.made.length === 1 ? 'short is' : 'shorts are'} ready to edit` : 'No shorts were made'}
+        subtitle="Each one is its own project in your projects list: 9:16, cut, with captions and its hook. Open one to check it, then export it."
+        onClose={onClose}
+        width={560}
+        footer={
+          <>
+            <button className="btn ghost" onClick={onClose}>Close</button>
+            <button className="btn primary" onClick={() => { onClose(); navigate('/editor') }}>See them in Projects</button>
+          </>
+        }
+      >
+        {stage.failed.length > 0 && (
+          <div className="ps-alert" role="alert">
+            {stage.failed.length === 1 ? 'One short couldn’t be made:' : `${stage.failed.length} shorts couldn’t be made:`}
+            <ul>{stage.failed.map((f) => <li key={f}>{f}</li>)}</ul>
+          </div>
+        )}
+        <ul className="ps-ms-made">
+          {stage.made.map((m) => (
+            <li key={m.id}>
+              <Smartphone size={15} /> <span>{m.name}</span>
+              <button className="btn sm" onClick={() => open(m.id)}>Open</button>
+            </li>
+          ))}
+        </ul>
+      </Modal>
+    )
+  }
+
+  return (
+    <Modal
+      title="Make shorts from a recording"
+      subtitle="A long recording of you talking: a talk, a webinar, a podcast. Your AI picks the moments that stand on their own; you choose which become shorts. Each one is made 9:16, cut, with captions and a hook."
+      onClose={cancel}
+      width={560}
+      footer={<button className="btn ghost" onClick={cancel}>Cancel</button>}
+    >
+      {stage.step === 'working' || stage.step === 'making' ? (
+        <div role="status" style={{ padding: '18px 0' }}>
+          {stage.step === 'working' ? (
+            <>
+              <p><Spinner /> {stage.message || 'Working'}…</p>
+              {stage.progress !== undefined && <Progress value={stage.progress} />}
+              <p className="muted" style={{ fontSize: 13 }}>Producer transcribes the recording first (once; it is kept). A long recording takes a few minutes.</p>
+            </>
+          ) : (
+            <>
+              <p><Spinner /> Making short {Math.min(stage.done + 1, stage.total)} of {stage.total}…</p>
+              <Progress value={stage.total ? stage.done / stage.total : 0} />
+            </>
+          )}
+        </div>
+      ) : (
+        <>
+          <div
+            className={clsx('ps-er-drop', over && 'over')}
+            onDragOver={(e) => {
+              e.preventDefault()
+              setOver(true)
+            }}
+            onDragLeave={() => setOver(false)}
+            onDrop={(e) => {
+              e.preventDefault()
+              setOver(false)
+              const f = Array.from(e.dataTransfer.files).find((x) => x.type.startsWith('video/'))
+              if (f) void upload(f)
+            }}
+          >
+            <div className="ps-er-drop-icon"><Upload size={26} /></div>
+            <strong>Drop your recording here</strong>
+            <span className="muted">One video: MP4, MOV or WebM</span>
+            <div className="row" style={{ marginTop: 10 }}>
+              <button className="btn primary" onClick={pick}><Upload size={15} /> Choose a video</button>
+              <button className="btn" onClick={() => setStage({ step: 'library' })}><Library size={15} /> From library</button>
+            </div>
+          </div>
+          <p className="muted" style={{ fontSize: 13, marginTop: 12 }}>
+            Picking the moments is one question to your space’s AI about the transcript (text only, no pictures), so it costs about as much as writing a short script. Nothing is made until you choose.
+          </p>
+        </>
+      )}
+    </Modal>
+  )
+}
+
+function Moments({ rec, plan, rows, setRows, opts, setOpts, onClose, onAgain, onOther, onMake }: {
+  rec: AssetRecord
+  plan: ShortsPlan
+  rows: Row[]
+  setRows: (f: (r: Row[]) => Row[]) => void
+  opts: { cut: boolean; captions: boolean; hook: boolean }
+  setOpts: (f: (o: { cut: boolean; captions: boolean; hook: boolean }) => { cut: boolean; captions: boolean; hook: boolean }) => void
+  onClose: () => void
+  onAgain: () => void
+  onOther: () => void
+  onMake: () => void
+}) {
+  const video = useRef<HTMLVideoElement>(null)
+  const [playing, setPlaying] = useState<string | null>(null)
+  const stopAt = useRef<number | null>(null)
+  const ticked = rows.filter((r) => r.on)
+  const clash = overlapping(ticked.map((r) => r.m))
+  const set = (key: string, f: (r: Row) => Row) => setRows((rs) => rs.map((r) => (r.key === key ? f(r) : r)))
+  const nudge = (r: Row, edge: 'start' | 'end', dir: -1 | 1) => nudgeMoment(plan.lines, r.m, edge, dir)
+  const play = (m: ShortMoment) => {
+    const v = video.current
+    if (!v) return
+    if (playing === m.id) {
+      v.pause()
+      return setPlaying(null)
+    }
+    v.currentTime = m.start
+    stopAt.current = m.end
+    setPlaying(m.id)
+    void v.play().catch(() => setPlaying(null))
+  }
+  return (
+    <Modal
+      title={rows.length ? `${rows.length} ${rows.length === 1 ? 'moment' : 'moments'} for shorts` : 'No moments for shorts'}
+      subtitle={rec.asset.name}
+      onClose={onClose}
+      width={820}
+      footer={
+        <>
+          <button className="btn ghost" onClick={onOther}>Another recording</button>
+          {rows.length > 0 ? (
+            <button className="btn primary" disabled={!ticked.length} onClick={onMake}>
+              {ticked.length === 1 ? 'Make 1 short' : `Make ${ticked.length} shorts`}
+            </button>
+          ) : (
+            <button className="btn primary" onClick={onAgain}>Try again</button>
+          )}
+        </>
+      }
+    >
+      {plan.note && <p className={rows.length ? 'muted' : 'ps-alert'} role={rows.length ? undefined : 'alert'} style={{ fontSize: 13 }}>{plan.note}</p>}
+      {rows.length > 0 && (
+        <>
+          <div className="ps-ms-top">
+            <video
+              ref={video}
+              className="ps-ms-video"
+              src={mediaUrl(rec.asset.id, 'proxy')}
+              poster={mediaUrl(rec.asset.id, 'thumb')}
+              playsInline
+              preload="metadata"
+              aria-label="The recording"
+              onError={(e) => {
+                const v = e.currentTarget
+                if (!v.dataset.fallback) {
+                  v.dataset.fallback = '1'
+                  v.src = mediaUrl(rec.asset.id, 'source')
+                }
+              }}
+              onTimeUpdate={(e) => {
+                if (stopAt.current !== null && e.currentTarget.currentTime >= stopAt.current) {
+                  e.currentTarget.pause()
+                  stopAt.current = null
+                  setPlaying(null)
+                }
+              }}
+              onPause={() => setPlaying(null)}
+            />
+            <fieldset className="ps-ms-opts">
+              <legend>Every short gets</legend>
+              <label><input type="checkbox" checked={opts.cut} onChange={(e) => setOpts((o) => ({ ...o, cut: e.target.checked }))} /> Pauses, fillers and retakes cut</label>
+              <label><input type="checkbox" checked={opts.captions} onChange={(e) => setOpts((o) => ({ ...o, captions: e.target.checked }))} /> Captions, word by word</label>
+              <label><input type="checkbox" checked={opts.hook} onChange={(e) => setOpts((o) => ({ ...o, hook: e.target.checked }))} /> Its hook on screen for the first seconds</label>
+              <p className="muted">The recording fills a 9:16 frame from its middle. You can move it in each short’s project.</p>
+              {plan.rules ? <p className="muted">Your AI followed {plan.rules === 1 ? 'your space’s rule' : `your space’s ${plan.rules} rules`} for cutting.</p> : null}
+            </fieldset>
+          </div>
+          <ol className="ps-ms-list" aria-label="Moments">
+            {rows.map((r, i) => (
+              <li key={r.key} className={clsx('ps-ms-row', r.on && 'on')}>
+                <div className="ps-ms-head">
+                  <label className="ps-ms-tick">
+                    <input type="checkbox" checked={r.on} onChange={(e) => set(r.key, (x) => ({ ...x, on: e.target.checked }))} aria-label={`Make a short of moment ${i + 1}`} />
+                    <span className="ps-ms-num">{i + 1}</span>
+                  </label>
+                  <button className="btn sm" onClick={() => play(r.m)} aria-label={playing === r.m.id ? `Pause moment ${i + 1}` : `Play moment ${i + 1}`}>
+                    {playing === r.m.id ? <Pause size={14} /> : <Play size={14} />}
+                  </button>
+                  <span className="ps-ms-time">
+                    {formatDuration(r.m.start)}–{formatDuration(r.m.end)} · {secs(r.m)} s
+                  </span>
+                  {r.on && clash.has(r.m.id) && <span className="ps-ms-warn">Overlaps another short</span>}
+                </div>
+                <div className="ps-ms-fields">
+                  <label>
+                    <span>Title</span>
+                    <input className="input" value={r.m.title} maxLength={80} onChange={(e) => set(r.key, (x) => ({ ...x, m: { ...x.m, title: e.target.value } }))} />
+                  </label>
+                  <label>
+                    <span>Hook</span>
+                    <input className="input" value={r.m.hook} maxLength={90} onChange={(e) => set(r.key, (x) => ({ ...x, m: { ...x.m, hook: e.target.value } }))} />
+                  </label>
+                </div>
+                {r.m.why && <p className="ps-ms-why"><strong>Why:</strong> {r.m.why}</p>}
+                <details className="ps-ms-said">
+                  <summary>What is said</summary>
+                  <p>{momentText(plan.lines, r.m)}</p>
+                </details>
+                <div className="ps-ms-nudge" role="group" aria-label={`Moment ${i + 1}’s edges`}>
+                  <span>Start</span>
+                  <NudgeButton label="a line earlier" aria={`Start moment ${i + 1} a line earlier`} next={nudge(r, 'start', -1)} onPick={(m) => set(r.key, (x) => ({ ...x, m }))} />
+                  <NudgeButton label="a line later" aria={`Start moment ${i + 1} a line later`} next={nudge(r, 'start', 1)} onPick={(m) => set(r.key, (x) => ({ ...x, m }))} />
+                  <span>End</span>
+                  <NudgeButton label="a line earlier" aria={`End moment ${i + 1} a line earlier`} next={nudge(r, 'end', -1)} onPick={(m) => set(r.key, (x) => ({ ...x, m }))} />
+                  <NudgeButton label="a line later" aria={`End moment ${i + 1} a line later`} next={nudge(r, 'end', 1)} onPick={(m) => set(r.key, (x) => ({ ...x, m }))} />
+                </div>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </Modal>
+  )
+}
+
+function NudgeButton({ label, aria, next, onPick }: { label: string; aria: string; next: ShortMoment | null; onPick: (m: ShortMoment) => void }) {
+  return (
+    <button className="btn sm ghost" aria-label={aria} disabled={!next} title={next ? `${formatDuration(next.start)}–${formatDuration(next.end)} · ${secs(next)} s` : 'Not possible here'} onClick={() => next && onPick(next)}>
+      {label}
+    </button>
+  )
+}

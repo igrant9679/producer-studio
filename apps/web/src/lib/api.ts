@@ -61,7 +61,7 @@ import type {
   Workspace,
   WriteRequest,
 } from '@producer/core'
-import type { FinishCheckResult, LibraryClip, LookResult, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
+import type { FinishCheckResult, ShortsPlan, LibraryClip, LookResult, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
 import { MULTIPART_FROM_BYTES, rememberUpload, resumeKey, savedUpload, sendParts, UploadPausedError, xhrTransport } from './multipartUpload'
 
 /** The cut-out on one still: the person over transparency, and the frame as recorded (data: URLs, the still's size). */
@@ -392,6 +392,7 @@ export const api = {
 
   // ai
   /** Edit my recording: plan the cuts for one clip of someone talking (the job's result is the plan; nothing changes yet). */
+  recordingShorts: (assetId: string) => reqOnce<Job<{ plan: ShortsPlan }>>('POST', '/ai/recording/shorts', { assetId }),
   recordingCutPlan: (body: { projectId: string; itemId: string; assetId: string; start: number; end: number }) => reqOnce<Job<{ plan: CutPlan }>>('POST', '/ai/recording/cut-plan', body),
   recordingGraphicsPlan: (body: { projectId: string; from: number; lines: BeatLine[]; sound?: boolean; look?: { assetId: string } }) => reqOnce<Job<{ plan: BeatPlan; sounds: GraphicSound[]; framing?: Framing | null }>>('POST', '/ai/recording/graphics-plan', body),
   /** Graphics over footage, part 2c: a picture's still (the space's AI writes the drawing once; the code stays on the server). */
