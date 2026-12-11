@@ -64,6 +64,7 @@ const AT_A_GLANCE = [
   ['10 Dec', 'Step 7, part 7c: punch-in zooms at the cuts and the moments that matter', 'Live 10 Dec'],
   ['11 Dec', 'Step 7, part 7d: export all your shorts at once (and their captions kept clear of the apps’ buttons)', 'Live 11 Dec'],
   ['11 Dec', 'Step 8, part 8a: Ready to post, the titles, description, chapters, hashtags and captions for an export', 'Live 11 Dec'],
+  ['11 Dec', 'Step 8, part 8b: three thumbnails for each export, checked at the size people see them', 'Live 11 Dec'],
 ]
 
 const SECTIONS = [
@@ -526,6 +527,17 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Ready to post, part 8b: three thumbnails (live)',
+    intro: 'Deployed at 3:20 in the morning on 11 December (401e789) while no jobs were running.',
+    bullets: [
+      ['What it does: ', 'beside Ready to post on any finished video (the export window, the Exports page, or Ready to post itself) press Thumbnails. Producer picks a frame from the moments you show something (a number, a list, a comparison), cuts you out of it for free, and draws three designs: You, cut out (you large on one side with a white outline, over your brand colour), Brand (the frame itself with a fade, your words and logo) and Headline (the words huge over a bold colour, you small at the edge). Your AI suggests two to five words that add to the title rather than repeat it, or type your own.'],
+      ['Checked at the size people see it: ', 'each design is shrunk to about 170 pixels wide, the size of a thumbnail in a list, and checked: the words tall enough to read, standing out from what is behind them, off your face, and nothing in the bottom-right corner where YouTube prints the video’s length. A short gets a 9:16 cover instead, with its words kept in the middle that Instagram’s grid shows. Each design says what passed or what is wrong, and shows itself at list size beside the full one.'],
+      ['Yours to change: ', 'pick another of six frames or type a moment, change the words, and press Draw them again (the frames and words are kept, so it takes a few seconds). An AI picture behind you is optional, on your space’s own picture key, with its price shown first (about 4 to 6 cents). Use this one makes a design the video’s thumbnail and its share page’s poster; Download saves the JPG for YouTube (1280×720, under 2 MB).'],
+      ['Tested: ', '31 new tests and 48 deliberate faults planted in the new code: 47 caught (three only after I added tests), the last changes nothing anyone could see. Drawn in a real browser with the real cut-out model on the interview clip, wide and tall. Looked at on a local copy with a real short: it found two things the tests hadn’t, both fixed before release: the cut-out left a few specks beside the person that the outline turned into little bubbles, and the Exports page didn’t show the chosen design until it was reloaded.'],
+      ['Next: ', '8c: posts and covers for every short at the end of Make shorts, a post-kit download, and the Thumbnails tile.'],
+    ],
+  },
+  {
     title: 'Ready to post, part 8a: the words (live)',
     intro: 'Deployed at 1:38 on 11 December (bc89d3c) while no jobs were running. Step 8 was approved the same night with every recommendation.',
     bullets: [
@@ -533,7 +545,7 @@ const SECTIONS = [
       ['Checked by code: ', 'each title shows the line of the video it is built on. Any number in a title, description or caption that the video never says is pointed out beside it (it reads numbers said in words too, like “forty percent”). Chapters follow YouTube’s rules (the first at 0:00, at least three, each ten seconds or more) or there are none, with the reason. Each platform’s limits come from one table: Instagram five hashtags, YouTube a 100-character title, TikTok 2,200 characters.'],
       ['Yours to change: ', 'edit anything, press Save, and copy each platform’s text, which already has the right hashtags and, for YouTube, the chapters under the description. “Write them again…” takes what should change; say the same thing twice and Producer offers it as a rule for a new Posts area. Nothing is posted for you (that is step 12, through Publisher).'],
       ['Tested: ', '47 new tests and 38 deliberate faults planted in the new code, all caught. Looked at on a local copy, where it found one bug the tests had missed (in the app’s development mode the window ignored every answer); fixed, with a test.'],
-      ['Next: ', '8b, three thumbnails for each export.'],
+      ['Next: ', '8b, three thumbnails for each export (live the same night).'],
     ],
   },
   {
@@ -687,6 +699,7 @@ const HISTORY = [
   ['10 Dec 2026', 'Roadmap approved with every recommendation (“go with your recommendations, without needing intervention from me”). Step 7a, shorts from one recording, built, tested and deployed; then 7b, each short’s frame follows you, and 7c, punch-in zooms, deployed the same evening, and 7d, export all, just after midnight: step 7 complete.'],
   ['11 Dec 2026', 'Step 7d, export all, deployed; step 7 complete. The plan for step 8, Ready to post, written and added to the list of what I’m waiting on.'],
   ['11 Dec 2026', 'Step 8 approved with every recommendation (“go with your recommendations, without needing intervention from me”); 8a, Ready to post’s words, deployed. Removed the approval from the waiting list.'],
+  ['11 Dec 2026', '8b, three thumbnails for each export, deployed and checked on the live site. Next: 8c.'],
 ]
 
 // ---------------------------------------------------------------- layout

@@ -334,6 +334,15 @@ download (posting is step 12). It replaces the *Design studio* tile that says *C
   - nothing sits in the bottom-right corner, where YouTube prints the video's length.
   (A lesson from Publisher: "inside the box" checks pass on layouts nobody can read; measure at the real size.)
 - **The thumbnail you choose** becomes the export's thumbnail and the share page's poster.
+- **As built (live 11 December, 401e789):** as planned, from the export window, its list of earlier exports, the
+  Exports page and Ready to post. The thumbnails are kept on the export (`exports.thumbs`), the six frames made once
+  per export. The six frames are offered in the window, with a box for any other moment (m:ss) instead of the player.
+  The words come from the AI's options in order, skipping any that only repeat the title or say a number the video
+  never says; they fall back to the title's words when there is no AI, and the window says so. Each design is drawn as
+  four layers (the thumbnail, its words, the person, everything over the picture) so the checks measure each thing
+  alone rather than guess it from the colours. A short's 9:16 cover is checked for Instagram's grid instead of
+  YouTube's corner: its words inside the middle 3:4, nothing along the bottom where the apps print the view count. The
+  model's stray specks are dropped from the cut-out before it is outlined (found on a real recording).
 
 **8c. Shorts, the post kit and the tiles.**
 - **Make shorts' last step** offers *Write their posts*: the words and a cover for every short. Its total price shows,
