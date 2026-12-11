@@ -43,3 +43,10 @@
 .ps-ms-made li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 720px) { .ps-ms-top, .ps-ms-fields { grid-template-columns: 1fr; } }
 .ps-ms-punch select { margin-left: auto; font: inherit; }
+.ps-ms-exportall { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border, #e5e5e5); display: flex; flex-direction: column; gap: 8px; }
+.ps-ms-exportall h3 { margin: 0; font-size: 1rem; }
+.ps-ms-exportall p { margin: 0; }
+.ps-ms-exportall-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.ps-ms-check { display: flex; gap: 8px; align-items: flex-start; }
+.ps-ms-state { font-style: normal; font-size: 0.85em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.ps-ms-bad { color: var(--danger, #c0392b); }

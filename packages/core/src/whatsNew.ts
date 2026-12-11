@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'export-all-shorts',
+    at: '2026-12-11T00:26:12-05:00',
+    title: 'Export all your shorts at once',
+    text: 'When Make shorts is done, Export all sends every short through the export queue as an MP4 for Shorts, Reels and TikTok, says first how many your plan lets start at once, and can run the finish check on each one. Shorts are also now made with their captions and hook clear of the apps’ buttons on the right.',
+    where: 'Make shorts from a recording → the last step → Export all',
+  },
+  {
     id: 'punch-in-zooms',
     at: '2026-12-10T23:00:04-05:00',
     title: 'Punch-in zooms',

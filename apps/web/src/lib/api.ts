@@ -61,7 +61,7 @@ import type {
   Workspace,
   WriteRequest,
 } from '@producer/core'
-import type { FinishCheckResult, PersonSample, ShortsPlan, LibraryClip, LookResult, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
+import type { ExportRoom, FinishCheckResult, PersonSample, ShortsPlan, LibraryClip, LookResult, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
 import { MULTIPART_FROM_BYTES, rememberUpload, resumeKey, savedUpload, sendParts, UploadPausedError, xhrTransport } from './multipartUpload'
 
 /** The cut-out on one still: the person over transparency, and the frame as recorded (data: URLs, the still's size). */
@@ -471,6 +471,7 @@ export const api = {
   smoothSlowMotion: (assetId: string, body: { from: number; to: number; fps: number; projectId?: string }) => reqOnce<Job<SmoothCopyResult>>('POST', `/assets/${assetId}/smooth`, body),
   exports: (projectId: string) => req<ExportRecord[]>('GET', `/exports${qs({ projectId })}`),
   /** The finish check (roadmap step 3): watch an export for faults the timeline doesn't explain. */
+  exportRoom: (workspaceId: string) => req<ExportRoom>('GET', `/usage/export-room${qs({ workspaceId })}`),
   checkExport: (exportId: string) => reqOnce<Job<FinishCheckResult>>('POST', `/exports/${encodeURIComponent(exportId)}/check`),
   lookExport: (exportId: string) => reqOnce<Job<LookResult>>('POST', `/exports/${encodeURIComponent(exportId)}/look`),
   /** Every export of a space, newest first, a page at a time (A-19). */

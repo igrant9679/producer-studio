@@ -3,6 +3,7 @@ import { captionTracks } from './captions'
 import { itemEnd } from './ops'
 import { verticalSafeRect } from './safeZones'
 import { HOOK_SECONDS, MAX_SHORTS, SHORT_SECONDS, SHORT_SIZE, checkMoments, momentText, nudgeMoment, overlapping, shortCaptionStyle, shortLines, shortProject } from './shorts'
+import { checkProject } from './finishCheck'
 import type { Asset, TextItem, Transcript, TranscriptWord, VideoItem } from './types'
 
 /** `n` sentences of ten words, each ending in a full stop, 0.6 s apart: about 4.1 s a line. */
@@ -143,7 +144,11 @@ describe('a short’s project', () => {
     const top = hook.transform.y + 1920 / 2
     expect(top).toBeGreaterThan(safe.top)
     expect(top).toBeLessThan(1920 / 4)
-    expect(hook.style.boxWidth).toBe(safe.right - safe.left)
+    // with its background's padding (drawn outside the box), the hook's box is inside the clear part
+    const pad = hook.style.background!.padding
+    const cx = hook.transform.x + 540
+    expect(cx - hook.style.boxWidth / 2 - pad).toBeGreaterThanOrEqual(safe.left)
+    expect(cx + hook.style.boxWidth / 2 + pad).toBeLessThanOrEqual(safe.right)
   })
 
   it('leaves out what is switched off, and needs a transcript for cuts and captions', () => {
@@ -159,8 +164,18 @@ describe('a short’s project', () => {
   it('captions fit the part of the frame every platform leaves clear', () => {
     const s = shortCaptionStyle()
     const safe = verticalSafeRect(1080, 1920)
-    expect(s.style.boxWidth).toBe(safe.right - safe.left)
+    // drawn centred: clear of both sides, the button column on the right included
+    expect(540 - s.style.boxWidth / 2).toBeGreaterThanOrEqual(safe.left)
+    expect(540 + s.style.boxWidth / 2).toBeLessThanOrEqual(safe.right)
     expect(s.position).toBeLessThan(1 - 0.22)
+  })
+
+  it('a short as made has nothing for the finish check on a Shorts export: captions and hook clear of the buttons', () => {
+    const asset = { id: 'rec', kind: 'video' as const, name: 't.mp4', src: '/t.mp4', duration: 170, width: 1920, height: 1080, hasAudio: true, transcript: T }
+    const moment = checkMoments(lines, [{ fromLine: 4, toLine: 9, title: 'A', hook: 'Everyone gets this one thing wrong', why: 'C' }])[0]
+    const p = shortProject({ asset, moment })
+    const placement = checkProject(p, { vertical: true }).filter((f) => ['caption-unsafe', 'text-unsafe', 'text-outside'].includes(f.kind))
+    expect(placement.map((f) => f.what)).toEqual([])
   })
 })
 

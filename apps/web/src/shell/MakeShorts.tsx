@@ -2,9 +2,9 @@
 // uploaded or picked from the library, goes to the space's AI, which proposes its strongest moments by what is said
 // (job 'ai.recording.shorts'; code checks every one). The person ticks, renames and nudges them a line at a time, plays
 // each one, and every ticked moment becomes its own 9:16 project (core/shorts.ts shortProject): cut, captioned, hooked.
-import { type AssetRecord, PUNCH_STYLES, type PersonSample, type PunchStyle, type ShortMoment, type ShortsPlan, SHORT_SIZE, momentText, nudgeMoment, overlapping, shortProject } from '@producer/core'
+import { type AssetRecord, type ExportRoom, PUNCH_STYLES, type Project, type PersonSample, type PunchStyle, type ShortMoment, type ShortsPlan, SHORT_SIZE, exportAllPlan, momentText, nudgeMoment, overlapping, shortProject } from '@producer/core'
 import clsx from 'clsx'
-import { Library, Pause, Play, Smartphone, Upload } from 'lucide-react'
+import { Download, Library, Pause, Play, Smartphone, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { create } from 'zustand'
@@ -14,7 +14,8 @@ import { toastError } from '../lib/toast'
 import { PickRecording, nameOf } from './EditRecording'
 import { uploadFiles, waitForAssetReady } from './stores'
 import { Modal, Progress, Spinner, useAsync, useFilePicker } from './ui'
-import { formatDuration } from './util'
+import { type ExportAllItem, exportAll, exportAllSummary, stopExportAll, useExportAll } from './exportAll'
+import { downloadUrl, formatDuration } from './util'
 import './edit-recording.css'
 
 /** Open Make shorts from anywhere (the editor's right-click menu), on a recording already in the space. */
@@ -35,6 +36,8 @@ interface Row {
 interface Made {
   id: string
   name: string
+  /** The short as it was made (Export all's finish check reads it). */
+  project?: Project
 }
 type Stage =
   | { step: 'pick' }
@@ -164,7 +167,7 @@ export function MakeShortsModal({ onClose, assetId }: { onClose: () => void; ass
       try {
         const project = shortProject({ asset: rec.asset, moment: r.m, name, cut: opts.cut, captions: opts.captions, hook: opts.hook, punch: opts.punch, samples })
         const res = await api.createProject({ workspaceId, name, width: SHORT_SIZE.width, height: SHORT_SIZE.height, project })
-        made.push({ id: res.summary.id, name: res.summary.name })
+        made.push({ id: res.summary.id, name: res.summary.name, project })
       } catch (e) {
         failed.push(`${name}: ${e instanceof Error ? e.message : 'it failed'}`)
       }
@@ -186,13 +189,13 @@ export function MakeShortsModal({ onClose, assetId }: { onClose: () => void; ass
     return (
       <Modal
         title={stage.made.length ? `${stage.made.length} ${stage.made.length === 1 ? 'short is' : 'shorts are'} ready to edit` : 'No shorts were made'}
-        subtitle="Each one is its own project in your projects list: 9:16, cut, with captions and its hook. Open one to check it, then export it."
+        subtitle="Each one is its own project in your projects list: 9:16, cut, with captions and its hook. Open one to check it, or export them all below."
         onClose={onClose}
         width={560}
         footer={
           <>
             <button className="btn ghost" onClick={onClose}>Close</button>
-            <button className="btn primary" onClick={() => { onClose(); navigate('/editor') }}>See them in Projects</button>
+            <button className={stage.made.length ? 'btn' : 'btn primary'} onClick={() => { onClose(); navigate('/editor') }}>See them in Projects</button>
           </>
         }
       >
@@ -207,10 +210,12 @@ export function MakeShortsModal({ onClose, assetId }: { onClose: () => void; ass
           {stage.made.map((m) => (
             <li key={m.id}>
               <Smartphone size={15} /> <span>{m.name}</span>
+              <ExportState projectId={m.id} />
               <button className="btn sm" onClick={() => open(m.id)}>Open</button>
             </li>
           ))}
         </ul>
+        {workspaceId && stage.made.length > 0 && <ExportAllPanel workspaceId={workspaceId} made={stage.made} />}
       </Modal>
     )
   }
@@ -438,4 +443,78 @@ function NudgeButton({ label, aria, next, onPick }: { label: string; aria: strin
       {label}
     </button>
   )
+}
+
+/** Export all (part 7d): how many fit the space's plan, said before anything starts; then one go through the queue. */
+function ExportAllPanel({ workspaceId, made }: { workspaceId: string; made: Made[] }) {
+  const ids = made.map((m) => m.id).join(',')
+  const { running, check: checking, items } = useExportAll()
+  // this run is about these shorts (an earlier run's are another list)
+  const ours = items.length > 0 && items.map((x) => x.projectId).join(',') === ids
+  const room = useAsync<ExportRoom>(() => api.exportRoom(workspaceId), [workspaceId, ids, ours && !running])
+  const [check, setCheck] = useState(false)
+  const plan = room.data ? exportAllPlan(made.length, room.data) : null
+  const busy = running && ours
+  const other = running && !ours
+  return (
+    <section className="ps-ms-exportall" aria-label="Export all">
+      <h3>Export them all</h3>
+      {ours && !running ? (
+        <p role="status">{exportAllSummary(items, checking)}</p>
+      ) : busy ? (
+        <p role="status">
+          <Spinner /> {items.filter((x) => x.state === 'done' || x.state === 'failed' || x.state === 'stopped').length} of {items.length} finished. You can close this: they carry on, and you’ll hear when the last one is done{items.some((x) => x.state === 'waiting') ? ' (keep Producer open until the last one has started)' : ''}.
+        </p>
+      ) : (
+        <>
+          <p className="muted">Each one as an MP4 for Shorts, Reels and TikTok (9:16, 1080p, captions drawn on), through the export queue like any export.</p>
+          {room.error ? <p className="muted">Couldn’t see how much room this space has ({room.error instanceof Error ? room.error.message.replace(/\.$/, '') : 'it failed'}); any export past its plan’s limit is said against its short.</p> : plan ? <p>{plan.words}</p> : <p className="muted"><Spinner /> Seeing how many fit…</p>}
+          <label className="ps-ms-check">
+            <input type="checkbox" checked={check} onChange={(e) => setCheck(e.target.checked)} /> Run the finish check on each one when it’s done (black or frozen picture, missing sound, captions outside the safe zones)
+          </label>
+        </>
+      )}
+      <div className="ps-ms-exportall-actions">
+        {busy && items.some((x) => x.state === 'waiting') && <button className="btn" onClick={stopExportAll}>Don’t start the rest</button>}
+        {!busy && (
+          <button
+            className="btn primary"
+            disabled={other || !!plan?.blocked || (!plan && !room.error)}
+            title={other ? 'Another Export all is still going' : undefined}
+            onClick={() => void exportAll(made.map((m) => ({ projectId: m.id, name: m.name, project: m.project })), { check })}
+          >
+            <Download size={15} /> {ours ? 'Export them all again' : made.length === 1 ? 'Export it' : `Export all ${made.length}`}
+          </button>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/** One short's part in Export all, beside its name. */
+function ExportState({ projectId }: { projectId: string }) {
+  const it: ExportAllItem | undefined = useExportAll((s) => s.items.find((x) => x.projectId === projectId))
+  if (!it) return null
+  const pct = (p?: number) => (p ? ` ${Math.round(p * 100)}%` : '')
+  switch (it.state) {
+    case 'waiting':
+      return <em className="ps-ms-state muted">Waiting for room</em>
+    case 'stopped':
+      return <em className="ps-ms-state muted">Not started</em>
+    case 'exporting':
+      return <em className="ps-ms-state"><Spinner /> Exporting{pct(it.progress)}</em>
+    case 'checking':
+      return <em className="ps-ms-state"><Spinner /> Checking</em>
+    case 'failed':
+      return <em className="ps-ms-state ps-ms-bad" title={it.error}>Not exported: {it.error}</em>
+    case 'done':
+      return (
+        <>
+          {it.problems ? <em className="ps-ms-state ps-ms-bad">{it.problems === 1 ? '1 thing to look at' : `${it.problems} things to look at`}</em> : null}
+          {it.problems === 0 && <em className="ps-ms-state muted">Checked: fine</em>}
+          {it.checkNote && <em className="ps-ms-state muted" title={it.checkNote}>Not checked</em>}
+          {it.result && <a className="btn sm" href={downloadUrl(it.result.url)} download aria-label={`Download ${it.name}`}><Download size={14} /> Download</a>}
+        </>
+      )
+  }
 }

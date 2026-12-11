@@ -1,14 +1,15 @@
 // Usage and limits (P-1, A-18): limits counted in Postgres, AI requests and tokens, job minutes and storage metered
 // and capped, the Usage page's data, and the server's own AI key opt-in per space. The rate-window upsert is raw SQL:
 // run this file with TEST_DATABASE_URL on a real Postgres too.
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { estimateCost } from '@producer/core'
 import { setProvider, type AiProvider } from '../ai/provider'
 import { BUILTIN_OFF } from '../ai/resolve'
 import type { Config } from '../config'
 import { ctx } from '../context'
-import { rateWindows, usageDaily, workspaceUsageSettings } from '../db/schema'
+import { jobs, rateWindows, usageDaily, workspaceUsageSettings } from '../db/schema'
+import { enqueue } from '../jobs/queue'
 import { hit, limitAi } from '../limits'
 import { noteTokens, recordJobRun, utcDay } from '../services/metering'
 import { type Client, setup, signup, type TestEnv } from './helpers'
@@ -150,6 +151,30 @@ describe('AI metering and quotas (P-1, A-18)', () => {
     const u = (await A.client.json('GET', `/api/usage?workspaceId=${wsId}`)).body
     expect(u.jobs.byKind).toEqual([{ kind: 'export.render', minutes: 61, runs: 1 }])
     expect(u.limits).toContainEqual({ label: 'Processing minutes this month', used: 61, limit: 60, unit: 'minutes' })
+  })
+
+  it('Export all asks how much room the space has: what is waiting against the plan’s limit, and the month’s minutes (part 7d)', async () => {
+    const { A, wsId, others } = await team(['viewer'])
+    const room = async (c = A.client) => (await c.json('GET', `/api/usage/export-room?workspaceId=${wsId}`)).body
+    // helpers start with no limits: nothing to say but how much is waiting
+    expect(await room()).toEqual({ waiting: 0, limit: 0, minutesUsed: 0, minutesLimit: 0 })
+    ctx().config.limits.queuedJobsPerWorkspace = 3
+    ctx().config.limits.jobMinutesPerMonthPerWorkspace = 60
+    const busy = await enqueue('export.render', { projectId: 'p_x' }, { workspaceId: wsId, userId: A.userId })
+    const other = await enqueue('ai.tts', { workspaceId: wsId, text: 'y', voice: 'af_heart' }, { workspaceId: wsId, userId: A.userId })
+    // upload processing isn't counted by the limit, so isn't counted here
+    const proc = await enqueue('asset.process', { assetId: 'as_x' }, { workspaceId: wsId, userId: A.userId })
+    await recordJobRun({ workspaceId: wsId, userId: A.userId, kind: 'export.render' }, 12.5 * 60_000)
+    try {
+      expect(await room()).toEqual({ waiting: 2, limit: 3, minutesUsed: 12.5, minutesLimit: 60 })
+      // a viewer may ask; an outsider gets nothing
+      expect((await room(others[0].client)).waiting).toBe(2)
+      const stranger = await signup(t.app, 'Stranger')
+      expect((await stranger.client.json('GET', `/api/usage/export-room?workspaceId=${wsId}`)).status).toBe(404)
+      expect((await A.client.json('GET', '/api/usage/export-room')).status).toBe(400)
+    } finally {
+      await ctx().db.update(jobs).set({ status: 'cancelled' }).where(inArray(jobs.id, [busy.id, other.id, proc.id]))
+    }
   })
 
   it('an upload that would take the space past its storage is refused, and the Usage page shows storage per space', async () => {

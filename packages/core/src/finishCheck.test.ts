@@ -181,6 +181,44 @@ describe('captions', () => {
   })
 })
 
+describe('captions on a vertical export', () => {
+  /** A 9:16 project with word-by-word captions whose box is `boxWidth` wide, at `position` of the height. */
+  function vertical(boxWidth: number, position = 0.66) {
+    let p = createProject({ width: 1080, height: 1920 })
+    const a = recording('rec')
+    p.assets.rec = a
+    p = addItem(p, createVideoItem(a, 0, { duration: 20, fit: 'cover' }), p.tracks[0].id)
+    p = generateCaptions(p)
+    const tr = p.tracks.find((t) => t.kind === 'caption')!
+    tr.captionStyle = { ...tr.captionStyle!, position, style: { ...tr.captionStyle!.style, boxWidth, fontSize: 64 } }
+    return p
+  }
+  /** Only the placement findings (the made-up captions' words are another check's business). */
+  const placed = (q: Project) => checkProject(q, { vertical: true }).filter((f) => f.kind === 'caption-unsafe' || f.kind === 'text-outside')
+
+  it('captions under the button column on the right are made narrower, not moved up or down (part 7d)', () => {
+    const p = vertical(853)
+    const fs = placed(p)
+    expect(kinds(fs)).toEqual(['caption-unsafe'])
+    expect(fs[0].what).toContain('right edge')
+    expect(fs[0].fix?.label).toBe('Make the captions narrower')
+    const q = applyFixes(p, fs)
+    const cs = q.tracks.find((t) => t.kind === 'caption')!.captionStyle!
+    // centred on 540, the box now ends at the safe area's right side (907 of 1080 here) and the place is as it was
+    expect(540 + cs.style.boxWidth / 2).toBeLessThanOrEqual(907)
+    expect(cs.position).toBe(0.66)
+    expect(placed(q)).toEqual([])
+  })
+
+  it('captions under the bar at the bottom are still moved up', () => {
+    const p = vertical(700, 0.86)
+    const fs = placed(p)
+    expect(kinds(fs)).toEqual(['caption-unsafe'])
+    expect(fs[0].fix?.label).toBe('Move the captions up')
+    expect(placed(applyFixes(p, fs))).toEqual([])
+  })
+})
+
 describe('text on the frame', () => {
   it('a title off the right edge is moved inside; nothing else moves', () => {
     let p = talkingHead()

@@ -2,7 +2,7 @@
 import { Hono } from 'hono'
 import { and, eq, gt, inArray, sql } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import { estimateCost, type ClipUsage, type UsageLimitView, type UsageSummary } from '@producer/core'
+import { estimateCost, type ClipUsage, type ExportRoom, type UsageLimitView, type UsageSummary } from '@producer/core'
 import { type AppEnv, requireUser } from '../auth'
 import { audit } from '../services/audit'
 import { falModelName } from '../ai/generate/fal'
@@ -20,6 +20,34 @@ async function windowCount(key: string, now: number): Promise<number> {
   const [w] = await ctx().db.select({ n: rateWindows.n }).from(rateWindows).where(and(eq(rateWindows.key, key), gt(rateWindows.resetAt, now))).limit(1)
   return w?.n ?? 0
 }
+
+/** Exports, voiceovers and AI runs waiting or running in a space: what the queue limit counts (limits.ts). */
+async function waitingJobs(workspaceId: string): Promise<number> {
+  const [row] = await ctx()
+    .db.select({ n: sql<number>`count(*)::int` })
+    .from(jobs)
+    .where(and(eq(jobs.workspaceId, workspaceId), inArray(jobs.status, ['queued', 'running']), inArray(jobs.kind, QUEUED_KINDS)))
+  return Number(row?.n ?? 0)
+}
+
+/** Export all (part 7d): how much room the space has for exports now, so Producer can say how many fit. */
+usageRoutes.get('/export-room', async (c) => {
+  const u = requireUser(c)
+  const workspaceId = c.req.query('workspaceId')
+  if (!workspaceId) throw invalid('workspaceId is required')
+  await requireRole(u.id, workspaceId, 'viewer')
+  const cfg = ctx().config
+  const cloud = cfg.mode === 'cloud'
+  const l = cfg.limits
+  const minutesLimit = cloud ? l.jobMinutesPerMonthPerWorkspace : 0
+  const room: ExportRoom = {
+    waiting: await waitingJobs(workspaceId),
+    limit: cloud ? l.queuedJobsPerWorkspace : 0,
+    minutesUsed: minutesLimit ? Math.round((await sumUsage({ workspaceId, metrics: ['job.ms'], fromDay: monthStart() })) / 6000) / 10 : 0,
+    minutesLimit,
+  }
+  return c.json(room)
+})
 
 usageRoutes.get('/', async (c) => {
   const u = requireUser(c)
@@ -99,17 +127,14 @@ usageRoutes.get('/', async (c) => {
   const off = (n: number) => (cloud ? n : 0)
   const month = monthStart(now)
   const tokens = ['ai.input_tokens', 'ai.output_tokens'] as const
-  const [waiting] = await ctx()
-    .db.select({ n: sql<number>`count(*)::int` })
-    .from(jobs)
-    .where(and(eq(jobs.workspaceId, workspaceId), inArray(jobs.status, ['queued', 'running']), inArray(jobs.kind, QUEUED_KINDS)))
+  const waiting = await waitingJobs(workspaceId)
   const everyLimit: UsageLimitView[] = [
     { label: 'Your AI requests today', used: await windowCount(`ai:day:${u.id}`, now), limit: off(l.aiPerDay), unit: 'requests' },
     { label: 'This space’s AI requests today', used: await windowCount(`ai:ws-day:${workspaceId}`, now), limit: off(l.aiPerDayPerWorkspace), unit: 'requests' },
     { label: 'This space’s AI tokens this month', used: await sumUsage({ workspaceId, metrics: [...tokens], fromDay: month }), limit: off(l.aiTokensPerMonthPerWorkspace), unit: 'tokens' },
     { label: 'Your AI tokens this month', used: await sumUsage({ userId: u.id, metrics: [...tokens], fromDay: month }), limit: off(l.aiTokensPerMonthPerUser), unit: 'tokens' },
     { label: 'Processing minutes this month', used: Math.round((await sumUsage({ workspaceId, metrics: ['job.ms'], fromDay: month })) / 6000) / 10, limit: off(l.jobMinutesPerMonthPerWorkspace), unit: 'minutes' },
-    { label: 'Exports, voiceovers and AI runs waiting', used: Number(waiting?.n ?? 0), limit: off(l.queuedJobsPerWorkspace), unit: 'jobs' },
+    { label: 'Exports, voiceovers and AI runs waiting', used: waiting, limit: off(l.queuedJobsPerWorkspace), unit: 'jobs' },
     { label: 'Storage', used: here?.bytes ?? 0, limit: off(l.storageBytesPerWorkspace), unit: 'bytes' },
     // a request window is only counted while it has a limit (limits.ts `hit`): without one there is no number to show,
     // and "0 · no limit" beside a counted "2 of 200" read as if the space had made no requests

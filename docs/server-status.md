@@ -912,6 +912,17 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   picture filling the frame; existing x keyframes are pulled back inside the picture at the new scale. Shorts get it
   before following (smooth unless chosen); Edit my recording's cut step offers it, none to start; a video clip's
   right-click menu → Punch-in zooms… (`editor/PunchIns.tsx`) restyles or removes it for the whole recording in one undo step.
+  **Export all** (part 7d). `GET /api/usage/export-room?workspaceId=` (viewer) → `{waiting, limit, minutesUsed,
+  minutesLimit}`: exports, voiceovers and AI runs queued or running against `QUEUED_JOBS_PER_WORKSPACE`, and the month's
+  processing minutes against `JOB_MINUTES_PER_MONTH_PER_WORKSPACE` (0 = no limit; always 0 outside cloud mode).
+  `core/exportAll.ts` `exportAllPlan` says before anything starts how many fit; `shell/exportAll.ts` exports each short
+  with the Shorts preset (`shortExportRequest`) through `POST /api/projects/:id/export`, holding a short refused for room
+  (429 "…waiting") until one of its own finishes (or 15 s when none is running), refusing the rest by name once the
+  month's minutes are used, and, when asked, running `POST /api/exports/:id/check` on each and counting the file's and
+  the timeline's findings. The tab holds the waiting ones: closing it before they start leaves them unstarted.
+  Shorts are now made with captions and hook clear of the right-hand button column (the vertical safe area isn't
+  centred), and the finish check offers **Make the captions narrower** (`caption-width` fix op) when captions overhang a
+  side, where moving them up or down couldn't help.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

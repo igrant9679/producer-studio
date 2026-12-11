@@ -52,6 +52,7 @@ function mockAll(plan: ShortsPlan, follow: { available: boolean; why?: string } 
   )
   vi.spyOn(api, 'asset').mockResolvedValue(record() as never)
   vi.spyOn(api, 'smartTools').mockResolvedValue({ follow, why: {} } as never)
+  vi.spyOn(api, 'exportRoom').mockResolvedValue({ waiting: 0, limit: 10, minutesUsed: 0, minutesLimit: 0 })
   const trackPerson = vi.spyOn(api, 'trackPerson').mockResolvedValue({ id: 'j2', status: 'queued', progress: 0 } as never)
   let n = 0
   const create = vi.spyOn(api, 'createProject').mockImplementation(async (b) => ({ summary: { id: `p${++n}`, name: b.name } }) as never)

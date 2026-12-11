@@ -57,6 +57,8 @@ export type FixOp =
   | { type: 'caption-time'; itemId: string; start: number; end: number }
   | { type: 'move'; moves: Array<{ itemId: string; x: number; y: number; scale?: number }> }
   | { type: 'caption-place'; trackId: string; position: number }
+  /** Captions are drawn centred: a narrower box keeps them off a side. */
+  | { type: 'caption-width'; trackId: string; boxWidth: number }
   | { type: 'text'; itemId: string; text: string }
   | { type: 'caption-text'; itemId: string; text: string }
 
@@ -169,6 +171,11 @@ function applyOp(p: Project, op: FixOp): Project {
       const tr = p.tracks.find((t) => t.id === op.trackId)
       if (!tr?.captionStyle || tr.locked) return p
       return updateTrack(p, op.trackId, { captionStyle: { ...tr.captionStyle, position: round(op.position, 3) } })
+    }
+    case 'caption-width': {
+      const tr = p.tracks.find((t) => t.id === op.trackId)
+      if (!tr?.captionStyle || tr.locked) return p
+      return updateTrack(p, op.trackId, { captionStyle: { ...tr.captionStyle, style: { ...tr.captionStyle.style, boxWidth: Math.round(op.boxWidth) } } })
     }
     case 'text':
       return updateItem<TextItem>(p, op.itemId, { text: op.text })
@@ -546,10 +553,24 @@ function textPlacement(p: Project, o: CheckOptions): Finding[] {
     const kind: FindingKind | null = off.by > unit * 0.01 ? 'text-outside' : under && under.by > unit * 0.01 ? 'caption-unsafe' : null
     if (!kind) continue
     const area = kind === 'text-outside' ? inset : safe!
+    const side = (kind === 'text-outside' ? off : under!).side
     const h = r.y2 - r.y1
     const cy = (r.y1 + r.y2) / 2
     const ny = Math.min(Math.max(cy, area.top + h / 2), area.bottom - h / 2)
     const first = lines[0]
+    const cs = tr.captionStyle!
+    // over a side: captions are drawn centred, so moving them up or down can't help; a box that fits between the
+    // area's nearer side and the middle can (they wrap onto more lines instead)
+    const pad = cs.style.background ? cs.style.background.padding * 2 : 0
+    const narrow = Math.floor(2 * Math.min(W / 2 - area.left, area.right - W / 2) - pad)
+    const across = side === 'left' || side === 'right'
+    const fix: FindingFix | undefined = across
+      ? narrow >= cs.style.fontSize * 3
+        ? { label: 'Make the captions narrower', ops: [{ type: 'caption-width', trackId: tr.id, boxWidth: narrow }] }
+        : undefined
+      : h < area.bottom - area.top
+        ? { label: `Move the captions ${ny < cy ? 'up' : 'down'}`, ops: [{ type: 'caption-place', trackId: tr.id, position: ny / H }] }
+        : undefined
     out.push({
       id: fid(kind, tr.id, first.start),
       kind,
@@ -558,7 +579,7 @@ function textPlacement(p: Project, o: CheckOptions): Finding[] {
       what: kind === 'text-outside' ? `The captions run off the ${SIDE_WORDS[off.side]} of the frame.` : `The captions sit under ${platform} (${SIDE_WORDS[under!.side]}).`,
       sure: kind === 'text-outside' || o.vertical === true ? 'fault' : 'check',
       itemIds: [first.id],
-      ...(h < area.bottom - area.top ? { fix: { label: `Move the captions ${ny < cy ? 'up' : 'down'}`, ops: [{ type: 'caption-place', trackId: tr.id, position: ny / H }] } } : {}),
+      ...(fix ? { fix } : {}),
     })
   }
   return out

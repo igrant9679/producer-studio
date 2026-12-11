@@ -127,11 +127,15 @@ export function overlapping(moments: ShortMoment[]): Set<string> {
   return out
 }
 
-/** Captions for a short: big words one line at a time, the one being said lit, above the platforms' buttons. */
+/** Captions for a short: big words one line at a time, the one being said lit, above the platforms' buttons and
+ * clear of the button column on the right (captions are drawn centred, so the box is as wide as the nearer side
+ * allows on both). */
 export function shortCaptionStyle(): CaptionStyle {
   const k = CAPTION_PRESETS.find((c) => c.id === 'karaoke')!
-  const safe = verticalSafeRect(SHORT_SIZE.width, SHORT_SIZE.height)
-  return { preset: 'karaoke', ...structuredClone(k.caption), style: { ...structuredClone(k.caption.style), boxWidth: safe.right - safe.left }, position: 0.66 }
+  const W = SHORT_SIZE.width
+  const safe = verticalSafeRect(W, SHORT_SIZE.height)
+  const boxWidth = Math.floor(2 * Math.min(W / 2 - safe.left, safe.right - W / 2))
+  return { preset: 'karaoke', ...structuredClone(k.caption), style: { ...structuredClone(k.caption.style), boxWidth }, position: 0.66 }
 }
 
 export interface ShortOptions {
@@ -171,7 +175,10 @@ export function shortProject(o: ShortOptions): Project {
   if (o.hook !== false && m.hook.trim()) {
     const safe = verticalSafeRect(W, H)
     const t = createTextItem(0, 'heading', { name: 'Hook', text: m.hook.trim(), duration: HOOK_SECONDS }, { width: W, height: H })
-    t.style = { ...t.style, fontSize: 68, fontWeight: 800, boxWidth: safe.right - safe.left, background: { color: '#000000', radius: 18, padding: 22, opacity: 0.78 } }
+    // the background's padding is drawn outside the box: the box is narrower by it, so a long hook stays clear too
+    // (an even width, so the box doesn't end half a pixel past the clear part once its centre is rounded)
+    const pad = 22
+    t.style = { ...t.style, fontSize: 68, fontWeight: 800, boxWidth: 2 * Math.floor((safe.right - safe.left - 2 * pad) / 2), background: { color: '#000000', radius: 18, padding: pad, opacity: 0.78 } }
     // in the top quarter, inside the part every platform leaves clear
     t.transform = { ...t.transform, x: Math.round((safe.left + safe.right) / 2 - W / 2), y: Math.round(safe.top + H * 0.1 - H / 2) }
     p = addItem(p, t)
