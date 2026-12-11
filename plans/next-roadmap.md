@@ -630,6 +630,16 @@ is its own caption track (caption tracks with a language each already exist), sh
 the export burns in the one showing, and each language downloads as its own SRT or VTT. The post kit (step 8) includes
 every language's captions. The price is shown first.
 
+*As built, 11a (live 11 December, c42a8c9):* the button is **Translate…** beside Manual, Import and Track on the Captions
+tab (for the track being looked at). Up to five languages from a list of 34 (the ones the project already has left
+out); the price on the button. One `ai.captions.translate` job per language, one after the other: 40 lines a question,
+each with its id; code keeps only the lines asked for, once each, with words, and asks once more for the ones missing;
+a line still missing keeps its own words and the message says how many. The new track is named "Captions · Spanish",
+styled like the source, the same times, a long line split into pieces of about two caption lines over its own time
+(by length; scripts with no spaces split evenly). Each language is one Undo; the last one made is shown. If one
+language fails it stops there and says why; the ones done stay. Every export (unless captions are left out) keeps a
+caption file per language, and the post kit adds them as "My video.es.srt". The space's writing rules apply.
+
 **11b. The server hears other languages.** Production transcribes with Whisper's English-only model, which hears every
 language as English. The server gets the multilingual model as well: a recording is first checked for its language
 (Whisper's own detection, a few seconds), English goes on to the English model (the best for English), anything else to

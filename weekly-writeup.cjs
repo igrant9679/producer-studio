@@ -71,6 +71,7 @@ const AT_A_GLANCE = [
   ['11 Dec', 'Step 9, part 9c: cutaways at the end of Edit my recording and in shorts; step 9 complete', 'Live 11 Dec'],
   ['11 Dec', 'Step 10, parts 10a and 10b: Record now (camera, screen, or both) with a teleprompter and Write it for me', 'Live 11 Dec'],
   ['11 Dec', 'Step 10, part 10c: the desktop app’s own screen chooser and zooms to where you were working; desktop 0.9.1', 'Live 11 Dec (desktop 0.9.1 released at 3:50 pm)'],
+  ['11 Dec', 'Step 11, part 11a: captions translated into other languages, each its own caption track, all of them in the post kit', 'Live 11 Dec'],
 ]
 
 const SECTIONS = [
@@ -533,6 +534,18 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Other languages, part 11a: captions in other languages (live)',
+    intro: 'Deployed at 4:43 in the afternoon on 11 December (c42a8c9) while no jobs were running. Step 11 was planned this afternoon in the roadmap.',
+    bullets: [
+      ['Where: ', 'the Captions tab has a new Translate… button. Tick up to five languages (34 to choose from; the ones the project already has are left out) and the button shows the price first, roughly a cent for a few minutes of captions.'],
+      ['What you get: ', 'each language becomes its own caption track, named for the language (“Captions · Spanish”), in the same style and at the same times as your captions. A translation that runs longer than the original is split over the line’s own time so it still fits. The last language made is the one shown, and the one shown is the one an export burns in. Edit the lines like any others; each language is one Undo.'],
+      ['Checked by code: ', 'your AI translates 40 lines at a time, each with its number; Producer keeps only the lines it asked for, once each, and asks again for any that didn’t come back. A line it still can’t get keeps its own words, and the message says how many.'],
+      ['In the post kit: ', 'every export now keeps a caption file for each language, and the post kit has them all (“My video.es.srt”).'],
+      ['Tested: ', '14 new tests and 34 deliberate faults planted in the new code; 33 caught (one only after I fixed a test that finished too early). The one left changes nothing you can do: it removes the five-language limit in a place the screen already enforces it. All other tests pass, apart from the timing checks that fail when the machine is busy. Not tried with a real AI this time (the local copy has no AI key); the tests use a stand-in.'],
+      ['Next: ', '11b, the server hearing languages other than English, then 11c, dubbing.'],
+    ],
+  },
+  {
     title: 'Record in Producer, part 10c: the desktop app zooms to where you were working (live; desktop 0.9.1)',
     intro: 'The website part deployed at 3:38 in the afternoon on 11 December (41e15ba) while no jobs were running, after two retries: Docker Hub, where Railway gets the base system image, was timing out at 3:10 and 3:21. Desktop 0.9.1 released at 3:50 pm. This completes step 10.',
     bullets: [
@@ -782,6 +795,7 @@ const HISTORY = [
   ['11 Dec 2026', '9c, cutaways in Edit my recording and in shorts, deployed; step 9 complete. The step 10 plan (recording in Producer) added to the roadmap.'],
   ['11 Dec 2026', '10a and 10b, Record now with a teleprompter and Write it for me, deployed. Next: 10c, the desktop app.'],
   ['11 Dec 2026', '10c deployed and desktop 0.9.1 released at 3:50 pm: the app’s own screen chooser and zooms to where you were working. Step 10 complete. Steps 11 and 12 planned.'],
+  ['11 Dec 2026', '11a, captions in other languages, deployed. Next: 11b, the server hearing other languages.'],
 ]
 
 // ---------------------------------------------------------------- layout
