@@ -351,6 +351,10 @@ download (posting is step 12). It replaces the *Design studio* tile that says *C
   zip is made in the browser, with no new library: the files are already compressed.
 - **The tiles:** Tools → *Design studio* goes live as *Thumbnails*. The scheduling calendar on the Exports page keeps
   *Coming soon* until step 12.
+- **As built (live 11 December, 7bb6d20):** as planned, with one change: the post kit is made by the server as it
+  downloads (`GET /api/exports/:id/kit`, a small zip writer in `core/zip.ts`), not in the browser. In production the
+  video is in cloud storage the browser can't read from another site, and a long video would have to fit in the tab's
+  memory. Still no new library. The posts for every short run one short at a time.
 
 ### What Producer already has (and this step reuses)
 
@@ -409,3 +413,71 @@ download (posting is step 12). It replaces the *Design studio* tile that says *C
 - The words in other languages (step 11).
 - Reading the A/B test's results back from YouTube.
 - AI-made pictures of a real person's face: the cut-out is always the person's own footage.
+
+## Step 9 in detail: Cutaways
+
+Planned on 11 December, after step 8; built with my recommendations, as you asked ("proceed through step 12 without
+needing intervention from me").
+
+### What it is
+
+While you keep talking, the picture cuts away for a few seconds to footage of what you are talking about, then back to
+you: a cutaway, or B-roll. Producer picks the moments, finds the footage, shows you why it chose each one and what it
+passed over, and lets you swap any of them in one click.
+
+### How each part works
+
+**9a. Cutaways from free stock.** Graphics over footage (step 2) already reads the transcript and picks the moments for
+a graphic. It will also pick moments that are better *shown* than said: a place, an object, an action ("the harbour at
+dawn", "typing on a laptop"), never a number or a list (those stay graphics). The same one question to your space's AI
+picks both, so a cutaway and a graphic never land on top of each other, and cutaways are kept apart (at most one in
+about 30 seconds, none in the first 5 seconds, 3 to 6 seconds each).
+- Each cutaway is a new kind of moment in the same list, with its search words and why it was chosen. It is offered
+  switched on; you can switch it off, change the search words, or turn it into a graphic.
+- Step 2 of the window finds the footage: Producer's free stock search (Pexels and Pixabay when the server has their
+  keys, Openverse and Wikimedia Commons always), and your AI looks at each result before it is used, as it does for
+  Producer's scenes today. Each cutaway shows the clip it chose, its credit, and what it passed over and why; **Another**
+  tries the next result, **Search for…** takes your own words.
+- Applied, a cutaway is a silent full-screen clip on its own track over the footage, your voice going on underneath
+  (the way a website already goes over the footage), trimmed to the moment, with a short fade at each end. Captions stay
+  on top.
+- Price: finding footage asks your AI to look at up to six small pictures for each cutaway, said before it starts.
+
+**9b. Your library and AI clips.** Each cutaway gets a choice of where its footage comes from:
+- **Stock** (free, the default).
+- **Your library**: the media library's clips, the ones whose descriptions best match the search words first.
+- **An AI clip**: made from the search words by your space's video model (Gemini or Wan on fal.ai), in the video's
+  shape, the price shown before it is made (fal's price per second; for Gemini, that it is on your space's Google key).
+
+**9c. Everywhere it makes sense.** Edit my recording's last step and the shorts window offer cutaways (off by default
+in Edit my recording; a short gets the cutaways that fall inside it when it is made from an edited recording). What's
+new, help text and the server-status doc.
+
+### What Producer already has (and this step reuses)
+
+The beat map and its one AI call (step 2), spacing and placing (`placeBeats`), silent full-screen clips over footage
+(the website graphic), the stock search with the AI's look and the record of what it passed over (Producer's scenes),
+the media library's clips, and AI clips with their prices.
+
+### Cost
+
+Stock is free. The AI's look at the results is a handful of small questions with a picture per cutaway. Library clips
+are free. AI clips cost what they cost today, shown first.
+
+### Risks
+
+- **Off-topic footage** (the main complaint about other apps' B-roll): the AI's look at each result, the reason shown
+  beside each, and one-click swapping.
+- **Stock licences**: only the libraries Producer already uses, each clip's credit kept on it.
+- **Too many cutaways**: the spacing rule, and each one can be switched off before anything is fetched.
+
+### My decisions (as recommended)
+
+- Cutaways live in the same window as graphics, not a separate one, so the two never collide.
+- Stock first and free; AI clips only when picked, priced first.
+- Offered on in the graphics window, off by default in Edit my recording.
+
+### Not in this step
+
+- Cutaways that replace the sound as well (a music bed under B-roll is already possible by hand).
+- Searching your own uploads by what is in them (they have no descriptions yet).

@@ -65,6 +65,7 @@ const AT_A_GLANCE = [
   ['11 Dec', 'Step 7, part 7d: export all your shorts at once (and their captions kept clear of the apps’ buttons)', 'Live 11 Dec'],
   ['11 Dec', 'Step 8, part 8a: Ready to post, the titles, description, chapters, hashtags and captions for an export', 'Live 11 Dec'],
   ['11 Dec', 'Step 8, part 8b: three thumbnails for each export, checked at the size people see them', 'Live 11 Dec'],
+  ['11 Dec', 'Step 8, part 8c: the post kit (one zip with everything a post needs) and posts for every short; step 8 complete', 'Live 11 Dec'],
 ]
 
 const SECTIONS = [
@@ -527,6 +528,18 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Ready to post, part 8c: the post kit and posts for every short (live)',
+    intro: 'Deployed at 10:40 in the morning on 11 December (7bb6d20) while no jobs were running. This completes step 8. You asked me to carry on through step 12 without stopping for approval (“proceed through Step 12 without needing intervention from me”), so step 9 is planned and being built.',
+    bullets: [
+      ['The post kit: ', 'a Post kit button beside every video on the Exports page, and in the export window, Ready to post and Thumbnails. It downloads one zip with everything a post needs: the video, its thumbnails (the one in use as thumbnail.jpg, the other designs beside it), its caption file, and a text file with the words to post, each platform’s under its own heading.'],
+      ['Built on the server, not in the browser: ', 'the plan said the browser would make the zip. In production your videos sit in cloud storage the browser can’t read from another site, and a long video would have to fit in the tab’s memory, so the server writes the zip as it downloads instead: it starts at once however long the video is, and still needs no new library. It refuses only a kit over 4 GB, and says to download the video on its own.'],
+      ['Posts for every short: ', 'at the end of Make shorts, beside Export all, tick Write their posts. It starts unticked and says the price first (two questions to your AI for each short). As the exports finish, each short gets its words and three thumbnails, one short at a time so your AI isn’t asked too much at once, and the first design that passes its checks is chosen. Each short then has Post and Kit buttons, and anything that couldn’t be done is said beside its name.'],
+      ['Tools: ', 'the Design studio tile (“Coming soon”) is now a live Thumbnails tile that opens the Exports page. The scheduling calendar there stays “Coming soon” until step 12.'],
+      ['Tested: ', '13 new tests and 33 deliberate faults planted in the new code, all caught (one only after I tightened a test). One test downloads a real kit and has Python unpack it, checking every file is intact. Looked at on a local copy: the Post kit button on an export, the kit downloaded with the video and its picture, and the Tools tile. All 2,732 tests pass, apart from the voice-engine timing check that fails when the machine is busy (it passes on its own).'],
+      ['Next: ', 'step 9, cutaways: footage of what you are talking about over your recording for a few seconds, from free stock first.'],
+    ],
+  },
+  {
     title: 'Ready to post, part 8b: three thumbnails (live)',
     intro: 'Deployed at 3:20 in the morning on 11 December (401e789) while no jobs were running.',
     bullets: [
@@ -534,7 +547,7 @@ const SECTIONS = [
       ['Checked at the size people see it: ', 'each design is shrunk to about 170 pixels wide, the size of a thumbnail in a list, and checked: the words tall enough to read, standing out from what is behind them, off your face, and nothing in the bottom-right corner where YouTube prints the video’s length. A short gets a 9:16 cover instead, with its words kept in the middle that Instagram’s grid shows. Each design says what passed or what is wrong, and shows itself at list size beside the full one.'],
       ['Yours to change: ', 'pick another of six frames or type a moment, change the words, and press Draw them again (the frames and words are kept, so it takes a few seconds). An AI picture behind you is optional, on your space’s own picture key, with its price shown first (about 4 to 6 cents). Use this one makes a design the video’s thumbnail and its share page’s poster; Download saves the JPG for YouTube (1280×720, under 2 MB).'],
       ['Tested: ', '31 new tests and 48 deliberate faults planted in the new code: 47 caught (three only after I added tests), the last changes nothing anyone could see. Drawn in a real browser with the real cut-out model on the interview clip, wide and tall. Looked at on a local copy with a real short: it found two things the tests hadn’t, both fixed before release: the cut-out left a few specks beside the person that the outline turned into little bubbles, and the Exports page didn’t show the chosen design until it was reloaded.'],
-      ['Next: ', '8c: posts and covers for every short at the end of Make shorts, a post-kit download, and the Thumbnails tile.'],
+      ['Next: ', '8c: posts and covers for every short at the end of Make shorts, a post-kit download, and the Thumbnails tile (live the same morning).'],
     ],
   },
   {
@@ -700,6 +713,7 @@ const HISTORY = [
   ['11 Dec 2026', 'Step 7d, export all, deployed; step 7 complete. The plan for step 8, Ready to post, written and added to the list of what I’m waiting on.'],
   ['11 Dec 2026', 'Step 8 approved with every recommendation (“go with your recommendations, without needing intervention from me”); 8a, Ready to post’s words, deployed. Removed the approval from the waiting list.'],
   ['11 Dec 2026', '8b, three thumbnails for each export, deployed and checked on the live site. Next: 8c.'],
+  ['11 Dec 2026', '8c, the post kit and posts for every short, deployed; step 8 complete. Asked to carry on through step 12 without stopping for approval (“proceed through Step 12 without needing intervention from me”); the step 9 plan (cutaways) added to the roadmap.'],
 ]
 
 // ---------------------------------------------------------------- layout
