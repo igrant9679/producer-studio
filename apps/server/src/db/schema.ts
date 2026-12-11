@@ -128,7 +128,7 @@ export interface AssetMeta {
   generated?: {
     /** 'library': a music library track added to the space (routes/music.ts; `prompt` names the track and version). */
     /** 'character': a reference picture of one of a film's characters, sent with each clip that shows it. */
-    kind: 'image' | 'stock' | 'photo' | 'aiVideo' | 'illustration' | 'drawn' | 'music' | 'sfx' | 'character' | 'library'
+    kind: 'image' | 'stock' | 'photo' | 'aiVideo' | 'illustration' | 'drawn' | 'music' | 'sfx' | 'character' | 'library' | 'dub'
     prompt: string
     provider?: string
     model?: string

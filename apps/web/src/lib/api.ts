@@ -489,6 +489,8 @@ export const api = {
   recordScript: (workspaceId: string, topic: string, minutes: number, note?: string) => reqOnce<Job<RecordScript>>('POST', '/record/script', { workspaceId, topic, minutes, ...(note ? { note } : {}) }),
   /** Step 11a: a caption track's lines translated by the space's AI (job 'ai.captions.translate'). */
   translateCaptions: (workspaceId: string, language: string, lines: Array<{ id: string; text: string }>, from?: string) => reqOnce<Job<TranslatedCaptions>>('POST', '/captions/translate', { workspaceId, language, lines, ...(from ? { from } : {}) }),
+  /** Step 11c: a caption track's lines spoken by a Gemini voice (job 'ai.dub'). */
+  dubCaptions: (b: { workspaceId: string; projectId?: string; language: string; voice: string; lines: Array<{ id: string; text: string; start: number; end: number }> }) => reqOnce<Job<import('../editor/DubCaptions').DubbedResult>>('POST', '/captions/dub', b),
   writePost: (exportId: string, note?: string) => reqOnce<Job<{ post: PostWords }>>('POST', `/exports/${encodeURIComponent(exportId)}/post`, note ? { note } : {}),
   savePost: (exportId: string, edit: PostEdit) => req<{ post: PostWords }>('PUT', `/exports/${encodeURIComponent(exportId)}/post`, edit),
   /** Ready to post (step 8b): an export's thumbnails (null before any), and what an AI picture behind would cost. */

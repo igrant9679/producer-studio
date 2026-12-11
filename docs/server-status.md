@@ -51,6 +51,7 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Graphics library ("Memory") | `GET /api/workspaces/:id/graphics` (viewer) → `{graphics, canAdd}` (a picture with its `asset` while the file is there, `canRender` when its drawing was kept; never the code); `POST /graphics/keep {projectId?, projectName?, graphics: KeepGraphic[]}` → `{added, used, full}` (editor); `PATCH /:graphicId {name}` and `DELETE /:graphicId` (an owner, or whoever kept it). `POST /api/ai/recording/graphics-picture/render` also takes `savedId` in place of `stillJobId` | ✅🧪 |
 | A website as B-roll (part 6c) | `GET /api/website` → `{available, why?}`; `POST /api/website {projectId, url, confirmed: true, width, height, duration ≤ 60, words?, ai?}` (editor; the address checked before queueing) → job `media.website` → `{asset, title, url, holds}` | ✅🧪 |
 | Write it for me (step 10b) | `POST /api/record/script {workspaceId, topic (3–400), minutes 0.5–10, note?}` (editor) → job `ai.record.script` → `{script, words, rules?}` | ✅🧪 |
+| Dub captions (step 11c) | `POST /api/captions/dub {workspaceId, projectId?, language, voice (core DUB_VOICES), lines: [{id, text, start, end}] (1–2000)}` (editor) → job `ai.dub` → `{asset, language, lines, sped, over, model}` | 🧪 |
 | Translate captions (step 11a) | `POST /api/captions/translate {workspaceId, language, from?, lines: [{id, text}] (1–3000)}` (editor) → job `ai.captions.translate` → `{language, lines: {id: text}, missing, rules?}` | 🧪 |
 | Cutaways (step 9a, 9b) | `GET /api/cutaways[?workspaceId]` → `{available, why?, sources?: {stock, library, ai?: {provider, model, pricePerSecond?, maxSeconds}}}`; `POST /api/cutaways {projectId, search, said?, seconds ≤ 12, avoid?, source?: stock\|library\|ai}` (editor) → job `media.cutaway` → `{asset, credit?, passedOver, url, photo?, source, clipId?, title?}` | ✅🧪 |
 | What's new | `GET /api/account/whats-new` → `{seenAt}` (when they last closed it; the account's creation if never); `POST /api/account/whats-new/seen {at?}` → `{seenAt}` (only forward, never past now) | ✅🧪 |
@@ -916,6 +917,21 @@ else the second one; a language asked for that isn't English goes to it; none as
 30 s (`detectLanguage`, `heardLanguage`) says which, English then goes to the English model, anything else (or a
 language it couldn't tell) to the multilingual one. `/api/ai/transcription` names both models. Shorts and Ready to post
 tell the AI the recording's language and to write in it (`ai/spokenLanguage.ts`).
+
+**Other languages, part 11c (11 Dec 2026): dubbing.** The Captions tab's **Dub…** (`editor/DubCaptions.tsx`, shown on a
+caption track whose language isn't one the recordings speak) sends the track's lines with their times (core
+`dubLines`) to `POST /api/captions/dub` (`routes/captions.ts`) → job `ai.dub` (`ai/dub.ts`). Each line is spoken by
+Gemini's speech model on the space's own Gemini key (`ai/generate/speech.ts`: the Interactions API with
+`response_format: {type: 'audio'}` and `generation_config.speech_config: [{voice}]`; `gemini-3.8-flash-tts`, then
+`gemini-3.8-flash-lite-tts`; the `speech` kind in `generate/capabilities.ts`, reported as `speech` in
+`/api/ai/produce/capabilities`). A line longer than its caption is sped up (`atempo`, at most core `DUB.maxSpeed` 1.15),
+then runs on. One ffmpeg `filter_complex` delays every line to its time and mixes them into an AAC asset whose
+transcript is the lines as placed. The editor places it with core `placeDub`: a new audio track "Dub · <Language>",
+tracks with someone speaking on them duck under it (`DUB.duck` 20 dB, a deeper duck kept), earlier dubs muted, the
+language's captions shown, one edit. The price (core `dubPrice`, words → seconds → 25 audio tokens a second at Google's
+rate, $9 per million until 1 Jan 2027, then $18) is on the button. Not on the Usage page yet. Twelve of Gemini's 30
+prebuilt voices are offered (core `DUB_VOICES`); cloned voices stay in desktop Voice Studio. `withoutKey` now also
+strips the key from an SDK's own errors (Lyria's too).
 - **The speaker cut out ("Cut-outs, websites, physics and maths", part 6d, 9 Dec 2026)**: Remove background works with
   nothing installed. `media/matting.ts` runs MODNet (portrait matting, Apache-2.0, `vendor/modnet/modnet.onnx`, float32,
   hash tested; it measured faster than the 8-bit export on the processor) through `onnxruntime-node` on the server's CPU

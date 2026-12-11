@@ -729,6 +729,10 @@ function EditRecordingHelp() {
       <p>
         Producer hears about 100 languages. Say the language when you transcribe, or leave it to tell from the first half minute: English is transcribed with the model made for English, any other language with one that hears them all. Captions, the cut, shorts and Ready to post then work in that language, and your AI writes titles, hooks and captions in it.
       </p>
+      <div className="eyebrow">Dubbing</div>
+      <p>
+        With a translated caption track showing, <b>Dub…</b> on the <b>Captions</b> tab has one of Google’s Gemini voices speak those lines at their caption times, on your space’s own Gemini key (the price is on the button first). The dub goes on its own track named for the language; your own voice drops underneath it while it speaks, music and sound effects stay, and that language’s captions show. A line that runs long is spoken a little faster to fit. A second dub mutes the first, so one language is heard at a time; mute the dub track to hear the original. To dub in your own cloned voice, use Voice Studio in the desktop app.
+      </p>
       <div className="eyebrow">Captions in other languages</div>
       <p>
         On the <b>Captions</b> tab, <b>Translate…</b> has your space’s AI translate the caption track you are looking at into up to five languages at once, its price shown on the button first. Each language becomes its own caption track with the same timing (a line that runs long is split over its own time), named for its language; the last one made is shown, and the one shown is the one exports burn in. Edit the lines like any others. Exports keep every language’s captions as files, and the post kit has them all (“My video.es.srt”).

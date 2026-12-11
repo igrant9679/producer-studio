@@ -30,7 +30,7 @@ import {
   updateTrack,
 } from '@producer/core'
 import clsx from 'clsx'
-import { Combine, Download, FileUp, Languages, Loader2, Plus, Replace, Scissors, Subtitles, Timer, Trash2, Wand2 } from 'lucide-react'
+import { AudioLines, Combine, Download, FileUp, Languages, Loader2, Plus, Replace, Scissors, Subtitles, Timer, Trash2, Wand2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api, waitForJob } from '../../lib/api'
 import { toast, toastError } from '../../lib/toast'
@@ -39,6 +39,7 @@ import { Empty, NumberInput, Toggle } from '../controls'
 import { CaptionStyleEditor } from '../PropertiesPanel'
 import { useEditor } from '../store'
 import { TranslateCaptions } from '../TranslateCaptions'
+import { DubCaptions } from '../DubCaptions'
 import { transcribeLanguage } from './TranscribeLanguage'
 import './captions.css'
 
@@ -202,6 +203,7 @@ function WordTimings({ line }: { line: CaptionItem }) {
 
 export function CaptionsPanel() {
   const [translating, setTranslating] = useState(false)
+  const [dubbing, setDubbing] = useState(false)
   const project = useEditor((s) => s.project)
   const demo = useEditor((s) => s.demo)
   const selection = useEditor((s) => s.selection)
@@ -367,6 +369,9 @@ export function CaptionsPanel() {
         {track && track.items.length > 0 && !demo && (
           <button className="btn sm" onClick={() => setTranslating((v) => !v)} aria-expanded={translating} data-tip="Your AI translates these captions; each language gets its own caption track"><Languages size={13} /> Translate…</button>
         )}
+        {track && track.items.length > 0 && !demo && track.language && !spokenLanguages(project).has(track.language.toLowerCase().split('-')[0]) && (
+          <button className="btn sm" onClick={() => setDubbing((v) => !v)} aria-expanded={dubbing} data-tip="A voice speaks these captions in their language, on its own track"><AudioLines size={13} /> Dub…</button>
+        )}
       </div>
       {translating && track && (
         <TranslateCaptions
@@ -378,6 +383,7 @@ export function CaptionsPanel() {
           }}
         />
       )}
+      {dubbing && track && <DubCaptions trackId={track.id} onClose={() => setDubbing(false)} />}
       {fileInput(file, false)}
       {fileInput(replaceFile, true)}
       {track ? (
@@ -464,4 +470,14 @@ export function CaptionsPanel() {
       )}
     </>
   )
+}
+
+/** The languages spoken in the project's recordings (their transcripts'), e.g. {'en'}: a track in one isn't dubbed. */
+export function spokenLanguages(p: Project): Set<string> {
+  const out = new Set<string>()
+  for (const a of Object.values(p.assets)) {
+    const l = a.transcript?.language?.toLowerCase().split('-')[0]
+    if (l && l !== 'auto' && l !== 'und' && !a.transcript?.engine?.startsWith('gemini')) out.add(l)
+  }
+  return out
 }

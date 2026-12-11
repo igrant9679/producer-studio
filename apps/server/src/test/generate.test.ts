@@ -167,6 +167,8 @@ describe('generationCapabilities', () => {
       // (a clip can be given reference pictures of a film's characters: the model takes them, and this key paints them)
       // (and a scene longer than one clip can be one shot: Omni 1.2 extends a clip up to 30 s)
       video: { provider: 'gemini', model: 'gemini-omni-1.2-flash', maxSeconds: 15, references: 6, extendTo: 30 },
+      // (and it can speak: dubbing, step 11c)
+      speech: { provider: 'gemini', model: 'gemini-3.8-flash-tts' },
       stock: false,
       stockSources: NONE,
     })

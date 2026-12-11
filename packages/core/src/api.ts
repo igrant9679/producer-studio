@@ -389,7 +389,7 @@ export function transcriptRev(t: Transcript): string {
 // GET /api/events?workspaceId=         -> text/event-stream, events: `job` (Job), `asset` (AssetRecord), `project`
 //   ({id, version, deleted?}: created, saved, renamed, trashed/restored, template flag, deleted), `workspace`
 //   ({id, name?, deleted, members?, brand?}: renamed, deleted, members changed, brand kit saved), `sync`
-export type JobKind = 'asset.process' | 'ai.transcribe' | 'ai.tts' | 'ai.produce.script' | 'ai.produce.assemble' | 'export.render' | 'voice.relay' | 'voicestudio.install' | 'voicestudio.task' | 'media.scenes' | 'media.stabilise' | 'media.denoise' | 'media.bgremove' | 'media.track' | 'media.smooth' | 'media.sketch' | 'asset.copy' | 'library.make' | 'library.custom' | 'project.music' | 'ai.recording.cut' | 'ai.recording.shorts' | 'media.voice' | 'ai.recording.graphics' | 'ai.recording.picture' | 'ai.recording.picture.render' | 'export.check' | 'export.look' | 'media.website' | 'media.cutaway' | 'ai.record.script' | 'ai.captions.translate' | 'ai.export.post' | 'ai.export.thumbs'
+export type JobKind = 'asset.process' | 'ai.transcribe' | 'ai.tts' | 'ai.produce.script' | 'ai.produce.assemble' | 'export.render' | 'voice.relay' | 'voicestudio.install' | 'voicestudio.task' | 'media.scenes' | 'media.stabilise' | 'media.denoise' | 'media.bgremove' | 'media.track' | 'media.smooth' | 'media.sketch' | 'asset.copy' | 'library.make' | 'library.custom' | 'project.music' | 'ai.recording.cut' | 'ai.recording.shorts' | 'media.voice' | 'ai.recording.graphics' | 'ai.recording.picture' | 'ai.recording.picture.render' | 'export.check' | 'export.look' | 'media.website' | 'media.cutaway' | 'ai.record.script' | 'ai.captions.translate' | 'ai.dub' | 'ai.export.post' | 'ai.export.thumbs'
 export type JobStatus = 'queued' | 'running' | 'done' | 'error' | 'cancelled'
 
 export interface Job<R = unknown> {
@@ -627,6 +627,8 @@ export interface ProduceCapabilities {
   /** Drawn scenes can be built in Blender: on this computer's Blender (desktop) or on a graphics card rented from
    * RunPod with the space's own key (billed to that account). Absent: the Blender drawing style isn't offered. */
   blender?: { where: 'computer' | 'runpod'; version?: string }
+  /** Dubbing (step 11c): the space's Gemini key can speak, with this model first. Absent: no Gemini key. */
+  speech?: { provider: 'gemini'; model: string }
 }
 
 export interface AssistantMessage {

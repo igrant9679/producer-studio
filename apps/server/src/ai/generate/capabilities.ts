@@ -80,6 +80,8 @@ export const GEMINI_VIDEO_MODELS: GeminiVideoModel[] = [
  * names. Not lyria-3-clip-preview: its songs are always 30 s, too short for the library.
  */
 export const GEMINI_MUSIC_MODELS: Array<{ id: string }> = [{ id: 'lyria-3.5' }, { id: 'lyria-3-pro-preview' }]
+/** Speech for dubbing (step 11c): Gemini 3.8 Flash TTS (130+ languages), then Flash-Lite TTS (100+). */
+export const GEMINI_SPEECH_MODELS: Array<{ id: string }> = [{ id: 'gemini-3.8-flash-tts' }, { id: 'gemini-3.8-flash-lite-tts' }]
 
 /**
  * Google accepted the clip, then stopped it with its generic "There was a problem processing your request" (AI Studio
@@ -196,7 +198,7 @@ export function setGenerateClients(c: Partial<GenerateDeps> | undefined) {
 
 // ---------------- the workspace's key ----------------
 
-export type GenKind = 'image' | 'video' | 'music'
+export type GenKind = 'image' | 'video' | 'music' | 'speech'
 
 /** A stored workspace key that can make `kind`. `id` names it in the model memo (scope + provider + key hash). */
 export interface GenKey {
@@ -210,6 +212,7 @@ const LABEL: Record<GenProvider, string> = { openai: 'OpenAI', gemini: 'Gemini',
 export function candidates(p: GenProvider, kind: GenKind): GeminiVideoModel[] | Array<{ id: string }> {
   if (kind === 'image') return p === 'openai' ? OPENAI_IMAGE_MODELS : p === 'gemini' ? GEMINI_IMAGE_MODELS : []
   if (kind === 'music') return p === 'gemini' ? GEMINI_MUSIC_MODELS : []
+  if (kind === 'speech') return p === 'gemini' ? GEMINI_SPEECH_MODELS : []
   return p === 'gemini' ? GEMINI_VIDEO_MODELS : p === 'fal' ? FAL_VIDEO_MODELS : []
 }
 
@@ -218,6 +221,7 @@ const UNREADABLE = 'The saved AI key for this space can’t be read any more (th
 function noKey(kind: GenKind, meta: Partial<Record<StoredKeyProvider, KeyMeta>>): HttpError {
   if (kind === 'image') return new HttpError(503, 'server', 'AI images need your own OpenAI or Gemini API key. Add one in Settings → AI.')
   if (kind === 'music') return new HttpError(503, 'server', 'AI music needs a Gemini API key (Google’s Lyria). Add one in Settings → AI.')
+  if (kind === 'speech') return new HttpError(503, 'server', 'Dubbing needs a Gemini API key (Google’s speech voices). Add one in Settings → AI.')
   if (meta.openai)
     return new HttpError(503, 'server', 'AI video clips need a Gemini or fal.ai API key (OpenAI shut down its Sora video API in September 2026). Add one in Settings → AI.')
   return new HttpError(503, 'server', 'AI video clips need your own Gemini or fal.ai API key. Add one in Settings → AI.')
@@ -226,7 +230,7 @@ function noKey(kind: GenKind, meta: Partial<Record<StoredKeyProvider, KeyMeta>>)
 /** Which providers to try for `kind`, best first: stills follow the default writing provider, clips the video choice. */
 function providerOrder(doc: AiSettingsDoc, kind: GenKind): GenProvider[] {
   if (kind === 'image') return doc.defaultProvider === 'gemini' ? ['gemini', 'openai'] : ['openai', 'gemini']
-  if (kind === 'music') return ['gemini']
+  if (kind === 'music' || kind === 'speech') return ['gemini']
   return doc.videoProvider === 'fal' ? ['fal', 'gemini'] : ['gemini', 'fal']
 }
 
@@ -277,9 +281,11 @@ export async function generationCapabilities(workspaceId: string): Promise<GenCa
   const loaded = { doc: await loadDoc(scope), meta: await keyMeta(scope) }
   const image = await pickKey(workspaceId, 'image', loaded)
   const video = await pickKey(workspaceId, 'video', loaded)
+  const speech = await pickKey(workspaceId, 'speech', loaded)
   const { SOURCE_NAMES, stockSources } = await import('./stock')
   const names = (m: 'video' | 'photo') => stockSources(m).map((s) => SOURCE_NAMES[s])
   const out: GenCapabilities = { stock: stockSources('video').length + stockSources('photo').length > 0, stockSources: { video: names('video'), photo: names('photo') } }
+  if (!(speech instanceof HttpError)) out.speech = { provider: 'gemini', model: liveModels(speech, 'speech', candidates(speech.provider, 'speech'))[0].id }
   if (!(image instanceof HttpError)) out.image = { provider: image.provider as Exclude<GenProvider, 'fal'>, model: liveModels(image, 'image', candidates(image.provider, 'image'))[0].id }
   if (!(video instanceof HttpError)) {
     const m = liveModels(video, 'video', candidates(video.provider, 'video') as GeminiVideoModel[])[0]
@@ -368,6 +374,8 @@ export function accountProblem(p: GenProvider, err: unknown): HttpError | undefi
 /** An error for people, with this key's text removed in case a provider echoed it (some keys escape redact()). */
 export function withoutKey(err: unknown, key: string): unknown {
   if (err instanceof HttpError && key && err.message.includes(key)) return new HttpError(err.status, err.code, err.message.split(key).join('[redacted]'), err.details)
+  // any other error that quotes the key (an SDK's own) is said again without it
+  if (err instanceof Error && key && err.message.includes(key)) return new Error(err.message.split(key).join('[redacted]'))
   return err
 }
 

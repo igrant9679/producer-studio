@@ -97,6 +97,7 @@ export const JOB_LABELS: Record<JobKind, string> = {
   'media.cutaway': 'Finding footage',
   'ai.record.script': 'Writing your script',
   'ai.captions.translate': 'Translating captions',
+  'ai.dub': 'Dubbing',
   'ai.export.post': 'Writing the words to post',
   'ai.export.thumbs': 'Making the thumbnails',
 }

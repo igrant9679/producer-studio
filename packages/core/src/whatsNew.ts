@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'dubbing',
+    at: '2026-12-11T18:29:33-05:00',
+    title: 'Dub your video into another language',
+    text: 'Translate your captions, then Dub… has a Gemini voice speak them at their times on their own track, your own voice lowered underneath. The price is shown first, on your space’s Gemini key.',
+    where: 'Captions tab → Dub…',
+  },
+  {
     id: 'hears-other-languages',
     at: '2026-12-11T17:32:30-05:00',
     title: 'Recordings in other languages',
