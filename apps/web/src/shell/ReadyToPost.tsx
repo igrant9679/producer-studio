@@ -18,7 +18,7 @@ import {
   postProblems,
   postText,
 } from '@producer/core'
-import { Check, Copy, Image as ImageIcon, Plus, RotateCcw, Trash2, TriangleAlert } from 'lucide-react'
+import { Check, Copy, Image as ImageIcon, Package, Plus, RotateCcw, Trash2, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { api, waitForJob } from '../lib/api'
@@ -28,7 +28,7 @@ import { toast, toastError } from '../lib/toast'
 import { RuleSuggestionCard, noteCorrection } from './rules/SuggestRule'
 import { Modal, Progress, Spinner, TabPanel, Tabs, useEditGate } from './ui'
 import { copyText } from './util'
-import { openThumbnails } from './Thumbnails'
+import { openThumbnails, postKitUrl } from './Thumbnails'
 import './ready-to-post.css'
 
 export interface PostTarget {
@@ -187,6 +187,11 @@ export function ReadyToPost({ target, onClose }: { target: PostTarget; onClose: 
       >
         <ImageIcon size={14} /> Thumbnails…
       </button>
+      {saved && (
+        <a className="btn ghost" href={postKitUrl(target.exportId)} download title={dirty ? 'The kit has the words as last saved' : 'One zip: the video, its thumbnails, its caption file and these words'}>
+          <Package size={14} /> Post kit
+        </a>
+      )}
       <span className="spacer" />
       <button type="button" className="btn" onClick={close}>Close</button>
       {ready && (

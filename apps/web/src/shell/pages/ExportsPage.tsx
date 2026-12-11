@@ -1,8 +1,8 @@
 import type { ExportRequest, SpaceExport } from '@producer/core'
-import { CalendarClock, Check, ChevronLeft, ChevronRight, Download, ExternalLink, Film, Image as ImageIcon, ImageDown, Link2, Link2Off, ListChecks, Megaphone, RotateCcw, Search, Send, Trash2, X } from 'lucide-react'
+import { CalendarClock, Check, ChevronLeft, ChevronRight, Download, ExternalLink, Film, Image as ImageIcon, ImageDown, Link2, Link2Off, ListChecks, Megaphone, Package, RotateCcw, Search, Send, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { openReadyToPost } from '../ReadyToPost'
-import { onThumbChosen, openThumbnails } from '../Thumbnails'
+import { onThumbChosen, openThumbnails, postKitUrl } from '../Thumbnails'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../../lib/api'
 import { collabApi } from '../../lib/collabApi'
@@ -257,6 +257,9 @@ export default function ExportsPage() {
                       <ImageIcon size={13} /> {r.chosenThumb ? 'Thumbnails ✓' : 'Thumbnails'}
                     </button>
                   )}
+                  <a className="btn sm" href={postKitUrl(r.exportId)} download data-tip="Post kit" data-tip-desc="One zip: the video, its thumbnails, its caption file and the words to post" aria-label={`Post kit for ${title}`}>
+                    <Package size={13} /> Post kit
+                  </a>
                   <button className="btn sm primary" onClick={() => share(r)} disabled={sharing === r.exportId || !gate.canEdit} data-tip={gate.tip}>
                     {sharing === r.exportId ? <Spinner size={13} /> : copied === r.exportId ? <Check size={13} /> : <Link2 size={13} />} {copied === r.exportId ? 'Copied' : 'Copy link'}
                   </button>

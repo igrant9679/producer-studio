@@ -38,7 +38,7 @@ function server(o: { instant?: boolean; found?: Record<string, Finding[]> } = {}
 const states = () => useExportAll.getState().items.map((x) => x.state)
 
 beforeEach(() => {
-  useExportAll.setState({ run: 0, running: false, check: false, items: [] })
+  useExportAll.setState({ run: 0, running: false, check: false, posts: false, items: [] })
   useToasts.setState({ toasts: [] } as never)
 })
 afterEach(() => {
@@ -174,6 +174,100 @@ describe('Export all (part 7d)', () => {
   })
 })
 
+/** The words and thumbnails jobs: `post_<ex>` and `thumbs_<ex>` finish at once; `bad` designs fail their checks. */
+function posting(o: { words?: (exportId: string) => 'ai' | 'none'; failThumbs?: string[]; badDesigns?: string[] } = {}) {
+  const order: string[] = []
+  const exportsJob = vi.mocked(api.job).getMockImplementation()!
+  vi.mocked(api.job).mockImplementation(async (id: string) => {
+    if (id.startsWith('post_')) {
+      const exportId = id.slice(5)
+      const decidedBy = o.words?.(exportId) ?? 'ai'
+      return { id, status: 'done', progress: 1, result: { post: { decidedBy, note: decidedBy === 'none' ? 'Your space has no AI key.' : undefined } } } as unknown as Job as never
+    }
+    if (id.startsWith('thumbs_')) {
+      const designs = ['cutout', 'brand', 'headline'].map((design) => ({ design, check: { problems: o.badDesigns?.includes(design) ? ['The words are too small'] : [] } }))
+      return { id, status: 'done', progress: 1, result: { thumbs: { designs } } } as unknown as Job as never
+    }
+    return exportsJob(id)
+  })
+  const writePost = vi.spyOn(api, 'writePost').mockImplementation(async (exportId: string) => {
+    order.push(`words ${exportId}`)
+    return { id: `post_${exportId}`, status: 'queued', progress: 0 } as never
+  })
+  const makeThumbs = vi.spyOn(api, 'makeThumbs').mockImplementation(async (exportId: string) => {
+    order.push(`thumbs ${exportId}`)
+    if (o.failThumbs?.includes(exportId)) throw new Error('A sound file has no picture.')
+    return { id: `thumbs_${exportId}`, status: 'queued', progress: 0 } as never
+  })
+  const chooseThumb = vi.spyOn(api, 'chooseThumb').mockImplementation(async (exportId: string, design: string) => {
+    order.push(`choose ${exportId} ${design}`)
+    return { thumbs: {} } as never
+  })
+  return { order, writePost, makeThumbs, chooseThumb }
+}
+
+describe('Write their posts (part 8c)', () => {
+  it('after the exports, writes each short’s words and makes its thumbnail, one short at a time, choosing the first design that passes', async () => {
+    server({ instant: true })
+    const p = posting({ badDesigns: ['cutout'] })
+    await exportAll(shorts(2), { check: false, posts: true })
+    // one short at a time: never two of the space's AI questions at once
+    expect(p.order).toEqual(['words ex_p1', 'thumbs ex_p1', 'choose ex_p1 brand', 'words ex_p2', 'thumbs ex_p2', 'choose ex_p2 brand'])
+    const items = useExportAll.getState().items
+    expect(items.map((x) => [x.state, x.posted, x.cover, x.postNote])).toEqual([
+      ['done', true, 'brand', undefined],
+      ['done', true, 'brand', undefined],
+    ])
+    expect(useToasts.getState().toasts.map((t) => t.text)).toContain('Both shorts exported. Every one has its words and thumbnail.')
+  })
+
+  it('unticked, nothing is written', async () => {
+    server({ instant: true })
+    const p = posting()
+    await exportAll(shorts(1), { check: false })
+    expect(p.writePost).not.toHaveBeenCalled()
+    expect(p.makeThumbs).not.toHaveBeenCalled()
+  })
+
+  it('a short whose words or thumbnail can’t be made says which, and the others carry on', async () => {
+    server({ instant: true })
+    const p = posting({ words: (ex) => (ex === 'ex_p1' ? 'none' : 'ai'), failThumbs: ['ex_p2'] })
+    await exportAll(shorts(3), { check: false, posts: true })
+    const items = useExportAll.getState().items
+    expect(items[0].posted).toBeFalsy()
+    expect(items[0].cover).toBe('cutout')
+    expect(items[0].postNote).toBe('The words couldn’t be written (Your space has no AI key).')
+    expect(items[1].posted).toBe(true)
+    expect(items[1].cover).toBeUndefined()
+    expect(items[1].postNote).toBe('The thumbnail couldn’t be made (A sound file has no picture).')
+    expect(items[2]).toMatchObject({ state: 'done', posted: true, cover: 'cutout' })
+    expect(p.chooseThumb).toHaveBeenCalledTimes(2)
+    expect(exportAllSummary(items, false, true)).toBe('All 3 shorts exported. 1 of 3 have their words and thumbnail; 2 say what was missing.')
+  })
+
+  it('a full queue asks again after a while instead of giving up on the post', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    server({ instant: true })
+    const p = posting()
+    p.writePost.mockRejectedValueOnce(full())
+    const done = exportAll(shorts(1), { check: false, posts: true })
+    for (let k = 0; k < 6; k++) await vi.advanceTimersByTimeAsync(ROOM_RETRY_MS)
+    await done
+    expect(p.writePost).toHaveBeenCalledTimes(2)
+    expect(useExportAll.getState().items[0]).toMatchObject({ state: 'done', posted: true, cover: 'cutout' })
+  })
+
+  it('a failed export gets no post', async () => {
+    server({ instant: true })
+    const p = posting()
+    const rest = vi.mocked(api.job).getMockImplementation()!
+    vi.mocked(api.job).mockImplementation(async (id: string) => (id.startsWith('job_p1') ? ({ id, status: 'error', progress: 0.2, error: 'Chrome crashed' } as unknown as Job as never) : rest(id)))
+    await exportAll(shorts(2), { check: false, posts: true })
+    expect(useExportAll.getState().items.map((x) => x.state)).toEqual(['failed', 'done'])
+    expect(p.writePost.mock.calls.map((c) => c[0])).toEqual(['ex_p2'])
+  })
+})
+
 describe('Export all on the “shorts are ready” window', () => {
   beforeEach(() => {
     useSession.setState({ status: 'ready', user: undefined, workspaces: [], workspaceId: 'w1' } as never)
@@ -219,6 +313,20 @@ describe('Export all on the “shorts are ready” window', () => {
     const links = screen.getAllByRole('link', { name: /^Download / })
     expect(links.map((a) => a.getAttribute('href'))).toEqual(['/files/p1.mp4?download=1', '/files/p2.mp4?download=1'])
     expect(screen.getAllByText('Checked: fine')).toHaveLength(2)
+  })
+
+  it('offers Write their posts unticked, with its price, and when ticked shows each short’s Post and Kit', async () => {
+    await made()
+    const panel = screen.getByRole('region', { name: 'Export all' })
+    const box = within(panel).getByRole('checkbox', { name: /Write their posts/ }) as HTMLInputElement
+    expect(box.checked).toBe(false)
+    expect(panel.textContent).toContain('Two questions for each (4 in all) to your space’s AI')
+    posting()
+    fireEvent.click(box)
+    fireEvent.click(within(panel).getByRole('button', { name: 'Export all 2' }))
+    await waitFor(() => expect(panel.textContent).toContain('Every one has its words and thumbnail.'), { timeout: 15000 })
+    expect(screen.getAllByRole('button', { name: /^Words to post for / })).toHaveLength(2)
+    expect(screen.getAllByRole('link', { name: /^Post kit for / }).map((a) => a.getAttribute('href'))).toEqual(['/api/exports/ex_p1/kit', '/api/exports/ex_p2/kit'])
   })
 
   it('with the month’s minutes used, says so and can’t start', async () => {

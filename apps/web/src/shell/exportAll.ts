@@ -1,14 +1,16 @@
 // Export all (roadmap step 7, part 7d): every short Make shorts made exports in one go, through the same export queue
 // as any export. As many start as the space's plan has room for; the rest wait in this tab and start as those finish
 // (the server refuses an export past the limit, so this tab is what holds them). A refusal for any other reason is
-// said against its short. With `check`, the finish check runs on each export as it finishes.
-import { type ExportResult, type FinishCheckResult, type Project, shortExportRequest } from '@producer/core'
+// said against its short. With `check`, the finish check runs on each export as it finishes. With `posts` (part 8c),
+// once the exports are done each short gets its words to post and a thumbnail, one short at a time (the space's AI
+// is asked twice a short; one at a time keeps it under its rate limit), the first design that passes its checks chosen.
+import { type ExportResult, type ExportThumbs, type FinishCheckResult, type PostWords, type Project, type ThumbDesign, passingDesigns, shortExportRequest } from '@producer/core'
 import { create } from 'zustand'
 import { HttpError, api, waitForJob } from '../lib/api'
 import { browserNotify, claimJobNotice } from '../lib/notify'
 import { toast } from '../lib/toast'
 
-export type ExportAllState = 'waiting' | 'exporting' | 'checking' | 'done' | 'failed' | 'stopped'
+export type ExportAllState = 'waiting' | 'exporting' | 'checking' | 'posting' | 'done' | 'failed' | 'stopped'
 
 export interface ExportAllItem {
   projectId: string
@@ -22,10 +24,16 @@ export interface ExportAllItem {
   problems?: number
   /** The check couldn't run, in words. */
   checkNote?: string
+  /** Its words to post were written (part 8c). */
+  posted?: boolean
+  /** The design made its thumbnail. */
+  cover?: ThumbDesign
+  /** What couldn't be done for its post, in words. */
+  postNote?: string
   error?: string
 }
 
-export const useExportAll = create<{ run: number; running: boolean; check: boolean; items: ExportAllItem[] }>(() => ({ run: 0, running: false, check: false, items: [] }))
+export const useExportAll = create<{ run: number; running: boolean; check: boolean; posts: boolean; items: ExportAllItem[] }>(() => ({ run: 0, running: false, check: false, posts: false, items: [] }))
 
 /** How long to wait before asking again when the space's queue is full of work this tab didn't start. */
 export const ROOM_RETRY_MS = 15_000
@@ -42,10 +50,10 @@ export const queueFull = (e: unknown) => e instanceof HttpError && e.status === 
 const outOfMinutes = (e: unknown) => e instanceof HttpError && e.status === 429 && /minutes of processing/i.test(e.message)
 
 /** Export every short, `check`ing each one when asked. Resolves when the last one has finished (or failed). */
-export async function exportAll(shorts: Array<{ projectId: string; name: string; project?: Project }>, opts: { check: boolean }): Promise<void> {
+export async function exportAll(shorts: Array<{ projectId: string; name: string; project?: Project }>, opts: { check: boolean; posts?: boolean }): Promise<void> {
   if (S().running || !shorts.length) return
   const run = S().run + 1
-  useExportAll.setState({ run, running: true, check: opts.check, items: shorts.map((s) => ({ ...s, state: 'waiting' })) })
+  useExportAll.setState({ run, running: true, check: opts.check, posts: !!opts.posts, items: shorts.map((s) => ({ ...s, state: 'waiting' })) })
   const mine = () => S().run === run
   const pending = shorts.map((_, i) => i)
   const active = new Set<Promise<void>>()
@@ -81,9 +89,59 @@ export async function exportAll(shorts: Array<{ projectId: string; name: string;
     }
   }
   await Promise.all(active)
+  if (opts.posts) {
+    for (let i = 0; i < S().items.length && mine(); i++) {
+      const it = S().items[i]
+      if (it.state === 'done' && it.result) await writeItsPost(run, i, it.result.exportId)
+    }
+  }
   if (!mine()) return
   useExportAll.setState({ running: false })
-  announce(S().items, opts.check)
+  announce(S().items, opts.check, !!opts.posts)
+}
+
+/** Ask once more while the space's queue is full (it empties as work finishes); anything else is said. */
+async function roomy<T>(start: () => Promise<T>, mine: () => boolean): Promise<T> {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await start()
+    } catch (e) {
+      if (!queueFull(e) || tries >= 40 || !mine()) throw e
+      await new Promise((r) => setTimeout(r, ROOM_RETRY_MS))
+    }
+  }
+}
+
+/** One short's words to post, then its thumbnails with the first that passes its checks chosen. */
+async function writeItsPost(run: number, i: number, exportId: string) {
+  const mine = () => S().run === run
+  const notes: string[] = []
+  const why = (e: unknown) => (e instanceof Error ? e.message.replace(/\.$/, '') : 'it failed')
+  patch(run, i, { state: 'posting', progress: 0 })
+  try {
+    const job = await roomy(() => api.writePost(exportId), mine)
+    claimJobNotice(job.id)
+    const done = await waitForJob<{ post: PostWords }>(job.id, (j) => mine() && patch(run, i, { progress: j.progress / 2 }), 1000, { patienceMs: 60_000 })
+    const post = done.result?.post
+    if (post?.decidedBy === 'ai') patch(run, i, { posted: true })
+    else notes.push(`The words couldn’t be written${post?.note ? ` (${post.note.replace(/\.$/, '')})` : ''}`)
+  } catch (e) {
+    notes.push(`The words couldn’t be written (${why(e)})`)
+  }
+  if (!mine()) return
+  try {
+    const job = await roomy(() => api.makeThumbs(exportId, {}), mine)
+    claimJobNotice(job.id)
+    const done = await waitForJob<{ thumbs: ExportThumbs }>(job.id, (j) => mine() && patch(run, i, { progress: 0.5 + j.progress / 2 }), 1000, { patienceMs: 60_000 })
+    const thumbs = done.result?.thumbs
+    const pick = thumbs ? (passingDesigns(thumbs)[0] ?? thumbs.designs[0]?.design) : undefined
+    if (!pick) throw new Error('No design came back')
+    await api.chooseThumb(exportId, pick)
+    patch(run, i, { cover: pick })
+  } catch (e) {
+    notes.push(`The thumbnail couldn’t be made (${why(e)})`)
+  }
+  patch(run, i, { state: 'done', progress: undefined, ...(notes.length ? { postNote: `${notes.join('. ')}.` } : {}) })
 }
 
 async function follow(run: number, i: number, jobId: string, check: boolean) {
@@ -121,7 +179,7 @@ export function stopExportAll() {
 }
 
 /** One line for the whole run, in words. */
-export function exportAllSummary(items: ExportAllItem[], check: boolean): string {
+export function exportAllSummary(items: ExportAllItem[], check: boolean, posts = false): string {
   const done = items.filter((x) => x.state === 'done')
   const failed = items.filter((x) => x.state === 'failed').length
   const stopped = items.filter((x) => x.state === 'stopped').length
@@ -138,11 +196,16 @@ export function exportAllSummary(items: ExportAllItem[], check: boolean): string
     if (look) parts.push(`${look} ${look === 1 ? 'has' : 'have'} something the finish check wants you to look at.`)
     if (unchecked) parts.push(`${unchecked} couldn’t be checked.`)
   }
+  if (posts && done.length) {
+    const written = done.filter((x) => x.posted && x.cover).length
+    const short = done.length - written
+    parts.push(written === done.length ? (done.length === 1 ? 'Its words and thumbnail are ready.' : 'Every one has its words and thumbnail.') : `${written} of ${done.length} have their words and thumbnail; ${short} ${short === 1 ? 'says' : 'say'} what was missing.`)
+  }
   return parts.join(' ')
 }
 
-function announce(items: ExportAllItem[], check: boolean) {
-  const line = exportAllSummary(items, check)
+function announce(items: ExportAllItem[], check: boolean, posts: boolean) {
+  const line = exportAllSummary(items, check, posts)
   toast(line)
   void browserNotify('Export all finished', line, () => window.focus(), 'producer-export')
 }

@@ -2,17 +2,18 @@
 // dark picture) is stored as the export; a stand-in cut-out model says bright is person; the space's AI is a fake. The
 // designs are drawn in the export's Chrome when this machine has one (and by a stand-in painter otherwise, so the job's
 // path is still run), checked at list size, kept on the export, served, and one is made the export's thumbnail.
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { type ExportRecord, type ExportThumbs, type Transcript, type TranscriptWord, uid } from '@producer/core'
+import { type ExportRecord, type ExportThumbs, type Transcript, type TranscriptWord, checkPostWords, postSheet, uid } from '@producer/core'
 import { eq } from 'drizzle-orm'
 import sharp from 'sharp'
 import { ctx } from '../context'
 import { assets, exportsTable } from '../db/schema'
 import { type AiProvider, setProvider } from '../ai/provider'
-import { THUMB_WORDS_SYSTEM, thumbsJob } from '../ai/thumbnails'
+import { THUMB_WORDS_SYSTEM, thumbKeys, thumbsJob } from '../ai/thumbnails'
 import { getJob } from '../jobs/queue'
 import { inlineContext } from '../jobs/worker'
 import { setMattingMissingForTests, setMattingModelForTests } from '../media/matting'
@@ -27,6 +28,7 @@ let userId = ''
 let projectId = ''
 let chrome = false
 let video = ''
+let stranger: Client
 
 const brightIsPerson = async (rgb: Uint8Array, w: number, h: number) => {
   const m = new Float32Array(w * h)
@@ -122,6 +124,7 @@ beforeAll(async () => {
   projectId = p.body.project.id
   const v = await signup(t.app, 'Viewer')
   viewer = v.client
+  stranger = (await signup(t.app, 'Stranger')).client
   const inv = await client.json('POST', `/api/workspaces/${workspaceId}/invites`, { email: v.email, role: 'viewer' })
   expect((await viewer.json('POST', `/api/invites/${inv.body.inviteUrl.split('/invite/')[1]}/accept`)).status).toBe(200)
   // four seconds: dark blue, a white "person" on the right standing on the bottom edge
@@ -285,6 +288,78 @@ describe('the cut-out', () => {
     fill(120, 20, 180, 120)
     const one = await sharp(px, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer()
     expect(await cleanCutout(one)).toBe(one)
+  })
+})
+
+describe('the post kit (part 8c)', () => {
+  /** Another tool reads the zip back: Python's zipfile checks every file's CRC and lists the names and sizes. */
+  function unzip(file: string): Array<{ name: string; size: number }> | null {
+    for (const py of ['python3', 'python']) {
+      const r = spawnSync(py, ['-c', 'import sys,zipfile,json;z=zipfile.ZipFile(sys.argv[1]);bad=z.testzip();print(json.dumps({"bad":bad,"files":[{"name":i.filename,"size":i.file_size} for i in z.infolist()]}))', file], { encoding: 'utf8' })
+      if (r.status === 0 && r.stdout) {
+        const out = JSON.parse(r.stdout) as { bad: string | null; files: Array<{ name: string; size: number }> }
+        expect(out.bad).toBeNull()
+        return out.files
+      }
+    }
+    return null
+  }
+
+  it('streams the video, the thumbnails (the chosen one first), the caption file and the words in one zip', async () => {
+    fakeAi(['Nobody owns it'])
+    setMattingModelForTests(brightIsPerson)
+    const id = await addExport({ name: 'Launch: the talk' })
+    await make(id)
+    expect((await client.json('POST', `/api/exports/${id}/thumbs/choose`, { design: 'headline' })).status).toBe(200)
+    const ex = (await ctx().db.select().from(exportsTable).where(eq(exportsTable.id, id)))[0]
+    const capKey = `ws/${workspaceId}/assets/${ex.assetId}/captions.srt`
+    await ctx().storage.put(capKey, Buffer.from('1\n00:00:00,100 --> 00:00:01,000\nHello there.\n'), { contentType: 'application/x-subrip' })
+    const a = (await ctx().db.select().from(assets).where(eq(assets.id, ex.assetId)))[0]
+    await ctx().db.update(assets).set({ meta: { ...(a.meta as object), captions: { key: capKey, format: 'srt' } } } as never).where(eq(assets.id, ex.assetId))
+    const post = checkPostWords([{ start: 0, end: 4, text: 'Forty percent of launches stall.' }], { titles: [{ text: 'Why 40% of launches stall', line: 0 }], description: 'What I learned.', chapters: [], hashtags: ['launch'], captions: { tiktok: 'The stall.', instagram: 'Why.', linkedin: 'What I learned.' } }, 4, 1000)
+    await ctx().db.update(exportsTable).set({ post }).where(eq(exportsTable.id, id))
+
+    // a viewer may take it; someone from another space may not
+    const r = await viewer.req('GET', `/api/exports/${id}/kit`)
+    expect(r.status).toBe(200)
+    expect(r.headers.get('content-type')).toBe('application/zip')
+    expect(r.headers.get('content-disposition')).toContain('post kit.zip')
+    const zip = Buffer.from(await r.arrayBuffer())
+    expect(zip.length).toBe(Number(r.headers.get('content-length')))
+    const file = path.join(os.tmpdir(), `kit-${id}.zip`)
+    fs.writeFileSync(file, zip)
+    const files = unzip(file)
+    if (files) {
+      expect(files.map((f) => f.name)).toEqual(['Launch the talk.mp4', 'thumbnail.jpg', 'thumbnail - You, cut out.jpg', 'thumbnail - Brand.jpg', 'Launch the talk.srt', 'words to post.txt'])
+      expect(files[0].size).toBe((await ctx().storage.stat(ex.assetId ? `ws/${workspaceId}/assets/${ex.assetId}/source.mp4` : ''))!.size)
+      expect(files.reduce((n, f) => n + f.size, 0)).toBeLessThan(zip.length)
+    }
+    // the chosen design is thumbnail.jpg, byte for byte; the words are the sheet
+    const t = (await ctx().db.select().from(exportsTable).where(eq(exportsTable.id, id)))[0].thumbs!
+    const headline = await ctx().storage.getStream(thumbKeys(workspaceId, ex.assetId, t.madeAt).design('headline'))
+    const chunks: Buffer[] = []
+    for await (const c of headline) chunks.push(Buffer.from(c))
+    expect(zip.includes(Buffer.concat(chunks))).toBe(true)
+    expect(zip.includes(Buffer.from(postSheet(post, 'Launch: the talk')))).toBe(true)
+    fs.rmSync(file, { force: true })
+    // someone from another space isn't told it exists
+    expect((await stranger.req('GET', `/api/exports/${id}/kit`)).status).toBe(404)
+  })
+
+  it('without thumbnails made, takes the export’s own picture; without words, leaves them out', async () => {
+    const id = await addExport({ name: 'Plain' })
+    const ex = (await ctx().db.select().from(exportsTable).where(eq(exportsTable.id, id)))[0]
+    const thumbKey = `ws/${workspaceId}/assets/${ex.assetId}/thumb.jpg`
+    await ctx().storage.put(thumbKey, await sharp({ create: { width: 64, height: 36, channels: 3, background: '#336699' } }).jpeg().toBuffer(), { contentType: 'image/jpeg' })
+    await ctx().db.update(assets).set({ thumbKey } as never).where(eq(assets.id, ex.assetId))
+    const r = await client.req('GET', `/api/exports/${id}/kit`)
+    expect(r.status).toBe(200)
+    const file = path.join(os.tmpdir(), `kit-${id}.zip`)
+    fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()))
+    const files = unzip(file)
+    if (files) expect(files.map((f) => f.name)).toEqual(['Plain.mp4', 'thumbnail.jpg'])
+    fs.rmSync(file, { force: true })
+    expect((await client.req('GET', `/api/exports/nope/kit`)).status).toBe(404)
   })
 })
 

@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono'
 import crypto from 'node:crypto'
 import { and, desc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import { ASPECT_RATIOS, CHAPTERS_MAX, POST_TITLES, THUMB_DESIGNS, THUMB_FRAMES, THUMB_PICTURE_CENTS, type ThumbDesign, applyPostEdit, isAudioFormat, SHARE_PASSWORD_MAX, SHARE_PASSWORD_MIN, type ShareLinkDetails, type ShareLinkSettings, type SharedPage } from '@producer/core'
+import { ASPECT_RATIOS, CHAPTERS_MAX, POST_TITLES, THUMB_DESIGNS, THUMB_DESIGN_NAMES, THUMB_FRAMES, THUMB_PICTURE_CENTS, type ThumbDesign, ZIP_MAX_BYTES, ZipWriter, applyPostEdit, crc32, postSheet, isAudioFormat, SHARE_PASSWORD_MAX, SHARE_PASSWORD_MIN, type ShareLinkDetails, type ShareLinkSettings, type SharedPage } from '@producer/core'
 import { type AppEnv, clientIp, hashPassword, requireUser, verifyPassword } from '../auth'
 import { ctx } from '../context'
 import { assets, exportsTable, jobs, projects, shareLinks, users } from '../db/schema'
@@ -13,7 +13,7 @@ import { randomToken } from '../ids'
 import { enqueue } from '../jobs/queue'
 import { assertQueueRoom, hit, limitAi } from '../limits'
 import { requireProvider } from '../ai/provider'
-import { serveObject } from '../media/serve'
+import { contentDisposition, serveObject } from '../media/serve'
 import { recordActivity } from '../services/activity'
 import { assetPrefix, loadAsset, updateAsset } from '../services/assets'
 import { thumbKeys } from '../ai/thumbnails'
@@ -353,6 +353,98 @@ exportRoutes.post('/:id/thumbs/choose', async (c) => {
   const next = { ...t, chosen: design }
   await ctx().db.update(exportsTable).set({ thumbs: next }).where(eq(exportsTable.id, ex.id))
   return c.json({ thumbs: next })
+})
+
+/**
+ * The post kit (part 8c): the video, its thumbnails (the chosen one as thumbnail.jpg), its caption file and the words to
+ * post, in one zip streamed as it is read: nothing is held in memory and no file is read twice. The files are already
+ * compressed, so each is stored as it is.
+ */
+exportRoutes.get('/:id/kit', async (c) => {
+  const { ex } = await exportFor(c, 'viewer')
+  const a = await loadAsset(ex.assetId)
+  const storage = ctx().storage
+  type KitFile = { name: string; size: number; key?: string; data?: Uint8Array }
+  const files: KitFile[] = []
+  const base = ex.name || 'video'
+  const fromKey = async (name: string, key: string | null | undefined) => {
+    if (!key) return
+    const st = await storage.stat(key).catch(() => null)
+    if (st) files.push({ name, key, size: st.size })
+  }
+  const ext = (a.name.match(/\.([a-z0-9]{2,4})$/i)?.[1] ?? ex.format ?? 'mp4').toLowerCase()
+  await fromKey(`${base}.${ext}`, a.sourceKey)
+  if (!files.length) throw notFound('This export’s file isn’t there any more')
+  const t = ex.thumbs
+  if (t?.designs.length) {
+    const keys = thumbKeys(ex.workspaceId, ex.assetId, t.madeAt)
+    const order = [...t.designs].sort((x, y) => Number(y.design === t.chosen) - Number(x.design === t.chosen))
+    for (const d of order) await fromKey(d.design === t.chosen ? 'thumbnail.jpg' : `thumbnail - ${THUMB_DESIGN_NAMES[d.design]}.jpg`, keys.design(d.design))
+  } else if (!isAudioFormat(ex.format ?? 'mp4')) await fromKey('thumbnail.jpg', a.thumbKey)
+  const cap = a.meta?.captions
+  if (cap) await fromKey(`${base}.${cap.format}`, cap.key)
+  if (ex.post) {
+    const data = new TextEncoder().encode(postSheet(ex.post, base))
+    files.push({ name: 'words to post.txt', size: data.length, data })
+  }
+  // the zip's exact length, worked out from the sizes before a byte is sent
+  const dry = new ZipWriter()
+  for (const f of files) {
+    dry.start(f.name)
+    try {
+      dry.end(0, f.size)
+    } catch {
+      throw new HttpError(413, 'invalid', 'This export is too big for a post kit (over 4 GB). Download the video on its own.')
+    }
+  }
+  dry.finish()
+  const length = dry.length
+  if (length > ZIP_MAX_BYTES) throw new HttpError(413, 'invalid', 'This export is too big for a post kit (over 4 GB). Download the video on its own.')
+  const when = new Date(ex.createdAt)
+  async function* parts(): AsyncGenerator<Uint8Array> {
+    const z = new ZipWriter()
+    for (const f of files) {
+      if (f.data) {
+        yield* z.file(f.name, f.data, when)
+        continue
+      }
+      yield z.start(f.name, when)
+      let crc = 0
+      let size = 0
+      for await (const chunk of await storage.getStream(f.key!)) {
+        const b = chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk as ArrayBuffer)
+        crc = crc32(b, crc)
+        size += b.length
+        yield b
+      }
+      if (size !== f.size) throw new Error(`The kit's ${f.name} changed while it was being read`)
+      yield z.end(crc, size)
+    }
+    yield z.finish()
+  }
+  const it = parts()
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(ctrl) {
+      try {
+        const { value, done } = await it.next()
+        if (done) ctrl.close()
+        else ctrl.enqueue(value)
+      } catch (err) {
+        ctrl.error(err)
+      }
+    },
+    async cancel() {
+      await it.return(undefined)
+    },
+  })
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'application/zip',
+      'Content-Length': String(length),
+      'Content-Disposition': contentDisposition('attachment', `${base} - post kit.zip`),
+      'Cache-Control': 'private, no-store',
+    },
+  })
 })
 
 /** An export's sidecar captions (SRT or WebVTT), saved as a file. */

@@ -955,6 +955,20 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   …/thumbs/frame/:n`, `…/thumbs/design/:design` (`?download=1`); `POST …/thumbs/choose {design}` copies it to the
   asset's `thumb.jpg` (the library picture and the share page's poster). Export lists carry `chosenThumb`.
   `shell/Thumbnails.tsx` (export window, previous exports, Exports page, Ready to post).
+
+  **The post kit and Write their posts** (step 8, part 8c; no migration). `GET /api/exports/:id/kit` (viewer) streams one
+  zip: the video (`<name>.<ext>` from the asset's source), the thumbnails (the chosen design as `thumbnail.jpg`, the
+  others as `thumbnail - <design>.jpg`; with none made, the export's own picture), the caption file if the export has
+  one, and `words to post.txt` (`postSheet`) once its words are written. The zip is written as it streams by
+  `core/zip.ts` (stored entries, CRCs worked out on the way past, a data descriptor after each file), so nothing is held
+  in memory and the download starts at once; its exact length is worked out from the files' sizes first and sent as
+  Content-Length. Plain zip, no zip64: past 4 GB it answers 413. It is built on the server, not in the browser, because
+  production media redirects to S3 (which the browser may not read across origins) and a long video would not fit in a
+  tab. "Post kit" links: Exports page rows, the export window, Ready to post, Thumbnails, and each short after Export all.
+  At the end of Make shorts, **Write their posts** (unticked; the price shown is two questions to the space's AI per
+  short) runs `ai.export.post` then `ai.export.thumbs` for each exported short, one short at a time so the AI stays under
+  its rate limit (a full queue is asked again), and chooses the first design that passes its checks
+  (`shell/exportAll.ts`). Tools → Thumbnails replaces the Design studio tile and opens the Exports page.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

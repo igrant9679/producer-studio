@@ -5,7 +5,7 @@
 // is seen in a list (core/thumbnails.ts checkThumbnail), and the one chosen becomes the export's thumbnail and its share
 // page's poster. An AI picture behind is optional, on the space's picture key, its price said first.
 import { THUMB_DESIGN_ABOUT, THUMB_DESIGN_NAMES, THUMB_LIST_WIDTH, type ExportThumbs, type ThumbDesign, type ThumbDesignResult, cleanThumbWords, thumbWordsProblems } from '@producer/core'
-import { Check, Download, RotateCcw, Sparkles, TriangleAlert } from 'lucide-react'
+import { Check, Download, Package, RotateCcw, Sparkles, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { api, waitForJob, type ThumbPicture } from '../lib/api'
@@ -23,6 +23,9 @@ export interface ThumbTarget {
 /** Open the thumbnails from anywhere (the export window, the Exports page, Ready to post). */
 export const useThumbnails = create<{ target: ThumbTarget | null }>(() => ({ target: null }))
 export const openThumbnails = (target: ThumbTarget) => useThumbnails.setState({ target })
+
+/** The post kit (part 8c): one zip of the video, its thumbnails, its caption file and the words to post. */
+export const postKitUrl = (exportId: string) => `/api/exports/${encodeURIComponent(exportId)}/kit`
 
 /** Lists of exports hear when a design becomes an export's thumbnail (its picture and label change). */
 const chosenListeners = new Set<(exportId: string, design: ThumbDesign) => void>()
@@ -131,6 +134,11 @@ export function Thumbnails({ target, onClose }: { target: ThumbTarget; onClose: 
           `Made ${new Date(thumbs.madeAt).toLocaleString()}. Words ${thumbs.wordsBy === 'ai' ? `by your AI${thumbs.rules ? ` (given your space’s ${thumbs.rules === 1 ? 'rule' : `${thumbs.rules} rules`} for posts)` : ''}` : thumbs.wordsBy === 'person' ? 'yours' : 'from the title'}.`}
       </span>
       <span className="spacer" />
+      {thumbs && (
+        <a className="btn ghost" href={postKitUrl(target.exportId)} download title="One zip: the video, these thumbnails (the one in use as thumbnail.jpg), its caption file and the words to post">
+          <Package size={14} /> Post kit
+        </a>
+      )}
       <button type="button" className="btn" onClick={onClose}>Close</button>
     </>
   )

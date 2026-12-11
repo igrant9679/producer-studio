@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'ready-to-post-kit',
+    at: '2026-12-11T10:40:30-05:00',
+    title: 'A post kit, and posts for every short',
+    text: 'Post kit downloads one zip with everything a post needs: the video, its thumbnails, its caption file and the words to post. At the end of Make shorts, tick Write their posts beside Export all to have the words and a thumbnail made for every short as it finishes; the price is shown first.',
+    where: 'Exports → Post kit, or Make shorts → Export all → Write their posts',
+  },
+  {
     id: 'ready-to-post-thumbnails',
     at: '2026-12-11T03:18:05-05:00',
     title: 'Three thumbnails for every export',

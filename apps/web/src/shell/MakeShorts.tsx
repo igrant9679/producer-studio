@@ -4,7 +4,7 @@
 // each one, and every ticked moment becomes its own 9:16 project (core/shorts.ts shortProject): cut, captioned, hooked.
 import { type AssetRecord, type ExportRoom, PUNCH_STYLES, type Project, type PersonSample, type PunchStyle, type ShortMoment, type ShortsPlan, SHORT_SIZE, exportAllPlan, momentText, nudgeMoment, overlapping, shortProject } from '@producer/core'
 import clsx from 'clsx'
-import { Download, Library, Pause, Play, Smartphone, Upload } from 'lucide-react'
+import { Download, Library, Megaphone, Package, Pause, Play, Smartphone, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { create } from 'zustand'
@@ -15,6 +15,8 @@ import { PickRecording, nameOf } from './EditRecording'
 import { uploadFiles, waitForAssetReady } from './stores'
 import { Modal, Progress, Spinner, useAsync, useFilePicker } from './ui'
 import { type ExportAllItem, exportAll, exportAllSummary, stopExportAll, useExportAll } from './exportAll'
+import { openReadyToPost } from './ReadyToPost'
+import { postKitUrl } from './Thumbnails'
 import { downloadUrl, formatDuration } from './util'
 import './edit-recording.css'
 
@@ -445,14 +447,21 @@ function NudgeButton({ label, aria, next, onPick }: { label: string; aria: strin
   )
 }
 
+/** What writing every short's post asks of the space's AI, said before it starts (part 8c). */
+export function postsPrice(n: number): string {
+  const q = n * 2
+  return `${n === 1 ? 'Two questions' : `Two questions for each (${q} in all)`} to your space’s AI, each about as much as writing a short script; the thumbnail’s cut-out is free, on Producer’s server.`
+}
+
 /** Export all (part 7d): how many fit the space's plan, said before anything starts; then one go through the queue. */
 function ExportAllPanel({ workspaceId, made }: { workspaceId: string; made: Made[] }) {
   const ids = made.map((m) => m.id).join(',')
-  const { running, check: checking, items } = useExportAll()
+  const { running, check: checking, posts: postsAsked, items } = useExportAll()
   // this run is about these shorts (an earlier run's are another list)
   const ours = items.length > 0 && items.map((x) => x.projectId).join(',') === ids
   const room = useAsync<ExportRoom>(() => api.exportRoom(workspaceId), [workspaceId, ids, ours && !running])
   const [check, setCheck] = useState(false)
+  const [posts, setPosts] = useState(false)
   const plan = room.data ? exportAllPlan(made.length, room.data) : null
   const busy = running && ours
   const other = running && !ours
@@ -460,7 +469,7 @@ function ExportAllPanel({ workspaceId, made }: { workspaceId: string; made: Made
     <section className="ps-ms-exportall" aria-label="Export all">
       <h3>Export them all</h3>
       {ours && !running ? (
-        <p role="status">{exportAllSummary(items, checking)}</p>
+        <p role="status">{exportAllSummary(items, checking, postsAsked)}</p>
       ) : busy ? (
         <p role="status">
           <Spinner /> {items.filter((x) => x.state === 'done' || x.state === 'failed' || x.state === 'stopped').length} of {items.length} finished. You can close this: they carry on, and you’ll hear when the last one is done{items.some((x) => x.state === 'waiting') ? ' (keep Producer open until the last one has started)' : ''}.
@@ -472,6 +481,10 @@ function ExportAllPanel({ workspaceId, made }: { workspaceId: string; made: Made
           <label className="ps-ms-check">
             <input type="checkbox" checked={check} onChange={(e) => setCheck(e.target.checked)} /> Run the finish check on each one when it’s done (black or frozen picture, missing sound, captions outside the safe zones)
           </label>
+          <label className="ps-ms-check">
+            <input type="checkbox" checked={posts} onChange={(e) => setPosts(e.target.checked)} /> Write their posts: the words to post (titles, a description, hashtags and a caption for each platform) and a 9:16 thumbnail for each short, once it is exported.{' '}
+            <span className="muted">{postsPrice(made.length)}</span>
+          </label>
         </>
       )}
       <div className="ps-ms-exportall-actions">
@@ -481,7 +494,7 @@ function ExportAllPanel({ workspaceId, made }: { workspaceId: string; made: Made
             className="btn primary"
             disabled={other || !!plan?.blocked || (!plan && !room.error)}
             title={other ? 'Another Export all is still going' : undefined}
-            onClick={() => void exportAll(made.map((m) => ({ projectId: m.id, name: m.name, project: m.project })), { check })}
+            onClick={() => void exportAll(made.map((m) => ({ projectId: m.id, name: m.name, project: m.project })), { check, posts })}
           >
             <Download size={15} /> {ours ? 'Export them all again' : made.length === 1 ? 'Export it' : `Export all ${made.length}`}
           </button>
@@ -505,6 +518,8 @@ function ExportState({ projectId }: { projectId: string }) {
       return <em className="ps-ms-state"><Spinner /> Exporting{pct(it.progress)}</em>
     case 'checking':
       return <em className="ps-ms-state"><Spinner /> Checking</em>
+    case 'posting':
+      return <em className="ps-ms-state"><Spinner /> Writing its post{pct(it.progress)}</em>
     case 'failed':
       return <em className="ps-ms-state ps-ms-bad" title={it.error}>Not exported: {it.error}</em>
     case 'done':
@@ -513,6 +528,17 @@ function ExportState({ projectId }: { projectId: string }) {
           {it.problems ? <em className="ps-ms-state ps-ms-bad">{it.problems === 1 ? '1 thing to look at' : `${it.problems} things to look at`}</em> : null}
           {it.problems === 0 && <em className="ps-ms-state muted">Checked: fine</em>}
           {it.checkNote && <em className="ps-ms-state muted" title={it.checkNote}>Not checked</em>}
+          {it.postNote && <em className="ps-ms-state ps-ms-bad" title={it.postNote}>{it.posted || it.cover ? 'Post partly written' : 'No post written'}</em>}
+          {it.result && (it.posted || it.cover) && (
+            <button className="btn sm" onClick={() => openReadyToPost({ exportId: it.result!.exportId, name: it.name, projectId: it.projectId, projectName: it.name })} aria-label={`Words to post for ${it.name}`}>
+              <Megaphone size={14} /> Post
+            </button>
+          )}
+          {it.result && (it.posted || it.cover) && (
+            <a className="btn sm" href={postKitUrl(it.result.exportId)} download aria-label={`Post kit for ${it.name}`}>
+              <Package size={14} /> Kit
+            </a>
+          )}
           {it.result && <a className="btn sm" href={downloadUrl(it.result.url)} download aria-label={`Download ${it.name}`}><Download size={14} /> Download</a>}
         </>
       )

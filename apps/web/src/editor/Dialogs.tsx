@@ -2,7 +2,7 @@
 import type { ExportPreviewResult, ExportRecord, ExportRequest, Job, Project } from '@producer/core'
 import { EXPORT_FPS, EXPORT_PRESETS, EXPORT_RESOLUTIONS, CLIP_LIBRARY, DRAWING_STYLES, MUSIC_LIBRARY, FINISHES, SHOTS, StageRenderer, aspectOf, filledCaptionTracks, isAudioFormat, presetCanvasSize, projectDuration, projectForExport, selectionRange } from '@producer/core'
 import clsx from 'clsx'
-import { AudioLines, BookmarkPlus, Camera, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, Image as ImageIcon, Keyboard, ListChecks, Loader2, Megaphone, Music, Play, Plus, Replace, Scissors, TriangleAlert, UserRound, Wand2, X } from 'lucide-react'
+import { AudioLines, BookmarkPlus, Camera, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, Image as ImageIcon, Package, Keyboard, ListChecks, Loader2, Megaphone, Music, Play, Plus, Replace, Scissors, TriangleAlert, UserRound, Wand2, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, waitForJob } from '../lib/api'
 import { toast, toastError } from '../lib/toast'
@@ -14,7 +14,7 @@ import { askToNotify, cancelExport, dismissExport, startExport, useExports } fro
 import { makeResolver } from './media'
 import { openFinishCheck } from './FinishCheck'
 import { openReadyToPost } from '../shell/ReadyToPost'
-import { openThumbnails } from '../shell/Thumbnails'
+import { openThumbnails, postKitUrl } from '../shell/Thumbnails'
 import { saveForExport } from './persistence'
 import { useEditor } from './store'
 import { timecode } from './timelineMath'
@@ -358,6 +358,7 @@ export function ExportDialog() {
                   <button className="btn sm" onClick={() => void openFinishCheck({ export: { exportId: result.exportId, name: tracked?.name ?? name, url: result.url } })} title="Watch it for faults, each at its second, with a fix for that second"><ListChecks size={14} /> Check this video</button>
                   {result.format !== 'gif' && <button className="btn sm" onClick={() => openReadyToPost({ exportId: result.exportId, name: tracked?.name ?? name, projectId: project.id, projectName: project.name })} title="Titles, a description with chapters, hashtags and a caption for each platform, written from what is said"><Megaphone size={14} /> Ready to post</button>}
                   {result.format !== 'gif' && !isAudioFormat(result.format ?? 'mp4') && <button className="btn sm" onClick={() => openThumbnails({ exportId: result.exportId, name: tracked?.name ?? name })} title="Three thumbnail designs from a frame of the video, each checked at the size people see it in a list"><ImageIcon size={14} /> Thumbnails</button>}
+                  <a className="btn sm" href={postKitUrl(result.exportId)} download title="One zip: the video, its thumbnails, its caption file and the words to post"><Package size={14} /> Post kit</a>
                 </div>
               )}
               {shareUrl && <input className="ed-input" readOnly value={shareUrl} style={{ marginTop: 8 }} onFocus={(e) => e.target.select()} aria-label="Share link" />}
@@ -710,6 +711,10 @@ function EditRecordingHelp() {
       <div className="eyebrow">Thumbnails</div>
       <p>
         Beside it, <b>Thumbnails</b> makes three designs for the export: <b>You, cut out</b> (you large on one side with an outline, over your brand colour), <b>Brand</b> (the frame itself with a fade, the words and your logo) and <b>Headline</b> (the words huge over a bold colour, you small at the edge). Producer picks the frame from the moments you show something and cuts you out of it for free; your AI writes two to five words that add to the title, and you can type your own. Each design is checked at the size people see it in a list, about 170 pixels wide: the words tall enough to read, standing out from what is behind them, off your face, and nothing in the bottom-right corner where YouTube shows the length (a short’s 9:16 cover keeps its words in the middle, which Instagram’s grid shows). Pick another of the six frames or type a moment, change the words, and press <b>Draw them again</b>. An AI picture behind you is optional, on your space’s picture key, with its price shown first. <b>Use this one</b> makes a design the export’s thumbnail and its share page’s poster; <b>Download</b> saves the JPG for YouTube (1280×720, under 2 MB).
+      </p>
+      <div className="eyebrow">The post kit</div>
+      <p>
+        <b>Post kit</b> (beside each export on the Exports page, in the export window, in Ready to post and in Thumbnails) downloads one zip with everything a post needs: the video, its thumbnails (the one in use as thumbnail.jpg), its caption file and the words to post, each platform’s under its own heading. It is made as it downloads, so it starts at once however long the video is. At the end of <b>Make shorts</b>, tick <b>Write their posts</b> beside Export all to have the words and a thumbnail made for every short as it finishes exporting; the price is shown before you start, and it starts unticked.
       </p>
     </div>
   )
