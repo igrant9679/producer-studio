@@ -568,6 +568,19 @@ $0.01)"); one answer from the space's AI following its writing rules, tidied to 
 plan: the script is not yet kept with the recording for the cut to prefer the take that follows it (the cut still picks
 the best take by itself); left for later.
 
+*As built, 10c (website part live 11 December, 41e15ba; desktop 0.9.1 released at 3:50 pm):* In the desktop app, Choose what to
+share opens Producer's own chooser: a small picture of each screen and window (Producer's own windows left out), the
+screens first. The chosen one is what the page records; nothing else can be picked by a page. For a whole **Screen**,
+Producer asks the app where the mouse is ten times a second while recording (by the recording's own seconds, not while
+paused). After Stop, **Zoom to where I was working** (ticked, with the number of places) passes them on; when Edit my
+recording opens on the recording, the zooms go on as one edit named for it: 1.8× zoom, eased in 0.6 s before, held,
+eased out 0.8 s after, a pan instead of out-and-in between places less than 2.5 s apart, a place only where the mouse
+stayed within a small circle for 0.8 s and the place (with close rests joined) lasted 1.2 s. Keyframes by the
+recording's own time, so the cut keeps them on the right moments. Not as planned: zooms follow where the mouse rests,
+not clicks (Electron can't see clicks outside its window without a native module); a window or Screen and camera (a zoom
+would cut the camera bubble off) records without them. The camera is now allowed in the desktop app, with the Mac
+camera entitlement and wording. 0.9.1's release notes are in docs/releases/v0.9.1.md.
+
 ### What Producer already has (and this step reuses)
 
 Uploads and Edit my recording (step 1), the microphone permission flow (dictation), the script writer and the space's

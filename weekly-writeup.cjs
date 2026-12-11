@@ -70,6 +70,7 @@ const AT_A_GLANCE = [
   ['11 Dec', 'Step 9, part 9b: a cutaway’s footage from your media library, or an AI clip with its price shown first', 'Live 11 Dec'],
   ['11 Dec', 'Step 9, part 9c: cutaways at the end of Edit my recording and in shorts; step 9 complete', 'Live 11 Dec'],
   ['11 Dec', 'Step 10, parts 10a and 10b: Record now (camera, screen, or both) with a teleprompter and Write it for me', 'Live 11 Dec'],
+  ['11 Dec', 'Step 10, part 10c: the desktop app’s own screen chooser and zooms to where you were working; desktop 0.9.1', 'Live 11 Dec (desktop 0.9.1 released at 3:50 pm)'],
 ]
 
 const SECTIONS = [
@@ -532,6 +533,18 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Record in Producer, part 10c: the desktop app zooms to where you were working (live; desktop 0.9.1)',
+    intro: 'The website part deployed at 3:38 in the afternoon on 11 December (41e15ba) while no jobs were running, after two retries: Docker Hub, where Railway gets the base system image, was timing out at 3:10 and 3:21. Desktop 0.9.1 released at 3:50 pm. This completes step 10.',
+    bullets: [
+      ['Choosing what to share: ', 'in the desktop app, Record now shows its own chooser, a small picture of each of your screens and windows. Windows gives desktop apps no chooser of its own, so this is what makes screen recording work there.'],
+      ['Zoom to where I was working: ', 'record a whole screen and Producer notes where your mouse rests as you work. After Stop, a tick (on to start) says how many places it found. When the recording opens in Edit my recording, smooth zooms go on at those places, held while you worked there, gliding from one to the next when they are close. They are ordinary keyframes: change or delete them, or Undo takes them all off.'],
+      ['Different from the plan: ', 'the zooms follow where the mouse rests, not where you click: the desktop app can’t see clicks in other programs without extra native code. A single window, or Screen and camera (a zoom would cut your camera bubble off), records without zooms.'],
+      ['Desktop 0.9.1: ', 'brings everything since 0.9.0 to the desktop app: Record now, shorts, Ready to post, cutaways, and this. Built, installed and started by the release workflow on GitHub’s computers, not on this one. Download it from the GitHub releases page; it doesn’t update itself yet.'],
+      ['Tested: ', '17 new tests and 33 deliberate faults planted in the new code, all caught (two only after I added a test). All tests pass, apart from the timing checks that fail when the machine is busy. The desktop app itself wasn’t run here, as you asked.'],
+      ['Next: ', 'step 11, other languages: captions translated, the server hearing languages other than English, and dubbing with your Gemini key. The plan is in the roadmap, with step 12’s.'],
+    ],
+  },
+  {
     title: 'Record in Producer, parts 10a and 10b: Record now, with a teleprompter (live)',
     intro: 'Deployed at 2:37 in the afternoon on 11 December (a8dc801) while no jobs were running. Step 10 was planned this afternoon in the roadmap; its last part, 10c, is the desktop app.',
     bullets: [
@@ -768,6 +781,7 @@ const HISTORY = [
   ['11 Dec 2026', '9b, cutaways from the media library or an AI clip, deployed and checked on the live site. Next: 9c.'],
   ['11 Dec 2026', '9c, cutaways in Edit my recording and in shorts, deployed; step 9 complete. The step 10 plan (recording in Producer) added to the roadmap.'],
   ['11 Dec 2026', '10a and 10b, Record now with a teleprompter and Write it for me, deployed. Next: 10c, the desktop app.'],
+  ['11 Dec 2026', '10c deployed and desktop 0.9.1 released at 3:50 pm: the app’s own screen chooser and zooms to where you were working. Step 10 complete. Steps 11 and 12 planned.'],
 ]
 
 // ---------------------------------------------------------------- layout
