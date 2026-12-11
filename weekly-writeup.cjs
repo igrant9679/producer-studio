@@ -73,6 +73,7 @@ const AT_A_GLANCE = [
   ['11 Dec', 'Step 10, part 10c: the desktop app’s own screen chooser and zooms to where you were working; desktop 0.9.1', 'Live 11 Dec (desktop 0.9.1 released at 3:50 pm)'],
   ['11 Dec', 'Step 11, part 11a: captions translated into other languages, each its own caption track, all of them in the post kit', 'Live 11 Dec'],
   ['11 Dec', 'Step 11, part 11b: Producer hears about 100 languages and tells which one you speak', 'Live 11 Dec'],
+  ['11 Dec', 'Step 11, part 11c: dubbing, a Gemini voice speaking the translated captions on their own track', 'Live 11 Dec'],
 ]
 
 const SECTIONS = [
@@ -535,6 +536,18 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Other languages, part 11c: dubbing (live)',
+    intro: 'Deployed at 6:32 in the evening on 11 December (ed77592) while no jobs were running. Step 11 is complete.',
+    bullets: [
+      ['What it does: ', 'translate your captions (11a), then press Dub… on the Captions tab. One of Google’s Gemini voices speaks each line at its caption’s time, on its own track named for the language. Your own voice drops underneath it while it speaks; music and sound effects stay; that language’s captions show.'],
+      ['Fitting the time: ', 'a line that takes longer to say than its caption is spoken up to 15% faster. If it still runs long, it runs into the pause after, and Producer tells you how many lines did so you can shorten them.'],
+      ['Voices: ', 'twelve of Google’s voices, each with how it sounds (firm, warm, upbeat…). Your own cloned voice stays in Voice Studio in the desktop app.'],
+      ['Cost: ', 'billed to your space’s own Gemini key, shown on the button first: about 1.4 cents a minute of speech until 31 December, double from 1 January (Google’s price rise, already built in). Dubs aren’t on the Usage page yet.'],
+      ['Tested: ', '16 new tests, and 34 deliberate faults planted in the new code, all caught. Google’s voice is a stand-in in the tests; the first real dub on the live site is the real check.'],
+      ['Next: ', 'step 12, sending a finished video to Publisher, where it waits for approval before it goes out.'],
+    ],
+  },
+  {
     title: 'Other languages, part 11b: Producer hears other languages (live)',
     intro: 'Deployed at 5:35 in the afternoon on 11 December (a7faf56) while no jobs were running.',
     bullets: [
@@ -810,6 +823,7 @@ const HISTORY = [
   ['11 Dec 2026', '10c deployed and desktop 0.9.1 released at 3:50 pm: the app’s own screen chooser and zooms to where you were working. Step 10 complete. Steps 11 and 12 planned.'],
   ['11 Dec 2026', '11a, captions in other languages, deployed. Next: 11b, the server hearing other languages.'],
   ['11 Dec 2026', '11b deployed: Producer hears about 100 languages. Next: 11c, dubbing.'],
+  ['11 Dec 2026', '11c deployed: dubbing. Step 11 complete. Next: step 12, Send to Publisher.'],
 ]
 
 // ---------------------------------------------------------------- layout

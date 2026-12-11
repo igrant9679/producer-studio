@@ -661,6 +661,16 @@ long), on its own audio track named for the language, with the recording's own v
 sound effects stay. The price is shown first; a space with no Gemini key is told so, and the desktop app's Voice Studio
 dubbing (with cloned voices) stays for those who want their own voice.
 
+*As built, 11c (live 11 December, ed77592):* **Dub…** sits beside Translate… on the Captions tab, offered on a caption
+track in a language the recordings don't speak. Twelve of Gemini's 30 prebuilt voices are offered, each with Google's
+one-word description. Each line is spoken by `gemini-3.8-flash-tts` (then Flash-Lite, if a key can't use it) on the
+space's Gemini key. A line longer than its caption is sped up at most 15%, then runs on, and the result says how many did.
+Every line is mixed into one sound file at its caption's time and put on a "Dub · <Language>" track. Tracks with
+someone speaking duck 20 dB under it, an earlier dub is muted (one language heard at a time), and the language's
+captions show, all in one edit. The price on the button is words → seconds → Google's audio tokens, at $9 a million
+until 31 December and $18 from 1 January (built in). Not on the Usage page yet. Not checked against a real Gemini key
+before release (the request shape is from Google's speech guide, read 11 December).
+
 ### What Producer already has (and this step reuses)
 
 Caption tracks with a language each, SRT/VTT import and export, the transcription job and its language setting, the
