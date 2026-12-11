@@ -3,8 +3,8 @@
 *Written 10 December 2026, after steps 1 to 6 of the first roadmap and the Windows app 0.9.0. Status: **approved by the
 owner on 10 December with all recommendations** (order 7 to 12; each short its own project; the space's AI picks the
 moments with code checking the edges; punch-in zooms on for shorts, off for Edit my recording; following the speaker
-with the cut-out model). Step 7 is live (7a–7d, 10–11 December). Step 8's plan, below step 7, was written on
-11 December and waits for the owner's approval.*
+with the cut-out model). Step 7 is live (7a–7d, 10–11 December). Step 8's plan, below step 7, was approved on
+11 December with every recommendation; it is being built.*
 
 ## Where Producer stands
 
@@ -260,7 +260,8 @@ Each short is its own project, so it can be edited like any video. **Export all*
 
 ## Step 8 in detail: Ready to post
 
-*Written 11 December 2026, after step 7 went live. Waiting for approval.*
+*Written 11 December 2026, after step 7 went live. **Approved by the owner on 11 December with every recommendation**
+(“go with your recommendations, without needing intervention from me”).*
 
 ### What it is
 
@@ -300,6 +301,16 @@ download (posting is step 12). It replaces the *Design studio* tile that says *C
   Publisher reads it from there in step 12.
 - **Your edits teach it.** An edited title counts as a correction (step 4c), so "no emojis in titles" or "never start
   with a question" can become a rule.
+- **As built (live 11 December, bc89d3c):** as planned, from the export window (and its list of earlier exports) and
+  the Exports page. The words are kept on the export (`exports.post`), not in the project file, so the project stays
+  light and Publisher can read them by export. The edit that teaches is "Write them again…" with what should change
+  (said twice, it is offered as a rule for the new *Posts* area), rather than every typed edit, which says what changed
+  but not why. TikTok is held to 2,200 characters, the limit for posting through other apps such as Publisher (its
+  own app takes 4,000); YouTube gets three hashtags (the ones shown above the title). The number check reads numbers
+  said in words too ("forty percent", "twenty twenty-six"). Tested: 47 new tests and 38 deliberate faults, all caught;
+  looked at on a local copy (the screen, a flag appearing as a title is changed, Instagram's five hashtags, Save). The
+  local look found one bug the tests had missed (in the app's development mode the window ignored every answer); fixed,
+  with a test.
 
 **8b. Three thumbnails.**
 - **The size:** 1280×720 JPG under 2 MB, YouTube's limit. A short gets a 1080×1920 cover too, because Reels and

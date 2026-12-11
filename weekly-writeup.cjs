@@ -63,6 +63,7 @@ const AT_A_GLANCE = [
   ['10 Dec', 'Step 7, part 7b: each short’s frame follows you when you move', 'Live 10 Dec'],
   ['10 Dec', 'Step 7, part 7c: punch-in zooms at the cuts and the moments that matter', 'Live 10 Dec'],
   ['11 Dec', 'Step 7, part 7d: export all your shorts at once (and their captions kept clear of the apps’ buttons)', 'Live 11 Dec'],
+  ['11 Dec', 'Step 8, part 8a: Ready to post, the titles, description, chapters, hashtags and captions for an export', 'Live 11 Dec'],
 ]
 
 const SECTIONS = [
@@ -525,6 +526,17 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Ready to post, part 8a: the words (live)',
+    intro: 'Deployed at 1:38 on 11 December (bc89d3c) while no jobs were running. Step 8 was approved the same night with every recommendation.',
+    bullets: [
+      ['What it does: ', 'on any finished export (the export window, or the Exports page) press Ready to post. Your AI reads what is said and writes three titles (YouTube can test up to three against each other), a description, chapters for a video of three minutes or more, hashtags, and a caption each for TikTok, Instagram Reels and LinkedIn. Before anything is asked it says what it will do and that it is one question to your AI about the transcript.'],
+      ['Checked by code: ', 'each title shows the line of the video it is built on. Any number in a title, description or caption that the video never says is pointed out beside it (it reads numbers said in words too, like “forty percent”). Chapters follow YouTube’s rules (the first at 0:00, at least three, each ten seconds or more) or there are none, with the reason. Each platform’s limits come from one table: Instagram five hashtags, YouTube a 100-character title, TikTok 2,200 characters.'],
+      ['Yours to change: ', 'edit anything, press Save, and copy each platform’s text, which already has the right hashtags and, for YouTube, the chapters under the description. “Write them again…” takes what should change; say the same thing twice and Producer offers it as a rule for a new Posts area. Nothing is posted for you (that is step 12, through Publisher).'],
+      ['Tested: ', '47 new tests and 38 deliberate faults planted in the new code, all caught. Looked at on a local copy, where it found one bug the tests had missed (in the app’s development mode the window ignored every answer); fixed, with a test.'],
+      ['Next: ', '8b, three thumbnails for each export.'],
+    ],
+  },
+  {
     title: 'Export all your shorts, part 7d (live)',
     intro: 'Deployed just after midnight on 11 December (cdde0e0) while no jobs were running. This completes step 7.',
     bullets: [
@@ -533,7 +545,7 @@ const SECTIONS = [
       ['The finish check: ', 'tick “Run the finish check on each one” and every export is checked as it finishes; each short then says “Checked: fine” or how many things to look at.'],
       ['A bug it found, fixed: ', 'every short made since 7a had its captions sitting a little under the TikTok, Reels and Shorts buttons on the right (the part of the frame those apps leave clear isn’t centred), and a long hook’s dark background did the same. The finish check spotted it, but its fix (“Move the captions down”) put them back where they were. Shorts are now made clear of the buttons, and the finish check offers “Make the captions narrower” instead. Shorts made before today keep their old captions; the finish check fixes one in a click.'],
       ['Tested: ', '22 new tests and 28 deliberate faults planted in the new code, all caught. 2,642 tests pass. Looked at on a local copy: two shorts made, Export all with the finish check, both rendered, both “Checked: fine”, and both files downloaded.'],
-      ['Next: ', 'step 7 is complete. The plan for step 8, Ready to post, comes to you for approval before anything is built.'],
+      ['Next: ', 'step 7 is complete. The plan for step 8, Ready to post, was approved the same night and 8a went live after it.'],
     ],
   },
   {
@@ -606,7 +618,6 @@ const SECTIONS = [
 ]
 
 const WAITING = [
-  ['Approve the plan for step 8, Ready to post. ', 'It is in plans/next-roadmap.md on the reports branch, under “Step 8 in detail”: three titles, a description with chapters, hashtags and a caption per platform, and three thumbnails for every export, checked by code before you see them. Five decisions, each with a recommendation; say “go with your recommendations” or change any of them.'],
   ['Try Make shorts on a long recording. ', 'On producerstudio.app, Create new → Make shorts from a recording, with a talk or webinar of yours. Tell me whether the AI’s picks are the moments you would have picked, and whether the hooks sound like you.'],
   ['Try the cut-out on one of your recordings. ', 'On producerstudio.app, select a recording of yourself, open the Smart tab, press Preview on a still to see the edge first, then Replace the background with your brand colour; or right-click a title over the recording and choose Put the person in front. Tell me how the edge looks around your hair and hands, and how long it took.'],
   ['Install the Windows app 0.9.0. ', 'From the GitHub release (Producer-Studio-Setup-0.9.0.exe), over 0.8.0 or 0.7.4. Tell me if anything you used before is missing or if the new parts misbehave on the desktop.'],
@@ -675,6 +686,7 @@ const HISTORY = [
   ['10 Dec 2026', 'The cut-out on a still built, tested and deployed, and the research and next roadmap (steps 7 to 12, with the plan for step 7) added, waiting for your approval (“roadmap and cut-out preview without needing intervention from me”).'],
   ['10 Dec 2026', 'Roadmap approved with every recommendation (“go with your recommendations, without needing intervention from me”). Step 7a, shorts from one recording, built, tested and deployed; then 7b, each short’s frame follows you, and 7c, punch-in zooms, deployed the same evening, and 7d, export all, just after midnight: step 7 complete.'],
   ['11 Dec 2026', 'Step 7d, export all, deployed; step 7 complete. The plan for step 8, Ready to post, written and added to the list of what I’m waiting on.'],
+  ['11 Dec 2026', 'Step 8 approved with every recommendation (“go with your recommendations, without needing intervention from me”); 8a, Ready to post’s words, deployed. Removed the approval from the waiting list.'],
 ]
 
 // ---------------------------------------------------------------- layout
