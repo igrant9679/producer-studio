@@ -762,6 +762,9 @@ function GraphicsHelp() {
       <p>
         On the stills, a cutaway can take its footage from somewhere else: <b>Your media library</b> (the library clip whose title and description best match the words; none is used when none matches) or <b>An AI clip</b> made from the words by your space’s own video model. The AI clip’s price is shown before anything is made, and it is made only when you press <b>Make it now</b> or put the graphics on. Each is offered only when your space has it.
       </p>
+      <p>
+        At the end of <b>Edit my recording</b>, tick <b>With cutaways</b> beside Add graphics next to have your AI’s cutaways listed switched on; unticked, they are listed switched off for you to turn on. <b>Make shorts from this recording…</b> on a clip’s menu keeps the cutaways of your edit in the shorts they fall inside, over the same words (untick it in the window to leave them out).
+      </p>
       <div className="eyebrow">Showing a website</div>
       <p>
         A moment can show a public web page: in a moment’s Edit, choose <b>A website</b> and give its address. In a video made from an idea, a scene’s <b>On screen</b> choice has <b>Show a website</b> too. Producer opens the page in its own browser at the video’s size, declines the cookie banner (or hides it when it has no decline), and records a smooth scroll that stops on the headings and pictures you name, as you say them.

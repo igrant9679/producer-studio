@@ -102,7 +102,7 @@ async function ensureTranscripts(assetIds: string[], mine: () => boolean, say: (
  * Open "Graphics over footage" on a recording: the clip right-clicked, or every clip of the recording's files (from the
  * end of Edit my recording, where the cut has split it and the sound step may have swapped in a polished copy).
  */
-export async function openGraphics(o: { itemId?: string; assetIds?: string[] }) {
+export async function openGraphics(o: { itemId?: string; assetIds?: string[]; /** Step 9c: false (Edit my recording, unless asked for) offers the AI's cutaways switched off. */ cutaways?: boolean }) {
   if (demoBlocked('Graphics over footage')) return
   if (G().open) return toast('Graphics are already being added')
   const p = S().project
@@ -143,7 +143,8 @@ export async function openGraphics(o: { itemId?: string; assetIds?: string[] }) 
     const done = await waitForJob<{ plan: BeatPlan; sounds: GraphicSound[]; framing?: Framing | null }>(job.id, (j) => say(j.message ?? '', j.progress, job.id))
     if (!mine()) return
     if (!done.result?.plan) throw new Error('The moments didn’t come back')
-    useGraphics.setState({ beats: done.result.plan.beats, note: done.result.plan.note, rules: done.result.plan.rules, sounds: done.result.sounds ?? [], sound: (done.result.sounds ?? []).length > 0, framing: done.result.framing ?? null, phase: { step: 'beats' } })
+    const beats = o.cutaways === false ? done.result.plan.beats.map((b) => (b.graphic.kind === 'cutaway' ? { ...b, on: false } : b)) : done.result.plan.beats
+    useGraphics.setState({ beats, note: done.result.plan.note, rules: done.result.plan.rules, sounds: done.result.sounds ?? [], sound: (done.result.sounds ?? []).length > 0, framing: done.result.framing ?? null, phase: { step: 'beats' } })
   } catch (e) {
     if (!mine()) return
     const message = e instanceof Error ? e.message : 'It failed'

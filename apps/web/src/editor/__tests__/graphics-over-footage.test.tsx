@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import { useSession } from '../../lib/session'
 import { useToasts } from '../../lib/toast'
-import { GraphicsHost, addBeatAtPlayhead, aiClipPrice, creditLine, doneSentence, forgetCutawaySources, openGraphics, useGraphics } from '../GraphicsOverFootage'
+import { GraphicsHost, addBeatAtPlayhead, aiClipPrice, closeGraphics, creditLine, doneSentence, forgetCutawaySources, openGraphics, useGraphics } from '../GraphicsOverFootage'
 import { RecordingCleanupHost, useRecordingCleanup } from '../RecordingCleanup'
 import { graphicsApi } from '../../lib/graphicsApi'
 import { useSmart } from '../smartActions'
@@ -510,6 +510,43 @@ describe('Graphics over footage', () => {
     await screen.findByText('Step 1 of 3: the moments')
     expect(useRecordingCleanup.getState().itemId).toBeNull()
     expect(call.mock.calls[0][0].lines).toHaveLength(4)
+  })
+
+  it('step 9c: from Edit my recording, the AI’s cutaways are listed off unless “With cutaways” is ticked', async () => {
+    const withCut = (lines: Array<{ start: number; end: number; text: string }>): Beat[] => [...beatsOf(lines), { id: 'c1', start: lines[2].start, end: lines[2].end, graphic: { kind: 'cutaway', search: 'a busy workshop' }, why: 'a place', on: true, from: 'ai' }]
+    mockPlan({ beats: withCut })
+    const done = () => act(() => useRecordingCleanup.setState({ itemId: 'va', assetId: 'a', assetIds: ['a'], notes: ['The cut: nothing to cut.'], phase: { step: 'done' } }))
+    done()
+    render(
+      <>
+        <RecordingCleanupHost />
+        <GraphicsHost />
+      </>,
+    )
+    const box = screen.getByRole('checkbox', { name: /With cutaways/ }) as HTMLInputElement
+    expect(box.checked).toBe(false)
+    screen.getByText(/Unticked, its cutaways are listed switched off/)
+    fireEvent.click(screen.getByRole('button', { name: 'Add graphics next' }))
+    await screen.findByText('Step 1 of 3: the moments')
+    const st = useGraphics.getState().beats
+    expect(st.find((b) => b.id === 'c1')!.on).toBe(false)
+    // the graphics are as the AI said
+    expect(st.find((b) => b.id === 'b1')!.on).toBe(true)
+    act(() => closeGraphics())
+    // ticked: on as the AI said
+    done()
+    fireEvent.click(await screen.findByRole('checkbox', { name: /With cutaways/ }))
+    expect(screen.queryByText(/Unticked, its cutaways/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Add graphics next' }))
+    await waitFor(() => expect(useGraphics.getState().beats.find((b) => b.id === 'c1')?.on).toBe(true))
+  })
+
+  it('step 9c: from a clip’s menu, the AI’s cutaways are on as it said', async () => {
+    mockPlan({ beats: (lines) => [{ id: 'c1', start: lines[2].start, end: lines[2].end, graphic: { kind: 'cutaway', search: 'a busy workshop' }, why: 'a place', on: true, from: 'ai' }] })
+    render(<GraphicsHost />)
+    await act(() => openGraphics({ itemId: 'va' }))
+    await screen.findByText('Step 1 of 3: the moments')
+    expect(useGraphics.getState().beats[0].on).toBe(true)
   })
 
   it('a clip that is not a recording, or nothing on the timeline, is refused', async () => {

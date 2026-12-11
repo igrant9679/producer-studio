@@ -3,16 +3,20 @@
 // (whole lines, 15–75 seconds, no overlap) and the person ticks, nudges and renames them. Each ticked moment becomes its
 // own 9:16 project: that part of the recording filling the frame, the cut plan of Edit my recording applied (pauses,
 // fillers, every repeated line's last take), captions above the platforms' buttons, and the hook as a title for the
-// first seconds. Source seconds throughout are seconds into the recording's file.
+// first seconds. Source seconds throughout are seconds into the recording's file. Step 9c: made from an edited
+// recording, a short keeps the cutaways that fall inside its moment (`cutawaysOver`), at the words they were over.
 import { generateCaptions } from './captions'
-import { createProject, createTextItem, createVideoItem } from './factory'
-import { addAsset, addItem } from './ops'
+import { createImageItem, createProject, createTextItem, createTrack, createVideoItem } from './factory'
+import { addAsset, addItem, projectDuration } from './ops'
+import { clipSourceAt } from './speed'
+import { timelineAtSource } from './replace'
+import { CUTAWAY_PUSH } from './overlays'
 import { CAPTION_PRESETS } from './presets'
 import { applyCutPlan, buildCutPlan } from './retakes'
 import { verticalSafeRect } from './safeZones'
 import { type PersonSample, applyFollow, headHeight } from './follow'
 import { FACE_Y, type PunchStyle, applyPunchIns } from './punchIn'
-import type { Asset, CaptionStyle, Project, Transcript } from './types'
+import type { Asset, AudioItem, CaptionStyle, Item, Project, Transcript, VideoItem } from './types'
 
 /** A line of what was said (source seconds), as the moments are counted in. */
 export interface ShortLine {
@@ -152,6 +156,67 @@ export interface ShortOptions {
   samples?: PersonSample[]
   /** Punch-in zooms at the jump cuts and key moments (part 7c); smooth unless said. */
   punch?: PunchStyle
+  /** Cutaways from the edited recording (step 9c, `cutawaysOver`): the ones inside the moment go on, over the same words. */
+  cutaways?: CarriedCutaway[]
+}
+
+/** A cutaway on an edited recording, by where it is in the recording's file (step 9c), to carry into a short. */
+export interface CarriedCutaway {
+  asset: Asset
+  /** Source seconds of the recording it starts over. */
+  at: number
+  duration: number
+  /** Seconds into its own clip it starts (a stock clip skips its first frames). */
+  in: number
+  name: string
+}
+
+/** Items Graphics over footage put on as cutaways (step 9): found by the name it gives them. */
+export const isCutawayItem = (it: Item) => (it.type === 'video' || it.type === 'image') && (it.name ?? '').startsWith('Cutaway · ')
+
+/** The cutaways over a recording in this project, each placed by the recording's source time it starts over. */
+export function cutawaysOver(p: Project, assetId: string): CarriedCutaway[] {
+  const items = p.tracks.flatMap((t) => t.items)
+  const recs = items.filter((it): it is VideoItem | AudioItem => (it.type === 'video' || it.type === 'audio') && it.assetId === assetId && !(it.type === 'video' && it.freezeAt !== undefined))
+  const out: CarriedCutaway[] = []
+  for (const c of items) {
+    if (!isCutawayItem(c) || !('assetId' in c)) continue
+    const asset = p.assets[c.assetId]
+    const rec = recs.find((r) => c.start >= r.start - 0.001 && c.start < r.start + r.duration)
+    if (!asset || !rec) continue
+    out.push({ asset, at: Math.round(clipSourceAt(rec, c.start - rec.start) * 1000) / 1000, duration: c.duration, in: c.type === 'video' ? c.in : 0, name: c.name ?? 'Cutaway' })
+  }
+  return out.sort((a, b) => a.at - b.at)
+}
+
+/** The shortest a carried cutaway can be once a short's end cuts it (shorter is a flash, so it is left out). */
+const CARRIED_MIN = 1.5
+
+/** Lays carried cutaways over a short (silent, filling the 9:16 frame, fading), on their own track above the recording. */
+function addCutaways(p0: Project, assetId: string, cuts: CarriedCutaway[]): Project {
+  let p = p0
+  const recs = p.tracks.flatMap((t) => t.items).filter((it) => it.type === 'video' && it.assetId === assetId)
+  const end = projectDuration(p)
+  const track = createTrack('overlay', { name: 'Cutaways' })
+  for (const c of cuts) {
+    const t = recs.map((r) => timelineAtSource(r, c.at)).find((x) => x !== undefined)
+    if (t === undefined) continue
+    const duration = Math.round(Math.min(c.duration, end - t) * 1000) / 1000
+    if (duration < CARRIED_MIN) continue
+    // a clip ends where it ended; it doesn't run on past the short's end
+    if (track.items.some((x) => t < x.start + x.duration && x.start < t + duration)) continue
+    p = addAsset(p, c.asset)
+    const anim = { in: { preset: 'fade' as const, duration: 0.25 }, out: { preset: 'fade' as const, duration: 0.25 } }
+    const base = { name: c.name, duration, fit: 'cover' as const, transform: { x: 0, y: 0, scale: 1, rotation: 0 }, animations: anim }
+    track.items.push(
+      c.asset.kind === 'image'
+        ? createImageItem(p.assets[c.asset.id], t, { ...base, keyframes: { scale: [{ t: 0, value: 1 }, { t: duration, value: CUTAWAY_PUSH }] } })
+        : createVideoItem(p.assets[c.asset.id], t, { ...base, in: c.in, volume: 0 }),
+    )
+  }
+  if (!track.items.length) return p
+  track.items.sort((a, b) => a.start - b.start)
+  return { ...p, tracks: [...p.tracks, track], updatedAt: Date.now() }
 }
 
 /** Seconds the hook stays on screen. */
@@ -171,6 +236,8 @@ export function shortProject(o: ShortOptions): Project {
   const punch = o.punch ?? 'smooth'
   if (punch !== 'none') p = applyPunchIns(p, asset.id, { style: punch, faceY: samples.some((s) => s.head) ? headHeight(samples) : FACE_Y })
   if (samples.length) p = applyFollow(p, asset.id, samples)
+  // cutaways over the cut and framed recording, under the captions and the hook
+  if (o.cutaways?.length) p = addCutaways(p, asset.id, o.cutaways)
   if (o.captions !== false && asset.transcript) p = generateCaptions(p, { style: shortCaptionStyle() })
   if (o.hook !== false && m.hook.trim()) {
     const safe = verticalSafeRect(W, H)

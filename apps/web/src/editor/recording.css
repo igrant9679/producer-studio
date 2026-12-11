@@ -30,6 +30,7 @@
 .ed-cleanup-looks img, .ed-cleanup-nostill { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: calc(var(--radius) - 2px); background: linear-gradient(135deg, #c9a27e, #6b8fb3); }
 .ed-cleanup-looks small { color: var(--text-3); }
 .ed-cleanup-punch { display: flex; gap: 8px; align-items: center; margin: 0 0 10px; }
+.ed-cleanup-cutaways { display: flex; gap: 8px; align-items: center; margin: 10px 0 2px; }
 .ed-punch-styles { border: 0; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; }
 .ed-punch-styles legend { font-weight: 600; margin-bottom: 6px; }
 .ed-punch-styles label { display: flex; gap: 8px; align-items: flex-start; }

@@ -873,6 +873,12 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   `makeAiClip(cutawayPrompt(search))` at the cutaway's whole seconds and the project's shape, origin `ai`, counted on Usage
   by `generateVideo`. The window offers each only where the space has it (`GET ?workspaceId` → `sources`) and says an AI
   clip's price first (fal's price a second × seconds; Gemini: billed to the space's Google key).
+  **Part 9c (11 Dec 2026)**, web and core only: Edit my recording's Done step has **With cutaways** (off to start) beside
+  Add graphics next; unticked, `openGraphics({cutaways: false})` lists the AI's cutaways switched off. Make shorts opened
+  from a clip's menu takes the edit's cutaways over that recording (`cutawaysOver` in core `shorts.ts`: items named
+  `Cutaway · …`, placed by the source second they start over) and `shortProject({cutaways})` lays those inside each
+  moment over the same words (`timelineAtSource` on the cut pieces) on a `Cutaways` track under the captions and hook,
+  cut at the short's end, none under 1.5 s.
 - **The speaker cut out ("Cut-outs, websites, physics and maths", part 6d, 9 Dec 2026)**: Remove background works with
   nothing installed. `media/matting.ts` runs MODNet (portrait matting, Apache-2.0, `vendor/modnet/modnet.onnx`, float32,
   hash tested; it measured faster than the 8-bit export on the processor) through `onnxruntime-node` on the server's CPU

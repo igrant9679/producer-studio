@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'cutaways-everywhere',
+    at: '2026-12-11T13:24:49-05:00',
+    title: 'Cutaways at the end of Edit my recording, and in your shorts',
+    text: 'At the end of Edit my recording, tick With cutaways beside Add graphics next to have your AI’s cutaways ready to go on. Shorts made from a recording’s menu keep the cutaways of your edit that fall inside them, over the same words.',
+    where: 'Edit my recording → Done; right-click a recording → Make shorts from this recording…',
+  },
+  {
     id: 'cutaways-sources',
     at: '2026-12-11T12:48:50-05:00',
     title: 'Cutaways from your media library, or an AI clip',

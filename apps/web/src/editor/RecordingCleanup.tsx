@@ -736,10 +736,12 @@ function CaptionsStep() {
 
 function DoneStep() {
   const notes = useRecordingCleanup((s) => s.notes)
+  // cutaways (step 9c): off to start here, like every choice that adds something new to the recording
+  const [cutaways, setCutaways] = useState(false)
   const graphicsNext = () => {
     const assetIds = useRecordingCleanup.getState().assetIds
     closeRecordingCleanup()
-    void openGraphics({ assetIds })
+    void openGraphics({ assetIds, cutaways })
   }
   return (
     <>
@@ -751,6 +753,10 @@ function DoneStep() {
           ))}
         </ul>
         <p className="muted">It is an ordinary project now: change anything by hand, and Undo takes back each step.</p>
+        <label className="ed-cleanup-cutaways">
+          <input type="checkbox" checked={cutaways} onChange={(e) => setCutaways(e.target.checked)} /> With cutaways: a few seconds of footage of what you talk about, over the recording
+        </label>
+        <p className="muted">Your AI suggests where with the graphics; you see each one before it goes on.{cutaways ? '' : ' Unticked, its cutaways are listed switched off.'}</p>
       </div>
       <footer>
         <button type="button" className="btn sm" onClick={graphicsNext}>

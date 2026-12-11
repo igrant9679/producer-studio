@@ -77,7 +77,7 @@ function show(node: React.ReactNode) {
 
 beforeEach(() => {
   useSession.setState({ status: 'ready', user: undefined, workspaces: [], workspaceId: 'w1' } as never)
-  useMakeShorts.setState({ assetId: null })
+  useMakeShorts.setState({ assetId: null, cutaways: undefined })
 })
 afterEach(() => {
   cleanup()
@@ -275,5 +275,41 @@ describe('Make shorts from a recording', () => {
     expect(await screen.findByRole('heading', { name: '2 shorts are ready to edit' })).toBeTruthy()
     const plain = videoItems(create.mock.calls[0][0].project as Project) as unknown as Array<{ transform: { scale: number }; keyframes: { scale?: unknown } }>
     expect(plain.every((v) => v.transform.scale === 1 && !v.keyframes.scale)).toBe(true)
+  })
+
+  it('step 9c: opened from an edit with cutaways, keeps those inside each short (on to start), or none when unticked', async () => {
+    const { create } = mockAll(twoMoments(), { available: false })
+    const stock: Asset = { id: 'stock', kind: 'video', name: 'Cutaway', src: '/s.mp4', duration: 10, width: 1280, height: 720 }
+    const moments = twoMoments().moments
+    // one over the second moment's words; one before both
+    const at = moments[1].start + 3
+    act(() => openMakeShorts('rec', [{ asset: stock, at: 2, duration: 4, in: 0.5, name: 'Cutaway · early' }, { asset: stock, at, duration: 4, in: 0.5, name: 'Cutaway · fishing boats' }]))
+    show(<MakeShortsHost />)
+    await screen.findByRole('list', { name: 'Moments' })
+    const box = screen.getByRole('checkbox', { name: 'The 2 cutaways from your edit, in the shorts they fall inside' }) as HTMLInputElement
+    expect(box.checked).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Make 2 shorts' }))
+    expect(await screen.findByRole('heading', { name: '2 shorts are ready to edit' })).toBeTruthy()
+    const cuts = (k: number) => (create.mock.calls[k][0].project as Project).tracks.find((t) => t.name === 'Cutaways')?.items ?? []
+    expect(cuts(0)).toEqual([])
+    expect(cuts(1).map((i) => i.name)).toEqual(['Cutaway · fishing boats'])
+    expect((create.mock.calls[1][0].project as Project).assets.stock).toBeTruthy()
+    cleanup()
+    create.mockClear()
+    // unticked: none
+    act(() => openMakeShorts('rec', [{ asset: stock, at, duration: 4, in: 0.5, name: 'Cutaway · fishing boats' }]))
+    show(<MakeShortsHost />)
+    await screen.findByRole('list', { name: 'Moments' })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'The cutaway from your edit, in the shorts it falls inside' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Make 2 shorts' }))
+    expect(await screen.findByRole('heading', { name: '2 shorts are ready to edit' })).toBeTruthy()
+    expect(cuts(1)).toEqual([])
+  })
+
+  it('step 9c: opened without cutaways (from the shell), offers none', async () => {
+    mockAll(twoMoments(), { available: false })
+    show(<MakeShortsModal assetId="rec" onClose={() => undefined} />)
+    await screen.findByRole('list', { name: 'Moments' })
+    expect(screen.queryByRole('checkbox', { name: /from your edit/ })).toBeNull()
   })
 })

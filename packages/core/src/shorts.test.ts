@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { captionTracks } from './captions'
-import { itemEnd } from './ops'
+import { addAsset, addItem, itemEnd } from './ops'
+import { createImageItem, createProject, createTrack, createVideoItem } from './factory'
 import { verticalSafeRect } from './safeZones'
-import { HOOK_SECONDS, MAX_SHORTS, SHORT_SECONDS, SHORT_SIZE, checkMoments, momentText, nudgeMoment, overlapping, shortCaptionStyle, shortLines, shortProject } from './shorts'
+import { HOOK_SECONDS, MAX_SHORTS, SHORT_SECONDS, SHORT_SIZE, checkMoments, momentText, nudgeMoment, overlapping, shortCaptionStyle, shortLines, shortProject, cutawaysOver } from './shorts'
 import { checkProject } from './finishCheck'
-import type { Asset, TextItem, Transcript, TranscriptWord, VideoItem } from './types'
+import type { Asset, ImageItem, TextItem, Transcript, TranscriptWord, VideoItem } from './types'
 
 /** `n` sentences of ten words, each ending in a full stop, 0.6 s apart: about 4.1 s a line. */
 function talk(n: number): Transcript {
@@ -188,5 +189,75 @@ describe('punch-in zooms in a short', () => {
     expect(zoomed.length).toBeGreaterThan(1)
     expect(zoomed.some((v) => v.transform.scale > 1 || v.keyframes.scale)).toBe(true)
     expect(vids(shortProject({ asset, moment, punch: 'none' })).every((v) => v.transform.scale === 1 && !v.keyframes.scale)).toBe(true)
+  })
+})
+
+describe('cutaways carried into a short (step 9c)', () => {
+  // an edit of the recording: its 30–40 s cut out, a photo cutaway over 5 s and a stock clip over 45 s (35 s on the timeline)
+  const stock: Asset = { id: 'stock', kind: 'video', name: 'Cutaway', src: '/s.mp4', duration: 10, width: 1280, height: 720 }
+  const photo: Asset = { id: 'photo', kind: 'image', name: 'Cutaway', src: '/p.jpg', width: 1280, height: 720 }
+  function edited() {
+    let p = createProject({ name: 'Talk', width: 1920, height: 1080 })
+    p = addAsset(addAsset(addAsset(p, asset), stock), photo)
+    p = addItem(p, createVideoItem(p.assets.rec, 0, { in: 0, duration: 30 }))
+    p = addItem(p, createVideoItem(p.assets.rec, 30, { in: 40, duration: 100 }), p.tracks[0].id)
+    const track = createTrack('overlay', { name: 'Graphics 1' })
+    track.items.push(createImageItem(p.assets.photo, 5, { name: 'Cutaway · a harbour', duration: 3 }), createVideoItem(p.assets.stock, 35, { name: 'Cutaway · fishing boats', in: 0.5, duration: 4, volume: 0 }), createVideoItem(p.assets.stock, 60, { name: 'Logo sting', duration: 2 }))
+    return { ...p, tracks: [...p.tracks, track] }
+  }
+  const [m] = checkMoments(lines, [{ fromLine: 9, toLine: 17, title: 'Boats', hook: 'Boats' }])
+
+  it('finds the cutaways over a recording by the source time they start over; nothing else on the tracks', () => {
+    expect(cutawaysOver(edited(), 'rec')).toEqual([
+      { asset: photo, at: 5, duration: 3, in: 0, name: 'Cutaway · a harbour' },
+      { asset: stock, at: 45, duration: 4, in: 0.5, name: 'Cutaway · fishing boats' },
+    ])
+    expect(cutawaysOver(edited(), 'other')).toEqual([])
+  })
+
+  it('a short keeps the ones inside its moment, over the same words, silent, under its captions and hook', () => {
+    expect(m.start).toBeLessThan(45)
+    const s = shortProject({ asset, moment: m, cut: false, punch: 'none', cutaways: cutawaysOver(edited(), 'rec') })
+    const names = s.tracks.map((t) => t.name)
+    const k = s.tracks.findIndex((t) => t.name === 'Cutaways')
+    expect(k).toBeGreaterThan(0)
+    const items = s.tracks[k].items as VideoItem[]
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({ type: 'video', assetId: 'stock', name: 'Cutaway · fishing boats', in: 0.5, duration: 4, volume: 0, fit: 'cover' })
+    expect(items[0].start).toBeCloseTo(45 - m.start, 2)
+    expect(s.assets.stock).toEqual(stock)
+    expect(s.assets.photo).toBeUndefined()
+    // over the recording, under the captions and the hook
+    const capt = s.tracks.findIndex((t) => t.kind === 'caption')
+    const hook = s.tracks.findIndex((t) => t.items.some((i) => i.name === 'Hook'))
+    expect(capt).toBeGreaterThan(k)
+    expect(hook).toBeGreaterThan(k)
+    expect(names.indexOf('Cutaways')).toBe(k)
+    // cut short at the short's end; less than 1.5 s left, none
+    const nearEnd = [{ asset: stock, at: m.end - 2.5, duration: 4, in: 0, name: 'Cutaway · end' }, { asset: photo, at: m.end - 1, duration: 3, in: 0, name: 'Cutaway · too late' }]
+    const e = shortProject({ asset, moment: m, cut: false, punch: 'none', cutaways: nearEnd })
+    const left = e.tracks.find((t) => t.name === 'Cutaways')!.items
+    expect(left.map((i) => i.name)).toEqual(['Cutaway · end'])
+    expect(left[0].start + left[0].duration).toBeCloseTo(m.end - m.start, 2)
+    // on its own, the one with a second left is still left out
+    const late = shortProject({ asset, moment: m, cut: false, punch: 'none', cutaways: [nearEnd[1]] })
+    expect(late.tracks.some((t) => t.name === 'Cutaways')).toBe(false)
+    // none inside the moment: no empty track
+    const outside = shortProject({ asset, moment: m, cut: false, punch: 'none', cutaways: [{ asset: stock, at: 5, duration: 4, in: 0, name: 'Cutaway · early' }] })
+    expect(outside.tracks.some((t) => t.name === 'Cutaways')).toBe(false)
+    // a photo pushes in as on the edit
+    const ph = shortProject({ asset, moment: m, cut: false, punch: 'none', cutaways: [{ asset: photo, at: 45, duration: 3, in: 0, name: 'Cutaway · harbour' }] })
+    const img = ph.tracks.find((t) => t.name === 'Cutaways')!.items[0] as ImageItem
+    expect(img.type).toBe('image')
+    expect(img.keyframes?.scale?.at(-1)?.value).toBeGreaterThan(1)
+  })
+
+  it('with the pauses cut, a cutaway still starts over its words; none given, no track', () => {
+    const s = shortProject({ asset, moment: m, cutaways: cutawaysOver(edited(), 'rec') })
+    const c = s.tracks.find((t) => t.name === 'Cutaways')!.items[0]
+    const rec = s.tracks.flatMap((t) => t.items).filter((i): i is VideoItem => i.type === 'video' && i.assetId === 'rec')
+    const over = rec.find((r) => c.start >= r.start && c.start < r.start + r.duration)!
+    expect(over.in + (c.start - over.start) * (over.speed ?? 1)).toBeCloseTo(45, 1)
+    expect(shortProject({ asset, moment: m }).tracks.some((t) => t.name === 'Cutaways')).toBe(false)
   })
 })
