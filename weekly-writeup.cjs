@@ -60,6 +60,7 @@ const AT_A_GLANCE = [
   ['10 Dec', 'The cut-out on a still: see the edge in a second or two before cutting out a whole clip', 'Live 10 Dec'],
   ['10 Dec', 'Research and the next roadmap (steps 7 to 12), with the plan for step 7: shorts from one recording', 'Approved 10 Dec'],
   ['10 Dec', 'Step 7, part 7a: shorts from one recording (your AI picks the moments, each becomes a 9:16 short)', 'Live 10 Dec'],
+  ['10 Dec', 'Step 7, part 7b: each short’s frame follows you when you move', 'Live 10 Dec'],
 ]
 
 const SECTIONS = [
@@ -522,6 +523,19 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Shorts that follow you, part 7b (live)',
+    intro: 'Deployed on 10 December (f31595c) while no jobs were running.',
+    bullets: [
+      ['Where: ', 'Make shorts from a recording has a new choice, “The frame follows you when you move”, ticked by default.'],
+      ['What happens: ', 'before the shorts are made, Producer looks at each ticked moment about twice a second with the same model the background cut-out uses, and finds your head. The window says how long it will take first (about a minute for a few shorts). In each short the 9:16 frame then holds still while you stay near the middle and pans smoothly after you when you step to one side and stay there. A lean or a gesture doesn’t move it. The pans are ordinary keyframes in the project, so you can change them.'],
+      ['Two people in the picture: ', 'it follows the one whose head is highest in the frame, and a second person beside them doesn’t pull it off (found on the real interview clip, where the woman leaning in dragged it between them; fixed before release). Following whoever is speaking is in Later.'],
+      ['If it can’t: ', 'when the server has no cut-out model the choice is greyed out and says why; if finding you fails, the shorts are still made, framed from the middle, and the window says why.'],
+      ['Cost: ', 'no AI and no credits: it runs on the server’s own processor.'],
+      ['Not yet: ', 'graphics over footage still place their panels from a fixed guess of where you are; punch-in zooms (7c) and Export all (7d) are next.'],
+      ['Tested: ', '33 new tests, one with the real model on the real interview clip, and 42 deliberate faults planted in the new code, all caught (eight only after I added the missing tests). All 2,602 tests pass. Looked at on a local copy: a 40-second recording with the person stepping across the room at 20 seconds; finding him took about 40 seconds, and the short holds on him, pans after him a second after he moves, and holds again.'],
+    ],
+  },
+  {
     title: 'Shorts from one recording, part 7a (live)',
     intro: 'You approved the roadmap with every recommendation on 10 December (“go with your recommendations, without needing intervention from me”), so step 7 is being built in its four parts. The first is live: deployed on 10 December (82305b2) while no jobs were running.',
     bullets: [
@@ -631,7 +645,7 @@ const HISTORY = [
   ['9 Dec 2026', 'Part 6d (the speaker cut out) built, measured, tested and deployed; step 6 is complete (“proceed all the way through without needing intervention from me”).'],
   ['9 Dec 2026', 'Windows app 0.9.0 released on GitHub (“plz continue”, after I recommended it); the 0.8.0 What’s new entry corrected.'],
   ['10 Dec 2026', 'The cut-out on a still built, tested and deployed, and the research and next roadmap (steps 7 to 12, with the plan for step 7) added, waiting for your approval (“roadmap and cut-out preview without needing intervention from me”).'],
-  ['10 Dec 2026', 'Roadmap approved with every recommendation (“go with your recommendations, without needing intervention from me”). Step 7a, shorts from one recording, built, tested and deployed; 7b (follow the speaker) under way.'],
+  ['10 Dec 2026', 'Roadmap approved with every recommendation (“go with your recommendations, without needing intervention from me”). Step 7a, shorts from one recording, built, tested and deployed; then 7b, each short’s frame follows you, deployed the same evening.'],
 ]
 
 // ---------------------------------------------------------------- layout

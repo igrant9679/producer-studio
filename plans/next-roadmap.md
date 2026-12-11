@@ -155,6 +155,17 @@ Each short is its own project, so it can be edited like any video. **Export all*
 - **More than one person:** the model keeps the main one. Following whoever is talking is in *Later*.
 - **Not only shorts:** the same tracking replaces the fixed person box of graphics over footage, so side panels move
   aside when the speaker moves.
+- **As built (live 10 December, f31595c):** as planned for shorts, with these differences. The model's mask gives the
+  head, not a box: the person's top edge and the middle of the head below it, and only the one head around the highest
+  point, because on the real interview clip a second person leaning in pulled the middle between them. The camera holds
+  while the head stays in the middle 40% of what is shown, waits 0.75 s once it leaves, then pans eased over 0.5 to
+  1.2 s to where the head settles over the next second; it stops at the recording's edge. It is one option in Make
+  shorts, on by default, off with a reason when the server has no cut-out model; a failed tracking job still makes the
+  shorts, from the middle, and says why. Graphics over footage still uses its fixed box: not done yet. Tested: 33 new
+  tests over the three layers (one with the real model on the interview clip) and 42 deliberate faults, all caught
+  (eight needed new tests first). Looked at on a local copy: a 40-second recording with the person stepping across the
+  room at 20 s; the real job with the real model took about 40 seconds and the short holds on him, pans after him at
+  21.2 s, and holds again.
 
 **7c. Punch-in zooms.**
 - **Where they go:** at the beat map's moments (a number, a claim, a list) and on jump cuts.
