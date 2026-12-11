@@ -725,6 +725,10 @@ function EditRecordingHelp() {
       <p>
         <b>Post kit</b> (beside each export on the Exports page, in the export window, in Ready to post and in Thumbnails) downloads one zip with everything a post needs: the video, its thumbnails (the one in use as thumbnail.jpg), its caption file and the words to post, each platform’s under its own heading. It is made as it downloads, so it starts at once however long the video is. At the end of <b>Make shorts</b>, tick <b>Write their posts</b> beside Export all to have the words and a thumbnail made for every short as it finishes exporting; the price is shown before you start, and it starts unticked.
       </p>
+      <div className="eyebrow">Captions in other languages</div>
+      <p>
+        On the <b>Captions</b> tab, <b>Translate…</b> has your space’s AI translate the caption track you are looking at into up to five languages at once, its price shown on the button first. Each language becomes its own caption track with the same timing (a line that runs long is split over its own time), named for its language; the last one made is shown, and the one shown is the one exports burn in. Edit the lines like any others. Exports keep every language’s captions as files, and the post kit has them all (“My video.es.srt”).
+      </p>
     </div>
   )
 }

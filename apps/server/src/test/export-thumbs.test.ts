@@ -315,7 +315,10 @@ describe('the post kit (part 8c)', () => {
     const capKey = `ws/${workspaceId}/assets/${ex.assetId}/captions.srt`
     await ctx().storage.put(capKey, Buffer.from('1\n00:00:00,100 --> 00:00:01,000\nHello there.\n'), { contentType: 'application/x-subrip' })
     const a = (await ctx().db.select().from(assets).where(eq(assets.id, ex.assetId)))[0]
-    await ctx().db.update(assets).set({ meta: { ...(a.meta as object), captions: { key: capKey, format: 'srt' } } } as never).where(eq(assets.id, ex.assetId))
+    // and every language's captions (step 11a)
+    const esKey = `ws/${workspaceId}/assets/${ex.assetId}/captions.es.srt`
+    await ctx().storage.put(esKey, Buffer.from('1\n00:00:00,100 --> 00:00:01,000\nHola.\n'), { contentType: 'application/x-subrip' })
+    await ctx().db.update(assets).set({ meta: { ...(a.meta as object), captions: { key: capKey, format: 'srt' }, captionLanguages: [{ language: 'es', key: esKey, format: 'srt' }] } } as never).where(eq(assets.id, ex.assetId))
     const post = checkPostWords([{ start: 0, end: 4, text: 'Forty percent of launches stall.' }], { titles: [{ text: 'Why 40% of launches stall', line: 0 }], description: 'What I learned.', chapters: [], hashtags: ['launch'], captions: { tiktok: 'The stall.', instagram: 'Why.', linkedin: 'What I learned.' } }, 4, 1000)
     await ctx().db.update(exportsTable).set({ post }).where(eq(exportsTable.id, id))
 
@@ -330,7 +333,7 @@ describe('the post kit (part 8c)', () => {
     fs.writeFileSync(file, zip)
     const files = unzip(file)
     if (files) {
-      expect(files.map((f) => f.name)).toEqual(['Launch the talk.mp4', 'thumbnail.jpg', 'thumbnail - You, cut out.jpg', 'thumbnail - Brand.jpg', 'Launch the talk.srt', 'words to post.txt'])
+      expect(files.map((f) => f.name)).toEqual(['Launch the talk.mp4', 'thumbnail.jpg', 'thumbnail - You, cut out.jpg', 'thumbnail - Brand.jpg', 'Launch the talk.srt', 'Launch the talk.es.srt', 'words to post.txt'])
       expect(files[0].size).toBe((await ctx().storage.stat(ex.assetId ? `ws/${workspaceId}/assets/${ex.assetId}/source.mp4` : ''))!.size)
       expect(files.reduce((n, f) => n + f.size, 0)).toBeLessThan(zip.length)
     }

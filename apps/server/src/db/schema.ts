@@ -158,6 +158,8 @@ export interface AssetMeta {
   website?: { url: string; page: string; title: string; confirmed: true; /** The words it was timed to (media/website.ts wordsKey). */ for?: string; /** The space's AI was asked to choose the stops. */ ai?: boolean }
   /** An export's sidecar caption file, stored next to it. */
   captions?: { key: string; format: 'srt' | 'vtt' }
+  /** Every language's captions (step 11a), for the post kit: a file per caption track that says its language. */
+  captionLanguages?: Array<{ language: string; key: string; format: 'srt' | 'vtt' }>
   /** The picture has transparency (its proxy is a VP9 WebM with alpha). */
   alpha?: boolean
   /** A smart tool's copy of another clip (E-21): which, by which tool, and where in that file it starts (seconds). */

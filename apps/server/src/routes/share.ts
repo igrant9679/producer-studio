@@ -383,6 +383,8 @@ exportRoutes.get('/:id/kit', async (c) => {
   } else if (!isAudioFormat(ex.format ?? 'mp4')) await fromKey('thumbnail.jpg', a.thumbKey)
   const cap = a.meta?.captions
   if (cap) await fromKey(`${base}.${cap.format}`, cap.key)
+  // every language's captions (step 11a): "My video.es.srt"
+  for (const l of a.meta?.captionLanguages ?? []) await fromKey(`${base}.${l.language}.${l.format}`, l.key)
   if (ex.post) {
     const data = new TextEncoder().encode(postSheet(ex.post, base))
     files.push({ name: 'words to post.txt', size: data.length, data })

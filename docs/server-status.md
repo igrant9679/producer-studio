@@ -51,6 +51,7 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Graphics library ("Memory") | `GET /api/workspaces/:id/graphics` (viewer) → `{graphics, canAdd}` (a picture with its `asset` while the file is there, `canRender` when its drawing was kept; never the code); `POST /graphics/keep {projectId?, projectName?, graphics: KeepGraphic[]}` → `{added, used, full}` (editor); `PATCH /:graphicId {name}` and `DELETE /:graphicId` (an owner, or whoever kept it). `POST /api/ai/recording/graphics-picture/render` also takes `savedId` in place of `stillJobId` | ✅🧪 |
 | A website as B-roll (part 6c) | `GET /api/website` → `{available, why?}`; `POST /api/website {projectId, url, confirmed: true, width, height, duration ≤ 60, words?, ai?}` (editor; the address checked before queueing) → job `media.website` → `{asset, title, url, holds}` | ✅🧪 |
 | Write it for me (step 10b) | `POST /api/record/script {workspaceId, topic (3–400), minutes 0.5–10, note?}` (editor) → job `ai.record.script` → `{script, words, rules?}` | ✅🧪 |
+| Translate captions (step 11a) | `POST /api/captions/translate {workspaceId, language, from?, lines: [{id, text}] (1–3000)}` (editor) → job `ai.captions.translate` → `{language, lines: {id: text}, missing, rules?}` | 🧪 |
 | Cutaways (step 9a, 9b) | `GET /api/cutaways[?workspaceId]` → `{available, why?, sources?: {stock, library, ai?: {provider, model, pricePerSecond?, maxSeconds}}}`; `POST /api/cutaways {projectId, search, said?, seconds ≤ 12, avoid?, source?: stock\|library\|ai}` (editor) → job `media.cutaway` → `{asset, credit?, passedOver, url, photo?, source, clipId?, title?}` | ✅🧪 |
 | What's new | `GET /api/account/whats-new` → `{seenAt}` (when they last closed it; the account's creation if never); `POST /api/account/whats-new/seen {at?}` → `{seenAt}` (only forward, never past now) | ✅🧪 |
 | Share | `POST /api/projects/:id/share {exportId?}` → `ShareLink` (that export or the latest; reuses its link; 409 before any export); `GET /api/projects/:id/shares`; `DELETE /api/share/:token` (editor: stop sharing); `GET /api/share/:token` → `SharedVideo` (public: name, size, duration only) and `/api/share/:token/video` (public, Range). Links made before 26 Oct are pinned to their export on first view | ✅🧪 |
@@ -898,6 +899,15 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   close spans), which `editor/cursorZoomActions.ts` puts on the recording when Edit my recording opens on it
   (`applyCursorZooms`, keyframes by source time, so the cut keeps them in place). Clicks aren't seen: Electron has no
   global mouse-click event without a native module.
+
+**Other languages, part 11a (11 Dec 2026): captions translated.** The Captions tab's Translate… (`editor/TranslateCaptions.tsx`)
+sends the shown track's lines (core `linesToTranslate`) to `POST /api/captions/translate` (`routes/captions.ts`), one
+`ai.captions.translate` job per language (`ai/translateCaptions.ts`): batches of 40 lines with their ids to the space's
+script AI (writing rules), each answer checked by core `checkTranslation` (every line once, with words; nothing it didn't
+ask for), the missing lines asked once more. The editor makes the language's caption track with the original's timing
+(core `addTranslatedTrack`, long lines split over their own time by `splitForWidth`), one undoable edit per language.
+Exports (unless captions are left out) keep a caption file per language (core `languageCaptions`, asset meta
+`captionLanguages`), and the post kit adds them as "name.<lang>.srt".
 - **The speaker cut out ("Cut-outs, websites, physics and maths", part 6d, 9 Dec 2026)**: Remove background works with
   nothing installed. `media/matting.ts` runs MODNet (portrait matting, Apache-2.0, `vendor/modnet/modnet.onnx`, float32,
   hash tested; it measured faster than the 8-bit export on the processor) through `onnxruntime-node` on the server's CPU

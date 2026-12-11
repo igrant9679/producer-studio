@@ -140,6 +140,32 @@ describe('export a range, a shape, captions and a cover (E-5)', () => {
     expect((await client.req('GET', `/api/exports/${r.result.exportId}/captions`)).status).toBe(404)
   })
 
+  it('keeps every language’s captions beside the export for the post kit (step 11a), not when captions are left out', async () => {
+    const got = (await client.json('GET', `/api/projects/${projectId}`)).body.project as Project
+    const before = structuredClone(got)
+    const caps = got.tracks.filter((t) => t.kind === 'caption')
+    caps[0].language = 'en'
+    const es = insertTrack(got, 'caption')
+    es.language = 'es'
+    es.hidden = true
+    es.items.push(createCaptionItem(0.5, 1, 'primera línea'))
+    await save(got)
+    const { result } = await exportVia({ captionFormat: 'srt' })
+    const ex = (await ctx().db.select().from(exportsTable).where(eq(exportsTable.id, result.exportId)))[0]
+    const meta = (await ctx().db.select().from(assets).where(eq(assets.id, ex.assetId)))[0].meta as { captionLanguages?: Array<{ language: string; key: string; format: string }> }
+    expect(meta.captionLanguages?.map((l) => [l.language, l.format])).toEqual([['en', 'srt'], ['es', 'srt']])
+    const read = async (key: string) => {
+      const chunks: Buffer[] = []
+      for await (const c of await ctx().storage.getStream(key)) chunks.push(Buffer.from(c))
+      return Buffer.concat(chunks).toString('utf8')
+    }
+    expect(await read(meta.captionLanguages![1].key)).toBe('1\n00:00:00,500 --> 00:00:01,500\nprimera línea\n')
+    const none = await exportVia({ captions: 'none' })
+    const ex2 = (await ctx().db.select().from(exportsTable).where(eq(exportsTable.id, none.result.exportId)))[0]
+    expect(((await ctx().db.select().from(assets).where(eq(assets.id, ex2.assetId)))[0].meta as { captionLanguages?: unknown }).captionLanguages).toBeUndefined()
+    await save(before)
+  })
+
   it('takes the thumbnail at the cover frame picked', async () => {
     vi.mocked(ffmpeg).mockClear()
     await exportVia({ coverAt: 2.2 })

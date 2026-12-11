@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { and, eq, inArray } from 'drizzle-orm'
-import { EXPORT_RESOLUTIONS, compileToHyperFrames, exportVideoTiming, isAudioFormat, loudnessLufs, projectDuration, projectForExport, sidecarCaptions, type ExportPreviewResult, type ExportRequest, type ExportResult, type Project } from '@producer/core'
+import { EXPORT_RESOLUTIONS, compileToHyperFrames, exportVideoTiming, isAudioFormat, loudnessLufs, projectDuration, projectForExport, languageCaptions, sidecarCaptions, type ExportPreviewResult, type ExportRequest, type ExportResult, type Project } from '@producer/core'
 import { childEnv } from '../child-env'
 import { REPO_ROOT, SERVER_ROOT } from '../config'
 import { ctx } from '../context'
@@ -673,6 +673,7 @@ export async function exportRender(jc: JobContext, steps: RenderSteps = { lint: 
         }
       const exportId = newId('ex')
       const captions = input.captions === 'sidecar' && !audioOnly ? await saveSidecar(whole, input, row.workspaceId, assetRow.id, dir) : false
+      if (input.captions !== 'none' && !audioOnly) await saveLanguageFiles(whole, input, row.workspaceId, assetRow.id, dir).catch((err) => log.warn('caption language files failed', { err }))
       jc.check()
       const sizeBytes = assetRow.size
       const duration = info?.duration ?? prep.duration
@@ -763,6 +764,23 @@ async function deliverable(render: string, format: ExportRequest['format'], dir:
 }
 
 export const captionsPath = (exportId: string) => `/api/exports/${exportId}/captions`
+
+/** Every language's captions as files beside the export (step 11a), for the post kit; nothing when no track says its language. */
+async function saveLanguageFiles(whole: Project, input: ExportRequest, workspaceId: string, assetId: string, dir: string): Promise<void> {
+  const format = input.captionFormat ?? 'srt'
+  const files = languageCaptions(projectForExport(whole, { range: input.range }), format)
+  if (!files.length) return
+  const saved: Array<{ language: string; key: string; format: 'srt' | 'vtt' }> = []
+  for (const f of files) {
+    const safe = f.language.replace(/[^A-Za-z0-9-]/g, '')
+    const file = path.join(dir, `captions.${safe}.${format}`)
+    fs.writeFileSync(file, f.text)
+    const key = `${assetPrefix(workspaceId, assetId)}/captions.${safe}.${format}`
+    await ctx().storage.putFile(key, file, format === 'srt' ? 'application/x-subrip' : 'text/vtt')
+    saved.push({ language: safe, key, format })
+  }
+  await updateAsset(assetId, { meta: { captionLanguages: saved } })
+}
 
 /** Write the export's sidecar captions next to its file; false when the range has no caption lines. */
 async function saveSidecar(whole: Project, input: ExportRequest, workspaceId: string, assetId: string, dir: string): Promise<boolean> {

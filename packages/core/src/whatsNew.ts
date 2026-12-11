@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'captions-translated',
+    at: '2026-12-11T16:41:17-05:00',
+    title: 'Captions in other languages',
+    text: 'Your AI translates your captions into up to five languages at once, each its own caption track with the same timing, the price shown first. The post kit has every language’s caption file.',
+    where: 'Captions tab → Translate…',
+  },
+  {
     id: 'desktop-091',
     at: '2026-12-11T15:09:57-05:00',
     title: 'Desktop app 0.9.1: record your screen and zoom to where you worked',

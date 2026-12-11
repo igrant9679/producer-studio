@@ -487,6 +487,8 @@ export const api = {
   /** Have the space's AI write them (again, with what should change). */
   /** Step 10b: the teleprompter's "Write it for me" (job 'ai.record.script'). */
   recordScript: (workspaceId: string, topic: string, minutes: number, note?: string) => reqOnce<Job<RecordScript>>('POST', '/record/script', { workspaceId, topic, minutes, ...(note ? { note } : {}) }),
+  /** Step 11a: a caption track's lines translated by the space's AI (job 'ai.captions.translate'). */
+  translateCaptions: (workspaceId: string, language: string, lines: Array<{ id: string; text: string }>, from?: string) => reqOnce<Job<TranslatedCaptions>>('POST', '/captions/translate', { workspaceId, language, lines, ...(from ? { from } : {}) }),
   writePost: (exportId: string, note?: string) => reqOnce<Job<{ post: PostWords }>>('POST', `/exports/${encodeURIComponent(exportId)}/post`, note ? { note } : {}),
   savePost: (exportId: string, edit: PostEdit) => req<{ post: PostWords }>('PUT', `/exports/${encodeURIComponent(exportId)}/post`, edit),
   /** Ready to post (step 8b): an export's thumbnails (null before any), and what an AI picture behind would cost. */
@@ -638,6 +640,14 @@ async function uploadResumable(workspaceId: string, file: File, onProgress?: (f:
  * such failure, and may throw to stop waiting.
  */
 /** A script the space's AI wrote for the teleprompter, and how many of the space's rules it followed. */
+/** Step 11a: the translation of each caption line by its id, and how many it couldn't get. */
+export interface TranslatedCaptions {
+  language: string
+  lines: Record<string, string>
+  missing: number
+  rules?: number
+}
+
 export interface RecordScript {
   script: string
   words: number

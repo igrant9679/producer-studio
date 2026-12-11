@@ -20,6 +20,7 @@ import {
   selectionRange,
   separateAudio,
   setKeyframe,
+  languageCaptions,
   sidecarCaptions,
   updateItem,
   updateTrack,
@@ -126,6 +127,26 @@ describe('platform presets and captions (E-5)', () => {
     // the burned-in picture has no caption layer once they are left out
     p = projectForExport(p, { captions: 'none' })
     expect(evaluate(p, 1.5).layers.some((l) => l.type === 'caption')).toBe(false)
+  })
+
+  it('writes every language’s captions for the post kit, one file per language (step 11a)', () => {
+    const p = edit()
+    expect(languageCaptions(p, 'srt')).toEqual([])
+    const first = filledCaptionTracks(p)[0]
+    first.language = 'en'
+    const es = insertTrack(p, 'caption')
+    es.language = 'es'
+    es.hidden = true
+    es.items.push(createCaptionItem(1, 2, 'primera línea'))
+    const again = insertTrack(p, 'caption')
+    again.language = 'ES'
+    again.items.push(createCaptionItem(1, 2, 'otra'))
+    const empty = insertTrack(p, 'caption')
+    empty.language = 'fr'
+    const files = languageCaptions(p, 'srt')
+    expect(files.map((f) => f.language)).toEqual(['en', 'es'])
+    expect(files[1].text).toBe('1\n00:00:01,000 --> 00:00:03,000\nprimera línea\n')
+    expect(languageCaptions(p, 'vtt')[0].text.startsWith('WEBVTT')).toBe(true)
   })
 
   it('writes SRT and WebVTT sidecar files from the chosen track', () => {

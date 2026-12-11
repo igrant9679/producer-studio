@@ -30,7 +30,7 @@ import {
   updateTrack,
 } from '@producer/core'
 import clsx from 'clsx'
-import { Combine, Download, FileUp, Loader2, Plus, Replace, Scissors, Subtitles, Timer, Trash2, Wand2 } from 'lucide-react'
+import { Combine, Download, FileUp, Languages, Loader2, Plus, Replace, Scissors, Subtitles, Timer, Trash2, Wand2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api, waitForJob } from '../../lib/api'
 import { toast, toastError } from '../../lib/toast'
@@ -38,6 +38,7 @@ import { captionsAtLeastOneFrame } from '../actions'
 import { Empty, NumberInput, Toggle } from '../controls'
 import { CaptionStyleEditor } from '../PropertiesPanel'
 import { useEditor } from '../store'
+import { TranslateCaptions } from '../TranslateCaptions'
 import { transcribeLanguage } from './TranscribeLanguage'
 import './captions.css'
 
@@ -200,6 +201,7 @@ function WordTimings({ line }: { line: CaptionItem }) {
 }
 
 export function CaptionsPanel() {
+  const [translating, setTranslating] = useState(false)
   const project = useEditor((s) => s.project)
   const demo = useEditor((s) => s.demo)
   const selection = useEditor((s) => s.selection)
@@ -362,7 +364,20 @@ export function CaptionsPanel() {
         <button className="btn sm" onClick={addManual} title="Add a caption at the playhead"><Plus size={13} /> Manual</button>
         <button className="btn sm" onClick={() => file.current?.click()} data-tip="Import an .srt, .vtt, .ass or .lrc file as a new caption track"><FileUp size={13} /> Import</button>
         <button className="btn sm" onClick={newTrack} data-tip="An empty caption track, e.g. for another language"><Plus size={13} /> Track</button>
+        {track && track.items.length > 0 && !demo && (
+          <button className="btn sm" onClick={() => setTranslating((v) => !v)} aria-expanded={translating} data-tip="Your AI translates these captions; each language gets its own caption track"><Languages size={13} /> Translate…</button>
+        )}
       </div>
+      {translating && track && (
+        <TranslateCaptions
+          trackId={track.id}
+          onClose={() => setTranslating(false)}
+          onDone={(id) => {
+            setTranslating(false)
+            setTrackId(id)
+          }}
+        />
+      )}
       {fileInput(file, false)}
       {fileInput(replaceFile, true)}
       {track ? (

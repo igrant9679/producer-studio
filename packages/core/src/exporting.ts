@@ -125,6 +125,24 @@ export function projectForExport(p0: Project, o: { range?: { from: number; to: n
  * The export's sidecar caption file (SRT or WebVTT) from one caption track (the given one, else the first with
  * lines), written by the caption ops' writer.
  */
+/**
+ * Every language's captions as files (step 11a), for the post kit: one per caption track that says its language and has
+ * lines, the first track of each language. Empty when no track says its language.
+ */
+export function languageCaptions(p: Project, format: 'srt' | 'vtt'): Array<{ language: string; text: string }> {
+  const out: Array<{ language: string; text: string }> = []
+  const seen = new Set<string>()
+  for (const t of filledCaptionTracks(p)) {
+    const lang = t.language?.trim()
+    if (!lang || seen.has(lang.toLowerCase())) continue
+    const text = captionsToText(p, format, { trackId: t.id })
+    if (!text.replace(/^WEBVTT\s*/, '').trim()) continue
+    seen.add(lang.toLowerCase())
+    out.push({ language: lang, text })
+  }
+  return out
+}
+
 export function sidecarCaptions(p: Project, format: 'srt' | 'vtt', trackId?: string): string {
   const tracks = filledCaptionTracks(p)
   const track = tracks.find((t) => t.id === trackId) ?? tracks[0]
