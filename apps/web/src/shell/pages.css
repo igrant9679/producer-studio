@@ -223,7 +223,8 @@
 .ps-export { display: flex; align-items: center; gap: 16px; padding: 10px 14px 10px 10px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); transition: border-color .12s; }
 .ps-export:hover { border-color: var(--border-strong); }
 .ps-export .ps-thumb { border-radius: 8px; }
-.ps-export-meta { flex: 1; min-width: 0; }
+.ps-export-meta { flex: 1 1 150px; min-width: 150px; }
+.ps-export > .row:last-child { justify-content: flex-end; min-width: 0; }
 .ps-export-meta strong { display: block; font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ps-export-meta > span { font-size: 0.75rem; color: var(--text-3); }
 .ps-export-tags { display: flex; gap: 6px; }

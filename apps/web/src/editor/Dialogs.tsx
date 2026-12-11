@@ -2,7 +2,7 @@
 import type { ExportPreviewResult, ExportRecord, ExportRequest, Job, Project } from '@producer/core'
 import { EXPORT_FPS, EXPORT_PRESETS, EXPORT_RESOLUTIONS, CLIP_LIBRARY, DRAWING_STYLES, MUSIC_LIBRARY, FINISHES, SHOTS, StageRenderer, aspectOf, filledCaptionTracks, isAudioFormat, presetCanvasSize, projectDuration, projectForExport, selectionRange } from '@producer/core'
 import clsx from 'clsx'
-import { AudioLines, BookmarkPlus, Camera, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, Keyboard, ListChecks, Loader2, Megaphone, Music, Play, Plus, Replace, Scissors, TriangleAlert, UserRound, Wand2, X } from 'lucide-react'
+import { AudioLines, BookmarkPlus, Camera, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, Image as ImageIcon, Keyboard, ListChecks, Loader2, Megaphone, Music, Play, Plus, Replace, Scissors, TriangleAlert, UserRound, Wand2, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, waitForJob } from '../lib/api'
 import { toast, toastError } from '../lib/toast'
@@ -14,6 +14,7 @@ import { askToNotify, cancelExport, dismissExport, startExport, useExports } fro
 import { makeResolver } from './media'
 import { openFinishCheck } from './FinishCheck'
 import { openReadyToPost } from '../shell/ReadyToPost'
+import { openThumbnails } from '../shell/Thumbnails'
 import { saveForExport } from './persistence'
 import { useEditor } from './store'
 import { timecode } from './timelineMath'
@@ -356,6 +357,7 @@ export function ExportDialog() {
                   <button className="btn sm" onClick={() => copyShare(result.exportId)}><Copy size={14} /> Copy share link</button>
                   <button className="btn sm" onClick={() => void openFinishCheck({ export: { exportId: result.exportId, name: tracked?.name ?? name, url: result.url } })} title="Watch it for faults, each at its second, with a fix for that second"><ListChecks size={14} /> Check this video</button>
                   {result.format !== 'gif' && <button className="btn sm" onClick={() => openReadyToPost({ exportId: result.exportId, name: tracked?.name ?? name, projectId: project.id, projectName: project.name })} title="Titles, a description with chapters, hashtags and a caption for each platform, written from what is said"><Megaphone size={14} /> Ready to post</button>}
+                  {result.format !== 'gif' && !isAudioFormat(result.format ?? 'mp4') && <button className="btn sm" onClick={() => openThumbnails({ exportId: result.exportId, name: tracked?.name ?? name })} title="Three thumbnail designs from a frame of the video, each checked at the size people see it in a list"><ImageIcon size={14} /> Thumbnails</button>}
                 </div>
               )}
               {shareUrl && <input className="ed-input" readOnly value={shareUrl} style={{ marginTop: 8 }} onFocus={(e) => e.target.select()} aria-label="Share link" />}
@@ -375,6 +377,7 @@ export function ExportDialog() {
                   <button className="btn sm icon" title="Copy share link" aria-label={`Copy share link for ${r.name}`} onClick={() => copyShare(r.exportId)}><Copy size={13} /></button>
                   <button className="btn sm icon" title="Check this video" aria-label={`Check ${r.name}`} onClick={() => void openFinishCheck({ export: { exportId: r.exportId, name: r.name, url: r.url } })}><ListChecks size={13} /></button>
                   {r.format !== 'gif' && <button className="btn sm icon" title={r.hasPost ? 'Ready to post: the words written for it' : 'Ready to post'} aria-label={`Ready to post: ${r.name}`} onClick={() => openReadyToPost({ exportId: r.exportId, name: r.name, projectId: project.id, projectName: project.name })}><Megaphone size={13} /></button>}
+                  {r.format !== 'gif' && !isAudioFormat(r.format ?? 'mp4') && <button className="btn sm icon" title={r.chosenThumb ? 'Thumbnails: one is chosen' : 'Thumbnails'} aria-label={`Thumbnails: ${r.name}`} onClick={() => openThumbnails({ exportId: r.exportId, name: r.name })}><ImageIcon size={13} /></button>}
                 </div>
               ))}
             </div>
@@ -703,6 +706,10 @@ function EditRecordingHelp() {
       <div className="eyebrow">Ready to post</div>
       <p>
         On a finished export (in the export window, or on the Exports page) press <b>Ready to post</b>: your AI reads what is said and writes three titles (YouTube can test up to three against each other), a description with chapters for a video of three minutes or more, hashtags, and a caption for TikTok, Instagram Reels and LinkedIn. Each title shows the line it is built on. Producer points out any number the video never says, keeps each platform’s limits (Instagram takes five hashtags), and puts the chapters where YouTube accepts them. Change anything, press Save, and copy each platform’s text. <b>Write them again…</b> takes what should change; say the same thing twice and it is offered as a rule for posts. Nothing is posted for you.
+      </p>
+      <div className="eyebrow">Thumbnails</div>
+      <p>
+        Beside it, <b>Thumbnails</b> makes three designs for the export: <b>You, cut out</b> (you large on one side with an outline, over your brand colour), <b>Brand</b> (the frame itself with a fade, the words and your logo) and <b>Headline</b> (the words huge over a bold colour, you small at the edge). Producer picks the frame from the moments you show something and cuts you out of it for free; your AI writes two to five words that add to the title, and you can type your own. Each design is checked at the size people see it in a list, about 170 pixels wide: the words tall enough to read, standing out from what is behind them, off your face, and nothing in the bottom-right corner where YouTube shows the length (a short’s 9:16 cover keeps its words in the middle, which Instagram’s grid shows). Pick another of the six frames or type a moment, change the words, and press <b>Draw them again</b>. An AI picture behind you is optional, on your space’s picture key, with its price shown first. <b>Use this one</b> makes a design the export’s thumbnail and its share page’s poster; <b>Download</b> saves the JPG for YouTube (1280×720, under 2 MB).
       </p>
     </div>
   )

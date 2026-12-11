@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono'
 import crypto from 'node:crypto'
 import { and, desc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import { ASPECT_RATIOS, CHAPTERS_MAX, POST_TITLES, applyPostEdit, isAudioFormat, SHARE_PASSWORD_MAX, SHARE_PASSWORD_MIN, type ShareLinkDetails, type ShareLinkSettings, type SharedPage } from '@producer/core'
+import { ASPECT_RATIOS, CHAPTERS_MAX, POST_TITLES, THUMB_DESIGNS, THUMB_FRAMES, THUMB_PICTURE_CENTS, type ThumbDesign, applyPostEdit, isAudioFormat, SHARE_PASSWORD_MAX, SHARE_PASSWORD_MIN, type ShareLinkDetails, type ShareLinkSettings, type SharedPage } from '@producer/core'
 import { type AppEnv, clientIp, hashPassword, requireUser, verifyPassword } from '../auth'
 import { ctx } from '../context'
 import { assets, exportsTable, jobs, projects, shareLinks, users } from '../db/schema'
@@ -15,7 +15,9 @@ import { assertQueueRoom, hit, limitAi } from '../limits'
 import { requireProvider } from '../ai/provider'
 import { serveObject } from '../media/serve'
 import { recordActivity } from '../services/activity'
-import { loadAsset } from '../services/assets'
+import { assetPrefix, loadAsset, updateAsset } from '../services/assets'
+import { thumbKeys } from '../ai/thumbnails'
+import { pictureKey } from '../ai/generate/capabilities'
 import { addComment, announceComment, commentDtos, NewCommentSchema, projectComments } from '../services/comments'
 import { loadProjectRow } from '../services/projects'
 import { variantTarget } from './assets'
@@ -195,12 +197,12 @@ exportRoutes.get('/', async (c) => {
   if (!projectId) throw invalid('projectId is required')
   const row = await loadProjectRow(projectId)
   await requireRole(u.id, row.workspaceId, 'viewer')
-  const { post: _post, ...cols } = getTableColumns(exportsTable)
-  const rows = await ctx().db.select({ ...cols, hasPost: sql<boolean>`${exportsTable.post} IS NOT NULL` }).from(exportsTable).where(eq(exportsTable.projectId, projectId)).orderBy(desc(exportsTable.createdAt)).limit(100)
+  const { post: _post, thumbs: _thumbs, ...cols } = getTableColumns(exportsTable)
+  const rows = await ctx().db.select({ ...cols, hasPost: sql<boolean>`${exportsTable.post} IS NOT NULL`, chosenThumb: sql<string | null>`${exportsTable.thumbs} ->> 'chosen'` }).from(exportsTable).where(eq(exportsTable.projectId, projectId)).orderBy(desc(exportsTable.createdAt)).limit(100)
   // which exports have a sidecar caption file beside them
   const files = rows.length ? await ctx().db.select({ id: assets.id, meta: assets.meta }).from(assets).where(inArray(assets.id, rows.map((r) => r.assetId))) : []
   const withCaptions = new Set(files.filter((f) => f.meta?.captions).map((f) => f.id))
-  return c.json(rows.map((r) => exportDto(r, withCaptions.has(r.assetId), !!r.hasPost)))
+  return c.json(rows.map((r) => exportDto(r, withCaptions.has(r.assetId), !!r.hasPost, r.chosenThumb)))
 })
 
 /** The finish check (roadmap step 3): watch an export for faults the timeline doesn't explain (job export.check). */
@@ -281,6 +283,76 @@ exportRoutes.put('/:id/post', async (c) => {
   const next = applyPostEdit(ex.post, e, Date.now())
   await ctx().db.update(exportsTable).set({ post: next }).where(eq(exportsTable.id, ex.id))
   return c.json({ post: next })
+})
+
+/**
+ * Ready to post, part 8b: three thumbnails for an export (job ai.export.thumbs): frames to pick from, the person cut out
+ * (free), words from the space's AI (or the person's), an optional AI picture behind (priced first), each design
+ * checked at the size it is seen in a list. `background`: 'make' a picture, 'keep' the one there is, or 'none'.
+ */
+exportRoutes.post('/:id/thumbs', async (c) => {
+  const { u, ex } = await exportFor(c, 'editor')
+  const b = await body(
+    c,
+    z.object({
+      frameAt: z.number().min(0).max(1e6).optional(),
+      words: z.string().trim().min(1).max(80).optional(),
+      newWords: z.boolean().optional(),
+      background: z.enum(['make', 'keep', 'none']).optional(),
+    }),
+  )
+  if (isAudioFormat(ex.format)) throw new HttpError(400, 'invalid', 'This export is only sound, so it has no picture for a thumbnail')
+  if (b.background === 'keep' && !ex.thumbs?.background) throw new HttpError(409, 'conflict', 'There is no picture behind you to keep yet')
+  if (b.background === 'make') {
+    const k = await pictureKey(ex.workspaceId)
+    if ('why' in k) throw new HttpError(503, 'server', k.why)
+  }
+  await assertQueueRoom(ex.workspaceId)
+  if ((!b.words && (b.newWords || !ex.thumbs?.words)) || b.background === 'make') await limitAi(u.id, ex.workspaceId)
+  const j = await enqueue('ai.export.thumbs', { workspaceId: ex.workspaceId, exportId: ex.id, ...b }, { workspaceId: ex.workspaceId, userId: u.id, projectId: ex.projectId, message: `Making the thumbnails for ${ex.name}` })
+  return c.json(jobDto(j))
+})
+
+/** An export's thumbnails (null before any were made), and what an AI picture behind would cost, or why it can't be made. */
+exportRoutes.get('/:id/thumbs', async (c) => {
+  const { ex } = await exportFor(c, 'viewer')
+  const k = await pictureKey(ex.workspaceId).catch(() => ({ why: 'Your space has no picture key.' }))
+  const picture = 'why' in k ? { why: k.why } : { provider: k.provider, cents: THUMB_PICTURE_CENTS[k.provider as 'openai' | 'gemini'] ?? null }
+  return c.json({ thumbs: ex.thumbs ?? null, picture })
+})
+
+/** One of the frames offered, or one of the designs (?download=1 to save it). */
+exportRoutes.on(['GET', 'HEAD'], '/:id/thumbs/:kind/:name', async (c) => {
+  const { ex } = await exportFor(c, 'viewer')
+  const t = ex.thumbs
+  if (!t) throw notFound('This export has no thumbnails yet')
+  const keys = thumbKeys(ex.workspaceId, ex.assetId, t.madeAt)
+  const { kind, name } = c.req.param()
+  if (kind === 'frame') {
+    const n = Number(name)
+    if (!Number.isInteger(n) || n < 0 || n >= Math.min(THUMB_FRAMES, t.frames.length)) throw notFound('No such frame')
+    return serveObject(c, { key: keys.frame(n), contentType: 'image/jpeg' }, { cache: 'private, max-age=3600' })
+  }
+  if (kind === 'design') {
+    const d = name as ThumbDesign
+    if (!THUMB_DESIGNS.includes(d) || !t.designs.some((x) => x.design === d)) throw notFound('No such design')
+    return serveObject(c, { key: keys.design(d), contentType: 'image/jpeg', filename: `${ex.name} - thumbnail.jpg` }, { cache: 'private, max-age=3600' })
+  }
+  throw notFound('Not found')
+})
+
+/** Make a design the export's thumbnail: the one the library shows and the share page's poster. */
+exportRoutes.post('/:id/thumbs/choose', async (c) => {
+  const { ex } = await exportFor(c, 'editor')
+  const { design } = await body(c, z.object({ design: z.enum(THUMB_DESIGNS as [ThumbDesign, ...ThumbDesign[]]) }))
+  const t = ex.thumbs
+  if (!t || !t.designs.some((x) => x.design === design)) throw new HttpError(409, 'conflict', 'That design hasn’t been made for this export')
+  const key = `${assetPrefix(ex.workspaceId, ex.assetId)}/thumb.jpg`
+  await ctx().storage.copy(thumbKeys(ex.workspaceId, ex.assetId, t.madeAt).design(design), key, 'image/jpeg')
+  await updateAsset(ex.assetId, { thumbKey: key })
+  const next = { ...t, chosen: design }
+  await ctx().db.update(exportsTable).set({ thumbs: next }).where(eq(exportsTable.id, ex.id))
+  return c.json({ thumbs: next })
 })
 
 /** An export's sidecar captions (SRT or WebVTT), saved as a file. */

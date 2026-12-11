@@ -266,6 +266,12 @@ export async function requireKey(workspaceId: string, kind: GenKind, only?: GenP
   return k
 }
 
+/** Whose key would make a picture in this workspace, or why none would (asks nothing of the provider). */
+export async function pictureKey(workspaceId: string): Promise<{ provider: GenProvider } | { why: string }> {
+  const k = await pickKey(workspaceId, 'image')
+  return k instanceof HttpError ? { why: k.message } : { provider: k.provider }
+}
+
 export async function generationCapabilities(workspaceId: string): Promise<GenCapabilities> {
   const scope = ctx().config.mode === 'desktop' ? LOCAL_SCOPE : workspaceId
   const loaded = { doc: await loadDoc(scope), meta: await keyMeta(scope) }

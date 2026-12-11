@@ -1,7 +1,8 @@
 import type { ExportRequest, SpaceExport } from '@producer/core'
-import { CalendarClock, Check, ChevronLeft, ChevronRight, Download, ExternalLink, Film, ImageDown, Link2, Link2Off, ListChecks, Megaphone, RotateCcw, Search, Send, Trash2, X } from 'lucide-react'
+import { CalendarClock, Check, ChevronLeft, ChevronRight, Download, ExternalLink, Film, Image as ImageIcon, ImageDown, Link2, Link2Off, ListChecks, Megaphone, RotateCcw, Search, Send, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { openReadyToPost } from '../ReadyToPost'
+import { onThumbChosen, openThumbnails } from '../Thumbnails'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../../lib/api'
 import { collabApi } from '../../lib/collabApi'
@@ -99,6 +100,16 @@ export default function ExportsPage() {
   }, [workspaceId, term, format])
   // a render that finishes (a re-render, or one started elsewhere) shows up here
   useEffect(() => liveBus.onJob((j) => j.kind === 'export.render' && j.status === 'done' && reload()), [reload])
+  // a design chosen as the thumbnail: the row's picture and label change at once
+  const [thumbAt, setThumbAt] = useState<Record<string, number>>({})
+  useEffect(
+    () =>
+      onThumbChosen((id, design) => {
+        setData((rows) => (rows ?? []).map((r) => (r.exportId === id ? { ...r, chosenThumb: design } : r)))
+        setThumbAt((m) => ({ ...m, [id]: Date.now() }))
+      }),
+    [setData],
+  )
   const total = useMemo(() => (data ?? []).reduce((t, r) => t + (r.sizeBytes || 0), 0), [data])
 
   async function loadMore() {
@@ -212,7 +223,7 @@ export default function ExportsPage() {
             return (
               <div key={r.exportId} className="ps-export" role="listitem">
                 <div style={{ width: 120, flex: 'none' }}>
-                  <Thumb src={audio ? r.projectThumbnailUrl : `/api/media/${r.assetId}/thumb`} seed={r.projectId}>
+                  <Thumb src={audio ? r.projectThumbnailUrl : `/api/media/${r.assetId}/thumb${thumbAt[r.exportId] ? `?v=${thumbAt[r.exportId]}` : ''}`} seed={r.projectId}>
                     <span className="ps-thumb-badge">{formatDuration(r.duration)}</span>
                   </Thumb>
                 </div>
@@ -239,6 +250,11 @@ export default function ExportsPage() {
                   {r.format !== 'gif' && (
                     <button className="btn sm" onClick={() => openReadyToPost({ exportId: r.exportId, name: title, projectId: r.projectId, projectName: r.projectName })} data-tip="Ready to post" data-tip-desc="Three titles, a description with chapters, hashtags and a caption for each platform, written from what is said" aria-label={`Ready to post: ${title}`}>
                       <Megaphone size={13} /> {r.hasPost ? 'Words to post' : 'Ready to post'}
+                    </button>
+                  )}
+                  {!audio && r.format !== 'gif' && (
+                    <button className="btn sm" onClick={() => openThumbnails({ exportId: r.exportId, name: title })} data-tip="Thumbnails" data-tip-desc="Three designs from a frame of the video, each checked at the size people see it in a list; the one you choose becomes its thumbnail" aria-label={`Thumbnails: ${title}`}>
+                      <ImageIcon size={13} /> {r.chosenThumb ? 'Thumbnails ✓' : 'Thumbnails'}
                     </button>
                   )}
                   <button className="btn sm primary" onClick={() => share(r)} disabled={sharing === r.exportId || !gate.canEdit} data-tip={gate.tip}>

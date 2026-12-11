@@ -937,6 +937,24 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   3,000 / 5) and chapters YouTube would refuse. Export lists carry `hasPost` without loading the words.
   `shell/ReadyToPost.tsx` (from the export window, its previous exports and the Exports page): copy per platform
   (`postText`), one Save, "Write them again" with a note kept as a correction (where `posts`, source `ready-to-post`).
+  **Thumbnails** (step 8, part 8b; migration v28 `exports.thumbs`). `POST /api/exports/:id/thumbs {frameAt?, words?,
+  newWords?, background?: make|keep|none}` (editor; not a sound-only export; AI-limited when the AI writes words or a
+  picture is made; `make` refused 503 with the reason when the space has no picture key) → Job `ai.export.thumbs`
+  (`ai/thumbnails.ts`): six frames, once per export (`core/thumbnails.ts` `thumbFrameTimes`: the beat map's number /
+  list / comparison moments, then evenly; 480 px JPGs under the export's asset, `thumbs/frames/`); the frame cut out by
+  the built-in model (`cutOutStill` with `long`, `render/thumbnail.ts` `personBox`); two to five words from the space's
+  AI with the `posts` rules (`THUMB_WORDS_SYSTEM`, the first option that doesn't only repeat the title or say a number
+  never said), else the person's, else the title's; an optional AI picture behind (`generateImage`, kept as
+  `thumbs/bg.png`). One sandboxed drawing (`thumbCode`) paints the three designs (cutout, brand, headline; no cut-out
+  design without a person), each as four layers (the thumbnail; its words, the person, everything over the picture,
+  white on black); the layers shrunk to list width (170 px, a cover 120) are checked by `checkThumbnail`: each line of
+  words ≥ 8 px, the words ≥ 3:1 against the ring of pixels around them (10th percentile), ≤ 4% of the face covered,
+  nothing in YouTube's bottom-right length corner (a cover: nothing along the bottom, words inside the middle 3:4).
+  JPGs 1280×720 (a portrait export: 1080×1920) at the best quality under 2 MB, `thumbs/<madeAt>/<design>.jpg`; the
+  last run's are deleted. `GET /api/exports/:id/thumbs` → `{thumbs, picture: {provider, cents} | {why}}`; `GET
+  …/thumbs/frame/:n`, `…/thumbs/design/:design` (`?download=1`); `POST …/thumbs/choose {design}` copies it to the
+  asset's `thumb.jpg` (the library picture and the share page's poster). Export lists carry `chosenThumb`.
+  `shell/Thumbnails.tsx` (export window, previous exports, Exports page, Ready to post).
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

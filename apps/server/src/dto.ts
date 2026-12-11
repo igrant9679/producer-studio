@@ -1,5 +1,5 @@
 // Row -> API DTO mappers (shapes from packages/core/src/api.ts).
-import { transcriptRev, type Asset, type AssetRecord, type AssetStatus, type ExportRecord, type Job, type JobKind, type JobStatus, type ProjectSummary, type User } from '@producer/core'
+import { transcriptRev, type Asset, type AssetRecord, type AssetStatus, type ExportRecord, type Job, type JobKind, type JobStatus, type ProjectSummary, type ThumbDesign, type User } from '@producer/core'
 import type { AssetMeta, assets, exportsTable, jobs, projects, users } from './db/schema'
 import { WAVEFORM_RATE, inlineWaveform } from './media/waveform'
 import { etagOf } from './etag'
@@ -131,7 +131,7 @@ export function jobDto(j: typeof jobs.$inferSelect): Job {
 }
 
 /** `hasPost`: lists select only whether there are words to post, not the words (they can be long). */
-export function exportDto(e: Omit<typeof exportsTable.$inferSelect, 'post'> & { post?: unknown }, captions = false, hasPost = !!e.post): ExportRecord {
+export function exportDto(e: Omit<typeof exportsTable.$inferSelect, 'post' | 'thumbs'> & { post?: unknown; thumbs?: { chosen?: string } | null }, captions = false, hasPost = !!e.post, chosenThumb: string | null | undefined = e.thumbs?.chosen): ExportRecord {
   return {
     exportId: e.id,
     url: mediaPath(e.assetId, 'source'),
@@ -145,5 +145,6 @@ export function exportDto(e: Omit<typeof exportsTable.$inferSelect, 'post'> & { 
     fps: e.fps,
     createdAt: e.createdAt,
     ...(hasPost ? { hasPost: true } : {}),
+    ...(chosenThumb ? { chosenThumb: chosenThumb as ThumbDesign } : {}),
   }
 }

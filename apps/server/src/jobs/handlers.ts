@@ -18,6 +18,7 @@ import { projectMusicJob } from '../services/project-music'
 import { recordingCutJob } from '../ai/recording'
 import { shortsJob } from '../ai/shorts'
 import { postWordsJob } from '../ai/postWords'
+import { thumbsJob } from '../ai/thumbnails'
 import { trackJob } from '../media/track'
 import { recordingGraphicsJob } from '../ai/graphics'
 import { recordingPictureJob, recordingPictureRenderJob } from '../ai/graphicPicture'
@@ -79,4 +80,5 @@ export function registerHandlers() {
   registerHandler('export.look', exportLookJob)
   registerHandler('media.website', websiteJob)
   registerHandler('ai.export.post', postWordsJob)
+  registerHandler('ai.export.thumbs', thumbsJob)
 }

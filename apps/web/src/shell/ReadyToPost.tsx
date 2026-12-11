@@ -18,7 +18,7 @@ import {
   postProblems,
   postText,
 } from '@producer/core'
-import { Check, Copy, Plus, RotateCcw, Trash2, TriangleAlert } from 'lucide-react'
+import { Check, Copy, Image as ImageIcon, Plus, RotateCcw, Trash2, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { api, waitForJob } from '../lib/api'
@@ -28,6 +28,7 @@ import { toast, toastError } from '../lib/toast'
 import { RuleSuggestionCard, noteCorrection } from './rules/SuggestRule'
 import { Modal, Progress, Spinner, TabPanel, Tabs, useEditGate } from './ui'
 import { copyText } from './util'
+import { openThumbnails } from './Thumbnails'
 import './ready-to-post.css'
 
 export interface PostTarget {
@@ -174,6 +175,18 @@ export function ReadyToPost({ target, onClose }: { target: PostTarget; onClose: 
           <RotateCcw size={14} /> Write them again…
         </button>
       )}
+      <button
+        type="button"
+        className="btn ghost"
+        onClick={() => {
+          onClose()
+          openThumbnails({ exportId: target.exportId, name: target.name })
+        }}
+        disabled={dirty || !!working}
+        data-tip={dirty ? 'Save or discard your changes first' : undefined}
+      >
+        <ImageIcon size={14} /> Thumbnails…
+      </button>
       <span className="spacer" />
       <button type="button" className="btn" onClick={close}>Close</button>
       {ready && (

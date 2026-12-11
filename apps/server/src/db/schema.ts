@@ -1,7 +1,7 @@
 // Drizzle table definitions. Timestamps are epoch milliseconds stored as double precision so both
 // drivers (PGlite, postgres-js) hand back plain JS numbers. DDL lives in migrate.ts (idempotent SQL).
 import { bigint, boolean, doublePrecision, integer, jsonb, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
-import type { BeatGraphic, PostWords, Project } from '@producer/core'
+import type { BeatGraphic, ExportThumbs, PostWords, Project } from '@producer/core'
 
 const ms = (name: string) => doublePrecision(name)
 /** Set by DB triggers from the global `change_seq` sequence on every insert/update (sync change feed). */
@@ -246,6 +246,8 @@ export const exportsTable = pgTable('exports', {
   createdAt: ms('created_at').notNull(),
   /** v27, Ready to post (step 8a): the words to post written for this export (core/postWords.ts). */
   post: jsonb('post').$type<PostWords>(),
+  /** v28, Ready to post (step 8b): the export's three thumbnails (core/thumbnails.ts). */
+  thumbs: jsonb('thumbs').$type<ExportThumbs>(),
 })
 
 export const shareLinks = pgTable('share_links', {

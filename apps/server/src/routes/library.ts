@@ -22,7 +22,7 @@ function allWords(expr: SQL, words: string[]): SQL {
 
 /** Mounted at /api/exports before the per-project list: `?workspaceId=` lists every export of the space. */
 /** An export's columns without its words to post (a list only says whether there are any). */
-const { post: _post, ...exportColumns } = getTableColumns(exportsTable)
+const { post: _post, thumbs: _thumbs, ...exportColumns } = getTableColumns(exportsTable)
 
 export const spaceExportRoutes = new Hono<AppEnv>()
 
@@ -43,6 +43,7 @@ spaceExportRoutes.get('/', async (c, next) => {
     .db.select({
       ex: exportColumns,
       hasPost: sql<boolean>`${exportsTable.post} IS NOT NULL`,
+      chosenThumb: sql<string | null>`${exportsTable.thumbs} ->> 'chosen'`,
       projectName: projects.name,
       thumbnail: projects.thumbnail,
       captions: sql<boolean>`EXISTS (SELECT 1 FROM assets a WHERE a.id = ${exportsTable.assetId} AND a.meta -> 'captions' IS NOT NULL)`,
@@ -59,7 +60,7 @@ spaceExportRoutes.get('/', async (c, next) => {
       limit,
       (r) => [r.ex.createdAt, r.ex.id],
       (r): SpaceExport => ({
-        ...exportDto(r.ex, !!r.captions, !!r.hasPost),
+        ...exportDto(r.ex, !!r.captions, !!r.hasPost, r.chosenThumb),
         projectName: r.projectName,
         ...(r.thumbnail ? { projectThumbnailUrl: mediaPath(r.thumbnail, 'thumb') } : {}),
         assetId: r.ex.assetId,

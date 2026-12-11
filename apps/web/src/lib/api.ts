@@ -61,7 +61,7 @@ import type {
   Workspace,
   WriteRequest,
 } from '@producer/core'
-import type { ExportRoom, PostEdit, PostWords, FinishCheckResult, PersonSample, ShortsPlan, LibraryClip, LookResult, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
+import type { ExportRoom, ExportThumbs, PostEdit, PostWords, ThumbDesign, FinishCheckResult, PersonSample, ShortsPlan, LibraryClip, LookResult, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
 import { MULTIPART_FROM_BYTES, rememberUpload, resumeKey, savedUpload, sendParts, UploadPausedError, xhrTransport } from './multipartUpload'
 
 /** The cut-out on one still: the person over transparency, and the frame as recorded (data: URLs, the still's size). */
@@ -259,6 +259,9 @@ function storageRefusal(xhr: XMLHttpRequest): string {
   if (xhr.status === 413) return `the file is too large for storage (${what})`
   return `storage answered ${what}`
 }
+
+/** What an AI picture behind a thumbnail would cost on the space's picture key, or why none can be made. */
+export type ThumbPicture = { provider: string; cents: number | null } | { why: string }
 
 export const api = {
   // auth
@@ -479,6 +482,10 @@ export const api = {
   /** Have the space's AI write them (again, with what should change). */
   writePost: (exportId: string, note?: string) => reqOnce<Job<{ post: PostWords }>>('POST', `/exports/${encodeURIComponent(exportId)}/post`, note ? { note } : {}),
   savePost: (exportId: string, edit: PostEdit) => req<{ post: PostWords }>('PUT', `/exports/${encodeURIComponent(exportId)}/post`, edit),
+  /** Ready to post (step 8b): an export's thumbnails (null before any), and what an AI picture behind would cost. */
+  thumbs: (exportId: string) => req<{ thumbs: ExportThumbs | null; picture: ThumbPicture }>('GET', `/exports/${encodeURIComponent(exportId)}/thumbs`),
+  makeThumbs: (exportId: string, o: { frameAt?: number; words?: string; newWords?: boolean; background?: 'make' | 'keep' | 'none' }) => reqOnce<Job<{ thumbs: ExportThumbs }>>('POST', `/exports/${encodeURIComponent(exportId)}/thumbs`, o),
+  chooseThumb: (exportId: string, design: ThumbDesign) => req<{ thumbs: ExportThumbs }>('POST', `/exports/${encodeURIComponent(exportId)}/thumbs/choose`, { design }),
   /** Every export of a space, newest first, a page at a time (A-19). */
   spaceExports: (workspaceId: string, opts: { q?: string; format?: string; cursor?: string; limit?: number } = {}) =>
     req<Page<SpaceExport>>('GET', `/exports${qs({ workspaceId, q: opts.q || undefined, format: opts.format || undefined, cursor: opts.cursor, limit: opts.limit })}`),

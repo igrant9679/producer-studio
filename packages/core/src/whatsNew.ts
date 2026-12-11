@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'ready-to-post-thumbnails',
+    at: '2026-12-11T03:18:05-05:00',
+    title: 'Three thumbnails for every export',
+    text: 'Thumbnails draws three designs from a frame of your video: you cut out over your brand colour, the frame with your words and logo, and a bold headline. Your AI suggests two to five words that add to the title, or type your own. Each is checked at the size people see it in a list, and the one you choose becomes the export’s thumbnail and share poster. A 1280×720 JPG for YouTube, or a 9:16 cover for a short.',
+    where: 'Exports, the export window or Ready to post → Thumbnails',
+  },
+  {
     id: 'ready-to-post-words',
     at: '2026-12-11T01:37:59-05:00',
     title: 'Ready to post: titles, descriptions and captions',

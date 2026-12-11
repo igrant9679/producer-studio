@@ -300,10 +300,10 @@ export interface CutOutStill {
  * at the same size as the whole clip would be, so the edge can be judged in a second or two instead of after minutes.
  * Works in `work` (the caller removes it).
  */
-export async function cutOutStill(o: { input: string; at: number; width: number; height: number; work: string; signal?: AbortSignal }): Promise<CutOutStill> {
+export async function cutOutStill(o: { input: string; at: number; width: number; height: number; work: string; signal?: AbortSignal; /** The pictures' long side (a thumbnail wants more than the preview's). */ long?: number }): Promise<CutOutStill> {
   const model = testModel ?? modnet()
   const { w, h } = maskSize(o.width, o.height)
-  const out = stillSize(o.width, o.height)
+  const out = stillSize(o.width, o.height, o.long)
   const seek = o.at > 0 ? ['-ss', String(Math.round(o.at * 1000) / 1000)] : []
   // the frame at the model's size, as the video's decoder makes it
   const small = path.join(o.work, 'small.rgb')

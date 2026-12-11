@@ -95,6 +95,7 @@ export const JOB_LABELS: Record<JobKind, string> = {
   'export.look': 'The AI looking at the export',
   'media.website': 'Recording the website',
   'ai.export.post': 'Writing the words to post',
+  'ai.export.thumbs': 'Making the thumbnails',
 }
 
 export function initials(name: string | undefined): string {

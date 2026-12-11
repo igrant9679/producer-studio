@@ -389,7 +389,7 @@ export function transcriptRev(t: Transcript): string {
 // GET /api/events?workspaceId=         -> text/event-stream, events: `job` (Job), `asset` (AssetRecord), `project`
 //   ({id, version, deleted?}: created, saved, renamed, trashed/restored, template flag, deleted), `workspace`
 //   ({id, name?, deleted, members?, brand?}: renamed, deleted, members changed, brand kit saved), `sync`
-export type JobKind = 'asset.process' | 'ai.transcribe' | 'ai.tts' | 'ai.produce.script' | 'ai.produce.assemble' | 'export.render' | 'voice.relay' | 'voicestudio.install' | 'voicestudio.task' | 'media.scenes' | 'media.stabilise' | 'media.denoise' | 'media.bgremove' | 'media.track' | 'media.smooth' | 'media.sketch' | 'asset.copy' | 'library.make' | 'library.custom' | 'project.music' | 'ai.recording.cut' | 'ai.recording.shorts' | 'media.voice' | 'ai.recording.graphics' | 'ai.recording.picture' | 'ai.recording.picture.render' | 'export.check' | 'export.look' | 'media.website' | 'ai.export.post'
+export type JobKind = 'asset.process' | 'ai.transcribe' | 'ai.tts' | 'ai.produce.script' | 'ai.produce.assemble' | 'export.render' | 'voice.relay' | 'voicestudio.install' | 'voicestudio.task' | 'media.scenes' | 'media.stabilise' | 'media.denoise' | 'media.bgremove' | 'media.track' | 'media.smooth' | 'media.sketch' | 'asset.copy' | 'library.make' | 'library.custom' | 'project.music' | 'ai.recording.cut' | 'ai.recording.shorts' | 'media.voice' | 'ai.recording.graphics' | 'ai.recording.picture' | 'ai.recording.picture.render' | 'export.check' | 'export.look' | 'media.website' | 'ai.export.post' | 'ai.export.thumbs'
 export type JobStatus = 'queued' | 'running' | 'done' | 'error' | 'cancelled'
 
 export interface Job<R = unknown> {
@@ -732,6 +732,8 @@ export interface ExportRecord extends ExportResult {
   createdAt: number
   /** Ready to post (step 8a): the words to post were written for it (GET /api/exports/:id/post). */
   hasPost?: boolean
+  /** Ready to post (8b): the thumbnail design chosen for it, if one was. */
+  chosenThumb?: import('./thumbnails').ThumbDesign
 }
 
 /** media.scenes: where the picture changes, in seconds into the file, inside the range asked for. */
