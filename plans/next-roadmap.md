@@ -646,6 +646,15 @@ language as English. The server gets the multilingual model as well: a recording
 the multilingual one. The person can also say the language when they start. The cut, captions, shorts, graphics and post
 words then work from that language's transcript, and the AI's questions say which language it is.
 
+*As built, 11b (live 11 December, a7faf56):* the server image has a second Whisper model, `ggml-small-q5_1.bin`
+(multilingual, 190 MB, 5-bit), beside the English `ggml-small.en.bin`. A language asked for that isn't English goes
+to it; none asked for, whisper.cpp's own language check runs on the first 30 seconds, English then goes to the English
+model and anything else to the multilingual one (a language it can't tell is worked out by the multilingual model as
+it goes). The language picker now offers about 100 languages and names both models. Shorts and Ready to post tell the
+AI the recording's language and to write in it; the cut and graphics follow the transcript's own words. Not checked
+against a real recording in another language before release (this computer has no Whisper); the release is checked
+on the live site.
+
 **11c. Dubbing.** From a translated caption track, **Dub into …**: each caption line spoken by a voice from the space's
 own Gemini key (Gemini's speech voices speak many languages), fitted into the line's time (sped up a little when it runs
 long), on its own audio track named for the language, with the recording's own voice turned down under it. The music and

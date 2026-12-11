@@ -72,6 +72,7 @@ const AT_A_GLANCE = [
   ['11 Dec', 'Step 10, parts 10a and 10b: Record now (camera, screen, or both) with a teleprompter and Write it for me', 'Live 11 Dec'],
   ['11 Dec', 'Step 10, part 10c: the desktop app’s own screen chooser and zooms to where you were working; desktop 0.9.1', 'Live 11 Dec (desktop 0.9.1 released at 3:50 pm)'],
   ['11 Dec', 'Step 11, part 11a: captions translated into other languages, each its own caption track, all of them in the post kit', 'Live 11 Dec'],
+  ['11 Dec', 'Step 11, part 11b: Producer hears about 100 languages and tells which one you speak', 'Live 11 Dec'],
 ]
 
 const SECTIONS = [
@@ -534,6 +535,18 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Other languages, part 11b: Producer hears other languages (live)',
+    intro: 'Deployed at 5:35 in the afternoon on 11 December (a7faf56) while no jobs were running.',
+    bullets: [
+      ['Before: ', 'the server only understood English. A recording in French or Spanish came out as English-sounding nonsense, and the language picker offered English only.'],
+      ['Now: ', 'the server has a second speech model that hears about 100 languages. Say the language when you transcribe, or leave it to Producer: it listens to the first half minute to tell which language it is. English still goes to the model made for English, which is the best at it; every other language goes to the new one.'],
+      ['Everything follows: ', 'captions, Edit my recording, shorts and Ready to post all work from what was said in your language, and your AI is told to write titles, hooks and captions in it rather than in English.'],
+      ['Cost: ', 'none: the speech models run on Producer’s own server. The server image is 190 MB bigger.'],
+      ['Tested: ', '6 new tests and 19 deliberate faults planted in the new code, all caught. The speech model itself isn’t on this computer, so the tests use a stand-in that answers the way Whisper does.'],
+      ['Next: ', '11c, dubbing: your words spoken in another language with your Gemini key, the price shown first.'],
+    ],
+  },
+  {
     title: 'Other languages, part 11a: captions in other languages (live)',
     intro: 'Deployed at 4:43 in the afternoon on 11 December (c42a8c9) while no jobs were running. Step 11 was planned this afternoon in the roadmap.',
     bullets: [
@@ -796,6 +809,7 @@ const HISTORY = [
   ['11 Dec 2026', '10a and 10b, Record now with a teleprompter and Write it for me, deployed. Next: 10c, the desktop app.'],
   ['11 Dec 2026', '10c deployed and desktop 0.9.1 released at 3:50 pm: the app’s own screen chooser and zooms to where you were working. Step 10 complete. Steps 11 and 12 planned.'],
   ['11 Dec 2026', '11a, captions in other languages, deployed. Next: 11b, the server hearing other languages.'],
+  ['11 Dec 2026', '11b deployed: Producer hears about 100 languages. Next: 11c, dubbing.'],
 ]
 
 // ---------------------------------------------------------------- layout
