@@ -78,6 +78,7 @@ const AT_A_GLANCE = [
   ['12 Dec', 'Windows app 0.9.2: other languages, translated captions and dubbing', 'Released 12 Dec'],
   ['12 Dec', 'Step 13, part 13a: let an agent drive Producer (connect Claude to a space; it reads and edits your projects)', 'Live 12 Dec'],
   ['12 Dec', 'Step 13, part 13b: an agent can finish the job: shorts, exports, the words to post, share links and Send to Publisher', 'Live 12 Dec'],
+  ['12 Dec', 'Step 13, part 13c: connect Claude, ChatGPT or Claude Code by signing in, with no key to copy; step 13 complete', 'Live 12 Dec'],
 ]
 
 const SECTIONS = [
@@ -540,6 +541,19 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Let an agent drive Producer, part 13c (live)',
+    intro: 'Deployed at 4:10 in the afternoon on 12 December (c481270) while no jobs were running. Step 13 is complete.',
+    bullets: [
+      ['What it adds: ', 'you connect an AI app by signing in, with no key to copy. Give the app Producer’s address; it sends you to a page here that says who is asking. Choose the space, choose read and edit or read only, and press Allow.'],
+      ['Which apps: ', 'Claude, ChatGPT, Claude Code and other apps that speak MCP. Settings → Agents → Connect an AI app has the steps for each. ChatGPT couldn’t connect before this.'],
+      ['In your control: ', 'a connection is for one space and has the same limits as a key. Remove it in Settings → Agents and it stops at once. One that nobody uses for 90 days signs itself out.'],
+      ['Safety: ', 'the page shows where you will be sent back to, which an app can’t fake, and stops if an app asks to send you anywhere else. The app’s pass lasts an hour and is swapped for a new one each time; if an old one turns up again later, Producer treats it as copied, ends the connection and puts it on the Audit tab.'],
+      ['Keys still work: ', 'for an app that can’t sign you in, or a script: Make a key, beside Connect an AI app.'],
+      ['Also cleaned up: ', 'the readable copies of new keys that 13a had kept (see 13b below) were deleted from the database.'],
+      ['Tested: ', '42 new tests, and 78 deliberate faults planted in the new code: 77 caught (one only after I tightened a test), and one that changes nothing, because an earlier check already blocks the same case. The real Claude Code signed in to a copy on this computer, and lost access when it was removed. Claude’s and ChatGPT’s own published details are accepted; signing in from either to the live site needs your account.'],
+    ],
+  },
+  {
     title: 'Let an agent drive Producer, part 13b (live)',
     intro: 'Deployed at 2:57 in the afternoon on 12 December (b5c215a) while no jobs were running.',
     bullets: [
@@ -788,7 +802,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
-  ['Connect Claude to a space. ', 'On producerstudio.app, Settings → Agents → Connect an AI app, then follow the steps shown for Claude. Ask it to list your projects, then to change one you don’t mind changing. Tell me if a step doesn’t match what Claude shows you, and whether its edits are what you asked for.'],
+  ['Connect Claude or ChatGPT to a space. ', 'On producerstudio.app, Settings → Agents → Connect an AI app, copy the address and follow the steps for your app. Choose the space, press Allow, then ask it to list your Producer projects, and to change one you don’t mind changing. Tell me if a step doesn’t match what you see, and whether its edits are what you asked for. If you made a key before 2:57 pm on 12 December, remove it there.'],
   ['Connect a space to Publisher. ', 'In Publisher, Settings → API tokens, make a token with write access. In Producer, Settings → Publisher, paste https://myspublisher.app and the token, press Connect, then Send to Publisher on a finished video in Ready to post. Tell me if the post on Publisher’s Approvals has the right words for each network.'],
   ['Try Make shorts on a long recording. ', 'On producerstudio.app, Create new → Make shorts from a recording, with a talk or webinar of yours. Tell me whether the AI’s picks are the moments you would have picked, and whether the hooks sound like you.'],
   ['Try the cut-out on one of your recordings. ', 'On producerstudio.app, select a recording of yourself, open the Smart tab, press Preview on a still to see the edge first, then Replace the background with your brand colour; or right-click a title over the recording and choose Put the person in front. Tell me how the edge looks around your hair and hands, and how long it took.'],
@@ -871,6 +885,7 @@ const HISTORY = [
   ['11 Dec 2026', 'Step 12 deployed: Publisher takes Producer’s videos in (53c6893) and Producer sends them (1bc6b9c). Every step of the roadmap (7 to 12) is live. Waiting on you: a write token from Publisher.'],
   ['12 Dec 2026', 'Windows app 0.9.2 released. Step 13 planned and part 13a, connecting Claude to a space, deployed (f619b4a). Next: 13b, shorts, exports and posts.'],
   ['12 Dec 2026', '13b, shorts, exports and posts by an agent, deployed (b5c215a), with a fix to how a new key was kept. Next: 13c, signing in instead of a key.'],
+  ['12 Dec 2026', '13c, connecting an AI app by signing in, deployed (c481270). Step 13 complete. Waiting on you: connect Claude or ChatGPT on the live site.'],
 ]
 
 // ---------------------------------------------------------------- layout

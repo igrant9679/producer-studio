@@ -826,6 +826,11 @@ a sign-in page for apps ("Claude wants to read and edit the space LSI Media"), f
 OAuth 2.1 with PKCE, tokens bound to this server, short-lived and renewed. The connection appears in Settings → Agents
 beside the keys and is removed the same way.
 
+**13c as built** (live 12 December, c481270): as planned, for Claude, ChatGPT, Claude Code and any app that registers
+itself. The person picks the space and the access on Producer's page, not the app. Tokens last an hour; a renewal used
+twice ends the connection; 90 days unused signs it out. Claude Code signed in to a local copy; Claude and ChatGPT against
+the live site are for the owner to try. **Step 13 is complete.**
+
 ### What Producer already has (and this step reuses)
 
 - The editing tools, with their checked inputs, written so that any AI can call them.
