@@ -541,6 +541,20 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'The next roadmap: steps 14 to 19 (planned, waiting for your approval)',
+    intro: 'You asked for the next roadmap once step 13 was live. I checked what Descript and OpusClip released in November and December, what one creator found when he replaced his editor with AI, and Producer’s own code. The full plan is on GitHub beside this document: plans/roadmap-steps-14-19.md on the reports branch.',
+    bullets: [
+      ['The short answer: ', 'Producer has the features; what it lacks is proof that they work well on real recordings. Reliability comes first.'],
+      ['14. Cuts you can trust: ', 'most cuts are made at the times the speech model gives for each word, and those drift, so a word can lose a letter. Place every cut by the sound, check the joins afterwards, and measure both on real recordings. Planned in detail.'],
+      ['15. Recipes: ', 'save how you like a video edited and run it on one recording or twenty, with one price shown first.'],
+      ['16. Conversations: ', 'podcasts and interviews: Producer knows who is speaking, shows that person, and cuts between cameras.'],
+      ['17. Find it in your footage: ', 'search for what is in a shot or what was said; cutaways use your own footage first.'],
+      ['18. Review and approve: ', 'a link where someone leaves notes and presses Approve or Ask for changes.'],
+      ['19. Learn from results: ', 'how each posted video did, back from Publisher, and used when picking the next shorts.'],
+      ['Not in it: ', 'lip-synced dubbing, eye-contact correction, AI avatars, remote guests and more drawing styles.'],
+    ],
+  },
+  {
     title: 'Let an agent drive Producer, part 13c (live)',
     intro: 'Deployed at 4:10 in the afternoon on 12 December (c481270) while no jobs were running. Step 13 is complete.',
     bullets: [
@@ -802,6 +816,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Approve the next roadmap (steps 14 to 19). ', 'It is on GitHub beside this document: plans/roadmap-steps-14-19.md on the reports branch. Four decisions: the order; two or three real recordings from you with the mistakes left in; downloading the speech model to this computer (about half a gigabyte); and whether to stop for your approval between steps.'],
   ['Connect Claude or ChatGPT to a space. ', 'On producerstudio.app, Settings → Agents → Connect an AI app, copy the address and follow the steps for your app. Choose the space, press Allow, then ask it to list your Producer projects, and to change one you don’t mind changing. Tell me if a step doesn’t match what you see, and whether its edits are what you asked for. If you made a key before 2:57 pm on 12 December, remove it there.'],
   ['Connect a space to Publisher. ', 'In Publisher, Settings → API tokens, make a token with write access. In Producer, Settings → Publisher, paste https://myspublisher.app and the token, press Connect, then Send to Publisher on a finished video in Ready to post. Tell me if the post on Publisher’s Approvals has the right words for each network.'],
   ['Try Make shorts on a long recording. ', 'On producerstudio.app, Create new → Make shorts from a recording, with a talk or webinar of yours. Tell me whether the AI’s picks are the moments you would have picked, and whether the hooks sound like you.'],
@@ -886,6 +901,7 @@ const HISTORY = [
   ['12 Dec 2026', 'Windows app 0.9.2 released. Step 13 planned and part 13a, connecting Claude to a space, deployed (f619b4a). Next: 13b, shorts, exports and posts.'],
   ['12 Dec 2026', '13b, shorts, exports and posts by an agent, deployed (b5c215a), with a fix to how a new key was kept. Next: 13c, signing in instead of a key.'],
   ['12 Dec 2026', '13c, connecting an AI app by signing in, deployed (c481270). Step 13 complete. Waiting on you: connect Claude or ChatGPT on the live site.'],
+  ['12 Dec 2026', 'The next roadmap (steps 14 to 19) written and added to the list of what I’m waiting on.'],
 ]
 
 // ---------------------------------------------------------------- layout
