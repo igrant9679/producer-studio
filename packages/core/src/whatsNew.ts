@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'send-to-publisher',
+    at: '2026-12-11T19:43:03-05:00',
+    title: 'Send a finished video to Publisher',
+    text: 'Connect your space to MeYouSocial Publisher once, then Send to Publisher in Ready to post makes the video a social post there with its words for each network. It waits in Publisher for approval before anything is posted. Make shorts can send them all at once.',
+    where: 'Settings → Publisher, then Ready to post → Send to Publisher',
+  },
+  {
     id: 'dubbing',
     at: '2026-12-11T18:29:33-05:00',
     title: 'Dub your video into another language',

@@ -115,6 +115,7 @@ const WHAT: Partial<Record<JobKind, string>> = {
   'ai.record.script': 'Writing your script',
   'ai.captions.translate': 'Translating captions',
   'ai.dub': 'Dubbing',
+  'publisher.send': 'Sending to Publisher',
   'ai.export.post': 'Writing the words to post',
   'ai.export.thumbs': 'Making the thumbnails',
 }

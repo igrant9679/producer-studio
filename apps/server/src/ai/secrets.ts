@@ -54,6 +54,11 @@ export function sealKey(plain: string, aad: string): SealedKey {
   return { ciphertext: data.toString('base64'), iv: iv.toString('base64'), tag: c.getAuthTag().toString('base64') }
 }
 
+/** A key for one purpose, derived from SECRETS_KEY (HMAC-SHA256 of the label): signing links, never encrypting. */
+export function derivedKey(label: string): Buffer {
+  return crypto.createHmac('sha256', secretsKey()).update(label, 'utf8').digest()
+}
+
 /** Decrypt, or undefined when SECRETS_KEY changed or the row was tampered with. */
 export function openKey(s: SealedKey, aad: string): string | undefined {
   try {

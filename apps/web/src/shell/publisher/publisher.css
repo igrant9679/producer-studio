@@ -1,0 +1,12 @@
+/* Settings → Publisher and Ready to post's Send to Publisher (step 12b). */
+.ps-pub-lead { margin: 0 0 12px; color: var(--text-2); font-size: 0.875rem; }
+.ps-pub-form { display: grid; gap: 6px; max-width: 460px; }
+.ps-pub-form .label { margin-top: 6px; }
+.ps-pub-hint { margin: 0; color: var(--text-3); font-size: 0.8125rem; }
+.ps-pub-hint.bad { color: var(--danger-text); }
+.ps-pub-row { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; margin-top: 8px; }
+.ps-pub-status { display: flex; gap: 6px; align-items: flex-start; margin: 10px 0 0; font-size: 0.8125rem; color: var(--text-2); }
+.ps-pub-status svg { flex: none; margin-top: 2px; }
+.ps-pub-status.ok svg { color: var(--green); }
+.ps-pub-status.bad { color: var(--danger-text); }
+.ps-pub-sent { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 0.8125rem; color: var(--text-2); }

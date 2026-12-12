@@ -1,6 +1,6 @@
 import type { AiSettings, Device, DesktopSettings } from '@producer/core'
 import clsx from 'clsx'
-import { AlertTriangle, CheckCircle2, Cloud, CloudOff, Cpu, Download, FolderOpen, HardDrive, Info, Laptop, ListChecks, LogIn, Mic, Paintbrush, RefreshCw, Save, Sparkles, Unlink, User } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Cloud, CloudOff, Cpu, Download, FolderOpen, HardDrive, Info, Laptop, ListChecks, LogIn, Mic, Paintbrush, RefreshCw, Save, Send, Sparkles, Unlink, User } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { HttpError } from '../../lib/api'
@@ -15,6 +15,7 @@ import { DesktopAppSettings } from './DesktopAppSettings'
 import { DictationSettings } from '../voicestudio/Dictation'
 import { AppearanceSettings } from './AppearanceSettings'
 import { RulesSettings } from '../rules/RulesSettings'
+import { PublisherSettings } from '../publisher/PublisherSettings'
 import { LinkForm } from '../sync/LinkFlow'
 import { Avatar, EmptyState, Spinner, useAsync, usePageTitle } from '../ui'
 import { relativeTime } from '../util'
@@ -525,6 +526,12 @@ export default function SettingsPage() {
           <Section id="rules" icon={<ListChecks size={18} />} title="Rules for the AI" sub="What this space has taught its AI. Every AI here follows these: the writer, the assistant, the script, the graphics, the cut of a recording, the drawings and the finish check.">
             <RulesSettings />
           </Section>
+
+          {!desktop && (
+            <Section id="publisher" icon={<Send size={18} />} title="Publisher" sub="Send finished videos to MeYouSocial Publisher as social posts that wait for approval there.">
+              <PublisherSettings />
+            </Section>
+          )}
 
           {desktop && (
             <Section id="dictation" icon={<Mic size={18} />} title="Dictation" sub="Speak instead of typing — in Producer Studio or in any app on this computer. Runs locally with VoiceStudio.">

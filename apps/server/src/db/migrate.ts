@@ -1,5 +1,5 @@
 // Idempotent schema creation + a schema_version table for later migrations. Runs identically on PGlite and Postgres.
-export const SCHEMA_VERSION = 28
+export const SCHEMA_VERSION = 29
 
 export const DDL_V1 = `
 CREATE TABLE IF NOT EXISTS schema_version (id integer PRIMARY KEY, version integer NOT NULL, updated_at double precision NOT NULL);
@@ -850,6 +850,28 @@ export const DDL_V28 = `
 ALTER TABLE exports ADD COLUMN IF NOT EXISTS thumbs jsonb;
 `
 
+/**
+ * v29 — Publish through Publisher (roadmap step 12b): a space's connection to MeYouSocial Publisher (its address and a
+ * workspace API token, sealed like AI keys with SECRETS_KEY, bound to the space), and on each export what was sent.
+ */
+export const DDL_V29 = `
+CREATE TABLE IF NOT EXISTS publisher_links (
+  workspace_id text PRIMARY KEY,
+  url text NOT NULL,
+  token_ciphertext text NOT NULL,
+  token_iv text NOT NULL,
+  token_tag text NOT NULL,
+  token_hint text NOT NULL,
+  checked_at bigint,
+  check_error text,
+  check_workspace text,
+  check_accounts integer,
+  set_by text NOT NULL,
+  set_at bigint NOT NULL
+);
+ALTER TABLE exports ADD COLUMN IF NOT EXISTS published jsonb;
+`
+
 /** Ordered migrations after v1: [version, sql]. Append here; never edit a shipped entry. */
 export const MIGRATIONS: Array<[number, string]> = [
   [2, DDL_V2],
@@ -879,4 +901,5 @@ export const MIGRATIONS: Array<[number, string]> = [
   [26, DDL_V26],
   [27, DDL_V27],
   [28, DDL_V28],
+  [29, DDL_V29],
 ]

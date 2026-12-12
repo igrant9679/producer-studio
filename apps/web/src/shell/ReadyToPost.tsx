@@ -2,7 +2,7 @@
 // space's AI writes three titles (YouTube tests up to three), a description with chapters, hashtags and a caption for
 // each platform (job 'ai.export.post'); code has checked them (core/postWords.ts), and every edit is checked again as
 // it is typed: a number the video never says, a title or caption over its platform's limit, chapters YouTube would
-// refuse. The words are kept on the export; nothing is posted (step 12). "Write them again" with what should change is
+// refuse. The words are kept on the export; Send to Publisher (step 12b) makes them a post that waits for approval there. "Write them again" with what should change is
 // a correction (part 4c), so a habit can become a rule for the Posts area.
 import {
   POST_LIMITS,
@@ -12,6 +12,7 @@ import {
   type PostPlatform,
   type PostProblem,
   type PostWords,
+  type PublisherSendView,
   type RuleSuggestion,
   chapterClock,
   cleanHashtags,
@@ -30,6 +31,7 @@ import { Modal, Progress, Spinner, TabPanel, Tabs, useEditGate } from './ui'
 import { copyText } from './util'
 import { openThumbnails, postKitUrl } from './Thumbnails'
 import './ready-to-post.css'
+import { SendToPublisher } from './publisher/SendToPublisher'
 
 export interface PostTarget {
   exportId: string
@@ -76,6 +78,7 @@ export function ReadyToPost({ target, onClose }: { target: PostTarget; onClose: 
   const [tab, setTab] = useState<PostPlatform>('youtube')
   const [copied, setCopied] = useState<string>()
   const [suggest, setSuggest] = useState<RuleSuggestion>()
+  const [send, setSend] = useState<PublisherSendView | null>(null)
   const alive = useRef(true)
   // set on every mount: React's development double mount runs the cleanup once before the real mount
   useEffect(() => {
@@ -91,7 +94,7 @@ export function ReadyToPost({ target, onClose }: { target: PostTarget; onClose: 
 
   useEffect(() => {
     api.postWords(target.exportId).then(
-      (r) => alive.current && show(r.post),
+      (r) => alive.current && (show(r.post), setSend(r.send ?? null)),
       (e) => alive.current && (setSaved(null), setError(e instanceof Error ? e.message : String(e))),
     )
   }, [target.exportId])
@@ -192,6 +195,7 @@ export function ReadyToPost({ target, onClose }: { target: PostTarget; onClose: 
           <Package size={14} /> Post kit
         </a>
       )}
+      {saved && send && <SendToPublisher exportId={target.exportId} send={send} dirty={dirty} canEdit={gate.canEdit} onSent={(published) => setSend((s) => (s ? { ...s, published } : s))} />}
       <span className="spacer" />
       <button type="button" className="btn" onClick={close}>Close</button>
       {ready && (

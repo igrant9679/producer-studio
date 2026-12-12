@@ -69,6 +69,9 @@ export type AuditKind =
   | 'membership.updated'
   | 'membership.link'
   | 'membership.claim'
+  // Publish through Publisher (step 12b): the space's connection to MeYouSocial Publisher
+  | 'publisher.connected'
+  | 'publisher.disconnected'
 
 export interface AuditEntry {
   id: string
@@ -104,6 +107,8 @@ export const SPACE_AUDIT_KINDS: readonly AuditKind[] = [
   'membership.provisioned',
   'membership.updated',
   'membership.claim',
+  'publisher.connected',
+  'publisher.disconnected',
   'workspace.deleted',
 ]
 
@@ -163,6 +168,10 @@ export function auditSentence(e: AuditEntry): string {
       return d.direction === 'in' ? `${who} set this space to use the ${str(d.provider)} AI key of ${t || 'another space'}` : `${who} shared the ${str(d.provider)} AI key with ${t || 'another space'}`
     case 'ai.key.unshared':
       return d.direction === 'in' ? `${who} stopped this space using the ${str(d.provider)} AI key of ${t || 'another space'}` : `${who} stopped sharing the ${str(d.provider)} AI key with ${t || 'another space'}`
+    case 'publisher.connected':
+      return `${who} connected the space to Publisher at ${t || 'its address'} (token ${str(d.hint)})`
+    case 'publisher.disconnected':
+      return `${who} disconnected the space from Publisher`
     case 'ai.builtin':
       return `${who} turned the server’s built-in AI ${d.enabled ? 'on' : 'off'}`
     case 'workspace.deleted':

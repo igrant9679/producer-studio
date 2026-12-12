@@ -2,7 +2,7 @@
 // its AI keys, with when and from where. Beside the Activity page (SpaceLogTabs).
 import type { AuditEntry, AuditKind } from '@producer/core'
 import { auditSentence } from '@producer/core'
-import { KeyRound, Lock, ShieldCheck, Sparkles, Trash2, UserCog, UserMinus, UserPlus } from 'lucide-react'
+import { KeyRound, Lock, Send, ShieldCheck, Sparkles, Trash2, UserCog, UserMinus, UserPlus } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { opsApi } from '../../lib/opsApi'
 import { currentWorkspace, useSession } from '../../lib/session'
@@ -23,6 +23,8 @@ const ICON: Partial<Record<AuditKind, ReactNode>> = {
   'ai.key.set': <KeyRound size={15} />,
   'ai.key.removed': <KeyRound size={15} />,
   'ai.builtin': <Sparkles size={15} />,
+  'publisher.connected': <Send size={15} />,
+  'publisher.disconnected': <Send size={15} />,
   'workspace.deleted': <Trash2 size={15} />,
 }
 

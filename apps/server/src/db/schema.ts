@@ -1,7 +1,7 @@
 // Drizzle table definitions. Timestamps are epoch milliseconds stored as double precision so both
 // drivers (PGlite, postgres-js) hand back plain JS numbers. DDL lives in migrate.ts (idempotent SQL).
 import { bigint, boolean, doublePrecision, integer, jsonb, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
-import type { BeatGraphic, ExportThumbs, PostWords, Project } from '@producer/core'
+import type { BeatGraphic, ExportPublished, ExportThumbs, PostWords, Project } from '@producer/core'
 
 const ms = (name: string) => doublePrecision(name)
 /** Set by DB triggers from the global `change_seq` sequence on every insert/update (sync change feed). */
@@ -250,6 +250,27 @@ export const exportsTable = pgTable('exports', {
   post: jsonb('post').$type<PostWords>(),
   /** v28, Ready to post (step 8b): the export's three thumbnails (core/thumbnails.ts). */
   thumbs: jsonb('thumbs').$type<ExportThumbs>(),
+  /** v29, Publish through Publisher (step 12b): the post this export became in Publisher. */
+  published: jsonb('published').$type<ExportPublished>(),
+})
+
+/** v29: a space's connection to MeYouSocial Publisher; the token sealed with SECRETS_KEY (ai/secrets.ts sealKey). */
+export const publisherLinks = pgTable('publisher_links', {
+  workspaceId: text('workspace_id').primaryKey(),
+  url: text('url').notNull(),
+  tokenCiphertext: text('token_ciphertext').notNull(),
+  tokenIv: text('token_iv').notNull(),
+  tokenTag: text('token_tag').notNull(),
+  /** The token's first characters (mys_ and six more), to tell tokens apart. */
+  tokenHint: text('token_hint').notNull(),
+  checkedAt: ms('checked_at'),
+  /** Why the last check failed; null when it worked (or was never run). */
+  checkError: text('check_error'),
+  /** What the last good check said: Publisher's workspace name and its connected accounts. */
+  checkWorkspace: text('check_workspace'),
+  checkAccounts: integer('check_accounts'),
+  setBy: text('set_by').notNull(),
+  setAt: ms('set_at').notNull(),
 })
 
 export const shareLinks = pgTable('share_links', {

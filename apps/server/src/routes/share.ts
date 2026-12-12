@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono'
 import crypto from 'node:crypto'
 import { and, desc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import { ASPECT_RATIOS, CHAPTERS_MAX, POST_TITLES, THUMB_DESIGNS, THUMB_DESIGN_NAMES, THUMB_FRAMES, THUMB_PICTURE_CENTS, type ThumbDesign, ZIP_MAX_BYTES, ZipWriter, applyPostEdit, crc32, postSheet, isAudioFormat, SHARE_PASSWORD_MAX, SHARE_PASSWORD_MIN, type ShareLinkDetails, type ShareLinkSettings, type SharedPage } from '@producer/core'
+import { ASPECT_RATIOS, CHAPTERS_MAX, POST_TITLES, THUMB_DESIGNS, THUMB_DESIGN_NAMES, THUMB_FRAMES, THUMB_PICTURE_CENTS, type ThumbDesign, ZIP_MAX_BYTES, ZipWriter, applyPostEdit, crc32, postSheet, isAudioFormat, SHARE_PASSWORD_MAX, SHARE_PASSWORD_MIN, type ShareLinkDetails, type ShareLinkSettings, type SharedPage, type PublisherSendView, sendProblem } from '@producer/core'
 import { type AppEnv, clientIp, hashPassword, requireUser, verifyPassword } from '../auth'
 import { ctx } from '../context'
 import { assets, exportsTable, jobs, projects, shareLinks, users } from '../db/schema'
@@ -22,6 +22,7 @@ import { addComment, announceComment, commentDtos, NewCommentSchema, projectComm
 import { loadProjectRow } from '../services/projects'
 import { variantTarget } from './assets'
 import { whisperAvailable } from '../ai/whisper'
+import { loadLink as loadPublisherLink } from '../publisher'
 
 const ExportSchema = z.object({
   resolution: z.enum(['720p', '1080p', '1440p', '4k']).default('1080p'),
@@ -263,7 +264,10 @@ exportRoutes.post('/:id/post', async (c) => {
 /** The words to post for an export, or null before any were written. */
 exportRoutes.get('/:id/post', async (c) => {
   const { ex } = await exportFor(c, 'viewer')
-  return c.json({ post: ex.post ?? null })
+  // step 12b: Send to Publisher's state (web only: the desktop's videos aren't reachable by Publisher)
+  const cloud = ctx().config.mode !== 'desktop'
+  const send: PublisherSendView | null = cloud ? { connected: !!(await loadPublisherLink(ex.workspaceId)), problem: sendProblem(ex), published: ex.published ?? null } : null
+  return c.json({ post: ex.post ?? null, send })
 })
 
 const Title = z.object({ text: z.string().max(300), line: z.number().int().min(0).max(1e6), quote: z.string().max(4000) })

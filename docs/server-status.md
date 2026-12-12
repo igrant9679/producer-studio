@@ -51,6 +51,8 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Graphics library ("Memory") | `GET /api/workspaces/:id/graphics` (viewer) → `{graphics, canAdd}` (a picture with its `asset` while the file is there, `canRender` when its drawing was kept; never the code); `POST /graphics/keep {projectId?, projectName?, graphics: KeepGraphic[]}` → `{added, used, full}` (editor); `PATCH /:graphicId {name}` and `DELETE /:graphicId` (an owner, or whoever kept it). `POST /api/ai/recording/graphics-picture/render` also takes `savedId` in place of `stillJobId` | ✅🧪 |
 | A website as B-roll (part 6c) | `GET /api/website` → `{available, why?}`; `POST /api/website {projectId, url, confirmed: true, width, height, duration ≤ 60, words?, ai?}` (editor; the address checked before queueing) → job `media.website` → `{asset, title, url, holds}` | ✅🧪 |
 | Write it for me (step 10b) | `POST /api/record/script {workspaceId, topic (3–400), minutes 0.5–10, note?}` (editor) → job `ai.record.script` → `{script, words, rules?}` | ✅🧪 |
+| Publisher link (step 12b) | `GET/PUT/DELETE /api/publisher/spaces/:ws` (`PUT {url, token}`, owner; never answers the token) · `POST /api/publisher/spaces/:ws/check` (owner) → `{link: PublisherLinkView \| null}` | 🧪 |
+| Send to Publisher (step 12b) | `POST /api/publisher/exports/:id/send` (editor) → job `publisher.send` → `{exportId, published}` · `GET /api/publisher/exports/:id/file?exp&sig` (no sign-in: the signature) | 🧪 |
 | Dub captions (step 11c) | `POST /api/captions/dub {workspaceId, projectId?, language, voice (core DUB_VOICES), lines: [{id, text, start, end}] (1–2000)}` (editor) → job `ai.dub` → `{asset, language, lines, sped, over, model}` | 🧪 |
 | Translate captions (step 11a) | `POST /api/captions/translate {workspaceId, language, from?, lines: [{id, text}] (1–3000)}` (editor) → job `ai.captions.translate` → `{language, lines: {id: text}, missing, rules?}` | 🧪 |
 | Cutaways (step 9a, 9b) | `GET /api/cutaways[?workspaceId]` → `{available, why?, sources?: {stock, library, ai?: {provider, model, pricePerSecond?, maxSeconds}}}`; `POST /api/cutaways {projectId, search, said?, seconds ≤ 12, avoid?, source?: stock\|library\|ai}` (editor) → job `media.cutaway` → `{asset, credit?, passedOver, url, photo?, source, clipId?, title?}` | ✅🧪 |
@@ -932,6 +934,25 @@ language's captions shown, one edit. The price (core `dubPrice`, words → secon
 rate, $9 per million until 1 Jan 2027, then $18) is on the button. Not on the Usage page yet. Twelve of Gemini's 30
 prebuilt voices are offered (core `DUB_VOICES`); cloned voices stay in desktop Voice Studio. `withoutKey` now also
 strips the key from an SDK's own errors (Lyria's too).
+
+**Publish through Publisher, part 12b (11 Dec 2026).** A space owner connects the space to MeYouSocial Publisher in
+**Settings → Publisher** (`shell/publisher/PublisherSettings.tsx`): Publisher's address (an https origin, core
+`publisherOrigin`) and a write token Publisher made (`mys_…`, core `publisherTokenProblem`), sealed with SECRETS_KEY and
+bound to the space (`publisher_links`, migration v29; `apps/server/src/publisher.ts`). Saving and **Check** call
+Publisher's `GET /api/v1/social-posts` (its workspace's name and connected accounts) and keep the answer or the reason
+on the link; every call to Publisher goes through the address guard (`media/webGuard.ts` `checkAddress`: a public name,
+every address public) with `redirect: 'error'`. **Send to Publisher** in Ready to post (`shell/publisher/SendToPublisher.tsx`;
+`GET /api/exports/:id/post` now also answers `send: {connected, problem, published}`, null on desktop) →
+`POST /api/publisher/exports/:id/send` (editor) → job `publisher.send`, which posts core `publisherBody` (`externalId`
+`producer:<exportId>`, the first title, the description + hashtags it lacks, the platforms' captions, `videoUrl`) to
+Publisher's `POST /api/v1/social-posts` and keeps Publisher's answer on the export (`exports.published`, v29; the post's
+address is Publisher's own only when it is on Publisher's origin). `videoUrl` is a link this server signed for an hour
+(HMAC with a key derived from SECRETS_KEY, `derivedKey`): `GET /api/publisher/exports/:id/file?exp&sig` serves the file
+itself (never a redirect to storage: Publisher refuses redirects), 30 fetches an hour. Its address is PUBLIC_URL, else
+the https host the Send was asked on (`publicBase`). Publisher takes MP4/WebM up to 60 MB (core `sendProblem`); the
+desktop edition can't send (Publisher couldn't reach it). Make shorts' **Send all to Publisher**
+(`shell/publisher/SendAll.tsx`, after Export all with Write their posts) sends each short that has its words in turn. Connecting and disconnecting are on the space's Audit tab.
+The contract is `docs/integrations/publisher.md`.
 - **The speaker cut out ("Cut-outs, websites, physics and maths", part 6d, 9 Dec 2026)**: Remove background works with
   nothing installed. `media/matting.ts` runs MODNet (portrait matting, Apache-2.0, `vendor/modnet/modnet.onnx`, float32,
   hash tested; it measured faster than the 8-bit export on the processor) through `onnxruntime-node` on the server's CPU

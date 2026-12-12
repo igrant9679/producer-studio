@@ -16,6 +16,7 @@ import { uploadFiles, waitForAssetReady } from './stores'
 import { Modal, Progress, Spinner, useAsync, useFilePicker } from './ui'
 import { type ExportAllItem, exportAll, exportAllSummary, stopExportAll, useExportAll } from './exportAll'
 import { openReadyToPost } from './ReadyToPost'
+import { SendAllToPublisher } from './publisher/SendAll'
 import { postKitUrl } from './Thumbnails'
 import { downloadUrl, formatDuration } from './util'
 import './edit-recording.css'
@@ -497,6 +498,7 @@ function ExportAllPanel({ workspaceId, made }: { workspaceId: string; made: Made
           </label>
         </>
       )}
+      {ours && !running && postsAsked && <SendAllToPublisher workspaceId={workspaceId} items={items} />}
       <div className="ps-ms-exportall-actions">
         {busy && items.some((x) => x.state === 'waiting') && <button className="btn" onClick={stopExportAll}>Don’t start the rest</button>}
         {!busy && (

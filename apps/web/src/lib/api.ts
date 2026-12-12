@@ -483,7 +483,7 @@ export const api = {
   checkExport: (exportId: string) => reqOnce<Job<FinishCheckResult>>('POST', `/exports/${encodeURIComponent(exportId)}/check`),
   lookExport: (exportId: string) => reqOnce<Job<LookResult>>('POST', `/exports/${encodeURIComponent(exportId)}/look`),
   /** Ready to post (step 8a): the words to post kept on an export (null before any were written). */
-  postWords: (exportId: string) => req<{ post: PostWords | null }>('GET', `/exports/${encodeURIComponent(exportId)}/post`),
+  postWords: (exportId: string) => req<{ post: PostWords | null; send?: import('@producer/core').PublisherSendView | null }>('GET', `/exports/${encodeURIComponent(exportId)}/post`),
   /** Have the space's AI write them (again, with what should change). */
   /** Step 10b: the teleprompter's "Write it for me" (job 'ai.record.script'). */
   recordScript: (workspaceId: string, topic: string, minutes: number, note?: string) => reqOnce<Job<RecordScript>>('POST', '/record/script', { workspaceId, topic, minutes, ...(note ? { note } : {}) }),
@@ -491,6 +491,12 @@ export const api = {
   translateCaptions: (workspaceId: string, language: string, lines: Array<{ id: string; text: string }>, from?: string) => reqOnce<Job<TranslatedCaptions>>('POST', '/captions/translate', { workspaceId, language, lines, ...(from ? { from } : {}) }),
   /** Step 11c: a caption track's lines spoken by a Gemini voice (job 'ai.dub'). */
   dubCaptions: (b: { workspaceId: string; projectId?: string; language: string; voice: string; lines: Array<{ id: string; text: string; start: number; end: number }> }) => reqOnce<Job<import('../editor/DubCaptions').DubbedResult>>('POST', '/captions/dub', b),
+  /** Step 12b: the space's connection to MeYouSocial Publisher (never the token), and sending an export there. */
+  publisherLink: (ws: string) => req<{ link: import('@producer/core').PublisherLinkView | null }>('GET', `/publisher/spaces/${encodeURIComponent(ws)}`),
+  savePublisherLink: (ws: string, b: { url: string; token: string }) => reqOnce<{ link: import('@producer/core').PublisherLinkView }>('PUT', `/publisher/spaces/${encodeURIComponent(ws)}`, b),
+  checkPublisherLink: (ws: string) => reqOnce<{ link: import('@producer/core').PublisherLinkView }>('POST', `/publisher/spaces/${encodeURIComponent(ws)}/check`, {}),
+  removePublisherLink: (ws: string) => reqOnce<{ link: null }>('DELETE', `/publisher/spaces/${encodeURIComponent(ws)}`),
+  sendToPublisher: (exportId: string) => reqOnce<Job<{ exportId: string; published: import('@producer/core').ExportPublished }>>('POST', `/publisher/exports/${encodeURIComponent(exportId)}/send`, {}),
   writePost: (exportId: string, note?: string) => reqOnce<Job<{ post: PostWords }>>('POST', `/exports/${encodeURIComponent(exportId)}/post`, note ? { note } : {}),
   savePost: (exportId: string, edit: PostEdit) => req<{ post: PostWords }>('PUT', `/exports/${encodeURIComponent(exportId)}/post`, edit),
   /** Ready to post (step 8b): an export's thumbnails (null before any), and what an AI picture behind would cost. */

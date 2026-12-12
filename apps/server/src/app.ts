@@ -34,6 +34,7 @@ import { preferenceRoutes } from './routes/preferences'
 import { projectRoutes } from './routes/projects'
 import { versionRoutes } from './routes/versions'
 import { exportRoutes, projectExportRoutes, shareRoutes, workspaceShareRoutes } from './routes/share'
+import { publisherRoutes } from './routes/publisher'
 import { searchRoutes, spaceExportRoutes } from './routes/library'
 import { activityRoutes, commentRoutes, projectCollabRoutes } from './routes/collab'
 import { deviceRoutes, syncRoutes, systemRoutes } from './routes/sync'
@@ -163,6 +164,7 @@ export function createApp() {
   app.route('/api/clips', clipRoutes)
   app.route('/api/exports', spaceExportRoutes)
   app.route('/api/exports', exportRoutes)
+  app.route('/api/publisher', publisherRoutes)
   app.route('/api/search', searchRoutes)
   app.route('/api/share', shareRoutes)
   app.route('/api/templates', templateRoutes)
