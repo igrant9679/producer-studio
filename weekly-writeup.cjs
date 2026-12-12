@@ -77,6 +77,7 @@ const AT_A_GLANCE = [
   ['11 Dec', 'Step 12: Send to Publisher (12a, Publisher takes the video in; 12b, Producer sends it); every step of the roadmap is built', 'Live 11 Dec'],
   ['12 Dec', 'Windows app 0.9.2: other languages, translated captions and dubbing', 'Released 12 Dec'],
   ['12 Dec', 'Step 13, part 13a: let an agent drive Producer (connect Claude to a space; it reads and edits your projects)', 'Live 12 Dec'],
+  ['12 Dec', 'Step 13, part 13b: an agent can finish the job: shorts, exports, the words to post, share links and Send to Publisher', 'Live 12 Dec'],
 ]
 
 const SECTIONS = [
@@ -539,6 +540,18 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Let an agent drive Producer, part 13b (live)',
+    intro: 'Deployed at 2:57 in the afternoon on 12 December (b5c215a) while no jobs were running.',
+    bullets: [
+      ['What it adds: ', 'a connected AI app can now finish the job. “Find the three best moments in Tuesday’s recording, make them shorts, export them and write the posts” is one request.'],
+      ['Shorts: ', 'the agent picks the moments; Producer’s own code checks them (length, whole lines, no overlaps) and makes each a captioned 9:16 project, as Make shorts does. It can follow the speaker.'],
+      ['Words to post: ', 'titles, a description, chapters and captions go into Ready to post with the same checks as before. Words you have edited yourself aren’t written over unless you ask for that.'],
+      ['Links and Publisher: ', 'it can make a link to share, and send a video to Publisher, where the post still waits for approval. It is told to do either only when you ask: anyone with a share link can watch the video.'],
+      ['A flaw in 13a, fixed: ', 'a new key was meant to be kept only as a fingerprint, but the guard against doing a request twice also kept a readable copy in Producer’s own database for about a day. It no longer does. If you made a key before 2:57 pm on 12 December, remove it and make a new one.'],
+      ['Tested: ', '15 new tests and 43 deliberate faults planted in the new code, all caught (one only after I tightened a weak test). On a copy on this computer, an agent made a project, exported it and shared it.'],
+    ],
+  },
+  {
     title: 'Let an agent drive Producer, part 13a (live)',
     intro: 'Deployed at 1:48 in the afternoon on 12 December (f619b4a) while no jobs were running. Asked for as “go with your recommendations, without needing intervention from me”, after the roadmap’s steps 7 to 12 were done. The plan is in the roadmap, with parts 13b and 13c.',
     bullets: [
@@ -857,6 +870,7 @@ const HISTORY = [
   ['11 Dec 2026', '11c deployed: dubbing. Step 11 complete. Next: step 12, Send to Publisher.'],
   ['11 Dec 2026', 'Step 12 deployed: Publisher takes Producer’s videos in (53c6893) and Producer sends them (1bc6b9c). Every step of the roadmap (7 to 12) is live. Waiting on you: a write token from Publisher.'],
   ['12 Dec 2026', 'Windows app 0.9.2 released. Step 13 planned and part 13a, connecting Claude to a space, deployed (f619b4a). Next: 13b, shorts, exports and posts.'],
+  ['12 Dec 2026', '13b, shorts, exports and posts by an agent, deployed (b5c215a), with a fix to how a new key was kept. Next: 13c, signing in instead of a key.'],
 ]
 
 // ---------------------------------------------------------------- layout

@@ -817,6 +817,10 @@ named after its key, and the version before its first one is kept. Claude Code c
   apply (chapter times come from the transcript, the platforms' limits hold).
 - **Send to Publisher:** if the space is connected. It still waits for approval there.
 
+**13b as built** (live 12 December, b5c215a): as planned, with two additions. Words a person has edited are not written
+over unless the agent is told to, and the tools that reach outside Producer (a share link, Send to Publisher) are marked
+so an AI app can ask first. A share link is the export's one link: asking twice gives the same one.
+
 **13c. Signing in instead of pasting a key.** ChatGPT connects only by signing in, and it is easier in Claude too. Producer gets
 a sign-in page for apps ("Claude wants to read and edit the space LSI Media"), following the MCP authorization rules:
 OAuth 2.1 with PKCE, tokens bound to this server, short-lived and renewed. The connection appears in Settings → Agents
