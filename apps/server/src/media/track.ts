@@ -7,7 +7,9 @@ import { spawn } from 'node:child_process'
 import { type PersonSample, headFromMask } from '@producer/core'
 import { ctx } from '../context'
 import { HttpError } from '../http'
+import { type JobRow, enqueue } from '../jobs/queue'
 import { CancelledError, type JobContext } from '../jobs/worker'
+import { assertQueueRoom } from '../limits'
 import { log } from '../log'
 import { type AssetRow, loadAsset, localSource, tmpDir } from '../services/assets'
 import { MASK_SHORT_SIDES, builtinMatting, maskModel, maskSize, rawFrames } from './matting'
@@ -88,6 +90,17 @@ export async function trackPerson(o: { input: () => Promise<string>; width: numb
     if (o.signal.aborted) throw new CancelledError()
   }
   return out
+}
+
+/** Start following the person over parts of a video (Make shorts, and an agent's). */
+export async function startTrack(a: AssetRow, userId: string, ranges: TrackRange[]): Promise<JobRow> {
+  if (ranges.reduce((s, r) => s + r.end - r.start, 0) > TRACK_LIMITS.totalSeconds) throw new HttpError(400, 'invalid', 'At most twenty minutes of a recording can be followed at once')
+  if (a.kind !== 'video') throw new HttpError(400, 'invalid', 'Only a video can be followed')
+  if (a.status !== 'ready') throw new HttpError(409, 'conflict', 'This recording is still being processed')
+  const builtin = builtinMatting()
+  if (!builtin.available) throw new HttpError(501, 'server', builtin.why ?? 'The cut-out model isn’t on this server.')
+  await assertQueueRoom(a.workspaceId)
+  return enqueue('media.track', { workspaceId: a.workspaceId, assetId: a.id, ranges }, { workspaceId: a.workspaceId, userId, projectId: a.projectId, message: `Finding where you are in ${a.name}` })
 }
 
 /** The 'media.track' job: `{samples, step}`. */

@@ -4,19 +4,18 @@
 import { Hono } from 'hono'
 import { eq } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import { publisherOrigin, publisherTokenProblem, sendProblem, tokenHint } from '@producer/core'
+import { publisherOrigin, publisherTokenProblem, tokenHint } from '@producer/core'
 import { type AppEnv, requireUser } from '../auth'
 import { ctx } from '../context'
 import { exportsTable } from '../db/schema'
 import { jobDto } from '../dto'
 import { HttpError, body, invalid, notFound, requireRole } from '../http'
-import { enqueue } from '../jobs/queue'
-import { assertQueueRoom, hit } from '../limits'
+import { hit } from '../limits'
 import { serveObject } from '../media/serve'
 import { audit } from '../services/audit'
 import { loadAsset } from '../services/assets'
 import { loadProjectRow } from '../services/projects'
-import { PUBLISHER_JOB, checkLink, cloudOnly, publicBase, linkView, loadLink, removeLink, saveLink, verifyExport } from '../publisher'
+import { checkLink, cloudOnly, publicBase, linkView, loadLink, removeLink, saveLink, verifyExport, startSend } from '../publisher'
 
 export const publisherRoutes = new Hono<AppEnv>()
 
@@ -70,14 +69,7 @@ publisherRoutes.post('/exports/:id/send', async (c) => {
   if (!ex) throw notFound('Export not found')
   await requireRole(u.id, ex.workspaceId, 'editor')
   await loadProjectRow(ex.projectId)
-  const problem = sendProblem(ex)
-  if (problem) throw invalid(problem)
-  const link = await loadLink(ex.workspaceId)
-  if (!link) throw invalid('This space isn’t connected to Publisher. An owner connects it in Settings → Publisher.')
-  await assertQueueRoom(ex.workspaceId)
-  const base = publicBase(c.req.header('x-forwarded-host') ?? c.req.header('host'))
-  if (!base) throw new HttpError(503, 'server', 'This server’s PUBLIC_URL isn’t set, so Publisher has no address to fetch the video from.')
-  const j = await enqueue(PUBLISHER_JOB, { exportId: ex.id, base }, { workspaceId: ex.workspaceId, userId: u.id, projectId: ex.projectId, message: 'Sending to Publisher' })
+  const j = await startSend(ex, u.id, publicBase(c.req.header('x-forwarded-host') ?? c.req.header('host')))
   return c.json(jobDto(j))
 })
 

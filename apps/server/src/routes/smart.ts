@@ -12,7 +12,7 @@ import { assertQueueRoom } from '../limits'
 import fs from 'node:fs'
 import { ctx } from '../context'
 import { builtinMatting, cutOutStill } from '../media/matting'
-import { TRACK_LIMITS } from '../media/track'
+import { TRACK_LIMITS, startTrack } from '../media/track'
 import { probe } from '../media/process'
 import { smartToolsInfo } from '../media/smartTools'
 import { type AssetRow, loadAsset, localSource, tmpDir } from '../services/assets'
@@ -126,13 +126,7 @@ smartRoutes.post('/:id/track', async (c) => {
   await requireRole(u.id, a.workspaceId, 'editor')
   const range = z.object({ start: z.number().min(0).max(1e6), end: z.number().min(0).max(1e6) }).refine((r) => r.end > r.start && r.end - r.start <= TRACK_LIMITS.rangeSeconds, 'Each part is at most three minutes long')
   const b = await body(c, z.object({ ranges: z.array(range).min(1).max(TRACK_LIMITS.ranges) }))
-  if (b.ranges.reduce((s, r) => s + r.end - r.start, 0) > TRACK_LIMITS.totalSeconds) throw new HttpError(400, 'invalid', 'At most twenty minutes of a recording can be followed at once')
-  if (a.kind !== 'video') throw new HttpError(400, 'invalid', 'Only a video can be followed')
-  if (a.status !== 'ready') throw new HttpError(409, 'conflict', 'This recording is still being processed')
-  const builtin = builtinMatting()
-  if (!builtin.available) throw new HttpError(501, 'server', builtin.why ?? 'The cut-out model isn’t on this server.')
-  await assertQueueRoom(a.workspaceId)
-  const j = await enqueue('media.track', { workspaceId: a.workspaceId, assetId: a.id, ranges: b.ranges }, { workspaceId: a.workspaceId, userId: u.id, projectId: a.projectId, message: `Finding where you are in ${a.name}` })
+  const j = await startTrack(a, u.id, b.ranges)
   return c.json(jobDto(j))
 })
 

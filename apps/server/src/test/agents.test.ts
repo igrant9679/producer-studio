@@ -5,7 +5,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { addAsset, addItem, createCaptionItem, createProject, createVideoItem, insertTrack, uid, type Asset, type Project } from '@producer/core'
 import { and, eq } from 'drizzle-orm'
 import { answer, headerValue, type McpServer } from '../agents/protocol'
-import { agentTools, jobForAgent, setAgentWait } from '../agents/tools'
+import { jobForAgent, setAgentWait } from '../agents/common'
+import { agentTools } from '../agents/tools'
 import { TOOL_SCHEMAS } from '../ai/tools'
 import { ctx } from '../context'
 import { agentKeys, assets, auditLog, jobs, memberships, projectVersions, projects, users } from '../db/schema'
@@ -369,7 +370,7 @@ describe('the tools', () => {
     const all = agentTools('edit')
     const read = agentTools('read')
     expect(read.every((t) => t.annotations.readOnlyHint)).toBe(true)
-    expect(read.map((t) => t.name)).toEqual(['get_space', 'list_projects', 'get_timeline', 'get_transcript', 'list_recordings', 'get_recording_lines', 'get_job'])
+    expect(read.map((t) => t.name)).toEqual(['get_space', 'list_projects', 'get_timeline', 'get_transcript', 'list_recordings', 'get_recording_lines', 'get_job', 'list_exports', 'get_post'])
     for (const name of Object.keys(TOOL_SCHEMAS)) expect(all.some((t) => t.name === name)).toBe(name !== 'offer_rule')
     for (const t of all) {
       expect(t.inputSchema.type).toBe('object')
@@ -381,7 +382,7 @@ describe('the tools', () => {
     // nothing that deletes a project or media, invites, pays or changes settings
     expect(all.filter((t) => /project|media|recording|space/.test(t.name)).map((t) => t.name)).toEqual(['get_space', 'list_projects', 'list_recordings', 'get_recording_lines', 'create_project', 'add_media', 'transcribe_recording'])
     const listed = await old('tools/list', undefined, { key: readKey })
-    expect(listed.body.result.tools).toHaveLength(7)
+    expect(listed.body.result.tools).toHaveLength(9)
     const refused = await tool('split_at', { projectId: 'x', time: 1 }, readKey)
     expect(refused).toMatchObject({ isError: true })
     expect(refused.text).toMatch(/only reads/)

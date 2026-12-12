@@ -8,7 +8,9 @@ import { derivedKey, openKey, sealKey } from './ai/secrets'
 import { ctx } from './context'
 import { exportsTable, publisherLinks } from './db/schema'
 import { HttpError } from './http'
+import { type JobRow, enqueue } from './jobs/queue'
 import { type JobContext } from './jobs/worker'
+import { assertQueueRoom } from './limits'
 import { checkAddress, type GuardOptions } from './media/webGuard'
 
 export const PUBLISHER_JOB = 'publisher.send' as const
@@ -164,6 +166,16 @@ export function postUrl(origin: string, id: string, said: unknown): string {
 export interface SendResult {
   exportId: string
   published: ExportPublished
+}
+
+/** Queue one export's send (Ready to post's button, and an agent's). `base`: this site's public https address. */
+export async function startSend(ex: typeof exportsTable.$inferSelect, userId: string, base: string | undefined): Promise<JobRow> {
+  const problem = sendProblem(ex)
+  if (problem) throw new HttpError(400, 'invalid', problem)
+  if (!(await loadLink(ex.workspaceId))) throw new HttpError(400, 'invalid', 'This space isn’t connected to Publisher. An owner connects it in Settings → Publisher.')
+  await assertQueueRoom(ex.workspaceId)
+  if (!base?.startsWith('https://')) throw new HttpError(503, 'server', 'This server’s PUBLIC_URL isn’t set, so Publisher has no address to fetch the video from.')
+  return enqueue(PUBLISHER_JOB, { exportId: ex.id, base }, { workspaceId: ex.workspaceId, userId, projectId: ex.projectId, message: 'Sending to Publisher' })
 }
 
 /** publisher.send: one export to Publisher. Input {exportId}. */

@@ -960,7 +960,8 @@ keys that let Claude, or any AI app that speaks MCP, read and edit one space as 
 (`agent_keys`, migration v30). `POST /api/mcp` (`routes/mcp.ts`, before the session middleware) speaks the 2026-07-28
 protocol and the ones before it; the tools (`agents/tools.ts`) are the editor assistant's with a project id, plus listing,
 reading transcripts by numbered lines, making a project and putting media on it. Every change is one version named after
-the key; nothing spends the space's AI or deletes a project or media. All of it: `docs/integrations/agents.md`.
+the key; nothing spends the space's AI or deletes a project or media. Part 13b (`agents/finish.ts`): shorts from the agent's own
+moments, exports, share links, the words to post and Send to Publisher. All of it: `docs/integrations/agents.md`.
 - **The speaker cut out ("Cut-outs, websites, physics and maths", part 6d, 9 Dec 2026)**: Remove background works with
   nothing installed. `media/matting.ts` runs MODNet (portrait matting, Apache-2.0, `vendor/modnet/modnet.onnx`, float32,
   hash tested; it measured faster than the 8-bit export on the processor) through `onnxruntime-node` on the server's CPU

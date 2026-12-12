@@ -2,7 +2,8 @@
 // again (a retry after a dropped connection, a double click) answers with the first request's response, marked
 // `Idempotent-Replayed: true`, instead of starting a second export or voiceover. While the first is still running the
 // retry gets 409; the same key on a different request gets 422. Only successful answers are kept (a refusal or a
-// failure can be retried with the same key), for a day.
+// failure can be retried with the same key), for a day. An answer marked `Cache-Control: no-store` is never kept: it
+// holds a secret.
 import crypto from 'node:crypto'
 import type { MiddlewareHandler } from 'hono'
 import { and, eq, lt } from 'drizzle-orm'
@@ -49,7 +50,9 @@ export const idempotency: MiddlewareHandler<AppEnv> = async (c, next) => {
     await next()
     const res = c.res
     const type = res.headers.get('content-type') ?? ''
-    if (res.status < 400 && !type.includes('text/event-stream')) {
+    // an answer holding a secret (a new agent key) says no-store: it is never written down, so a retry runs again
+    const secret = /\bno-store\b/i.test(res.headers.get('cache-control') ?? '')
+    if (res.status < 400 && !secret && !type.includes('text/event-stream')) {
       const text = await res.clone().text()
       if (text.length <= MAX_KEPT_BYTES) {
         await db.update(idempotencyKeys).set({ status: res.status, response: text, contentType: type || null }).where(mine)

@@ -110,6 +110,17 @@ describe('Idempotency-Key', () => {
     expect(rows).toHaveLength(0)
   })
 
+  it('never writes down an answer that holds a secret: a new agent key', async () => {
+    const { client, workspaceId } = await signup(t.app)
+    const key = `k_secret_${Date.now()}`
+    const made = await withHeaders(client, 'POST', `/api/agents/spaces/${workspaceId}/keys`, { name: 'Laptop', access: 'edit' }, { 'Idempotency-Key': key })
+    expect(made.status).toBe(200)
+    expect(made.body.secret).toMatch(/^psk_/)
+    const rows = await ctx().db.select().from(idempotencyKeys)
+    expect(JSON.stringify(rows)).not.toContain(made.body.secret)
+    expect(rows.some((r) => r.key === key)).toBe(false)
+  })
+
   it('a request still running answers 409 to its retry', async () => {
     const { client, workspaceId } = await signup(t.app)
     const me = (await client.json('GET', '/api/auth/me')).body.user.id

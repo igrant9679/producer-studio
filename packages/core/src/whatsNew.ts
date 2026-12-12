@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'agents-finish',
+    at: '2026-12-12T14:54:00-05:00',
+    title: 'Claude can finish the job',
+    text: 'A connected AI app can now make shorts from the best moments of a recording, export them, write the words to post, give you a link to share and send a video to Publisher, where it waits for approval. Try: “Find the three best moments in Tuesday’s recording, make them shorts and export them.”',
+    where: 'Settings → Agents',
+  },
+  {
     id: 'agents',
     at: '2026-12-12T13:45:00-05:00',
     title: 'Let Claude edit for you',

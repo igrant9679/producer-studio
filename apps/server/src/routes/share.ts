@@ -135,6 +135,24 @@ async function settingsPatch(b: ShareLinkSettings): Promise<{ set: Partial<Share
 }
 
 /**
+ * An export's link: the one it has, or a new one (`another`: a new one whatever there is; `live`: not one that has run
+ * out). Used by Share and by an agent's share_export.
+ */
+export async function shareExport(row: Pick<typeof projects.$inferSelect, 'id' | 'name' | 'workspaceId'>, exportId: string, userId: string, settings: ShareLinkSettings, o: { another?: boolean; live?: boolean } = {}): Promise<ShareLinkDetails> {
+  if (!o.another) {
+    const had = await ctx().db.select().from(shareLinks).where(and(eq(shareLinks.projectId, row.id), eq(shareLinks.exportId, exportId))).orderBy(shareLinks.createdAt)
+    const now = Date.now()
+    const existing = o.live ? had.find((l) => l.expiresAt == null || l.expiresAt > now) : had[0]
+    if (existing) return (await linkDetails([existing]))[0]
+  }
+  const { set } = await settingsPatch(settings)
+  const link: ShareRow = { token: randomToken(18), projectId: row.id, exportId, createdBy: userId, createdAt: Date.now(), expiresAt: null, passwordHash: null, allowDownload: true, allowComments: false, views: 0, lastViewedAt: null, ...set }
+  await ctx().db.insert(shareLinks).values(link)
+  await recordActivity({ workspaceId: row.workspaceId, projectId: row.id, actorId: userId, kind: 'share.created', data: { project: row.name } })
+  return (await linkDetails([link]))[0]
+}
+
+/**
  * A share link always shows one finished export: the one asked for, else the latest. Sharing the same export again
  * returns its existing link rather than a new one, unless `new` asks for another (other settings for other people).
  * With nothing exported yet there is nothing to share.
@@ -154,15 +172,7 @@ projectExportRoutes.post('/:id/share', async (c) => {
     if (!latest) throw new HttpError(409, 'conflict', 'Export the video first: a share link shows a finished export.')
     exportId = latest.id
   }
-  if (!b.new) {
-    const existing = (await ctx().db.select().from(shareLinks).where(and(eq(shareLinks.projectId, row.id), eq(shareLinks.exportId, exportId))).orderBy(shareLinks.createdAt).limit(1))[0]
-    if (existing) return c.json((await linkDetails([existing]))[0])
-  }
-  const { set } = await settingsPatch(b)
-  const link: ShareRow = { token: randomToken(18), projectId: row.id, exportId, createdBy: u.id, createdAt: Date.now(), expiresAt: null, passwordHash: null, allowDownload: true, allowComments: false, views: 0, lastViewedAt: null, ...set }
-  await ctx().db.insert(shareLinks).values(link)
-  await recordActivity({ workspaceId: row.workspaceId, projectId: row.id, actorId: u.id, kind: 'share.created', data: { project: row.name } })
-  return c.json((await linkDetails([link]))[0])
+  return c.json(await shareExport(row, exportId, u.id, b, { another: b.new }))
 })
 
 projectExportRoutes.get('/:id/shares', async (c) => {
