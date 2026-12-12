@@ -5,7 +5,7 @@ import type { Context, MiddlewareHandler } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { and, eq, ne } from 'drizzle-orm'
 import { ctx } from './context'
-import { devices, sessions, users } from './db/schema'
+import { agentKeys, devices, sessions, users } from './db/schema'
 import { HttpError, unauthorized } from './http'
 import { randomToken, sha256 } from './ids'
 import { type LimitRule, assertRoom, clearWindow, hit } from './limits'
@@ -176,7 +176,7 @@ export function deviceMayUse(method: string, path: string): boolean {
 
 /**
  * End a person's sessions: all of them, or all but `except` (the one asking). `devices` also unlinks every desktop
- * app. Their open live-update streams close now.
+ * app and removes their agent keys. Their open live-update streams close now.
  */
 export async function endSessions(userId: string, o: { except?: string | null; devices?: boolean } = {}): Promise<{ sessions: number; devices: number }> {
   const db = ctx().db
@@ -185,6 +185,8 @@ export async function endSessions(userId: string, o: { except?: string | null; d
     .where(o.except ? and(eq(sessions.userId, userId), ne(sessions.id, o.except)) : eq(sessions.userId, userId))
     .returning({ id: sessions.id })
   const d = o.devices ? await db.delete(devices).where(eq(devices.userId, userId)).returning({ id: devices.id }) : []
+  // an agent's key is another way in: it goes with the apps (Settings → Agents makes a new one)
+  if (o.devices) await db.delete(agentKeys).where(eq(agentKeys.userId, userId))
   ctx().bus.accessChanged(userId)
   return { sessions: s.length, devices: d.length }
 }

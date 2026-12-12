@@ -53,6 +53,7 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Write it for me (step 10b) | `POST /api/record/script {workspaceId, topic (3–400), minutes 0.5–10, note?}` (editor) → job `ai.record.script` → `{script, words, rules?}` | ✅🧪 |
 | Publisher link (step 12b) | `GET/PUT/DELETE /api/publisher/spaces/:ws` (`PUT {url, token}`, owner; never answers the token) · `POST /api/publisher/spaces/:ws/check` (owner) → `{link: PublisherLinkView \| null}` | 🧪 |
 | Send to Publisher (step 12b) | `POST /api/publisher/exports/:id/send` (editor) → job `publisher.send` → `{exportId, published}` · `GET /api/publisher/exports/:id/file?exp&sig` (no sign-in: the signature) | 🧪 |
+| Agents (step 13a) | `POST /api/mcp` (an agent key; MCP) · `GET /api/agents/spaces/:ws` · `POST /api/agents/spaces/:ws/keys {name, access}` → `{key, secret}` · `DELETE …/keys/:id` | 🧪 |
 | Dub captions (step 11c) | `POST /api/captions/dub {workspaceId, projectId?, language, voice (core DUB_VOICES), lines: [{id, text, start, end}] (1–2000)}` (editor) → job `ai.dub` → `{asset, language, lines, sped, over, model}` | 🧪 |
 | Translate captions (step 11a) | `POST /api/captions/translate {workspaceId, language, from?, lines: [{id, text}] (1–3000)}` (editor) → job `ai.captions.translate` → `{language, lines: {id: text}, missing, rules?}` | 🧪 |
 | Cutaways (step 9a, 9b) | `GET /api/cutaways[?workspaceId]` → `{available, why?, sources?: {stock, library, ai?: {provider, model, pricePerSecond?, maxSeconds}}}`; `POST /api/cutaways {projectId, search, said?, seconds ≤ 12, avoid?, source?: stock\|library\|ai}` (editor) → job `media.cutaway` → `{asset, credit?, passedOver, url, photo?, source, clipId?, title?}` | ✅🧪 |
@@ -953,6 +954,13 @@ the https host the Send was asked on (`publicBase`). Publisher takes MP4/WebM up
 desktop edition can't send (Publisher couldn't reach it). Make shorts' **Send all to Publisher**
 (`shell/publisher/SendAll.tsx`, after Export all with Write their posts) sends each short that has its words in turn. Connecting and disconnecting are on the space's Audit tab.
 The contract is `docs/integrations/publisher.md`.
+
+**Let an agent drive Producer, part 13a (12 Dec 2026).** **Settings → Agents** (`shell/agents/AgentSettings.tsx`) makes
+keys that let Claude, or any AI app that speaks MCP, read and edit one space as the person who made them
+(`agent_keys`, migration v30). `POST /api/mcp` (`routes/mcp.ts`, before the session middleware) speaks the 2026-07-28
+protocol and the ones before it; the tools (`agents/tools.ts`) are the editor assistant's with a project id, plus listing,
+reading transcripts by numbered lines, making a project and putting media on it. Every change is one version named after
+the key; nothing spends the space's AI or deletes a project or media. All of it: `docs/integrations/agents.md`.
 - **The speaker cut out ("Cut-outs, websites, physics and maths", part 6d, 9 Dec 2026)**: Remove background works with
   nothing installed. `media/matting.ts` runs MODNet (portrait matting, Apache-2.0, `vendor/modnet/modnet.onnx`, float32,
   hash tested; it measured faster than the 8-bit export on the processor) through `onnxruntime-node` on the server's CPU

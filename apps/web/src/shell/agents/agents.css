@@ -1,0 +1,28 @@
+/* Settings → Agents (step 13a). */
+.ps-agent-lead { margin: 0 0 14px; color: var(--text-2); font-size: 0.875rem; }
+.ps-agent-keys { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.ps-agent-keys li { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; }
+.ps-agent-keys li > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ps-agent-keys strong { overflow-wrap: anywhere; }
+.ps-agent-keys small { color: var(--text-3); font-weight: 400; font-family: ui-monospace, monospace; }
+.ps-agent-keys li > div > span { color: var(--text-2); font-size: 0.8125rem; }
+.ps-agent-keys .bad { color: var(--danger-text); }
+.ps-agent-keys .bad svg { vertical-align: -2px; }
+.ps-agent-form { display: grid; gap: 6px; max-width: 520px; }
+.ps-agent-form fieldset { border: 0; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.ps-agent-access { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.ps-agent-access input { margin-top: 3px; }
+.ps-agent-access span { display: grid; gap: 1px; color: var(--text-2); font-size: 0.8125rem; }
+.ps-agent-access strong { color: var(--text); font-size: 0.875rem; }
+.ps-agent-hint { margin: 0; color: var(--text-3); font-size: 0.8125rem; }
+.ps-agent-row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.ps-agent-copy { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; }
+.ps-agent-copy > span { color: var(--text-2); font-size: 0.8125rem; }
+.ps-agent-copy code { overflow-wrap: anywhere; font-size: 0.8125rem; padding: 6px 8px; border-radius: 8px; background: var(--seg-bg); user-select: all; }
+.ps-agent-steps { margin: 0; color: var(--text-2); font-size: 0.875rem; }
+ol.ps-agent-steps { padding-left: 20px; display: grid; gap: 6px; }
+@media (max-width: 520px) {
+  .ps-agent-keys li { flex-wrap: wrap; }
+  .ps-agent-copy { grid-template-columns: minmax(0, 1fr) auto; }
+  .ps-agent-copy code { grid-column: 1 / -1; grid-row: 2; }
+}

@@ -35,6 +35,8 @@ import { projectRoutes } from './routes/projects'
 import { versionRoutes } from './routes/versions'
 import { exportRoutes, projectExportRoutes, shareRoutes, workspaceShareRoutes } from './routes/share'
 import { publisherRoutes } from './routes/publisher'
+import { agentRoutes } from './routes/agents'
+import { mcpRoutes } from './routes/mcp'
 import { searchRoutes, spaceExportRoutes } from './routes/library'
 import { activityRoutes, commentRoutes, projectCollabRoutes } from './routes/collab'
 import { deviceRoutes, syncRoutes, systemRoutes } from './routes/sync'
@@ -117,6 +119,8 @@ export function createApp() {
   })
   // a membership website's signed server-to-server calls: before sign-in (a signature, not a session or device token)
   app.route('/api/provision', provisionRoutes)
+  // an AI app's calls (MCP): an agent key, not a session or device token
+  app.route('/api/mcp', mcpRoutes)
   app.use('/api/*', sessionMiddleware)
   // usage (AI tokens) inside the request is charged to the signed-in person
   app.use('/api/*', (c, next) => withActor(c.get('user')?.id, next))
@@ -165,6 +169,7 @@ export function createApp() {
   app.route('/api/exports', spaceExportRoutes)
   app.route('/api/exports', exportRoutes)
   app.route('/api/publisher', publisherRoutes)
+  app.route('/api/agents', agentRoutes)
   app.route('/api/search', searchRoutes)
   app.route('/api/share', shareRoutes)
   app.route('/api/templates', templateRoutes)

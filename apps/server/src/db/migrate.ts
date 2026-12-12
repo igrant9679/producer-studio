@@ -1,5 +1,5 @@
 // Idempotent schema creation + a schema_version table for later migrations. Runs identically on PGlite and Postgres.
-export const SCHEMA_VERSION = 29
+export const SCHEMA_VERSION = 30
 
 export const DDL_V1 = `
 CREATE TABLE IF NOT EXISTS schema_version (id integer PRIMARY KEY, version integer NOT NULL, updated_at double precision NOT NULL);
@@ -872,6 +872,27 @@ CREATE TABLE IF NOT EXISTS publisher_links (
 ALTER TABLE exports ADD COLUMN IF NOT EXISTS published jsonb;
 `
 
+/**
+ * v30 — Agents (roadmap step 13a): keys an AI app uses to read and edit one space as the person who made them. Only the
+ * key's hash is kept; a key goes with its person or its space.
+ */
+export const DDL_V30 = `
+CREATE TABLE IF NOT EXISTS agent_keys (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  access text NOT NULL,
+  token_hash text NOT NULL UNIQUE,
+  token_hint text NOT NULL,
+  created_at bigint NOT NULL,
+  last_used_at bigint,
+  last_app text
+);
+CREATE INDEX IF NOT EXISTS agent_keys_workspace_idx ON agent_keys(workspace_id);
+CREATE INDEX IF NOT EXISTS agent_keys_user_idx ON agent_keys(user_id);
+`
+
 /** Ordered migrations after v1: [version, sql]. Append here; never edit a shipped entry. */
 export const MIGRATIONS: Array<[number, string]> = [
   [2, DDL_V2],
@@ -902,4 +923,5 @@ export const MIGRATIONS: Array<[number, string]> = [
   [27, DDL_V27],
   [28, DDL_V28],
   [29, DDL_V29],
+  [30, DDL_V30],
 ]

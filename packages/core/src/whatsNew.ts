@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'agents',
+    at: '2026-12-12T13:45:00-05:00',
+    title: 'Let Claude edit for you',
+    text: 'Connect Claude, or another AI app that speaks MCP, to your space with a key. It can list your projects and recordings, read what is said, start a project, cut, caption and add titles. Every change shows in the editor and in version history, and it can’t delete projects or media.',
+    where: 'Settings → Agents',
+  },
+  {
     id: 'desktop-092',
     at: '2026-12-12T12:28:21-05:00',
     title: 'Desktop app 0.9.2: other languages',

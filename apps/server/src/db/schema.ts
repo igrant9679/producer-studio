@@ -273,6 +273,22 @@ export const publisherLinks = pgTable('publisher_links', {
   setAt: ms('set_at').notNull(),
 })
 
+/** v30: keys an AI app uses to read and edit one space as the person who made them (agents/keys.ts); only the hash. */
+export const agentKeys = pgTable('agent_keys', {
+  id: text('id').primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  userId: text('user_id').notNull(),
+  name: text('name').notNull(),
+  access: text('access').$type<'read' | 'edit'>().notNull(),
+  tokenHash: text('token_hash').notNull(),
+  /** The key's first characters, to tell keys apart. */
+  tokenHint: text('token_hint').notNull(),
+  createdAt: ms('created_at').notNull(),
+  lastUsedAt: ms('last_used_at'),
+  /** What the app that last used it calls itself. */
+  lastApp: text('last_app'),
+})
+
 export const shareLinks = pgTable('share_links', {
   token: text('token').primaryKey(),
   projectId: text('project_id').notNull(),

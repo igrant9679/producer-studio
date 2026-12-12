@@ -25,6 +25,8 @@ const ICON: Partial<Record<AuditKind, ReactNode>> = {
   'ai.builtin': <Sparkles size={15} />,
   'publisher.connected': <Send size={15} />,
   'publisher.disconnected': <Send size={15} />,
+  'agent.key.created': <KeyRound size={15} />,
+  'agent.key.removed': <KeyRound size={15} />,
   'workspace.deleted': <Trash2 size={15} />,
 }
 
@@ -32,7 +34,7 @@ const FILTERS: Array<{ id: string; label: string; test: (k: AuditKind) => boolea
   { id: 'all', label: 'Everything', test: () => true },
   { id: 'invite', label: 'Invites', test: (k) => k.startsWith('invite.') },
   { id: 'member', label: 'Members', test: (k) => k.startsWith('member.') },
-  { id: 'ai', label: 'AI', test: (k) => k.startsWith('ai.') },
+  { id: 'ai', label: 'AI', test: (k) => k.startsWith('ai.') || k.startsWith('agent.') },
 ]
 
 /** Where it came from, in a few words (address and browser), for the line under an entry. */

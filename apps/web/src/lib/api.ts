@@ -497,6 +497,10 @@ export const api = {
   checkPublisherLink: (ws: string) => reqOnce<{ link: import('@producer/core').PublisherLinkView }>('POST', `/publisher/spaces/${encodeURIComponent(ws)}/check`, {}),
   removePublisherLink: (ws: string) => reqOnce<{ link: null }>('DELETE', `/publisher/spaces/${encodeURIComponent(ws)}`),
   sendToPublisher: (exportId: string) => reqOnce<Job<{ exportId: string; published: import('@producer/core').ExportPublished }>>('POST', `/publisher/exports/${encodeURIComponent(exportId)}/send`, {}),
+  /** Step 13a: the keys AI apps use to read and edit a space; the key itself is in makeAgentKey's answer only. */
+  agentKeys: (ws: string) => req<import('@producer/core').AgentKeys>('GET', `/agents/spaces/${encodeURIComponent(ws)}`),
+  makeAgentKey: (ws: string, b: { name: string; access: import('@producer/core').AgentAccess }) => reqOnce<{ key: import('@producer/core').AgentKeyView; secret: string }>('POST', `/agents/spaces/${encodeURIComponent(ws)}/keys`, b),
+  removeAgentKey: (ws: string, id: string) => reqOnce<{ ok: boolean }>('DELETE', `/agents/spaces/${encodeURIComponent(ws)}/keys/${encodeURIComponent(id)}`),
   writePost: (exportId: string, note?: string) => reqOnce<Job<{ post: PostWords }>>('POST', `/exports/${encodeURIComponent(exportId)}/post`, note ? { note } : {}),
   savePost: (exportId: string, edit: PostEdit) => req<{ post: PostWords }>('PUT', `/exports/${encodeURIComponent(exportId)}/post`, edit),
   /** Ready to post (step 8b): an export's thumbnails (null before any), and what an AI picture behind would cost. */

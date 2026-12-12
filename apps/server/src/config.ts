@@ -126,6 +126,8 @@ export interface Config {
     signupsPerHour: number
     /** Device tokens a user can create per hour. */
     devicesPerHour: number
+    /** Calls one agent key may make per minute (step 13). */
+    agentPerMinute: number
     /** Exports, voiceovers, transcriptions and Producer AI runs waiting or running in one workspace. */
     queuedJobsPerWorkspace: number
   }
@@ -280,6 +282,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       signupsPerHourPerIp: envInt(env, 'SIGNUPS_PER_HOUR_PER_IP', 20),
       signupsPerHour: envInt(env, 'SIGNUPS_PER_HOUR', 200),
       devicesPerHour: envInt(env, 'DEVICES_PER_HOUR', 20),
+      agentPerMinute: envInt(env, 'AGENT_CALLS_PER_MINUTE', 120),
       queuedJobsPerWorkspace: envInt(env, 'QUEUED_JOBS_PER_WORKSPACE', 10),
       aiPerDayPerWorkspace: envInt(env, 'AI_CALLS_PER_DAY_PER_WORKSPACE', 0),
       aiTokensPerMonthPerWorkspace: envInt(env, 'AI_TOKENS_PER_MONTH_PER_WORKSPACE', 0),

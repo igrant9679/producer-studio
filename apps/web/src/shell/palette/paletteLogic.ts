@@ -83,6 +83,9 @@ export function settingsSections(desktop: boolean): Array<{ id: string; title: s
           { id: 'storage', title: 'Storage', keywords: 'storage folder disk data' },
           { id: 'about', title: 'About', keywords: 'about version' },
         ]
-      : []),
+      : [
+          { id: 'publisher', title: 'Publisher', keywords: 'publisher meyousocial social post send token' },
+          { id: 'agents', title: 'Agents', keywords: 'agents claude chatgpt mcp connect key ai app connector' },
+        ]),
   ]
 }

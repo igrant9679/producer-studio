@@ -7,7 +7,7 @@ import { audit } from '../services/audit'
 import { mailEnabled, sendMail } from '../mail'
 import { inviteMail } from '../mail/messages'
 import { ctx } from '../context'
-import { activity, brandKits, comments, exportsTable, invites, jobs, memberships, projects, shareLinks, users, workspaces, spaceCorrections, spaceGraphics, spaceRules } from '../db/schema'
+import { agentKeys, activity, brandKits, comments, exportsTable, invites, jobs, memberships, projects, shareLinks, users, workspaces, spaceCorrections, spaceGraphics, spaceRules, publisherLinks } from '../db/schema'
 import { recordActivity } from '../services/activity'
 import { HttpError, body, memberRole, notFound, requireRole, roleAtLeast } from '../http'
 import { newId, randomToken } from '../ids'
@@ -90,6 +90,7 @@ export async function purgeWorkspace(id: string): Promise<void> {
     await tx.delete(spaceRules).where(eq(spaceRules.workspaceId, id))
     await tx.delete(spaceGraphics).where(eq(spaceGraphics.workspaceId, id))
     await tx.delete(spaceCorrections).where(eq(spaceCorrections.workspaceId, id))
+    await tx.delete(publisherLinks).where(eq(publisherLinks.workspaceId, id))
     const gone = await tx.delete(jobs).where(eq(jobs.workspaceId, id)).returning({ id: jobs.id })
     await tx.delete(workspaces).where(eq(workspaces.id, id))
     return gone
@@ -254,6 +255,8 @@ workspaceRoutes.delete('/:id/members/:userId', async (c) => {
   const email = (await ctx().db.select({ email: users.email }).from(users).where(eq(users.id, target)).limit(1))[0]?.email
   await ctx().db.transaction(async (tx) => {
     await tx.delete(memberships).where(and(eq(memberships.workspaceId, id), eq(memberships.userId, target)))
+    // their agents leave with them: coming back doesn't bring an old key back to life
+    await tx.delete(agentKeys).where(and(eq(agentKeys.workspaceId, id), eq(agentKeys.userId, target)))
     if (email)
       await tx
         .update(invites)
