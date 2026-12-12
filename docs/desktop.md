@@ -87,13 +87,13 @@ its own keys), changed from Settings → This computer through the preload's `pr
 
 | Tool | Local build source | CI (`--download`) |
 |---|---|---|
-| whisper.cpp CLI + DLLs, `ggml-small.en.bin` | `WHISPER_DIR`, else the Producer 0.1 offline bundle (`%LOCALAPPDATA%\Programs\Producer\resources\app\resources\offline\tools\whisper`) | `whisper-bin-x64.zip` from the whisper.cpp v1.7.6 GitHub release + model from `huggingface.co/ggerganov/whisper.cpp` at a pinned commit |
+| whisper.cpp CLI + DLLs, `ggml-small.en.bin`, `ggml-small-q5_1.bin` | `WHISPER_DIR`, else the Producer 0.1 offline bundle (`%LOCALAPPDATA%\Programs\Producer\resources\app\resources\offline\tools\whisper`) | `whisper-bin-x64.zip` from the whisper.cpp v1.7.6 GitHub release + models from `huggingface.co/ggerganov/whisper.cpp` at a pinned commit |
 | Kokoro-82M ONNX (quantized) | `KOKORO_DIR`, else the Producer offline `models/onnx-community/Kokoro-82M-v1.0-ONNX` | `huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX` at a pinned commit (config, tokenizer, `onnx/model_quantized.onnx`) |
 | chrome-headless-shell (win64) | `CHROME_DIR`, else newest in `%USERPROFILE%\.cache\hyperframes\chrome\chrome-headless-shell` | `npx @puppeteer/browsers@3.2.3 install chrome-headless-shell@$CHROME_HEADLESS_SHELL_VERSION` |
 
 CI recipe (Windows runner): `npm ci` → `npm run dist -w @producer/desktop -- --download`, caching
 `apps/desktop/build/tools` and electron-builder's cache (`%LOCALAPPDATA%\electron-builder\Cache`). With `--download`,
-every file is checked against a sha256 pinned at the top of `fetch-tools.mjs` (the whisper zip, the whisper model and
+every file is checked against a sha256 pinned at the top of `fetch-tools.mjs` (the whisper zip, the two whisper models and
 each Kokoro file; cached copies are re-checked and fetched again on a mismatch), and Hugging Face files come from a
 commit (`resolve/<sha>`), never `main`. Chrome for Testing publishes no checksums, so chrome-headless-shell is pinned by
 version only. To move a pin, take the new sha256 from the GitHub release API (asset `digest`) or Hugging Face's
@@ -273,7 +273,8 @@ fresh ticket for the same id and is sent again); cloud assets download on demand
 - Brand-kit conflicts are last-writer-wins (local edits since the last sync win until pushed).
 - Assets are uploaded in one request per file: a big file cut short starts again from its first byte (the resumable
   multipart protocol plugs in at `desktop/uploads.ts`).
-- The Kokoro model is the quantized ONNX only; whisper is `small.en` (English).
+- The Kokoro model is the quantized ONNX only; whisper is `small.en` for English and the 5-bit `small` for
+  every other language (since 0.9.2; 0.9.1 and earlier hear English only).
 - The media library (songs, animations, full-motion clips) is made on producerstudio.app: a linked desktop lists the
   cloud's and keeps each file it uses in its own storage (`library-cache/`, fetched the first time), so it plays,
   adds, goes into Producer's videos and swaps a video's music offline afterwards; an unlinked one has none, and

@@ -13,7 +13,7 @@
 //   server/vendor/physics/     matter.js and cannon-es for physics in drawings (both MIT) with their LICENSE
 //   server/vendor/modnet/      MODNet, the cut-out model for Remove background (Apache-2.0) with its LICENSE
 //   web/                       apps/web/dist without sourcemaps
-//   tools/                     whisper.cpp + ggml-small.en, Kokoro-82M ONNX, chrome-headless-shell (from build/tools,
+//   tools/                     whisper.cpp + its two models, Kokoro-82M ONNX, chrome-headless-shell (from build/tools,
 //                              filled by scripts/fetch-tools.mjs)
 // Nothing from .data, logs, tests or personal paths is copied.
 import fs from 'node:fs'

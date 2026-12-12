@@ -63,6 +63,9 @@ export function layout(): Layout {
   if (whisper && model) {
     env.WHISPER_CLI = whisper
     env.WHISPER_MODEL = model
+    // hears about 100 languages beside the English model; without it the app hears English only
+    const multi = firstExisting(path.join(tools, 'whisper', 'ggml-small-q5_1.bin'))
+    if (multi) env.WHISPER_MODEL_MULTI = multi
   }
   if (fs.existsSync(path.join(tools, 'models', 'onnx-community', 'Kokoro-82M-v1.0-ONNX'))) env.KOKORO_CACHE = path.join(tools, 'models')
   const chrome = findUnder(path.join(tools, 'chrome'), /^chrome-headless-shell(\.exe)?$/)

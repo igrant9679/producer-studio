@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'desktop-092',
+    at: '2026-12-12T12:28:21-05:00',
+    title: 'Desktop app 0.9.2: other languages',
+    text: 'The desktop app now hears about 100 languages on your own computer, translates your captions and dubs your video, as the website does. Download it from GitHub; it doesn’t update itself yet.',
+    where: 'github.com/igrant9679/producer-studio/releases',
+  },
+  {
     id: 'send-to-publisher',
     at: '2026-12-11T19:43:03-05:00',
     title: 'Send a finished video to Publisher',

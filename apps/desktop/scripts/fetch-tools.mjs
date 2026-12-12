@@ -1,5 +1,5 @@
 // Fill apps/desktop/build/tools with the offline tools the installer bundles:
-//   whisper/        whisper-cli.exe + its DLLs, ggml-small.en.bin
+//   whisper/        whisper-cli.exe + its DLLs, ggml-small.en.bin, and ggml-small-q5_1.bin (about 100 languages)
 //   models/onnx-community/Kokoro-82M-v1.0-ONNX/   config, tokenizer, onnx/model_quantized.onnx
 //   chrome/         chrome-headless-shell (this platform's) for HyperFrames rendering
 // Local builds copy from existing installs (env overrides first, then the Producer 0.1 offline bundle and the
@@ -30,6 +30,8 @@ const WHISPER_ZIP = {
 }
 const WHISPER_REPO = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1'
 const WHISPER_MODEL = { url: `${WHISPER_REPO}/ggml-small.en.bin`, sha256: 'c6138d6d58ecc8322097e0f987c32f1be8bb0a18532a3f88f734d1bbf9c41e5d' }
+// the same model for every language, 5-bit (190 MB), as the website has beside the English one (roadmap step 11b)
+const WHISPER_MODEL_MULTI = { url: `${WHISPER_REPO}/ggml-small-q5_1.bin`, sha256: 'ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb' }
 const KOKORO_REPO = 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231'
 const KOKORO_FILES = {
   'config.json': 'df34b4f930b23447cd4dc410fabfb42eb3f24e803e6c3f97d618fb359380a36f',
@@ -87,9 +89,24 @@ async function cachedOk(file, sha256) {
   return false
 }
 
+/** Both speech models, each fetched unless a copy matching its pin is already there. */
+async function whisperModels(model, multi) {
+  let fetched = 0
+  for (const [pin, file] of [
+    [WHISPER_MODEL, model],
+    [WHISPER_MODEL_MULTI, multi],
+  ]) {
+    if (await cachedOk(file, pin.sha256)) continue
+    await fetchVerified(pin, file)
+    fetched++
+  }
+  return fetched
+}
+
 async function whisper() {
   const out = path.join(dest, 'whisper')
   const model = path.join(out, 'ggml-small.en.bin')
+  const multi = path.join(out, 'ggml-small-q5_1.bin')
   fs.mkdirSync(out, { recursive: true })
   const windows = process.platform === 'win32'
   const exe = windows ? 'whisper-cli.exe' : 'whisper-cli'
@@ -111,13 +128,11 @@ async function whisper() {
     for (const f of fs.readdirSync(bin)) if (f === exe || /\.dll$/i.test(f)) fs.copyFileSync(path.join(bin, f), path.join(out, f))
     fs.rmSync(unzipped, { recursive: true, force: true })
     if (!exists(path.join(out, exe))) throw new Error(`whisper: ${exe} was not in the release zip after unzipping it`)
-    if (await cachedOk(model, WHISPER_MODEL.sha256)) return 'ok (model cached)'
-    await fetchVerified(WHISPER_MODEL, model)
-    return 'ok'
+    return (await whisperModels(model, multi)) ? 'ok' : 'ok (models cached)'
   }
-  // Linux / macOS: whisper.cpp publishes no prebuilt CLI there, so the model is fetched and the CLI comes from a local
+  // Linux / macOS: whisper.cpp publishes no prebuilt CLI there, so the models are fetched and the CLI comes from a local
   // build (WHISPER_DIR); without one the app ships without transcription and its tool check says so
-  if (download && !(await cachedOk(model, WHISPER_MODEL.sha256))) await fetchVerified(WHISPER_MODEL, model)
+  if (download) await whisperModels(model, multi)
   if (exists(path.join(out, exe)) && exists(model)) return 'cached'
   const src = firstDir(process.env.WHISPER_DIR, windows ? path.join(producerOffline, 'tools', 'whisper') : undefined)
   if (!src) {
@@ -131,6 +146,8 @@ async function whisper() {
   if (!windows) fs.chmodSync(path.join(out, exe), 0o755)
   if (exists(path.join(src, 'ggml-small.en.bin'))) fs.copyFileSync(path.join(src, 'ggml-small.en.bin'), model)
   if (!exists(model)) throw new Error(`whisper model not found: put ggml-small.en.bin in ${src} or run with --download`)
+  if (exists(path.join(src, 'ggml-small-q5_1.bin'))) fs.copyFileSync(path.join(src, 'ggml-small-q5_1.bin'), multi)
+  else console.warn(`whisper: no ggml-small-q5_1.bin in ${src}: the app will hear English only`)
   return 'ok'
 }
 
