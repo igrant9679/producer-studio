@@ -7,8 +7,8 @@ const {
   Table, TableCell, TableRow, TextRun, WidthType,
 } = require('docx')
 
-const UPDATED = '9 December 2026'
-const PERIOD = '20 November to 8 December 2026'
+const UPDATED = '12 December 2026'
+const PERIOD = '20 November to 12 December 2026'
 
 // ---------------------------------------------------------------- content
 
@@ -75,6 +75,8 @@ const AT_A_GLANCE = [
   ['11 Dec', 'Step 11, part 11b: Producer hears about 100 languages and tells which one you speak', 'Live 11 Dec'],
   ['11 Dec', 'Step 11, part 11c: dubbing, a Gemini voice speaking the translated captions on their own track', 'Live 11 Dec'],
   ['11 Dec', 'Step 12: Send to Publisher (12a, Publisher takes the video in; 12b, Producer sends it); every step of the roadmap is built', 'Live 11 Dec'],
+  ['12 Dec', 'Windows app 0.9.2: other languages, translated captions and dubbing', 'Released 12 Dec'],
+  ['12 Dec', 'Step 13, part 13a: let an agent drive Producer (connect Claude to a space; it reads and edits your projects)', 'Live 12 Dec'],
 ]
 
 const SECTIONS = [
@@ -537,6 +539,20 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Let an agent drive Producer, part 13a (live)',
+    intro: 'Deployed at 1:48 in the afternoon on 12 December (f619b4a) while no jobs were running. Asked for as “go with your recommendations, without needing intervention from me”, after the roadmap’s steps 7 to 12 were done. The plan is in the roadmap, with parts 13b and 13c.',
+    bullets: [
+      ['What it does: ', 'connect Claude, or any AI app that speaks MCP (the Model Context Protocol), to one of your spaces, then ask it in your own words: find a recording, read what is said in it, start a project, cut pauses or a passage, add titles and captions.'],
+      ['Connecting: ', 'Settings → Agents → Connect an AI app. Give the key a name and choose read and edit, or read only. The key is shown once, with the steps for Claude and the command for Claude Code. ChatGPT connects only by signing in, which is part 13c.'],
+      ['You stay in charge: ', 'each change shows in the editor as it is saved and is named after the key in version history, which also keeps the project as it was before the first one. If you are editing at the same time, the change is made again on your latest version, never over it.'],
+      ['What it can’t do: ', 'delete projects or media, invite people, change settings, or spend your space’s AI. The agent is paid for by your own Claude plan.'],
+      ['Keys: ', 'one space, with the rights of the person who made it. A key stops when they leave the space or sign out everywhere, and can be removed any time; owners see and remove everyone’s. Making and removing one is on the Audit tab.'],
+      ['Tested: ', '40 new tests, and 71 deliberate faults planted in the new code, all caught. Claude Code itself connected to a copy on this computer. Not yet tried from claude.ai against the live site: that needs a key from your account.'],
+      ['Also fixed: ', 'deleting a space now deletes its connection to Publisher too.'],
+      ['Windows app 0.9.2: ', 'released the same day with everything from steps 11 and 12 that the desktop can do. Built, installed and started by the release workflow, not on this computer.'],
+    ],
+  },
+  {
     title: 'Send to Publisher, step 12 (live)',
     intro: 'Publisher’s half deployed at about 7:30 in the evening on 11 December (53c6893), Producer’s at about 7:45 (1bc6b9c), while no jobs were running. Step 12 is complete, and with it every step of the roadmap (7 to 12).',
     bullets: [
@@ -759,10 +775,11 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Connect Claude to a space. ', 'On producerstudio.app, Settings → Agents → Connect an AI app, then follow the steps shown for Claude. Ask it to list your projects, then to change one you don’t mind changing. Tell me if a step doesn’t match what Claude shows you, and whether its edits are what you asked for.'],
   ['Connect a space to Publisher. ', 'In Publisher, Settings → API tokens, make a token with write access. In Producer, Settings → Publisher, paste https://myspublisher.app and the token, press Connect, then Send to Publisher on a finished video in Ready to post. Tell me if the post on Publisher’s Approvals has the right words for each network.'],
   ['Try Make shorts on a long recording. ', 'On producerstudio.app, Create new → Make shorts from a recording, with a talk or webinar of yours. Tell me whether the AI’s picks are the moments you would have picked, and whether the hooks sound like you.'],
   ['Try the cut-out on one of your recordings. ', 'On producerstudio.app, select a recording of yourself, open the Smart tab, press Preview on a still to see the edge first, then Replace the background with your brand colour; or right-click a title over the recording and choose Put the person in front. Tell me how the edge looks around your hair and hands, and how long it took.'],
-  ['Install the Windows app 0.9.0. ', 'From the GitHub release (Producer-Studio-Setup-0.9.0.exe), over 0.8.0 or 0.7.4. Tell me if anything you used before is missing or if the new parts misbehave on the desktop.'],
+  ['Install the Windows app 0.9.2. ', 'From the GitHub release (Producer-Studio-Setup-0.9.2.exe), over whatever version you have. Then click Voice Studio → Engine → Update. Tell me if anything you used before is missing; if the engine update fails, send me the Engine tab’s log and the exact message on screen.'],
   ['Look at What’s new. ', 'Next time you open producerstudio.app the banner lists this week’s changes. Tell me if a description is unclear or a “where” is wrong.'],
   ['Try a website in a video. ', 'On producerstudio.app, a new video from an idea about your own product: set one scene’s On screen to “Show a website”, give your page’s address and tick that it’s yours. Tell me if the scroll stops in the wrong places.'],
   ['Try physics in a video. ', 'On producerstudio.app, a new video from an idea where things fall or pile up (say, a to-do list that collapses under its own weight). Tell me if the motion looks wrong, too slow or too fast.'],
@@ -782,7 +799,6 @@ const WAITING = [
   ['Point MEMBERSHIP_URL at the membership page. ', 'On Railway (Producer Studio service) it is set to https://www.meyousocial.com, the home page, so the sign-up page and “Get a membership” send people there. Set it to https://www.meyousocial.com/membership/ (no #join on the end).'],
   ['Add your OpenRouter key when you’re ready. ', 'Paste it into Railway as OPENROUTER_API_KEY on the Producer Studio service; until then OpenRouter works only with a space’s own key. Switching the server’s AI to OpenRouter (Operator → AI) is a separate choice for later.'],
   ['Re-assemble the paper boat film and check the joins. ', 'Re-assembling reuses every clip, so Google makes no new ones. Then export it and tell me how the joins look, and whether I can delete the film.'],
-  ['Test desktop 0.7.4. ', 'Install it, then click Voice Studio → Engine → Update. If anything fails, send me the Engine tab’s log and the exact message on screen.'],
   ['Answer the website session. ', 'Give it the go-ahead for the WordPress plugin, and decide: whether to add a pick-your-tools step for Member and Contributor; whether the 14-day free trials get the tools (trials run on the server’s AI at your cost); and whether you can edit wp-config.php.'],
   ['Decide when you’re ready: ', 'what each membership tier gets in Producer Studio (for example monthly AI clip seconds or storage), and an email service (Producer Studio sends no email today).'],
 ]
@@ -840,6 +856,7 @@ const HISTORY = [
   ['11 Dec 2026', '11b deployed: Producer hears about 100 languages. Next: 11c, dubbing.'],
   ['11 Dec 2026', '11c deployed: dubbing. Step 11 complete. Next: step 12, Send to Publisher.'],
   ['11 Dec 2026', 'Step 12 deployed: Publisher takes Producer’s videos in (53c6893) and Producer sends them (1bc6b9c). Every step of the roadmap (7 to 12) is live. Waiting on you: a write token from Publisher.'],
+  ['12 Dec 2026', 'Windows app 0.9.2 released. Step 13 planned and part 13a, connecting Claude to a space, deployed (f619b4a). Next: 13b, shorts, exports and posts.'],
 ]
 
 // ---------------------------------------------------------------- layout

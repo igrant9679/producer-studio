@@ -803,6 +803,12 @@ Descript, OpusClip (27 tools) and DaVinci Resolve 21.1 all shipped this in 2026.
   version, named after the key, so version history can undo it. If you are editing at the same moment, the change is
   made again on your latest version, never over it.
 
+**13a as built** (live 12 December, f619b4a): as planned. The editing tools are the editor assistant's own, so a tool
+added there is offered to agents too; with the reading ones, making a project, adding media and transcribing there are
+32. A transcript or voiceover that takes longer than 25 seconds answers with a job to ask about. Changes by an agent are
+named after its key, and the version before its first one is kept. Claude Code connected with the 2026-07-28 protocol.
+`docs/integrations/agents.md` in the code has the details.
+
 **13b. Shorts, exports and posts.**
 - **Shorts:** the agent picks moments from the numbered lines; Producer's own code checks them (whole sentences, 15 to
   75 seconds, no overlaps) and makes each a 9:16 project, as Make shorts does.
