@@ -280,13 +280,53 @@ export const agentKeys = pgTable('agent_keys', {
   userId: text('user_id').notNull(),
   name: text('name').notNull(),
   access: text('access').$type<'read' | 'edit'>().notNull(),
-  tokenHash: text('token_hash').notNull(),
+  /** Null for an app that signed in (v31): its tokens are in agent_tokens. */
+  tokenHash: text('token_hash'),
   /** The key's first characters, to tell keys apart. */
   tokenHint: text('token_hint').notNull(),
   createdAt: ms('created_at').notNull(),
   lastUsedAt: ms('last_used_at'),
   /** What the app that last used it calls itself. */
   lastApp: text('last_app'),
+  /** v31: the app that signed in (its document's address, or the id it registered), and where it runs. */
+  clientId: text('client_id'),
+  clientHost: text('client_host'),
+})
+
+/** v31: apps that registered themselves to sign in (agents/clients.ts). */
+export const oauthClients = pgTable('oauth_clients', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  redirectUris: jsonb('redirect_uris').$type<string[]>().notNull(),
+  createdAt: ms('created_at').notNull(),
+  /** When someone last said yes to it. */
+  usedAt: ms('used_at'),
+})
+
+/** v31: a person's yes, on its way to the app: a code that works once (agents/oauth.ts); only its hash. */
+export const oauthCodes = pgTable('oauth_codes', {
+  hash: text('hash').primaryKey(),
+  clientId: text('client_id').notNull(),
+  clientName: text('client_name').notNull(),
+  clientHost: text('client_host').notNull(),
+  redirectUri: text('redirect_uri').notNull(),
+  challenge: text('challenge').notNull(),
+  userId: text('user_id').notNull(),
+  workspaceId: text('workspace_id').notNull(),
+  access: text('access').$type<'read' | 'edit'>().notNull(),
+  expiresAt: ms('expires_at').notNull(),
+  usedAt: ms('used_at'),
+  /** The connection it opened. */
+  keyId: text('key_id'),
+})
+
+/** v31: what a signed-in app carries (an hour) and renews with (90 days unused); only hashes. */
+export const agentTokens = pgTable('agent_tokens', {
+  hash: text('hash').primaryKey(),
+  keyId: text('key_id').notNull(),
+  kind: text('kind').$type<'access' | 'refresh'>().notNull(),
+  expiresAt: ms('expires_at').notNull(),
+  usedAt: ms('used_at'),
 })
 
 export const shareLinks = pgTable('share_links', {

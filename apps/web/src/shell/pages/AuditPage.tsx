@@ -27,6 +27,8 @@ const ICON: Partial<Record<AuditKind, ReactNode>> = {
   'publisher.disconnected': <Send size={15} />,
   'agent.key.created': <KeyRound size={15} />,
   'agent.key.removed': <KeyRound size={15} />,
+  'agent.connected': <KeyRound size={15} />,
+  'agent.signedout': <KeyRound size={15} />,
   'workspace.deleted': <Trash2 size={15} />,
 }
 

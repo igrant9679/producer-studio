@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'agents-signin',
+    at: '2026-12-12T16:08:00-05:00',
+    title: 'Connect Claude or ChatGPT by signing in',
+    text: 'No key to copy: give your AI app Producer’s address, sign in, choose the space and what it may do, and press Allow. ChatGPT can connect this way too. Keys still work for other apps and scripts.',
+    where: 'Settings → Agents → Connect an AI app',
+  },
+  {
     id: 'agents-finish',
     at: '2026-12-12T14:54:00-05:00',
     title: 'Claude can finish the job',

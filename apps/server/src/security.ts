@@ -29,7 +29,8 @@ export const cloudHeaders: MiddlewareHandler<AppEnv> = async (c, next) => {
   h.set('X-Content-Type-Options', 'nosniff')
   h.set('X-Frame-Options', 'DENY')
   h.set('Referrer-Policy', 'strict-origin-when-cross-origin')
-  h.set('Cross-Origin-Opener-Policy', 'same-origin')
+  // an AI app may open /connect in a small window and wait for it to come back, so that page keeps its opener
+  h.set('Cross-Origin-Opener-Policy', c.req.path === '/connect' ? 'unsafe-none' : 'same-origin')
   if (ctx().config.production) h.set('Strict-Transport-Security', 'max-age=31536000')
 }
 

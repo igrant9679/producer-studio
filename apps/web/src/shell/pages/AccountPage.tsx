@@ -300,14 +300,14 @@ function Sessions() {
       <div className="ps-set-row">
         <div>
           <strong>Sign out everywhere else</strong>
-          <span>Every other browser is signed out, every desktop app is unlinked and your agent keys stop working. This browser stays signed in.</span>
+          <span>Every other browser is signed out, every desktop app is unlinked and your connected AI apps stop working. This browser stays signed in.</span>
         </div>
         <button className="btn ps-btn-danger-outline" disabled={!others} onClick={() => setConfirm(true)}><LogOut size={14} /> Sign out everywhere</button>
       </div>
       {confirm && (
         <ConfirmDialog
           title="Sign out everywhere else?"
-          body="Other browsers go back to the sign-in page, your desktop apps stop syncing until you link them again with your password, and any AI app connected with one of your agent keys needs a new one."
+          body="Other browsers go back to the sign-in page, your desktop apps stop syncing until you link them again with your password, and any AI app you connected has to be connected again."
           confirmLabel="Sign out everywhere"
           busy={busy === 'all'}
           onConfirm={() => void everywhere()}

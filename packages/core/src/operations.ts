@@ -75,6 +75,9 @@ export type AuditKind =
   // Agents (step 13): keys an AI app uses to read and edit the space as the person who made them
   | 'agent.key.created'
   | 'agent.key.removed'
+  // …and apps that signed in instead (step 13c)
+  | 'agent.connected'
+  | 'agent.signedout'
 
 export interface AuditEntry {
   id: string
@@ -114,6 +117,8 @@ export const SPACE_AUDIT_KINDS: readonly AuditKind[] = [
   'publisher.disconnected',
   'agent.key.created',
   'agent.key.removed',
+  'agent.connected',
+  'agent.signedout',
   'workspace.deleted',
 ]
 
@@ -180,7 +185,13 @@ export function auditSentence(e: AuditEntry): string {
     case 'agent.key.created':
       return `${who} made an agent key “${t}” (${d.access === 'edit' ? 'read and edit' : 'read only'})`
     case 'agent.key.removed':
-      return `${who} removed the agent key “${t}”${d.of && d.of !== who ? ` of ${str(d.of)}` : ''}`
+      return `${who} ${d.via === 'signin' ? 'disconnected' : 'removed the agent key'} “${t}”${d.of && d.of !== who ? ` of ${str(d.of)}` : ''}`
+    case 'agent.connected':
+      return `${who} connected ${t} (${d.access === 'edit' ? 'read and edit' : 'read only'})${d.host ? ` from ${str(d.host)}` : ''}`
+    case 'agent.signedout':
+      return d.why === 'copied'
+        ? `Producer disconnected ${t}${d.of ? ` of ${str(d.of)}` : ''}: its sign-in was used from two places`
+        : `${t}${d.of ? ` of ${str(d.of)}` : ''} disconnected itself`
     case 'ai.builtin':
       return `${who} turned the server’s built-in AI ${d.enabled ? 'on' : 'off'}`
     case 'workspace.deleted':

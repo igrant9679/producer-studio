@@ -5,6 +5,7 @@
 .ps-agent-keys li > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .ps-agent-keys strong { overflow-wrap: anywhere; }
 .ps-agent-keys small { color: var(--text-3); font-weight: 400; font-family: ui-monospace, monospace; }
+.ps-agent-keys small.from { font-family: inherit; }
 .ps-agent-keys li > div > span { color: var(--text-2); font-size: 0.8125rem; }
 .ps-agent-keys .bad { color: var(--danger-text); }
 .ps-agent-keys .bad svg { vertical-align: -2px; }
@@ -26,3 +27,17 @@ ol.ps-agent-steps { padding-left: 20px; display: grid; gap: 6px; }
   .ps-agent-copy { grid-template-columns: minmax(0, 1fr) auto; }
   .ps-agent-copy code { grid-column: 1 / -1; grid-row: 2; }
 }
+/* /connect (step 13c): letting an app in. */
+.ps-connect-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ps-agent-form .ps-connect-row { margin-top: 10px; }
+/* the sign-in pages make a button fill the form: here two sit side by side */
+.ps-auth-body .ps-connect-row .btn { height: 44px; margin: 0; width: auto; padding-inline: 20px; }
+.ps-auth-body .ps-connect-row .btn.primary { flex: 1 1 180px; }
+.ps-connect-link { padding: 0; border: 0; background: none; color: var(--accent-text, var(--accent)); font: inherit; text-decoration: underline; cursor: pointer; }
+.ps-connect-from { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 16px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; font-size: 0.875rem; color: var(--text-2); overflow-wrap: anywhere; }
+.ps-connect-from b { color: var(--text); }
+.ps-connect-from svg { flex: none; margin-top: 2px; }
+.ps-connect-from.warn svg { color: var(--danger-text); }
+.ps-connect-can { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; color: var(--text-2); font-size: 0.8125rem; }
+.ps-connect-can li { display: flex; gap: 8px; align-items: flex-start; }
+.ps-connect-can svg { flex: none; margin-top: 2px; }

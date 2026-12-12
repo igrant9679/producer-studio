@@ -1,8 +1,9 @@
-// Settings → Agents (roadmap step 13a): keys that let an AI app a person already uses (Claude, or any other that speaks
-// MCP) read and edit this space as them. The key is shown once, with how to connect; the list says what each may do and
-// when it was last used. Anyone makes their own; owners see and remove everyone's.
-import { AGENT_ACCESS, AGENT_KEY_NAME_MAX, claudeCodeCommand, type AgentAccess, type AgentKeyView } from '@producer/core'
-import { AlertTriangle, Bot, Copy, Plus, Trash2 } from 'lucide-react'
+// Settings → Agents (roadmap step 13): AI apps a person already uses (Claude, ChatGPT, or any other that speaks MCP)
+// reading and editing this space as them. An app signs the person in (13c: the steps for each, then /connect asks), or
+// takes a key, shown once, when it can't. The list says what each may do and when it was last used. Anyone connects
+// their own; owners see and remove everyone's.
+import { AGENT_ACCESS, AGENT_KEY_NAME_MAX, claudeCodeCommand, claudeCodeSignIn, CLAUDE_CODE_LOGIN, type AgentAccess, type AgentKeyView } from '@producer/core'
+import { AlertTriangle, Bot, Copy, KeyRound, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { api } from '../../lib/api'
 import { currentWorkspace, useSession } from '../../lib/session'
@@ -17,7 +18,7 @@ const accessName = (a: AgentAccess) => AGENT_ACCESS.find((x) => x.id === a)!.nam
 export function keyLine(k: AgentKeyView): string {
   return [
     accessName(k.access),
-    `made ${k.mine ? '' : `by ${k.by.name} `}${relativeTime(k.createdAt)}`,
+    `${k.signedInFrom !== undefined ? 'signed in' : 'made'} ${k.mine ? '' : `by ${k.by.name} `}${relativeTime(k.createdAt)}`,
     k.lastUsedAt ? `last used ${relativeTime(k.lastUsedAt)}${k.lastApp ? ` by ${k.lastApp}` : ''}` : 'not used yet',
   ].join(' · ')
 }
@@ -34,11 +35,70 @@ function Copyable({ label, text }: { label: string; text: string }) {
   )
 }
 
-type App = 'claude' | 'code' | 'other'
+type App = 'claude' | 'chatgpt' | 'code' | 'other'
+
+const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]'])
+/** Beside a connection's name: the key's first characters, or where the app that signed in runs. */
+export const keyMark = (k: AgentKeyView) => (k.signedInFrom === undefined ? k.hint : LOCAL.has(k.signedInFrom) ? 'on a computer' : k.signedInFrom)
+
+/** How to connect each app by signing in: no key to copy. */
+function HowTo({ url, onClose, onKey }: { url: string; onClose: () => void; onKey: () => void }) {
+  const [app, setApp] = useState<App>('claude')
+  return (
+    <Modal title="Connect an AI app" subtitle="Give the app this address. It sends you back here to choose the space and what it may do." onClose={onClose} width={640} footer={<button className="btn primary" onClick={onClose}>Done</button>}>
+      <Copyable label="Address" text={url} />
+      <Tabs
+        id="agent-how"
+        className="ps-seg"
+        label="Your AI app"
+        value={app}
+        onChange={setApp}
+        tabs={[
+          { id: 'claude', label: 'Claude' },
+          { id: 'chatgpt', label: 'ChatGPT' },
+          { id: 'code', label: 'Claude Code' },
+          { id: 'other', label: 'Another app' },
+        ]}
+        style={{ margin: '16px 0 10px' }}
+      />
+      <TabPanel tabs="agent-how" value={app}>
+        {app === 'claude' && (
+          <ol className="ps-agent-steps">
+            <li>On claude.ai or in the Claude app, open <b>Connectors</b>, then <b>Add</b> → <b>Add custom connector</b>.</li>
+            <li>Paste the address, call it Producer Studio, press <b>Continue</b>, then <b>Add</b>.</li>
+            <li>Press <b>Connect</b>. This site opens: choose the space and press <b>Allow</b>.</li>
+            <li>Then ask it, for example: “List my Producer projects.”</li>
+          </ol>
+        )}
+        {app === 'chatgpt' && (
+          <ol className="ps-agent-steps">
+            <li>On the web, open <b>chatgpt.com/plugins</b>, press <b>+</b> and choose <b>Add custom MCP server</b>.</li>
+            <li>Call it Producer Studio, paste the address as the <b>Server URL</b> and choose <b>OAuth</b>.</li>
+            <li>Accept its warning and press <b>Create as a plugin</b>. This site opens: choose the space and press <b>Allow</b>.</li>
+            <li>In a chat, type <b>@</b> and pick Producer Studio, then ask. Your ChatGPT plan or workspace may not allow custom servers.</li>
+          </ol>
+        )}
+        {app === 'code' && (
+          <>
+            <p className="ps-agent-steps">Run these two in a terminal, in the folder you use Claude Code in. The second opens this site: choose the space and press <b>Allow</b>.</p>
+            <Copyable label="Add it" text={claudeCodeSignIn(url)} />
+            <Copyable label="Sign in" text={CLAUDE_CODE_LOGIN} />
+            <p className="ps-agent-steps">Or, in Claude Code, type <code>/mcp</code>, pick <b>producer</b> and sign in.</p>
+          </>
+        )}
+        {app === 'other' && (
+          <p className="ps-agent-steps">
+            Any app that speaks MCP over HTTP: give it the address, and it asks you to sign in. One that can’t do that needs a key: <button type="button" className="ps-connect-link" onClick={onKey}>make a key</button>.
+          </p>
+        )}
+      </TabPanel>
+    </Modal>
+  )
+}
 
 /** The key, once, and what to do with it. */
 function NewKey({ secret, url, name, onClose }: { secret: string; url: string; name: string; onClose: () => void }) {
-  const [app, setApp] = useState<App>('claude')
+  const [app, setApp] = useState<App>('other')
   return (
     <Modal title={`“${name}” is ready`} subtitle="Connect your AI app now: the key is shown only this once. Anyone who has it can do what it allows, so treat it like a password." onClose={onClose} width={640} footer={<button className="btn primary" onClick={onClose}>Done</button>}>
       <Copyable label="Key" text={secret} />
@@ -50,21 +110,12 @@ function NewKey({ secret, url, name, onClose }: { secret: string; url: string; n
         value={app}
         onChange={setApp}
         tabs={[
-          { id: 'claude', label: 'Claude' },
+          { id: 'other', label: 'Any app' },
           { id: 'code', label: 'Claude Code' },
-          { id: 'other', label: 'Another app' },
         ]}
         style={{ margin: '16px 0 10px' }}
       />
       <TabPanel tabs="agent-app" value={app}>
-        {app === 'claude' && (
-          <ol className="ps-agent-steps">
-            <li>On claude.ai or in the Claude app, open <b>Connectors</b>, then <b>Add</b> → <b>Add custom connector</b>.</li>
-            <li>Paste the address, call it Producer Studio and press <b>Continue</b>.</li>
-            <li>If it offers <b>API key</b>, choose <b>No sign-in</b>. Open <b>Request headers</b>, pick <b>authorization</b>, and as its value type <code>Bearer</code>, a space, then paste the key.</li>
-            <li>Press <b>Add</b>. Then ask it, for example: “List my Producer projects.”</li>
-          </ol>
-        )}
         {app === 'code' && (
           <>
             <p className="ps-agent-steps">Run this once in a terminal:</p>
@@ -73,7 +124,7 @@ function NewKey({ secret, url, name, onClose }: { secret: string; url: string; n
         )}
         {app === 'other' && (
           <p className="ps-agent-steps">
-            Any app that speaks MCP over HTTP and lets you set a header: give it the address, and the header <code>Authorization: Bearer</code> followed by the key. ChatGPT connects only by signing in, which isn’t here yet.
+            Any app that speaks MCP over HTTP and lets you set a header: give it the address, and the header <code>Authorization: Bearer</code> followed by the key.
           </p>
         )}
       </TabPanel>
@@ -86,6 +137,7 @@ export function AgentSettings() {
   const space = useSession((s) => currentWorkspace(s)?.name)
   const { data, loading, error, reload } = useAsync(() => (ws ? api.agentKeys(ws) : Promise.resolve(undefined)), [ws])
   const [making, setMaking] = useState(false)
+  const [how, setHow] = useState(false)
   const [name, setName] = useState('')
   const [access, setAccess] = useState<AgentAccess>()
   const [busy, setBusy] = useState(false)
@@ -133,7 +185,7 @@ export function AgentSettings() {
   return (
     <div className="ps-agents">
       <p className="ps-agent-lead">
-        Connect Claude, or another AI app you already use, to {space ? <b>{space}</b> : 'this space'}, then ask it to find your recordings, read what is said, cut and caption projects, make shorts, export them and write the posts. Every change to a project shows in the editor and in version history, where you can go back. A video it sends to Publisher still waits for approval there. It can’t delete projects or media, invite people, change settings or spend this space’s AI.
+        Connect Claude, ChatGPT or another AI app you already use to {space ? <b>{space}</b> : 'this space'}, then ask it to find your recordings, read what is said, cut and caption projects, make shorts, export them and write the posts. Every change to a project shows in the editor and in version history, where you can go back. A video it sends to Publisher still waits for approval there. It can’t delete projects or media, invite people, change settings or spend this space’s AI.
       </p>
       {data.keys.length > 0 && (
         <ul className="ps-agent-keys">
@@ -141,7 +193,7 @@ export function AgentSettings() {
             <li key={k.id}>
               <span className="ps-set-icon"><Bot size={17} /></span>
               <div>
-                <strong>{k.name} <small>{k.hint}</small></strong>
+                <strong>{k.name} <small className={k.signedInFrom === undefined ? undefined : 'from'}>{keyMark(k)}</small></strong>
                 <span>{keyLine(k)}</span>
                 {k.problem && <span className="bad"><AlertTriangle size={13} /> {k.problem}</span>}
               </div>
@@ -177,7 +229,24 @@ export function AgentSettings() {
           </div>
         </form>
       ) : (
-        <button className="btn" onClick={() => setMaking(true)}><Plus size={14} /> Connect an AI app</button>
+        <div className="ps-connect-row">
+          <button className="btn" onClick={() => setHow(true)}><Plus size={14} /> Connect an AI app</button>
+          <button className="btn ghost" onClick={() => setMaking(true)}><KeyRound size={14} /> Make a key</button>
+        </div>
+      )}
+      {!making && <p className="ps-agent-hint" style={{ marginTop: 8 }}>A key is for an app that can’t sign you in, or for a script.</p>}
+      {how && (
+        <HowTo
+          url={data.url}
+          onClose={() => {
+            setHow(false)
+            reload()
+          }}
+          onKey={() => {
+            setHow(false)
+            setMaking(true)
+          }}
+        />
       )}
       {made && <NewKey secret={made.secret} name={made.name} url={data.url} onClose={() => setMade(undefined)} />}
       {removing && (

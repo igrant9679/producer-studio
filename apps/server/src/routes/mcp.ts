@@ -38,8 +38,9 @@ mcpRoutes.post('/', async (c) => {
   const key = keyFrom(c)
   const agent = key ? await agentOf(key) : null
   if (!agent) {
-    c.header('WWW-Authenticate', `Bearer realm="Producer Studio"${key ? ', error="invalid_token"' : ''}`)
-    return refuse(c, 401, key ? 'This key doesn’t work any more, or isn’t one of Producer’s. Make a new one in Producer: Settings → Agents.' : 'An agent key is needed. Make one in Producer: Settings → Agents, and send it as “Authorization: Bearer …”.')
+    // an app that can ask a person to sign in reads where here (roadmap step 13c)
+    c.header('WWW-Authenticate', `Bearer realm="Producer Studio"${key ? ', error="invalid_token"' : ''}, resource_metadata="${siteUrl(c)}/.well-known/oauth-protected-resource/api/mcp", scope="read edit"`)
+    return refuse(c, 401, key ? 'This key doesn’t work any more, or isn’t one of Producer’s. Make a new one in Producer: Settings → Agents.' : 'Sign in to Producer Studio, or send an agent key made in Producer (Settings → Agents) as “Authorization: Bearer …”.')
   }
   const per = ctx().config.limits.agentPerMinute
   try {

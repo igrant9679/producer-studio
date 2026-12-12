@@ -1,29 +1,57 @@
 # Agents: an AI app working in a space (MCP)
 
-Producer Studio's roadmap step 13 (parts 13a and 13b built 12 Dec 2026). A person connects an AI app they already use (Claude, or
+Producer Studio's roadmap step 13 (built 12 Dec 2026). A person connects an AI app they already use (Claude, ChatGPT, or
 any other that speaks **MCP**, the Model Context Protocol) to one of their spaces. The app's AI then reads and edits that
 space's projects through tools, as that person. On the web only: the desktop app has Claude Code built in
 (`apps/server/scripts/mcp-server.mjs`, a different, internal server).
 
 ## Connecting
 
-1. **Settings → Agents → Connect an AI app**: a name, and **Read and edit** or **Read only** (a viewer can only make the
-   second). The key (`psk_` and 43 characters) is shown once, with the steps for each app.
-2. The app gets the address `https://<site>/api/mcp` and the header `Authorization: Bearer psk_…` (`x-api-key` works
-   too, and so does the bare key). Never in the address.
-   - claude.ai and the Claude apps: Connectors → Add → Add custom connector → Request headers → `authorization`.
-   - Claude Code: `claude mcp add --transport http producer https://<site>/api/mcp --header "Authorization: Bearer psk_…"`.
-   - ChatGPT takes only servers it can sign in to: part 13c.
+**By signing in** (part 13c): **Settings → Agents → Connect an AI app** shows the address, `https://<site>/api/mcp`, and the
+steps for each app. The app sends the person to `/connect`, where they choose the space and **Read and edit** or **Read
+only** and press Allow.
 
-## Keys (`agents/keys.ts`, `routes/agents.ts`, table `agent_keys`, migration v30)
+- claude.ai and the Claude apps: Connectors → Add → Add custom connector → the address → Connect.
+- ChatGPT: chatgpt.com/plugins → + → Add custom MCP server → the address, OAuth.
+- Claude Code: `claude mcp add --transport http producer https://<site>/api/mcp`, then
+  `claude mcp login producer` (or `/mcp` → producer).
+
+**With a key**, for an app that can't sign a person in or a script: **Make a key** there, a name and its access. The key
+(`psk_` and 43 characters) is shown once and goes in the header `Authorization: Bearer psk_…` (`x-api-key` works too, and
+so does the bare key). Never in the address.
+
+## Signing in (`agents/clients.ts`, `agents/oauth.ts`, `routes/oauth.ts`, `routes/connect.ts`, migration v31)
+
+OAuth 2.1 as the MCP authorization pages ask, public clients only:
+
+- A 401 from `/api/mcp` names `/.well-known/oauth-protected-resource/api/mcp`, which names
+  `/.well-known/oauth-authorization-server`. `resource` is the address exactly and the issuer is the site: both come from
+  `PUBLIC_URL`, so people must use that address. Anything else under `/.well-known` is a 404, not the website.
+- **Who the app is**: a Client ID Metadata Document (Claude: `https://claude.ai/oauth/mcp-oauth-client-metadata`; Claude Code;
+  ChatGPT), fetched through `media/webGuard.ts` (public addresses only, 32 KB, 5 s, no redirects) when a signed-in person
+  opens `/connect`, and kept as long as it says (a minute to a day); or an id from `POST /api/oauth/register` (RFC 7591).
+  Its name is only shown. Where it sends people back to must be exactly one it gave, https or this computer; a loopback
+  address takes any port (Claude Code's changes each time).
+- **`/connect`** (`shell/agents/ConnectPage.tsx`) says the app's name and the host it goes back to, with a warning for one on
+  the person's own computer. An app that can't be checked is never sent anywhere; one whose request is wrong can only be
+  sent back, told why. Every answer carries `state` and `iss`.
+- **`POST /api/oauth/token`** (form): a code works once, for five minutes, with its PKCE S256 verifier; the same code again
+  ends what it opened. An access token (`psa_`) lasts an hour. A renewal token (`psr_`) is swapped at each use; the same one
+  again within a minute is a lost answer and works, later it was copied and the connection ends (`agent.signedout` on the
+  Audit tab). 90 days unused and it signs itself out. `POST /api/oauth/revoke` is the app's own goodbye.
+- A connection is an `agent_keys` row with no key (`client_id`, `client_host`) and its tokens in `agent_tokens`, so the
+  rights, limits, names in version history, list and Remove below are the same. Only hashes are kept.
+
+## Keys and connections (`agents/keys.ts`, `routes/agents.ts`, table `agent_keys`, migration v30)
 
 - One space, one person's rights, checked on every call: no membership or a disabled account is 401; a role below editor
   makes an edit key read only (the list says so).
-- Only the SHA-256 is kept. Removing a key, leaving or being removed from the space, **Sign out everywhere**, a password
+- Only the SHA-256 is kept (and the answer that shows the key says `no-store`, which the retry guard in `idempotency.ts`
+  never writes down). Removing a key, leaving or being removed from the space, **Sign out everywhere**, a password
   reset and deleting the account or the space all delete it.
 - At most 20 per person per space; `AGENT_CALLS_PER_MINUTE` (120) calls a minute each, then 429.
 - People see and remove their own, owners everyone's. Making and removing are on the space's Audit tab
-  (`agent.key.created`, `agent.key.removed`).
+  (`agent.key.created`, `agent.key.removed`, `agent.connected`).
 
 ## The protocol (`agents/protocol.ts`, `routes/mcp.ts`)
 
@@ -58,4 +86,5 @@ One POST address for both eras, plain JSON answers, no sessions and no streams (
   settings; nothing is posted (Publisher waits for a person), and `share_export` and `send_to_publisher` are marked as
   reaching outside (`openWorldHint`); a project, recording or job of another space is "not in this space".
 
-Tests: `apps/server/src/test/agents.test.ts`, `agents-finish.test.ts`, `apps/web/src/shell/__tests__/agents.test.tsx`.
+Tests: `apps/server/src/test/agents.test.ts`, `agents-finish.test.ts`, `agents-signin.test.ts`,
+`apps/web/src/shell/__tests__/agents.test.tsx`, `connect.test.tsx`.

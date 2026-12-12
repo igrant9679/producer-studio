@@ -10,6 +10,8 @@ export default defineConfig({
     proxy: {
       // /r/:token share pages are SPA routes; the page fetches /api/share/:token.
       '/api': { target: API, changeOrigin: false },
+      // where an AI app signing a person in finds the server's sign-in addresses
+      '/.well-known': { target: API, changeOrigin: false },
     },
   },
   build: { outDir: 'dist', sourcemap: 'hidden', chunkSizeWarningLimit: 1500 },

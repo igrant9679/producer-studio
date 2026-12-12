@@ -5,7 +5,7 @@ import type { Context, MiddlewareHandler } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { and, eq, ne } from 'drizzle-orm'
 import { ctx } from './context'
-import { agentKeys, devices, sessions, users } from './db/schema'
+import { agentKeys, devices, oauthCodes, sessions, users } from './db/schema'
 import { HttpError, unauthorized } from './http'
 import { randomToken, sha256 } from './ids'
 import { type LimitRule, assertRoom, clearWindow, hit } from './limits'
@@ -186,7 +186,10 @@ export async function endSessions(userId: string, o: { except?: string | null; d
     .returning({ id: sessions.id })
   const d = o.devices ? await db.delete(devices).where(eq(devices.userId, userId)).returning({ id: devices.id }) : []
   // an agent's key is another way in: it goes with the apps (Settings → Agents makes a new one)
-  if (o.devices) await db.delete(agentKeys).where(eq(agentKeys.userId, userId))
+  if (o.devices) {
+    await db.delete(agentKeys).where(eq(agentKeys.userId, userId))
+    await db.delete(oauthCodes).where(eq(oauthCodes.userId, userId))
+  }
   ctx().bus.accessChanged(userId)
   return { sessions: s.length, devices: d.length }
 }

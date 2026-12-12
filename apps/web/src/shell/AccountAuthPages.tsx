@@ -21,7 +21,7 @@ function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
 
-function Frame({ title, eyebrow, children }: { title: string; eyebrow: string; children: ReactNode }) {
+export function Frame({ title, eyebrow, children }: { title: string; eyebrow: string; children: ReactNode }) {
   useEffect(() => {
     document.title = `${title} · Producer Studio`
   }, [title])

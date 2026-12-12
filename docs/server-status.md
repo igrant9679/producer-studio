@@ -54,6 +54,7 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Publisher link (step 12b) | `GET/PUT/DELETE /api/publisher/spaces/:ws` (`PUT {url, token}`, owner; never answers the token) · `POST /api/publisher/spaces/:ws/check` (owner) → `{link: PublisherLinkView \| null}` | 🧪 |
 | Send to Publisher (step 12b) | `POST /api/publisher/exports/:id/send` (editor) → job `publisher.send` → `{exportId, published}` · `GET /api/publisher/exports/:id/file?exp&sig` (no sign-in: the signature) | 🧪 |
 | Agents (step 13a) | `POST /api/mcp` (an agent key; MCP) · `GET /api/agents/spaces/:ws` · `POST /api/agents/spaces/:ws/keys {name, access}` → `{key, secret}` · `DELETE …/keys/:id` | 🧪 |
+| Signing an AI app in (step 13c) | `GET /.well-known/oauth-protected-resource[/api/mcp]` · `GET /.well-known/oauth-authorization-server` · `POST /api/oauth/{register,token,revoke}` (the app) · `POST /api/agents/connect/{ask,yes} {query,…}` (the person, from `/connect`) | 🧪 |
 | Dub captions (step 11c) | `POST /api/captions/dub {workspaceId, projectId?, language, voice (core DUB_VOICES), lines: [{id, text, start, end}] (1–2000)}` (editor) → job `ai.dub` → `{asset, language, lines, sped, over, model}` | 🧪 |
 | Translate captions (step 11a) | `POST /api/captions/translate {workspaceId, language, from?, lines: [{id, text}] (1–3000)}` (editor) → job `ai.captions.translate` → `{language, lines: {id: text}, missing, rules?}` | 🧪 |
 | Cutaways (step 9a, 9b) | `GET /api/cutaways[?workspaceId]` → `{available, why?, sources?: {stock, library, ai?: {provider, model, pricePerSecond?, maxSeconds}}}`; `POST /api/cutaways {projectId, search, said?, seconds ≤ 12, avoid?, source?: stock\|library\|ai}` (editor) → job `media.cutaway` → `{asset, credit?, passedOver, url, photo?, source, clipId?, title?}` | ✅🧪 |
@@ -961,7 +962,8 @@ keys that let Claude, or any AI app that speaks MCP, read and edit one space as 
 protocol and the ones before it; the tools (`agents/tools.ts`) are the editor assistant's with a project id, plus listing,
 reading transcripts by numbered lines, making a project and putting media on it. Every change is one version named after
 the key; nothing spends the space's AI or deletes a project or media. Part 13b (`agents/finish.ts`): shorts from the agent's own
-moments, exports, share links, the words to post and Send to Publisher. All of it: `docs/integrations/agents.md`.
+moments, exports, share links, the words to post and Send to Publisher. Part 13c (`agents/oauth.ts`, migration v31): Claude, ChatGPT and Claude Code sign
+the person in on `/connect` instead of taking a key. All of it: `docs/integrations/agents.md`.
 - **The speaker cut out ("Cut-outs, websites, physics and maths", part 6d, 9 Dec 2026)**: Remove background works with
   nothing installed. `media/matting.ts` runs MODNet (portrait matting, Apache-2.0, `vendor/modnet/modnet.onnx`, float32,
   hash tested; it measured faster than the 8-bit export on the processor) through `onnxruntime-node` on the server's CPU

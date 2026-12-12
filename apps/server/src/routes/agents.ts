@@ -6,6 +6,7 @@ import * as z from 'zod/v4'
 import { AGENT_KEY_NAME_MAX, type AgentKeys } from '@producer/core'
 import { type AppEnv, requireUser } from '../auth'
 import { createAgentKey, listAgentKeys } from '../agents/keys'
+import { sweepSignIns } from '../agents/oauth'
 import { ctx } from '../context'
 import { agentKeys, users } from '../db/schema'
 import { HttpError, body, forbidden, notFound, requireRole, roleAtLeast } from '../http'
@@ -23,6 +24,7 @@ agentRoutes.get('/spaces/:ws', async (c) => {
   const u = requireUser(c)
   const ws = c.req.param('ws')
   const role = await requireRole(u.id, ws, 'viewer')
+  await sweepSignIns()
   const res: AgentKeys = { keys: await listAgentKeys(ws, { id: u.id, owner: role === 'owner' }), url: `${siteUrl(c)}/api/mcp`, mayGive: roleAtLeast(role, 'editor') ? ['edit', 'read'] : ['read'] }
   return c.json(res)
 })
@@ -54,6 +56,6 @@ agentRoutes.delete('/spaces/:ws/keys/:id', async (c) => {
     .returning()
   if (!gone) throw notFound('That key isn’t there any more')
   const of = gone.userId === u.id ? undefined : (await ctx().db.select({ email: users.email }).from(users).where(eq(users.id, gone.userId)).limit(1))[0]?.email
-  await audit(c, { kind: 'agent.key.removed', workspaceId: ws, targetId: gone.id, target: gone.name, data: { hint: gone.tokenHint, ...(of ? { of } : {}) } })
+  await audit(c, { kind: 'agent.key.removed', workspaceId: ws, targetId: gone.id, target: gone.name, data: { ...(gone.clientId ? { via: 'signin' } : { hint: gone.tokenHint }), ...(of ? { of } : {}) } })
   return c.json({ ok: true })
 })

@@ -37,6 +37,8 @@ import { exportRoutes, projectExportRoutes, shareRoutes, workspaceShareRoutes } 
 import { publisherRoutes } from './routes/publisher'
 import { agentRoutes } from './routes/agents'
 import { mcpRoutes } from './routes/mcp'
+import { connectRoutes } from './routes/connect'
+import { oauthRoutes, wellKnownRoutes } from './routes/oauth'
 import { searchRoutes, spaceExportRoutes } from './routes/library'
 import { activityRoutes, commentRoutes, projectCollabRoutes } from './routes/collab'
 import { deviceRoutes, syncRoutes, systemRoutes } from './routes/sync'
@@ -121,6 +123,9 @@ export function createApp() {
   app.route('/api/provision', provisionRoutes)
   // an AI app's calls (MCP): an agent key, not a session or device token
   app.route('/api/mcp', mcpRoutes)
+  // …and how an app signs a person in instead of using a key (roadmap step 13c)
+  app.route('/.well-known', wellKnownRoutes)
+  app.route('/api/oauth', oauthRoutes)
   app.use('/api/*', sessionMiddleware)
   // usage (AI tokens) inside the request is charged to the signed-in person
   app.use('/api/*', (c, next) => withActor(c.get('user')?.id, next))
@@ -169,6 +174,7 @@ export function createApp() {
   app.route('/api/exports', spaceExportRoutes)
   app.route('/api/exports', exportRoutes)
   app.route('/api/publisher', publisherRoutes)
+  app.route('/api/agents/connect', connectRoutes)
   app.route('/api/agents', agentRoutes)
   app.route('/api/search', searchRoutes)
   app.route('/api/share', shareRoutes)

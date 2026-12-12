@@ -499,6 +499,9 @@ export const api = {
   sendToPublisher: (exportId: string) => reqOnce<Job<{ exportId: string; published: import('@producer/core').ExportPublished }>>('POST', `/publisher/exports/${encodeURIComponent(exportId)}/send`, {}),
   /** Step 13a: the keys AI apps use to read and edit a space; the key itself is in makeAgentKey's answer only. */
   agentKeys: (ws: string) => req<import('@producer/core').AgentKeys>('GET', `/agents/spaces/${encodeURIComponent(ws)}`),
+  /** Step 13c: what an AI app that sent the person to /connect wants, and the person's yes (where to go back to). */
+  agentAsk: (query: string) => req<import('@producer/core').AgentConnectAsk>('POST', '/agents/connect/ask', { query }),
+  agentAllow: (b: { query: string; workspaceId: string; access: import('@producer/core').AgentAccess }) => req<{ to: string }>('POST', '/agents/connect/yes', b),
   makeAgentKey: (ws: string, b: { name: string; access: import('@producer/core').AgentAccess }) => reqOnce<{ key: import('@producer/core').AgentKeyView; secret: string }>('POST', `/agents/spaces/${encodeURIComponent(ws)}/keys`, b),
   removeAgentKey: (ws: string, id: string) => reqOnce<{ ok: boolean }>('DELETE', `/agents/spaces/${encodeURIComponent(ws)}/keys/${encodeURIComponent(id)}`),
   writePost: (exportId: string, note?: string) => reqOnce<Job<{ post: PostWords }>>('POST', `/exports/${encodeURIComponent(exportId)}/post`, note ? { note } : {}),

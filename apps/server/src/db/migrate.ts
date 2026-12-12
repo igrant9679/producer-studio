@@ -1,5 +1,5 @@
 // Idempotent schema creation + a schema_version table for later migrations. Runs identically on PGlite and Postgres.
-export const SCHEMA_VERSION = 30
+export const SCHEMA_VERSION = 31
 
 export const DDL_V1 = `
 CREATE TABLE IF NOT EXISTS schema_version (id integer PRIMARY KEY, version integer NOT NULL, updated_at double precision NOT NULL);
@@ -893,6 +893,47 @@ CREATE INDEX IF NOT EXISTS agent_keys_workspace_idx ON agent_keys(workspace_id);
 CREATE INDEX IF NOT EXISTS agent_keys_user_idx ON agent_keys(user_id);
 `
 
+/**
+ * v31 — Signing in an AI app (roadmap step 13c): apps that registered, a person's yes on its way to the app (a code), and
+ * the tokens it opens. The connection itself is an agent_keys row with no key. Answers that once held a new key in
+ * plain text (kept for retries before 13b) go.
+ */
+export const DDL_V31 = `
+ALTER TABLE agent_keys ALTER COLUMN token_hash DROP NOT NULL;
+ALTER TABLE agent_keys ADD COLUMN IF NOT EXISTS client_id text;
+ALTER TABLE agent_keys ADD COLUMN IF NOT EXISTS client_host text;
+CREATE TABLE IF NOT EXISTS oauth_clients (
+  id text PRIMARY KEY,
+  name text NOT NULL,
+  redirect_uris jsonb NOT NULL,
+  created_at bigint NOT NULL,
+  used_at bigint
+);
+CREATE TABLE IF NOT EXISTS oauth_codes (
+  hash text PRIMARY KEY,
+  client_id text NOT NULL,
+  client_name text NOT NULL,
+  client_host text NOT NULL,
+  redirect_uri text NOT NULL,
+  challenge text NOT NULL,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  workspace_id text NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  access text NOT NULL,
+  expires_at bigint NOT NULL,
+  used_at bigint,
+  key_id text
+);
+CREATE TABLE IF NOT EXISTS agent_tokens (
+  hash text PRIMARY KEY,
+  key_id text NOT NULL REFERENCES agent_keys(id) ON DELETE CASCADE,
+  kind text NOT NULL,
+  expires_at bigint NOT NULL,
+  used_at bigint
+);
+CREATE INDEX IF NOT EXISTS agent_tokens_key_idx ON agent_tokens(key_id);
+DELETE FROM idempotency_keys WHERE path LIKE '/api/agents/%';
+`
+
 /** Ordered migrations after v1: [version, sql]. Append here; never edit a shipped entry. */
 export const MIGRATIONS: Array<[number, string]> = [
   [2, DDL_V2],
@@ -924,4 +965,5 @@ export const MIGRATIONS: Array<[number, string]> = [
   [28, DDL_V28],
   [29, DDL_V29],
   [30, DDL_V30],
+  [31, DDL_V31],
 ]
