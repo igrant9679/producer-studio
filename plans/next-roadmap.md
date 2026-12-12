@@ -753,3 +753,23 @@ None of ours: no AI. Publisher's posting is what it already is.
 
 - Posting from Producer straight to each network.
 - Reading the posts' results back into Producer (Publisher's Measure has them).
+
+*As built, 12a (Publisher, live 11 December, MeYouSocial 53c6893):* `POST /api/v1/social-posts` with a write token.
+Publisher fetches the video itself, only from Producer's address (https; `PRODUCER_ORIGINS` adds another), with no
+redirects, a 4-minute limit and the 60 MB every other video upload in Publisher has. It keeps the video in Media and makes
+a post to every connected account, with Producer's caption for each network (Instagram's also serves Facebook and
+Threads). The post always waits on Approvals, whatever the workspace's approval setting, marked "Producer Studio".
+`SocialPost.externalId` (unique per workspace) makes a second send of the same export answer with the post already made.
+`GET` with a write token is Producer's Check: the workspace's name and its connected accounts.
+
+*As built, 12b (Producer, live 11 December, 1bc6b9c):* Settings → **Publisher** (owners; web edition only): Publisher's
+address and a write token, sealed like AI keys and never shown again, with **Check**. **Send to Publisher** in Ready to
+post sends the export's first title, its description with the hashtags it lacks, and each platform's caption, as a job;
+the button then reads **Open in Publisher**. **Send all to Publisher** at the end of Make shorts (after Export all with
+Write their posts) sends each short that has its words, one after another. Publisher fetches the video through a link
+this server signs for an hour, served here rather than redirected to storage, 30 fetches an hour. Changes from the plan:
+no thumbnail goes with the post (Publisher's post has the video only); the limit is Publisher's 60 MB, and a larger
+export says to export it smaller; the desktop edition can't send, since Publisher can't reach a video on someone's
+computer. Connecting and disconnecting are on the space's Audit tab. The contract is in
+`docs/integrations/publisher.md`. Not tried end to end between the two live apps before release: that needs a write
+token, which only you can make.

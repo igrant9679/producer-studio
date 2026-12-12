@@ -74,6 +74,7 @@ const AT_A_GLANCE = [
   ['11 Dec', 'Step 11, part 11a: captions translated into other languages, each its own caption track, all of them in the post kit', 'Live 11 Dec'],
   ['11 Dec', 'Step 11, part 11b: Producer hears about 100 languages and tells which one you speak', 'Live 11 Dec'],
   ['11 Dec', 'Step 11, part 11c: dubbing, a Gemini voice speaking the translated captions on their own track', 'Live 11 Dec'],
+  ['11 Dec', 'Step 12: Send to Publisher (12a, Publisher takes the video in; 12b, Producer sends it); every step of the roadmap is built', 'Live 11 Dec'],
 ]
 
 const SECTIONS = [
@@ -536,6 +537,19 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Send to Publisher, step 12 (live)',
+    intro: 'Publisher’s half deployed at about 7:30 in the evening on 11 December (53c6893), Producer’s at about 7:45 (1bc6b9c), while no jobs were running. Step 12 is complete, and with it every step of the roadmap (7 to 12).',
+    bullets: [
+      ['What it does: ', 'a finished video goes from Producer to Publisher with its words, and Publisher posts it to the social accounts it is already connected to. In Ready to post, press Send to Publisher; once it has gone, the button reads Open in Publisher. At the end of Make shorts, after Export all with Write their posts ticked, Send all to Publisher sends every short.'],
+      ['Nothing goes out by itself: ', 'every video sent waits on Publisher’s Approvals, whatever that workspace’s approval setting is, marked “Producer Studio”. Sending the same video twice gives back the post already made, not a second one.'],
+      ['Connecting a space: ', 'an owner opens Settings → Publisher in Producer and pastes Publisher’s address and a write token made in Publisher (Settings → API tokens). Check says which Publisher workspace the posts will go to and how many accounts it has. The token is kept encrypted and never shown again. Connecting and disconnecting are on the space’s Audit tab.'],
+      ['Safety: ', 'Publisher fetches the video itself, only from Producer’s own address, through a link Producer signs for an hour. No other address is fetched, redirects are refused, and both sides stop at 60 MB, the limit Publisher has for any video.'],
+      ['Different from the plan: ', 'no thumbnail goes with the post (Publisher’s post carries the video only); a video over 60 MB says to export it smaller; the desktop app can’t send, because Publisher can’t reach a file on your computer.'],
+      ['Cost: ', 'none: no AI.'],
+      ['Tested: ', '27 new tests in Producer and 34 checks in Publisher, and 40 deliberate faults planted in Producer’s new code, all caught. Not yet tried end to end between the two live apps: that needs a write token, which only you can make.'],
+    ],
+  },
+  {
     title: 'Other languages, part 11c: dubbing (live)',
     intro: 'Deployed at 6:32 in the evening on 11 December (ed77592) while no jobs were running. Step 11 is complete.',
     bullets: [
@@ -745,6 +759,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Connect a space to Publisher. ', 'In Publisher, Settings → API tokens, make a token with write access. In Producer, Settings → Publisher, paste https://myspublisher.app and the token, press Connect, then Send to Publisher on a finished video in Ready to post. Tell me if the post on Publisher’s Approvals has the right words for each network.'],
   ['Try Make shorts on a long recording. ', 'On producerstudio.app, Create new → Make shorts from a recording, with a talk or webinar of yours. Tell me whether the AI’s picks are the moments you would have picked, and whether the hooks sound like you.'],
   ['Try the cut-out on one of your recordings. ', 'On producerstudio.app, select a recording of yourself, open the Smart tab, press Preview on a still to see the edge first, then Replace the background with your brand colour; or right-click a title over the recording and choose Put the person in front. Tell me how the edge looks around your hair and hands, and how long it took.'],
   ['Install the Windows app 0.9.0. ', 'From the GitHub release (Producer-Studio-Setup-0.9.0.exe), over 0.8.0 or 0.7.4. Tell me if anything you used before is missing or if the new parts misbehave on the desktop.'],
@@ -824,6 +839,7 @@ const HISTORY = [
   ['11 Dec 2026', '11a, captions in other languages, deployed. Next: 11b, the server hearing other languages.'],
   ['11 Dec 2026', '11b deployed: Producer hears about 100 languages. Next: 11c, dubbing.'],
   ['11 Dec 2026', '11c deployed: dubbing. Step 11 complete. Next: step 12, Send to Publisher.'],
+  ['11 Dec 2026', 'Step 12 deployed: Publisher takes Producer’s videos in (53c6893) and Producer sends them (1bc6b9c). Every step of the roadmap (7 to 12) is live. Waiting on you: a write token from Publisher.'],
 ]
 
 // ---------------------------------------------------------------- layout
