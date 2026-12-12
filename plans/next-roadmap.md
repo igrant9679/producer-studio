@@ -86,6 +86,7 @@ In the order I would build it. Each step ships on its own, part by part, like st
 | **10. Record in Producer** | Camera and screen recorded in the browser, with a teleprompter reading the script, then straight into Edit my recording. On the desktop app, screen recordings zoom to where the cursor was. | medium | none |
 | **11. Other languages** | Captions translated into other languages, the server hearing languages other than English, and dubbing on the website with the space's own voice service. No lip sync (see below). | medium | text AI for translation; dubbing on the space's key |
 | **12. Publish** | Send finished videos and shorts to Publisher (MeYouSocial), which already posts to social networks, instead of Producer building its own connection to every platform. | medium to large | none of ours |
+| **13. Let an agent drive Producer** *(added 12 December, from Later)* | Connect Claude, ChatGPT or another agent to a space: it reads recordings, edits projects, makes shorts, exports, writes the words to post and sends to Publisher. Planned in detail at the end. | medium | none of ours: the agent is the AI |
 
 **Later, if asked:**
 - Multicam podcasts that cut to whoever is speaking.
@@ -773,3 +774,78 @@ export says to export it smaller; the desktop edition can't send, since Publishe
 computer. Connecting and disconnecting are on the space's Audit tab. The contract is in
 `docs/integrations/publisher.md`. Not tried end to end between the two live apps before release: that needs a write
 token, which only you can make.
+
+## Step 13 in detail: Let an agent drive Producer
+
+*Approved on 12 December ("go with your recommendations, without needing intervention from me"). It was first on the
+"Later, if asked" list.*
+
+### What it is
+
+You connect Claude, ChatGPT or any other AI app that speaks MCP (the Model Context Protocol) to one of your Producer
+spaces. Then you can ask it things like "find the three best moments in Tuesday's recording, make them shorts, export
+them and write the posts". It does the work in Producer, and you see every change in the editor as it is saved.
+
+Descript, OpusClip (27 tools) and DaVinci Resolve 21.1 all shipped this in 2026.
+
+### How each part works
+
+**13a. The connection, reading and editing.**
+- **The address:** `https://producerstudio.app/api/mcp`. One endpoint, for both the MCP version of 28 July 2026 (no
+  handshake, no session) and the older ones that apps still use.
+- **The key:** Settings → Agents makes a key for one space. It acts as the person who made it, and stops working when
+  they leave the space, lose the role it needs or are disabled. A key is **read only** or **read and edit**. It is shown
+  once, kept only as a hash, and listed with its last use and a Remove button. Owners see every key in the space.
+- **Reading:** the space's projects, a project's timeline, the recordings in the library, and what is said in one, as
+  numbered lines.
+- **Editing:** the 24 editing tools the editor's own assistant uses (split, trim, move, text, captions, silences, filler
+  words, cutting by transcript, effects, keyframes, voiceover), each now naming its project. Each change is one saved
+  version, named after the key, so version history can undo it. If you are editing at the same moment, the change is
+  made again on your latest version, never over it.
+
+**13b. Shorts, exports and posts.**
+- **Shorts:** the agent picks moments from the numbered lines; Producer's own code checks them (whole sentences, 15 to
+  75 seconds, no overlaps) and makes each a 9:16 project, as Make shorts does.
+- **Exports:** start one, see how it is going, get a share link.
+- **Words to post:** the agent writes titles, a description, chapters and captions; the same checks as Ready to post
+  apply (chapter times come from the transcript, the platforms' limits hold).
+- **Send to Publisher:** if the space is connected. It still waits for approval there.
+
+**13c. Signing in instead of pasting a key.** ChatGPT connects only by signing in, and it is easier in Claude too. Producer gets
+a sign-in page for apps ("Claude wants to read and edit the space LSI Media"), following the MCP authorization rules:
+OAuth 2.1 with PKCE, tokens bound to this server, short-lived and renewed. The connection appears in Settings → Agents
+beside the keys and is removed the same way.
+
+### What Producer already has (and this step reuses)
+
+- The editing tools, with their checked inputs, written so that any AI can call them.
+- Version history, live updates to an open editor, and every save checked against the latest version.
+- The checks on shorts and on words to post; exports; share links; Send to Publisher.
+
+### Cost
+
+None of ours, and none on the space's AI key: **no tool calls the space's AI.** The agent is the AI, paid for by the
+person's own Claude or ChatGPT plan. Transcribing, voiceovers in Producer's built-in voices and exporting use the server
+and count towards the space's limits as they do today.
+
+### Risks
+
+- **A leaked key.** It reaches one space, with one person's rights, and never the account, its people, its AI keys or
+  its billing. It can be removed at once, is kept only as a hash, and is never accepted in an address.
+- **An agent following instructions hidden in a transcript or a project name.** There is no delete-project,
+  delete-media, invite or settings tool to misuse. Edits can be undone from version history, and posts wait for approval.
+- **Too many calls.** Each key has a limit per minute.
+
+### My decisions (as recommended)
+
+1. A key is for one space, not for everything the person can reach.
+2. Nothing an agent does can spend the space's AI money.
+3. Nothing an agent does deletes a project or media.
+4. Keys first, sign-in second: a key already works in every Claude app.
+5. Website only. The desktop app has Claude Code built in for this.
+
+### Not in this step
+
+- Uploading a recording through the agent (the files are too big for a chat; use the library).
+- AI clips, drawn scenes and AI pictures, because they cost money.
+- Listing Producer in Claude's or ChatGPT's directories.
