@@ -541,7 +541,23 @@ const SECTIONS = [
     ],
   },
   {
-    title: 'The next roadmap: steps 14 to 19 (planned, waiting for your approval)',
+    title: 'Cuts you can trust, roadmap step 14 (live)',
+    intro: 'Deployed at 10:04 at night on 12 December (bc14368) while no jobs were running. It makes the cuts in speech better everywhere they are made: Clean up this recording, Remove pauses, Make shorts, the transcript, and agents.',
+    bullets: [
+      ['The problem: ', 'the speech model says when each word starts and ends, but it gets this wrong, and it hides most pauses by stretching the word before them. So cuts landed inside words, and most pauses were never offered.'],
+      ['What changed: ', 'Producer now listens to the sound itself and puts each word where the voice really starts and stops. Cuts go in the quiet, and a breath is kept before the words that stay.'],
+      ['How I measured it: ', 'twelve public-domain recordings (NASA and other US government footage), the first 100 seconds of each, cleaned up the old way and the new way on this computer with the server’s speech model.'],
+      ['Pauses found: ', '31 before, 96 now, of the 123 I counted from the sound.'],
+      ['Cuts that went into a sound: ', '49 of 92 cut edges before, 14 of 204 now.'],
+      ['Words that came back wrong or missing beside a cut: ', 'at 11 of 46 cuts before, 3 of 112 now. All three are in one space-to-ground radio recording where the same call is repeated.'],
+      ['The finish check listens to the cuts: ', 'Check on an export now lists any word that sounds clipped. Play lets you hear it, and Fix gives it a little more room. Agents can do both.'],
+      ['Recordings you already have: ', 'they are listened to once more the next time you cut them. Your words, corrections and speaker names stay, and videos you have already cut don’t change.'],
+      ['What it can’t do: ', 'when someone runs two words together there is no quiet place to cut. A filler word like that is listed but left in, and the check only mentions it. The speech model also leaves out most “um”s, so those can’t be offered. A setting that brings some back also changed a real word (“hyper velocity” became “hyperbole”), so I left it out.'],
+      ['Still open: ', 'these are recordings of other people in other rooms. Two or three of yours would tell us more.'],
+    ],
+  },
+  {
+    title: 'The next roadmap: steps 14 to 19 (approved; step 14 is live)',
     intro: 'You asked for the next roadmap once step 13 was live. I checked what Descript and OpusClip released in November and December, what one creator found when he replaced his editor with AI, and Producer’s own code. The full plan is on GitHub beside this document: plans/roadmap-steps-14-19.md on the reports branch.',
     bullets: [
       ['The short answer: ', 'Producer has the features; what it lacks is proof that they work well on real recordings. Reliability comes first.'],
@@ -816,7 +832,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
-  ['Approve the next roadmap (steps 14 to 19). ', 'It is on GitHub beside this document: plans/roadmap-steps-14-19.md on the reports branch. Four decisions: the order; two or three real recordings from you with the mistakes left in; downloading the speech model to this computer (about half a gigabyte); and whether to stop for your approval between steps.'],
+  ['Send two or three real recordings with the mistakes left in (optional). ', 'Step 14 was measured on public-domain recordings. Yours would show how it does with your voice and your room.'],
   ['Connect Claude or ChatGPT to a space. ', 'On producerstudio.app, Settings → Agents → Connect an AI app, copy the address and follow the steps for your app. Choose the space, press Allow, then ask it to list your Producer projects, and to change one you don’t mind changing. Tell me if a step doesn’t match what you see, and whether its edits are what you asked for. If you made a key before 2:57 pm on 12 December, remove it there.'],
   ['Connect a space to Publisher. ', 'In Publisher, Settings → API tokens, make a token with write access. In Producer, Settings → Publisher, paste https://myspublisher.app and the token, press Connect, then Send to Publisher on a finished video in Ready to post. Tell me if the post on Publisher’s Approvals has the right words for each network.'],
   ['Try Make shorts on a long recording. ', 'On producerstudio.app, Create new → Make shorts from a recording, with a talk or webinar of yours. Tell me whether the AI’s picks are the moments you would have picked, and whether the hooks sound like you.'],
@@ -902,6 +918,7 @@ const HISTORY = [
   ['12 Dec 2026', '13b, shorts, exports and posts by an agent, deployed (b5c215a), with a fix to how a new key was kept. Next: 13c, signing in instead of a key.'],
   ['12 Dec 2026', '13c, connecting an AI app by signing in, deployed (c481270). Step 13 complete. Waiting on you: connect Claude or ChatGPT on the live site.'],
   ['12 Dec 2026', 'The next roadmap (steps 14 to 19) written and added to the list of what I’m waiting on.'],
+  ['12 Dec 2026', 'The roadmap approved with every recommendation (“go with your recommendations, without needing intervention from me”). Step 14, Cuts you can trust, built, measured and deployed. Removed the approval from the waiting list.'],
 ]
 
 // ---------------------------------------------------------------- layout

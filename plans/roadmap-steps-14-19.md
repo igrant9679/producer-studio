@@ -1,7 +1,7 @@
 # The next roadmap, steps 14 to 19: edits you can trust, then more done for you
 
-*Written 12 December 2026, the day step 13 went live. Status: **waiting for the owner's approval.** Nothing here is
-built. Steps 7 to 13 are in [next-roadmap.md](next-roadmap.md).*
+*Written 12 December 2026, the day step 13 went live. Status: **approved the same day, with every
+recommendation. Step 14 is live (bc14368).** Steps 7 to 13 are in [next-roadmap.md](next-roadmap.md).*
 
 ## The short version
 
@@ -101,6 +101,28 @@ sure about a join, it tells you which one.
 
 - Better transcription of names and jargon.
 - Choosing better moments for shorts (step 19).
+
+### As built (12 December 2026)
+
+- **The bench:** twelve public-domain recordings, the first 100 seconds of each, cut the old way and the new way. None from
+  the owner yet.
+
+| | Before | Now |
+|---|---|---|
+| Pauses found, of 123 counted from the sound | 31 | 96 |
+| Cut edges that went into a sound | 49 of 92 | 14 of 204 |
+| Cuts with a word heard wrong or missing beside them | 11 of 46 | 3 of 112 |
+
+- All three words still damaged are in one radio recording where the same call is repeated, which the speech model tends
+  to write once.
+- **14b differs from the plan in one way.** Moving each word's edges to the nearest quiet wasn't enough: the speech model's
+  times can be more than half a second off. The words are now fitted to the sound of the whole recording, in order.
+- **14c differs too.** The plan was to trust what the speech model hears in the finished video. It fills a clipped word in
+  from the sentence around it: of 51 words clipped on purpose, it misheard 9. The sound level at the cut gave away 39. So the
+  check uses the sound first, and what was heard second.
+- **Words run together** have no quiet point. A filler like that is listed but left in.
+- **Left out:** most "um"s are never written down by the speech model. A hint to it brought 4 back in one recording of
+  three, and changed a real word there, so it isn't used.
 
 ## Steps 15 to 19 in brief
 
