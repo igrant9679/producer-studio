@@ -1,7 +1,7 @@
 # The next roadmap, steps 14 to 19: edits you can trust, then more done for you
 
 *Written 12 December 2026, the day step 13 went live. Status: **approved the same day, with every
-recommendation. Step 15 is live (571f1a1), and step 14 (bc14368).** Steps 7 to 13 are in [next-roadmap.md](next-roadmap.md).*
+recommendation. Step 16 is live (d1e9df5), and steps 15 (571f1a1) and 14 (bc14368).** Steps 7 to 13 are in [next-roadmap.md](next-roadmap.md).*
 
 ## The short version
 
@@ -191,14 +191,13 @@ price first, and it can't change a recipe.
   an export.
 - **Worth knowing:** a pause is found by sound, so silent pictures at the start of a recording are cut as a pause.
 
-## Steps 16 to 19 in brief
+## Steps 16 to 19
 
 Each gets its own detailed plan when its turn comes.
 
-**16. Conversations.** Producer works out who speaks when and asks you to name each person once. Then it frames whoever is
-talking, with a split view for quick exchanges. If you recorded each person on their own camera, it lines the files up by
-their sound and cuts between them. The models I would use allow commercial use. The published speeds suggest very
-roughly 7 to 20 minutes of server time for an hour's recording; I would measure that first.
+**16. Conversations: live, 13 December.** What was built, measured and left open is in [conversations.md](conversations.md).
+In short: 99.7% of a ten-minute podcast given to the right one of two people, and about 8 minutes of server work for an hour's
+recording to tell the voices apart, in the range I expected. Separate cameras were only tested on made-up files.
 
 **17. Find it in your footage.** Every upload gets a light index of what its shots show, beside what is said. The library's
 search uses both, cutaways look in your own footage before stock, and agents can search it. The model I would use

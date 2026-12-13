@@ -79,6 +79,9 @@ const AT_A_GLANCE = [
   ['12 Dec', 'Step 13, part 13a: let an agent drive Producer (connect Claude to a space; it reads and edits your projects)', 'Live 12 Dec'],
   ['12 Dec', 'Step 13, part 13b: an agent can finish the job: shorts, exports, the words to post, share links and Send to Publisher', 'Live 12 Dec'],
   ['12 Dec', 'Step 13, part 13c: connect Claude, ChatGPT or Claude Code by signing in, with no key to copy; step 13 complete', 'Live 12 Dec'],
+  ['12 Dec', 'Step 14, Cuts you can trust: cuts in speech placed by listening to the sound, and checked afterwards', 'Live 12 Dec'],
+  ['13 Dec', 'Step 15, Recipes: save how you like a video edited and run it on up to twenty recordings', 'Live 13 Dec'],
+  ['13 Dec', 'Step 16, Conversations: the video shows whoever is talking, with a camera each or one for everybody', 'Live 13 Dec'],
 ]
 
 const SECTIONS = [
@@ -541,6 +544,25 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Conversations, roadmap step 16 (live)',
+    intro: 'Deployed at 12:56 PM ET on 13 December (d1e9df5) while no jobs were running. For podcasts and interviews: Producer works out who speaks when, you name each person once, and the video shows whoever is talking.',
+    bullets: [
+      ['Where: ', 'Create new → Edit a conversation, or right-click a video clip and choose Frame the conversation.'],
+      ['What you do: ', 'press play beside each person to hear a few seconds of only them, type their name, and check that the right face is chosen. Then press Frame it. It is one undo step.'],
+      ['What you get: ', 'a cut just before each person starts, a split view when they talk quickly back and forth, and the names on the transcript and the clips. Click a clip to show somebody else, both, or everyone.'],
+      ['If everybody had their own camera: ', 'pick two to six recordings. Producer lines them up by their sound, uses the clearest sound throughout, and cuts between the cameras.'],
+      ['Shorts: ', 'Make shorts on that recording follows the conversation too.'],
+      ['Cost and privacy: ', 'it runs on our server and uses no AI credit. It doesn’t recognise anybody. It only tells one voice from another, and the names are the ones you type.'],
+      ['How well it tells voices apart: ', 'on a ten-minute NASA podcast I hadn’t used while building, 99.7% of the talking went to the right one of two people.'],
+      ['How long it takes: ', 'about 8 minutes of work for an hour’s recording to tell the voices apart, measured on this computer. Writing down what is said takes longer than that, as it does today. I haven’t timed a whole hour, or the live server.'],
+      ['Exports checked: ', 'on a 26-second interview, as one camera and as two, the sound stays in step with no break at the cut, and the second camera’s picture is on the right frame.'],
+      ['Also fixed: ', 'the sidebar’s Create new menu was cut off in windows 1000 to 1200 pixels wide. A framed video keeps its shots when you change its shape, say from wide to tall. And Clean up this recording no longer takes one person repeating another’s line for a second take.'],
+      ['Tested: ', '91 new tests, and 59 deliberate faults planted in the new code: 51 caught at once, the other 8 after I strengthened the tests.'],
+      ['Not tested for real: ', 'a run on the live site, which needs your sign-in. And separate cameras. The public recordings I could use have one camera, so I made the second one from the first. More than two people has only been tried with made-up data.'],
+      ['Worth knowing: ', 'a close shot enlarges the picture. From a 4K recording it stays sharp; from 1080p it gets softer, and Producer tells you when.'],
+    ],
+  },
+  {
     title: 'Recipes, roadmap step 15 (live)',
     intro: 'Deployed at 12:51 AM ET on 13 December (571f1a1) while no jobs were running. Edit one recording the way you like it, save that as a recipe, and run it on the next one, or on twenty at once.',
     bullets: [
@@ -573,7 +595,7 @@ const SECTIONS = [
     ],
   },
   {
-    title: 'The next roadmap: steps 14 to 19 (approved; steps 14 and 15 are live)',
+    title: 'The next roadmap: steps 14 to 19 (approved; steps 14, 15 and 16 are live)',
     intro: 'You asked for the next roadmap once step 13 was live. I checked what Descript and OpusClip released in November and December, what one creator found when he replaced his editor with AI, and Producer’s own code. The full plan is on GitHub beside this document: plans/roadmap-steps-14-19.md on the reports branch.',
     bullets: [
       ['The short answer: ', 'Producer has the features; what it lacks is proof that they work well on real recordings. Reliability comes first.'],
@@ -848,6 +870,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Try Edit a conversation on a real interview or podcast. ', 'On producerstudio.app, Create new → Edit a conversation. If you have one with a camera or a recorder for each person, use that: it is the part I could only test on made-up files. Tell me whether the right person is on screen, and whether the cuts come too often.'],
   ['Send two or three real recordings with the mistakes left in (optional). ', 'Step 14 was measured on public-domain recordings. Yours would show how it does with your voice and your room.'],
   ['Connect Claude or ChatGPT to a space. ', 'On producerstudio.app, Settings → Agents → Connect an AI app, copy the address and follow the steps for your app. Choose the space, press Allow, then ask it to list your Producer projects, and to change one you don’t mind changing. Tell me if a step doesn’t match what you see, and whether its edits are what you asked for. If you made a key before 2:57 pm on 12 December, remove it there.'],
   ['Connect a space to Publisher. ', 'In Publisher, Settings → API tokens, make a token with write access. In Producer, Settings → Publisher, paste https://myspublisher.app and the token, press Connect, then Send to Publisher on a finished video in Ready to post. Tell me if the post on Publisher’s Approvals has the right words for each network.'],
@@ -936,6 +959,7 @@ const HISTORY = [
   ['12 Dec 2026', 'The next roadmap (steps 14 to 19) written and added to the list of what I’m waiting on.'],
   ['12 Dec 2026', 'The roadmap approved with every recommendation (“go with your recommendations, without needing intervention from me”). Step 14, Cuts you can trust, built, measured and deployed. Removed the approval from the waiting list.'],
   ['13 Dec 2026', 'Step 15, Recipes, built, tested on twelve recordings and deployed. Work stops here to look at the numbers before step 16, Conversations.'],
+  ['13 Dec 2026', 'Step 16, Conversations, built, measured and deployed (“go ahead with step 16 without needing intervention from me”). Next on the roadmap: 17, Find it in your footage.'],
 ]
 
 // ---------------------------------------------------------------- layout
