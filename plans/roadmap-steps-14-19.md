@@ -124,14 +124,55 @@ sure about a join, it tells you which one.
 - **Left out:** most "um"s are never written down by the speech model. A hint to it brought 4 back in one recording of
   three, and changed a real word there, so it isn't used.
 
-## Steps 15 to 19 in brief
+## Step 15 in detail: Recipes
+
+### What it is
+
+You edit one recording the way you like it and press **Save as a recipe**. After that, one press does the same edit to
+another recording, or to twenty.
+
+### What a recipe keeps
+
+- **The cut:** repeated lines, false starts, pauses and filler words, each on or off, and the zooms at the cuts.
+- **The voice polish**, the **look**, and the **captions** with their style and place.
+- **Graphics**, and **cutaways** from free stock footage.
+- **Shorts:** how many, or none.
+- **The words to post**, written when the videos are exported.
+
+You can change any of these when you save it, and later.
+
+### How each part works
+
+**15a. Save and run.**
+- Save as a recipe is at the end of Clean up this recording, and in the editor for any edited recording. What you did is
+  filled in for you.
+- Run it from the library: tick one recording or several, pick the recipe, and see one price for all of them first.
+- Each recording is a job on the server, so you can close the tab. Each becomes a new project. The recording itself and
+  your other projects are not touched.
+- A list shows how each one went, with what was done and what needs a look. Nothing is exported until you press Export.
+- If one recording fails, the others go on.
+
+**15b. Agents.** Claude can list your recipes, run one on recordings you name, and tell you what it made. It is told the
+price first, and it can't change a recipe.
+
+### Cost and risks
+
+- **Cost:** the same AI calls the edit makes by hand, at most three a recording: which take to keep, the graphics, and the
+  shorts. The price is worked out from each recording's length and shown before you start. Cuts, voice, look, captions and
+  stock footage use no paid AI.
+- **No one checks each cut as it is made.** The recipe uses the cuts Producer would tick for you. Anything it is less sure
+  of is left in and said in the list.
+- **Pictures an AI draws** are left out, because you approve each one's price and still by hand. Ones already in your
+  graphics library are used.
+
+### Not in this step
+
+- Sharing recipes between spaces.
+- Running a recipe by itself when a file is uploaded.
+
+## Steps 16 to 19 in brief
 
 Each gets its own detailed plan when its turn comes.
-
-**15. Recipes.** After an edit you like, press **Save as a recipe**. It keeps the choices: which cuts, the voice polish,
-the look, captions, graphics, cutaways, shorts and the words to post. Run it on one recording, or tick several in the
-library. You see one price for the batch first, and each video waits for you before it is exported. Agents can run a
-recipe by name.
 
 **16. Conversations.** Producer works out who speaks when and asks you to name each person once. Then it frames whoever is
 talking, with a split view for quick exchanges. If you recorded each person on their own camera, it lines the files up by
