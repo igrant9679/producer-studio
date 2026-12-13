@@ -2,7 +2,7 @@
 // work waited for a little, transcripts made when the key may, and a project saved as the agent's.
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import type { ExportPublished, Project, Transcript } from '@producer/core'
+import { type ExportPublished, type Project, type Transcript, wordsNeedTiming } from '@producer/core'
 import { ToolError } from '../ai/tools'
 import { whisperAvailable, whisperLanguage } from '../ai/whisper'
 import { ctx } from '../context'
@@ -75,7 +75,7 @@ export async function settle(id: string): Promise<JobRow> {
 }
 
 /** The transcription of a clip that is waiting or running, or a new one. */
-export async function transcribeJob(a: Agent, row: AssetRow, language?: string): Promise<JobRow> {
+export async function transcribeJob(a: Agent, row: AssetRow, language?: string, keep = false): Promise<JobRow> {
   const going = await ctx()
     .db.select()
     .from(jobs)
@@ -87,12 +87,19 @@ export async function transcribeJob(a: Agent, row: AssetRow, language?: string):
     whisperLanguage(language)
   }
   await assertQueueRoom(a.workspaceId)
-  return enqueue('ai.transcribe', { assetId: row.id, ...(language ? { language } : {}) }, { workspaceId: a.workspaceId, userId: a.user.id, projectId: row.projectId, message: `Transcribing ${row.name}` })
+  return enqueue('ai.transcribe', { assetId: row.id, ...(language ? { language } : {}), ...(keep ? { keep } : {}) }, { workspaceId: a.workspaceId, userId: a.user.id, projectId: row.projectId, message: `${keep ? 'Listening to' : 'Transcribing'} ${row.name}` })
 }
 
-/** A clip's transcript: the one it has, or one made now when the key may edit and it takes no longer than a call may. */
-export async function transcriptOf(a: Agent, row: AssetRow): Promise<Transcript> {
-  if (row.meta?.transcript) return row.meta.transcript
+/** A clip's transcript: the one it has, or one made now when the key may edit and it takes no longer than a call may.
+ * `exact`: it is about to be cut by, so one made before word times were matched to the sound is heard again first. */
+export async function transcriptOf(a: Agent, row: AssetRow, o: { exact?: boolean } = {}): Promise<Transcript> {
+  const had = row.meta?.transcript
+  if (had && (!o.exact || a.access !== 'edit' || row.status !== 'ready' || !wordsNeedTiming(had) || !whisperAvailable())) return had
+  if (had) {
+    const j = await settle((await transcribeJob(a, row, undefined, true)).id)
+    if (j.status === 'queued' || j.status === 'running') throw new ToolError(`“${row.name}” is being listened to again so it is cut in the right places (job ${j.id}). Its words stay as they are. Call get_job until it is done, then call this again (line numbers from get_recording_lines may have changed: read them again).`)
+    return (j.status === 'done' ? (await loadAsset(row.id)).meta?.transcript : undefined) ?? had
+  }
   usable(row)
   if (row.kind === 'image') throw new ToolError(`“${row.name}” is a picture: nothing is said in it.`)
   if (a.access !== 'edit') throw new ToolError(`“${row.name}” has no transcript yet, and this connection only reads. Transcribe it in Producer first.`)

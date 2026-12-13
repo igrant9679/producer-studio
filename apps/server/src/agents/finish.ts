@@ -2,10 +2,16 @@
 // a link to share one, the words to post with it, and Send to Publisher. The agent is the AI here: Producer's own code
 // checks what it picked and wrote (core checkMoments, checkPostWords, postProblems), and the space's AI is never asked.
 import {
+  type Finding,
+  type FinishCheckResult,
   MAX_SHORTS,
   PUNCH_STYLES,
   checkMoments,
   checkPostWords,
+  checkProject,
+  fileFindingsNow,
+  findingClock,
+  type Project,
   postProblems,
   sendProblem,
   shortExportRequest,
@@ -16,14 +22,15 @@ import {
   type PostWords,
   type ShortLine,
 } from '@producer/core'
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, sql } from 'drizzle-orm'
 import * as z from 'zod/v4'
 import { ToolError } from '../ai/tools'
 import { ctx } from '../context'
-import { exportsTable, type projects } from '../db/schema'
+import { exportsTable, jobs, type projects } from '../db/schema'
 import { assetDoc } from '../dto'
 import { enqueue, getJob } from '../jobs/queue'
 import { assertQueueRoom } from '../limits'
+import { hydrateAssets } from '../services/projects'
 import { startTrack } from '../media/track'
 import { loadLink, startSend } from '../publisher'
 import { shareExport } from '../routes/share'
@@ -75,6 +82,9 @@ export const FINISH_EDIT = {
       name: z.string().trim().min(1).max(200).optional(),
     })
     .describe('Start making the finished video file of a project. It takes a while: the answer is a job id; get_job gives the exportId when it is done.'),
+  check_video: z
+    .object({ exportId: ExportId })
+    .describe('The finish check of an export: it watches and listens to the finished video. Lists joins that sound clipped (the word and the time), black or frozen picture, missing sound, captions too fast to read, text off the frame, and more, each with its id and the fix there is. It takes a while: when it answers with a job, call get_job until it is done, then call this again. fix_findings makes the fixes.'),
   share_export: z
     .object({ exportId: ExportId })
     .describe('A link to watch an export. Anyone who has the link can watch and download it, without an account, so only make one when the person asks for it. An export that has a link already gives that one.'),
@@ -111,6 +121,7 @@ export const FINISH_TITLES: Record<string, string> = {
   get_post: 'Read the words to post',
   make_shorts: 'Make shorts',
   export_video: 'Export a video',
+  check_video: 'Check a finished video',
   share_export: 'Get a link to share',
   write_post: 'Write the words to post',
   send_to_publisher: 'Send to Publisher',
@@ -175,6 +186,41 @@ export async function finishRead(a: Agent, name: keyof typeof FINISH_READ, raw: 
   }
 }
 
+// ---- the finish check ------------------------------------------------------------------------------------------------
+
+/** The check of this export there is already (done, or on its way): an export never changes. */
+async function checkOf(a: Agent, ex: ExportRow): Promise<string | undefined> {
+  const [j] = await ctx()
+    .db.select({ id: jobs.id, status: jobs.status, joins: sql<string | null>`${jobs.result} ->> 'joins'` })
+    .from(jobs)
+    .where(and(eq(jobs.workspaceId, a.workspaceId), eq(jobs.kind, 'export.check'), sql`${jobs.input} ->> 'exportId' = ${ex.id}`))
+    .orderBy(desc(jobs.createdAt))
+    .limit(1)
+  // one from before joins were listened to is made again
+  return j && (j.status === 'queued' || j.status === 'running' || (j.status === 'done' && j.joins !== null)) ? j.id : undefined
+}
+
+async function startCheck(a: Agent, ex: ExportRow): Promise<string> {
+  await assertQueueRoom(a.workspaceId)
+  return (await enqueue('export.check', { exportId: ex.id }, { workspaceId: a.workspaceId, userId: a.user.id, projectId: ex.projectId, message: 'Waiting to check the export' })).id
+}
+
+/** The timeline's findings and the file's, as the project is now, in time order. */
+export function findingsOf(p: Project, r: FinishCheckResult): Finding[] {
+  const own = checkProject(p, { range: r.request.range, framing: r.framing, vertical: r.request.preset === 'shorts' ? true : p.height > p.width ? 'guess' : undefined })
+  return [...own, ...fileFindingsNow(p, r.findings, own)].sort((x, y) => (x.t ?? Infinity) - (y.t ?? Infinity))
+}
+
+/** A finished check of one of a project's exports. */
+export async function checkedExport(a: Agent, projectId: string, exportId: string): Promise<FinishCheckResult> {
+  const { ex } = await exportOf(a, exportId)
+  if (ex.projectId !== projectId) throw new ToolError(`Export ${exportId} isn’t one of project ${projectId}’s.`)
+  const id = await checkOf(a, ex)
+  const j = id ? await getJob(id) : null
+  if (j?.status !== 'done') throw new ToolError('That export hasn’t been checked yet: check_video does it and gives the ids.')
+  return j.result as unknown as FinishCheckResult
+}
+
 // ---- shorts ----------------------------------------------------------------------------------------------------------
 
 type Picked = z.infer<typeof FINISH_EDIT.make_shorts>['moments'][number]
@@ -202,8 +248,12 @@ async function makeShorts(a: Agent, raw: unknown, base?: string): Promise<string
   const i = parse('make_shorts', FINISH_EDIT.make_shorts, raw)
   const row = usable(await assetOf(a, i.assetId))
   if (row.kind !== 'video') throw new ToolError(`“${row.name}” isn’t a video, and shorts need a picture.`)
-  const transcript = await transcriptOf(a, row)
+  const transcript = await transcriptOf(a, row, { exact: i.cut })
   const lines = shortLines(transcript)
+  // heard again just now, its pauses found: the lines the agent counted in may be others
+  const read = row.meta?.transcript && transcript !== row.meta.transcript ? shortLines(row.meta.transcript) : lines
+  if (read.length !== lines.length || read.some((l, k) => l.text !== lines[k].text))
+    throw new ToolError(`“${row.name}” was listened to again so it is cut in the right places, and its line numbers have changed. Read get_recording_lines again and pick from those. Nothing was made.`)
   if (!lines.length) throw new ToolError(`Nothing is said in “${row.name}”, so there are no moments to pick.`)
   const { moments, notes } = pickMoments(lines, i.moments)
   if (!moments.length) throw new ToolError(notes.join(' '))
@@ -274,6 +324,23 @@ export async function finishEdit(a: Agent, name: keyof typeof FINISH_EDIT, raw: 
       await assertQueueRoom(a.workspaceId)
       const queued = await enqueue('export.render', { ...ask, projectId: row.id }, { workspaceId: a.workspaceId, userId: a.user.id, projectId: row.id, message: 'Waiting to render' })
       return json(jobForAgent(await settle(queued.id)))
+    }
+    case 'check_video': {
+      const i = parse(name, FINISH_EDIT.check_video, raw)
+      const { ex, project } = await exportOf(a, i.exportId)
+      const j = await settle((await checkOf(a, ex)) ?? (await startCheck(a, ex)))
+      if (j.status !== 'done') return json(jobForAgent(j))
+      const r = j.result as unknown as FinishCheckResult
+      const list = findingsOf(await hydrateAssets(project.doc, project.workspaceId), r)
+      return json({
+        ok: true,
+        exportId: ex.id,
+        projectId: ex.projectId,
+        found: list.map((f) => ({ id: f.id, ...(f.t !== undefined ? { at: r2(f.t), clock: findingClock(f.t) } : {}), what: f.what, sure: f.sure === 'fault', ...(f.fix ? { fix: f.fix.label } : f.reexport ? { fix: 'Export again' } : {}) })),
+        ...(r.notes.length ? { notes: r.notes } : {}),
+        ...(project.updatedAt > ex.createdAt + 2000 ? { changed: 'The project has changed since this export. Export again to check it as it is now.' } : {}),
+        ...(list.some((f) => f.fix) ? { next: 'fix_findings with the ids worth fixing, then export_video and check_video again.' } : {}),
+      })
     }
     case 'share_export': {
       const i = parse(name, FINISH_EDIT.share_export, raw)

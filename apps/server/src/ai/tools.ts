@@ -58,7 +58,7 @@ import {
   type Transcript,
   type VideoItem,
 } from '@producer/core'
-import { RULE_TEXT_MAX, type RuleWhere, sourceOffset } from '@producer/core'
+import { RULE_TEXT_MAX, type RuleWhere, sourceOffset, wordsNeedTiming } from '@producer/core'
 
 export interface ToolState {
   project: Project
@@ -434,7 +434,8 @@ export async function runTool(s: ToolState, name: string, rawInput: unknown, env
       const it = need(p, i.itemId)
       if (it.type !== 'video' && it.type !== 'audio') throw new ToolError('remove_silences needs a video/audio item')
       const asset = p.assets[it.assetId]
-      if (!asset?.silences?.length && !asset?.transcript) {
+      // the pauses are found from what is said; a recording nobody speaks in has only its silences
+      if (asset && (wordsNeedTiming(asset.transcript) || (!asset.transcript && !asset.silences?.length))) {
         s.project = addAsset(p, { ...asset, transcript: await env.transcribe(it.assetId) })
       }
       const before = projectDuration(s.project)
@@ -448,7 +449,7 @@ export async function runTool(s: ToolState, name: string, rawInput: unknown, env
       if (it.type !== 'video' && it.type !== 'audio') throw new ToolError('remove_filler_words needs a video/audio item')
       let cur = p
       let tr = cur.assets[it.assetId]?.transcript
-      if (!tr) {
+      if (!tr || wordsNeedTiming(tr)) {
         tr = await env.transcribe(it.assetId)
         cur = addAsset(cur, { ...cur.assets[it.assetId], transcript: tr })
       }

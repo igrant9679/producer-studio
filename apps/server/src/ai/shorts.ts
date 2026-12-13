@@ -66,7 +66,7 @@ export function shortsPrompt(lines: ShortLine[]): { prompt: string; shown: numbe
 /** The plan for a recording (the job's work, also callable inline in tests). */
 export async function shortsPlan(jc: JobContext, i: ShortsInput): Promise<ShortsPlan> {
   jc.progress(0.02, 'Reading what was said')
-  const transcript = await ensureTranscript(i.assetId, subContext(jc, 0.02, 0.6, 'Transcribing'))
+  const transcript = await ensureTranscript(i.assetId, subContext(jc, 0.02, 0.6, 'Transcribing'), { exact: true })
   jc.check()
   const lines = shortLines(transcript)
   const none = (note: string): ShortsPlan => ({ assetId: i.assetId, lines, moments: [], decidedBy: 'none', note })

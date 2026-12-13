@@ -69,13 +69,15 @@ One POST address for both eras, plain JSON answers, no sessions and no streams (
 
 - **Reading** (every key): `get_space`, `list_projects`, `get_timeline`, `get_transcript` (an item's words at timeline
   times), `list_recordings`, `get_recording_lines` (numbered lines, the lines Make shorts counts in), `get_job`.
-- **Editing** (edit keys): `create_project`, `add_media`, `transcribe_recording`, and the editor assistant's own tools
+- **Editing** (edit keys): `create_project`, `add_media`, `transcribe_recording`, `fix_findings` (what `check_video` found, as
+  one change), and the editor assistant's own tools
   (`ai/tools.ts` `TOOL_SCHEMAS`) with a `projectId`: a tool added there is offered here too. Not `offer_rule` (a card in
   the editor).
 - **Finishing** (`agents/finish.ts`, part 13b): `make_shorts` (moments by line number, through core `checkMoments` one at a
   time so each one changed or left out is said; `shortProject` as Make shorts makes them; following the speaker is the
   `media.track` job, and when it takes longer than the call the agent calls again with `followJobId`), `export_video`
-  (`export.render`; a tall project takes the Shorts preset), `share_export` (the export's live link, or a new one),
+  (`export.render`; a tall project takes the Shorts preset), `check_video` (the finish check, `export.check`, with the joins
+  that sound clipped; one finished check per export is used again), `share_export` (the export's live link, or a new one),
   `write_post` (the agent's words through `checkPostWords`, answered with `postProblems`; words a person edited need
   `replaceEdited`), `send_to_publisher` (`publisher.send`; refused as Ready to post refuses). Reading: `list_exports`,
   `get_post`. What the routes do too is shared: `startTrack`, `startSend`, `shareExport`.

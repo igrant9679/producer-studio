@@ -18,7 +18,7 @@ import type {
   VisualItem,
 } from './types'
 import { clipLocalAt, clipSourceAt, localAtOffset, rampOf, shiftRamp, sourceOffset, sourceRange, syncAverageSpeed } from './speed'
-import { EPS, linkCopies, round, uid } from './util'
+import { EPS, linkCopies, quietParts, round, uid } from './util'
 
 export function clone<T>(v: T): T {
   // a project's media records (waveforms, transcripts) are never changed by an op: the copy shares them
@@ -835,11 +835,15 @@ export function removeSilences(p0: Project, itemId: string, minGap = 0.6, pad = 
   if (!f || (f.item.type !== 'video' && f.item.type !== 'audio')) return p0
   const asset = p0.assets[f.item.assetId]
   let gaps: Array<{ start: number; end: number }> = []
-  if (asset?.silences?.length) gaps = asset.silences
-  else if (asset?.transcript) {
-    const words = asset.transcript.segments.flatMap((s) => s.words)
-    for (let i = 0; i < words.length - 1; i++) gaps.push({ start: words[i].end, end: words[i + 1].start })
-  }
+  const tr = asset?.transcript
+  const words = tr?.segments.flatMap((s) => s.words) ?? []
+  // word times matched to the sound know this speaker's quiet from this room's noise; `silences` is one fixed level
+  // for everyone, which takes a quiet voice for silence and a noisy room for speech
+  if (tr && words.length && (tr.sounds || !asset?.silences?.length)) {
+    const between = words.slice(1).map((w, i) => ({ start: words[i].end, end: w.start }))
+    const ends = tr.sounds ? [{ start: f.item.in, end: words[0].start }, ...between, { start: words[words.length - 1].end, end: sourceRange(f.item).end }] : between
+    gaps = ends.flatMap((g) => quietParts(tr, g.start, g.end))
+  } else if (asset?.silences?.length) gaps = asset.silences
   const cuts = gaps.filter((g) => g.end - g.start >= minGap).map((g) => ({ start: g.start + pad, end: g.end - pad }))
   return cutSourceRanges(p0, itemId, cuts)
 }

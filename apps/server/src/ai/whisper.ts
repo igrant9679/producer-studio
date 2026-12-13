@@ -6,10 +6,14 @@ import { ctx } from '../context'
 import { ffmpeg, runOk } from '../media/proc'
 import { probe } from '../media/process'
 import { HttpError, invalid } from '../http'
+import { log } from '../log'
+import { type HeardWord, alignTranscript, asHeard, soundLevels } from './alignWords'
 
 interface WhisperToken {
   text: string
   offsets: { from: number; to: number }
+  /** Where the model's attention left the token, in hundredths of a second (`-dtw`); -1 without it. */
+  t_dtw?: number
 }
 interface WhisperSegment {
   text: string
@@ -102,6 +106,15 @@ export function whisperLanguage(requested: string | undefined, model?: string): 
   return code
 }
 
+/** The models whose attention whisper.cpp knows how to read for word times (`-dtw`), by the model file's name. */
+const DTW_MODELS = new Set(['tiny', 'tiny.en', 'base', 'base.en', 'small', 'small.en', 'medium', 'medium.en', 'large-v1', 'large-v2', 'large-v3', 'large-v3-turbo'])
+
+/** `-dtw`'s name for a model file ("ggml-small-q5_1.bin" → "small"); undefined for a model it doesn't know. */
+export function dtwModel(file: string): string | undefined {
+  const name = path.basename(file).replace(/^ggml-/, '').replace(/\.bin$/, '').replace(/-q\d\w*$/, '')
+  return DTW_MODELS.has(name) ? name.replace(/^large-v3-turbo$/, 'large.v3.turbo').replace(/^large-/, 'large.') : undefined
+}
+
 /** Map whisper.cpp `-ojf` output to the core Transcript shape. */
 export function mapWhisperJson(data: { transcription?: WhisperSegment[]; result?: { language?: string } }, language: string): Transcript {
   const segments: TranscriptSegment[] = []
@@ -113,7 +126,7 @@ export function mapWhisperJson(data: { transcription?: WhisperSegment[]; result?
     if (t.speaker_turn_next) turn++
     const text = t.text.trim()
     if (!text || /^\[.*\]$|^\(.*\)$/.test(text)) continue
-    const words: Array<{ w: string; start: number; end: number }> = []
+    const words: HeardWord[] = []
     for (const tok of t.tokens ?? []) {
       if (/^\[_.*_?\]$/.test(tok.text.trim()) || /^\[_/.test(tok.text.trim())) continue
       const from = tok.offsets.from / 1000
@@ -126,13 +139,44 @@ export function mapWhisperJson(data: { transcription?: WhisperSegment[]; result?
         last.w += tok.text.trim()
         last.end = Math.max(last.end, to)
       }
+      // a full stop or comma is "heard" in the pause after its word
+      if (words.length && tok.t_dtw !== undefined && tok.t_dtw >= 0 && /[\p{L}\p{N}]/u.test(tok.text)) words[words.length - 1].endsAt = tok.t_dtw / 100
     }
     const clean = words
       .filter((w) => w.w && !/^[[(].*[\])]$/.test(w.w))
-      .map((w) => ({ w: w.w, start: Math.round(w.start * 1000) / 1000, end: Math.round(Math.max(w.end, w.start + 0.02) * 1000) / 1000 }))
+      .map((w) => ({ w: w.w, start: Math.round(w.start * 1000) / 1000, end: Math.round(Math.max(w.end, w.start + 0.02) * 1000) / 1000, ...(w.endsAt !== undefined ? { endsAt: w.endsAt } : {}) }))
     segments.push({ start: t.offsets.from / 1000, end: t.offsets.to / 1000, text, words: clean, ...(who ? { speaker: who } : {}) })
   }
   return { language: data.result?.language || language, engine: 'whisper.cpp', segments }
+}
+
+/** One run of whisper.cpp over a 16 kHz WAV, its result in `<base>.json`. */
+const run = (wav: string, model: string, lang: string, base: string, extra: string[], opts: { signal?: AbortSignal; progress?: (f: number) => void }) =>
+  runOk(
+    ctx().config.whisperCli!,
+    ['-m', model, '-f', wav, '-l', lang, '-t', String(ctx().config.whisperThreads), '-ojf', '-of', base, '-pp', ...extra],
+    {
+      signal: opts.signal,
+      cwd: path.dirname(ctx().config.whisperCli!),
+      onStderr: (s) => {
+        const m = s.match(/progress\s*=\s*(\d+)%/g)
+        if (m) opts.progress?.(Number(m[m.length - 1].replace(/\D/g, '')) / 100)
+      },
+    },
+    'whisper.cpp',
+  )
+
+/** What is said in a 16 kHz WAV, the quick way (its first guess at every word): the finish check's listening to the
+ * joins. Null when this server can't hear that language. */
+export async function hearWav(wav: string, language: string, opts: { workDir: string; signal?: AbortSignal; progress?: (f: number) => void }): Promise<Transcript | null> {
+  const multi = multiModel()
+  const lang = language.toLowerCase().split(/[-_]/)[0]
+  if (!WHISPER_LANGUAGES.has(lang) || lang === 'auto') return null
+  const model = lang === 'en' ? ctx().config.whisperModel : multi
+  if (!whisperAvailable() || !model) return null
+  const base = path.join(opts.workDir, 'listen')
+  await run(wav, model, lang, base, ['-bs', '1', '-bo', '1'], opts)
+  return asHeard(mapWhisperJson(JSON.parse(fs.readFileSync(`${base}.json`, 'utf8')), lang))
 }
 
 export async function transcribeFile(file: string, opts: { language?: string; workDir: string; signal?: AbortSignal; progress?: (f: number) => void }): Promise<Transcript> {
@@ -156,21 +200,28 @@ export async function transcribeFile(file: string, opts: { language?: string; wo
     if (lang !== 'en') model = multi
   }
   const base = path.join(opts.workDir, 'whisper')
-  await runOk(
-    cfg.whisperCli!,
-    ['-m', model, '-f', wav, '-l', lang, '-t', String(cfg.whisperThreads), '-ojf', '-of', base, '-pp'],
-    {
-      signal: opts.signal,
-      cwd: path.dirname(cfg.whisperCli!),
-      onStderr: (s) => {
-        const m = s.match(/progress\s*=\s*(\d+)%/g)
-        if (m) opts.progress?.(Number(m[m.length - 1].replace(/\D/g, '')) / 100)
-      },
-    },
-    'whisper.cpp',
-  )
+  const hear = (timing: string[]) => run(wav, model, lang, base, timing, opts)
+  const dtw = dtwModel(model)
+  try {
+    await hear(dtw ? ['-dtw', dtw] : [])
+  } catch (err) {
+    if (!dtw || opts.signal?.aborted) throw err
+    // better a transcript with looser times than none
+    log.warn('transcription: whisper.cpp failed while reading word times from its attention; hearing it without', { err })
+    await hear([])
+  }
   const json = JSON.parse(fs.readFileSync(base + '.json', 'utf8'))
-  return mapWhisperJson(json, lang === 'auto' ? 'und' : lang)
+  return followSound(mapWhisperJson(json, lang === 'auto' ? 'und' : lang), wav)
+}
+
+/** The transcript with every word put where the sound has it (alignWords.ts); as Whisper timed it when that fails. */
+async function followSound(tr: Transcript, wav: string): Promise<Transcript> {
+  try {
+    return await alignTranscript(tr, await soundLevels(wav))
+  } catch (err) {
+    log.warn('transcription: the word times could not be matched to the sound; they stay as Whisper gave them', { err })
+    return asHeard(tr)
+  }
 }
 
 /** The language spoken in the first 30 seconds, as whisper.cpp's `-dl` tells it; undefined when it can't say. */

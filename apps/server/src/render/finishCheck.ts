@@ -25,6 +25,7 @@ import { ffmpeg, ffmpegProgress } from '../media/proc'
 import { probe } from '../media/process'
 import { loadAsset, localSource, tmpDir } from '../services/assets'
 import { hydrateAssets, loadProjectRow } from '../services/projects'
+import { listenToJoins } from './listenJoins'
 import { measureLoudness } from './loudness'
 
 export const CHECK_JOB = 'export.check' as const
@@ -123,11 +124,27 @@ export async function exportCheckJob(jc: JobContext): Promise<FinishCheckResult>
     jc.check()
     const audioOnly = isAudioFormat(request.format)
     const normalised = !!request.loudness && request.loudness !== 'off'
-    const scan = await scanFile(file, { measure: !normalised && request.format !== 'gif', signal: jc.signal, progress: (f) => jc.progress(0.05 + f * 0.75, 'Watching the export') })
+    const scan = await scanFile(file, { measure: !normalised && request.format !== 'gif', signal: jc.signal, progress: (f) => jc.progress(0.05 + f * 0.4, 'Watching the export') })
     jc.check()
     if (audioOnly) notes.push('A sound file: the picture isn’t checked.')
     else if (!scan.hasAudio) notes.push(request.format === 'gif' ? 'A GIF has no sound to check.' : 'The export has no sound to check.')
     const { findings, sourceChecks } = fileFindings(project, scan, request)
+    // the joins are heard by the server's own speech model (roadmap step 14c); without it the rest of the check stands
+    let joins = 0
+    if (scan.hasAudio) {
+      jc.progress(0.46, 'Listening to the joins')
+      try {
+        const l = await listenToJoins(project, file, { range: request.range, duration: scan.duration, workDir: work, signal: jc.signal, progress: (f) => jc.progress(0.46 + f * 0.34, 'Listening to the joins') })
+        findings.push(...l.findings)
+        notes.push(...l.notes)
+        joins = l.joins
+      } catch (err) {
+        if (jc.signal.aborted) throw err
+        log.warn('finish check: the joins could not be listened to', { err, exportId: ex.id })
+        notes.push('The joins couldn’t be listened to this time. Check again to try once more.')
+      }
+      jc.check()
+    }
     // a picture that is black or still in its source is meant: look at those stretches of the clips again
     const drop = new Set<string>()
     const todo = sourceChecks.slice(0, SOURCE_CHECKS)
@@ -161,6 +178,7 @@ export async function exportCheckJob(jc: JobContext): Promise<FinishCheckResult>
       framing,
       changedSince: row.updatedAt > ex.createdAt + 2000,
       notes,
+      joins,
       checkedAt: Date.now(),
     }
   } finally {

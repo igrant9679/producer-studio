@@ -1,6 +1,6 @@
 // Job kind -> handler wiring.
 import { produceAssemble, produceScript } from '../ai/produce'
-import { synthesizeToAsset, transcribeAsset } from '../ai/speech'
+import { ensureTranscript, synthesizeToAsset, transcribeAsset } from '../ai/speech'
 import { processAsset } from '../media/process'
 import { detectScenes } from '../media/scenes'
 import { removeBackground } from '../media/bgremove'
@@ -52,7 +52,9 @@ export function registerHandlers() {
     }
   })
   registerHandler('ai.transcribe', async (jc) => {
-    const { assetId, language } = jc.job.input as { assetId: string; language?: string }
+    const { assetId, language, keep } = jc.job.input as { assetId: string; language?: string; keep?: boolean }
+    // keep: the transcript it has stays, its words timed by the sound
+    if (keep) return { assetId, transcript: await ensureTranscript(assetId, jc, { exact: true }) }
     const r = await transcribeAsset(assetId, language, jc)
     return { assetId, transcript: r.transcript }
   })

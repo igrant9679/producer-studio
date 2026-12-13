@@ -4,7 +4,7 @@
 // said against its short. With `check`, the finish check runs on each export as it finishes. With `posts` (part 8c),
 // once the exports are done each short gets its words to post and a thumbnail, one short at a time (the space's AI
 // is asked twice a short; one at a time keeps it under its rate limit), the first design that passes its checks chosen.
-import { type ExportResult, type ExportThumbs, type FinishCheckResult, type PostWords, type Project, type ThumbDesign, passingDesigns, shortExportRequest } from '@producer/core'
+import { type ExportResult, type ExportThumbs, type FinishCheckResult, type PostWords, type Project, type ThumbDesign, fileFindingsNow, passingDesigns, shortExportRequest } from '@producer/core'
 import { create } from 'zustand'
 import { HttpError, api, waitForJob } from '../lib/api'
 import { browserNotify, claimJobNotice } from '../lib/notify'
@@ -170,7 +170,8 @@ async function follow(run: number, i: number, jobId: string, check: boolean) {
 async function problemsIn(project: Project | undefined, r: FinishCheckResult): Promise<number> {
   if (!project) return r.findings.length
   const { projectFindings } = await import('../editor/FinishCheck')
-  return r.findings.length + projectFindings(project, r).length
+  const own = projectFindings(project, r)
+  return fileFindingsNow(project, r.findings, own).length + own.length
 }
 
 /** Don't start the shorts still waiting; the ones exporting carry on (the jobs list can cancel them). */

@@ -142,6 +142,56 @@ describe('the finish check', () => {
     expect(call).not.toHaveBeenCalled()
   })
 
+  it('a clipped join can be heard, given room in one undo step, and is gone from the list once it has it', async () => {
+    const p = project()
+    const said = { language: 'en', engine: 'whisper.cpp', sounds: [], segments: [{ start: 1, end: 20, text: 'Max is here', words: [{ w: 'Max', start: 1, end: 1.6 }, { w: 'here', start: 6, end: 6.5 }] }] }
+    const main = p.tracks.find((t) => t.main)!
+    const talk: Asset = { id: 'talk', kind: 'video', name: 'talk.mp4', src: '/t.mp4', duration: 30, width: 1920, height: 1080, hasAudio: true, transcript: said }
+    p.assets.talk = talk
+    main.items = [createVideoItem(talk, 0, { id: 'M1', in: 0, duration: 1.7 }), createVideoItem(talk, 1.7, { id: 'M2', in: 5, duration: 3 })]
+    act(() => S().load({ project: p, version: 1, projectId: 'p1', demo: false, workspaceId: 'w1' }))
+    mockCheck({
+      ...RESULT,
+      joins: 2,
+      findings: [{ id: 'join-clipped:M1-end:1.7', kind: 'join-clipped', from: 'file', t: 1.7, what: '“Max” sounds clipped: the cut comes before it has ended.', sure: 'check', itemIds: ['M1'], join: { itemId: 'M1', side: 'end', src: 1.7, word: 'Max' }, fix: { label: 'Give “Max” 0.15 s more room', ops: [{ type: 'room', itemId: 'M1', edge: 'end', by: 0.15 }] } }],
+    })
+    let el: HTMLMediaElement | undefined
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+      el = this
+      return Promise.resolve()
+    })
+    render(<FinishCheckHost />)
+    await act(() => openFinishCheck({ export: { exportId: 'ex1', name: 'My video', url: '/api/media/x/source' } }))
+    const dialog = await screen.findByRole('dialog', { name: 'Finish check' })
+    const row = (await within(dialog).findByText(/“Max” sounds clipped/)).closest('li')!
+    // a second and a half of the finished video before the join, and after it
+    fireEvent.click(within(row).getByRole('button', { name: 'Play' }))
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(el!.currentTime).toBeCloseTo(0.2, 2)
+    el!.currentTime = 2
+    act(() => void el!.dispatchEvent(new Event('timeupdate')))
+    within(row).getByRole('button', { name: 'Stop' })
+    el!.currentTime = 3.25
+    act(() => void el!.dispatchEvent(new Event('timeupdate')))
+    within(row).getByRole('button', { name: 'Play' })
+    fireEvent.click(within(row).getByRole('checkbox'))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Fix the ticked one' }))
+    expect(S().project.tracks.find((t) => t.main)!.items.map((i) => i.duration)).toEqual([1.85, 3])
+    await waitFor(() => expect(within(dialog).queryByText(/“Max” sounds clipped/)).toBeNull())
+    act(() => S().undo())
+    await within(dialog).findByText(/“Max” sounds clipped/)
+  })
+
+  it('says so when the join can’t be played', async () => {
+    mockCheck({ ...RESULT, findings: [{ id: 'join-clipped:A-end:5', kind: 'join-clipped', from: 'file', t: 5, what: '“Max” sounds clipped.', sure: 'check', itemIds: ['A'], join: { itemId: 'A', side: 'end', src: 5, word: 'Max' } }] })
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockRejectedValue(new Error('no'))
+    render(<FinishCheckHost />)
+    await act(() => openFinishCheck({ export: { exportId: 'ex1', name: 'My video', url: '/x' } }))
+    const dialog = await screen.findByRole('dialog', { name: 'Finish check' })
+    await act(async () => fireEvent.click(await within(dialog).findByRole('button', { name: 'Play' })))
+    await within(dialog).findByText(/couldn’t be played here/)
+  })
+
   describe('the AI’s look (part 3b)', () => {
     const LOOK: LookResult = {
       exportId: 'ex1',

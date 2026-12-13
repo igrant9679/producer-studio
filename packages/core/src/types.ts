@@ -26,6 +26,9 @@ export interface Transcript {
   language: string
   engine: string
   segments: TranscriptSegment[]
+  /** Sound between the words that is no word (music, a laugh, somebody the transcript missed), in source seconds.
+   * Present (even empty) once the word times were matched to the sound: then a gap outside these is quiet. */
+  sounds?: Array<{ start: number; end: number }>
 }
 
 export interface Asset {

@@ -5,6 +5,7 @@
 // meant (server: ai/recording.ts). The plan is reviewed cut by cut, then applied with cutSourceRanges.
 import { cutSourceRanges, findItem } from './ops'
 import { fillerWordRanges } from './transcript'
+import { quietParts } from './util'
 import type { Project, Transcript, TranscriptWord } from './types'
 
 export type CutKind = 'retake' | 'restart' | 'pause' | 'filler'
@@ -212,26 +213,40 @@ export function buildCutPlan(
     const d = opts.decisions?.[g.id]
     return d ? { ...g, keep: d.keep, ...(d.why ? { why: d.why } : {}) } : g
   })
-  const cuts: CutCandidate[] = groups.flatMap(groupCuts)
+  // where the pauses are known, the take that stays keeps a breath of the quiet before it: a cut at the very edge of a
+  // word takes the start of its sound
+  const breath = (end: number) => {
+    if (!transcript.sounds) return end
+    const k = words.findIndex((w) => Math.abs(w.start - end) < 0.005)
+    return k > 0 ? r3(end - Math.min(BREATH, Math.max(0, end - words[k - 1].end) / 2)) : end
+  }
+  const cuts: CutCandidate[] = groups.flatMap(groupCuts).map((c) => ({ ...c, end: breath(c.end) }))
   const covered = (a: number, b: number) => cuts.some((c) => c.on && c.start <= a + 0.01 && c.end >= b - 0.01)
   // pauses: between words, before the first and after the last
-  const pause = (a: number, b: number, reason: string) => {
-    if (b - a < minPause) return
-    const s = r3(a + pad)
-    const e = r3(b - pad)
-    if (e - s < 0.05 || covered(s, e)) return
-    cuts.push({ id: `pause-${Math.round(s * 1000)}`, kind: 'pause', start: s, end: e, reason, on: true })
+  const pause = (from: number, to: number, what: string) => {
+    // only what is quiet: not the music before the first word, or a laugh between two
+    for (const { start: a, end: b } of quietParts(transcript, from, to)) {
+      if (b - a < minPause) continue
+      const s = r3(a + pad)
+      const e = r3(b - pad)
+      if (e - s < 0.05 || covered(s, e)) continue
+      cuts.push({ id: `pause-${Math.round(s * 1000)}`, kind: 'pause', start: s, end: e, reason: `${what}, ${(Math.min(b, re) - Math.max(a, rs)).toFixed(1)} s`, on: true })
+    }
   }
   if (words.length) {
-    pause(rs - pad, words[0].start, `silence before you start, ${(words[0].start - rs).toFixed(1)} s`)
-    for (let i = 0; i + 1 < words.length; i++) pause(words[i].end, words[i + 1].start, `pause, ${(words[i + 1].start - words[i].end).toFixed(1)} s`)
-    pause(words[words.length - 1].end, re + pad, `silence at the end, ${(re - words[words.length - 1].end).toFixed(1)} s`)
+    pause(rs - pad, words[0].start, 'silence before you start')
+    for (let i = 0; i + 1 < words.length; i++) pause(words[i].end, words[i + 1].start, 'pause')
+    pause(words[words.length - 1].end, re + pad, 'silence at the end')
   }
   // filler words (um, uh …)
   for (const f of fillerWordRanges(transcript)) {
     if (f.end <= rs || f.start >= re || covered(f.start, f.end)) continue
-    const w = words.find((x) => Math.abs(x.start - f.start) < 0.005)
-    cuts.push({ id: `filler-${Math.round(f.start * 1000)}`, kind: 'filler', start: r3(f.start), end: r3(f.end), reason: `“${norm(w?.w ?? 'um')}”`, text: w?.w, on: true })
+    const k = words.findIndex((x) => Math.abs(x.start - f.start) < 0.005)
+    const w = words[k] as (typeof words)[number] | undefined
+    // said in one breath with the words on both sides: there is no quiet to cut in, so it stays unless the person says
+    const tight = !!transcript.sounds && k > 0 && k + 1 < words.length && f.start - words[k - 1].end < NO_GAP && words[k + 1].start - f.end < NO_GAP
+    const name = `“${norm(w?.w ?? 'um')}”`
+    cuts.push({ id: `filler-${Math.round(f.start * 1000)}`, kind: 'filler', start: r3(f.start), end: r3(f.end), reason: tight ? `${name}, left in: it runs into the words on both sides` : name, text: w?.w, on: !tight })
   }
   cuts.sort((a, b) => a.start - b.start)
   return {
@@ -244,6 +259,11 @@ export function buildCutPlan(
     decidedBy: opts.decisions && Object.keys(opts.decisions).length ? 'ai' : 'default',
   }
 }
+
+/** Quiet kept before a word a cut ends at, in seconds. */
+const BREATH = 0.08
+/** Words closer than this have no quiet between them. */
+const NO_GAP = 0.03
 
 /** The plan's switched-on cuts as merged source ranges inside the clip's part of the media. */
 export function planRanges(plan: CutPlan, on?: ReadonlySet<string>): Array<{ start: number; end: number }> {

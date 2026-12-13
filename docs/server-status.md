@@ -1081,6 +1081,26 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   short) runs `ai.export.post` then `ai.export.thumbs` for each exported short, one short at a time so the AI stays under
   its rate limit (a full queue is asked again), and chooses the first design that passes its checks
   (`shell/exportAll.ts`). Tools → Thumbnails replaces the Design studio tile and opens the Exports page.
+- **Cuts you can trust** (roadmap step 14, 12 Dec 2026; no migration). **Word times**: whisper.cpp runs with
+  `-dtw <preset>` (`ai/whisper.ts` `dtwModel`; run again without it if that fails) and every token's `t_dtw`, about where
+  it ends, becomes `endsAt` while the words are placed. `ai/alignWords.ts`: `soundLevels` streams the 16 kHz WAV into a
+  level 0..1 per 10 ms, relative to the loudness of the 20 s around it; `alignWords` (dynamic programming, seconds for an
+  hour) puts each word on sound and each gap on quiet, near its `endsAt` and as long as its letters take at that
+  speaker's pace. `Transcript.sounds` is what is heard between the words that isn't one (a laugh, music); its presence
+  means the times follow the sound (`wordsNeedTiming`). Whisper's own times leave no gaps: a word runs on over the pause
+  after it. Scripts without spaces keep Whisper's times.
+  **Transcripts from before** are heard once more when something is about to cut by them (`ensureTranscript(…, {exact:
+  true})`: Clean up, Make shorts, the assistant's and agents' cutting tools) and `wordsAtTimes` puts their words, with the
+  corrections and speakers, at the new times. Clips already cut don't move.
+  **Cuts**: pauses are gaps less `sounds` (`quietParts`), in the cut plan and Remove pauses; a kept take leaves up to
+  0.08 s of quiet before it; a filler with no gap on either side is listed but off; a caption stays up over a gap under
+  0.6 s (`captionLines.ts` `HOLD`).
+  **The joins** (`core/joins.ts`, `render/listenJoins.ts`, in `export.check`): the 5 s either side of each cut of the
+  export are spliced into one WAV (at most 15 minutes) and heard once, greedily. `clippedJoins` lists a join (kind
+  `join-clipped`) when there is sound at the cut and either the transcript has a pause there or the word also came back
+  wrong. Fix = FixOp `room`, 0.15 s of what was cut away, the captions after it moving along; none where the words run
+  together. `fileFindingsNow` drops the ones changed since. Agents: `check_video`, `fix_findings`.
+  Measured on twelve public-domain recordings, the first 100 s of each (the numbers are in the weekly write-up).
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

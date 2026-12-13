@@ -4,6 +4,9 @@ import { createCaptionItem } from './factory'
 import type { CaptionItem, Item, Project, TranscriptWord } from './types'
 import { EPS, round } from './util'
 
+/** A caption stays on over a gap shorter than this: going away and coming back for a breath reads as a blink. */
+const HOLD = 0.6
+
 /** Break timed words into caption lines of at most `maxWords` words / 42 chars, split on pauses and punctuation. */
 export function chunkWords(words: TranscriptWord[], maxWords: number): TranscriptWord[][] {
   const lines: TranscriptWord[][] = []
@@ -42,7 +45,9 @@ export function captionLines(words: TranscriptWord[], maxWords: number, minDur: 
   return lines.map((line, i) => {
     const start = line[0].start
     const nextStart = lines[i + 1]?.[0].start ?? until
-    const end = Math.max(Math.min(Math.max(line[line.length - 1].end + 0.15, start + 0.6), nextStart), start + minDur)
+    const said = line[line.length - 1].end
+    const stay = Number.isFinite(nextStart) && nextStart - said < HOLD ? nextStart : said + 0.15
+    const end = Math.max(Math.min(Math.max(stay, start + 0.6), nextStart), start + minDur)
     return createCaptionItem(round(start, 4), round(end - start, 4), line.map((w) => w.w).join(' '), line.map((w) => ({ w: w.w, start: round(w.start - start, 4), end: round(w.end - start, 4) })))
   })
 }

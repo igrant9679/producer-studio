@@ -694,7 +694,7 @@ function EditRecordingHelp() {
       <div className="eyebrow">The four steps</div>
       <ol>
         <li>
-          <b>The cut.</b> Repeated lines (your AI picks the take to keep), false starts, pauses of half a second or more, and filler words such as “um”, each listed with its reason. Switch any off, press <b>Hear it</b> to listen, then apply.
+          <b>The cut.</b> Repeated lines (your AI picks the take to keep), false starts, pauses of half a second or more, and filler words such as “um”, each listed with its reason. The cuts are placed by the sound, where your voice has stopped. A recording transcribed before 13 December 2026 is heard once more first, which takes about as long as transcribing it did. Switch any off, press <b>Hear it</b> to listen, then apply.
         </li>
         <li>
           <b>The sound.</b> <b>Polish the voice</b> removes background noise when there is some, evens out loud and quiet words and sets the level to the online standard. Play before and after at the same loudness, then keep it or the original.
@@ -1031,6 +1031,9 @@ function FinishCheckHelp() {
         </li>
         <li>
           <b>In the exported file</b>, in a minute or two: black or frozen picture and missing sound where the timeline shows a clip, clipping, and a mix far too quiet or loud. A fade to black, a freeze frame or a pause in the speech is meant, and isn’t listed; neither is a clip that is itself dark or still there.
+        </li>
+        <li>
+          <b>At every cut in the speech</b>, it listens to the finished video and lists a word that sounds clipped, with its time. <b>Play</b> lets you hear it, and its fix gives the word a little more room. A word that runs straight into what you cut out has no room to give, so it is only listed. Where music covers the voice, or the project has changed since the export, it says how many cuts it couldn’t judge.
         </li>
       </ul>
       <p>“Worth a look” marks what code can’t be sure of. These checks are free: no AI is used.</p>

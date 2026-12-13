@@ -301,14 +301,17 @@ export function TranscriptPanel() {
     // merge words next to each other per item into ranges (swallow the small gaps between them, never a word)
     const at = new Map(words.map((w, i) => [w.key, i]))
     const byItem = new Map<string, Array<{ start: number; end: number; i: number }>>()
+    const docs = useEditor.getState().project.assets
     for (const w of [...chosen].sort((a, b) => at.get(a.key)! - at.get(b.key)!)) {
+      // times matched to the sound need no margin: it would take the edge off a word right beside
+      const by = docs[w.assetId]?.transcript?.sounds ? 0 : pad
       const list = byItem.get(w.itemId) ?? []
       const last = list[list.length - 1]
       const i = at.get(w.key)!
       if (last && last.i === i - 1 && w.srcStart - last.end < 0.35) {
-        last.end = w.srcEnd + pad
+        last.end = w.srcEnd + by
         last.i = i
-      } else list.push({ start: w.srcStart - pad, end: w.srcEnd + pad, i })
+      } else list.push({ start: w.srcStart - by, end: w.srcEnd + by, i })
       byItem.set(w.itemId, list)
     }
     let p = useEditor.getState().project

@@ -447,7 +447,7 @@ aiRoutes.post('/assistant', async (c) => {
       transcribe: async (assetId: string) => {
         const a = await loadAsset(assetId)
         if (a.workspaceId !== wsId) throw notFound('Asset not found')
-        return ensureTranscript(assetId, step)
+        return ensureTranscript(assetId, step, { exact: true })
       },
       tts: async (text: string, voice: string, speed: number) => {
         const r = await synthesizeToAsset({ workspaceId: wsId, userId: u.id, projectId: row.id, text, voice, speed }, step)

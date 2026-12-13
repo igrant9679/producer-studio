@@ -1,11 +1,13 @@
 // Transcription and TTS as reusable steps (used by their jobs, by produce.assemble and by the assistant).
 import fs from 'node:fs'
 import path from 'node:path'
-import { isProfileVoice, type AssetRecord, type Transcript } from '@producer/core'
+import { isProfileVoice, type AssetRecord, type Transcript, wordsNeedTiming } from '@producer/core'
 import { assetRecord } from '../dto'
 import type { JobContext } from '../jobs/worker'
+import { log } from '../log'
 import { processAsset } from '../media/process'
 import { type AssetRow, createAssetFromFile, loadAsset, localSource, mergeAssetMeta, tmpDir } from '../services/assets'
+import { wordsAtTimes } from './alignWords'
 import { silentTranscript, transcribeFile } from './whisper'
 import { validVoice } from './tts'
 import { speakScript } from './voiceScript'
@@ -39,10 +41,38 @@ export async function transcribeAsset(assetId: string, language: string | undefi
   }
 }
 
-/** Ensure an asset has a transcript (transcribe if missing). */
-export async function ensureTranscript(assetId: string, jc: Step): Promise<Transcript> {
+/**
+ * A transcript Whisper made before word times were matched to the sound (12 Dec 2026): its times can be half a second
+ * out, so the recording is heard once more and they are put right and kept. The words stay as they are, corrections
+ * included; clips already cut don't move.
+ */
+async function retimed(row: AssetRow, tr: Transcript, jc: Step): Promise<Transcript> {
+  if (!wordsNeedTiming(tr)) return tr
+  const work = tmpDir(`retime-${row.id}`)
+  try {
+    jc.progress(0.02, 'Listening again for the exact times')
+    const src = await localSource(row, work, row.audioKey ?? row.sourceKey)
+    jc.check()
+    const fresh = await transcribeFile(src, { language: tr.language === 'und' ? undefined : tr.language, workDir: work, signal: jc.signal, progress: (f) => jc.progress(0.05 + f * 0.9, 'Listening again for the exact times') })
+    const timed = wordsAtTimes(tr, fresh)
+    // kept even when the two hearings disagree too much to carry the times over: it isn't heard a third time
+    const transcript = { ...timed, sounds: timed.sounds ?? [] }
+    await mergeAssetMeta(row.id, { transcript })
+    return transcript
+  } catch (err) {
+    if (jc.signal.aborted) throw err
+    log.warn('transcript: the word times could not be matched to the sound; they stay as they were', { err, assetId: row.id })
+    return tr
+  } finally {
+    fs.rm(work, { recursive: true, force: true }, () => undefined)
+  }
+}
+
+/** Ensure an asset has a transcript (transcribe if missing). `exact`: it is about to be cut by, so its words must be
+ * timed by the sound. */
+export async function ensureTranscript(assetId: string, jc: Step, o: { exact?: boolean } = {}): Promise<Transcript> {
   const row = await loadAsset(assetId)
-  if (row.meta?.transcript) return row.meta.transcript
+  if (row.meta?.transcript) return o.exact ? retimed(row, row.meta.transcript, jc) : row.meta.transcript
   return (await transcribeAsset(assetId, undefined, jc)).transcript
 }
 

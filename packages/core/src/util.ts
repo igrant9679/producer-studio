@@ -1,4 +1,4 @@
-import type { Bezier, EaseName, Keyframe } from './types'
+import type { Bezier, EaseName, Keyframe, Transcript } from './types'
 
 let counter = 0
 /** Short unique id; collision-safe enough for client-generated ids within one project. */
@@ -169,3 +169,17 @@ export function cssNumber(v: unknown, fallback = 0): number {
   const n = typeof v === 'number' ? v : Number(v)
   return Number.isFinite(n) ? n : fallback
 }
+
+/**
+ * The quiet parts of a stretch between words (source seconds): the stretch itself, without the sounds in it that are
+ * no word. Music before the first word or a laugh between two is no pause.
+ */
+export function quietParts(tr: Pick<Transcript, 'sounds'>, start: number, end: number): Array<{ start: number; end: number }> {
+  let parts = end > start ? [{ start, end }] : []
+  for (const s of tr.sounds ?? [])
+    parts = parts.flatMap((p) => (s.end <= p.start || s.start >= p.end ? [p] : [{ start: p.start, end: s.start }, { start: s.end, end: p.end }].filter((x) => x.end - x.start > EPS)))
+  return parts
+}
+
+/** Whisper made this transcript before its word times were matched to the sound: they hide the pauses. */
+export const wordsNeedTiming = (tr: Transcript | undefined): boolean => !!tr && tr.engine === 'whisper.cpp' && !tr.sounds && tr.segments.some((s) => s.words.length > 0)

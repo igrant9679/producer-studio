@@ -90,6 +90,32 @@ describe('finding what to cut', () => {
     expect(plan.cuts.filter((c) => c.kind === 'filler').map((c) => c.reason)).toEqual(['“um”', '“uh”'])
   })
 
+  it('a filler said in one breath with the words on both sides is left in, and says why, where the sound is known', () => {
+    const words = said('So the um plan is |0.3 uh simple.').map((w) => ({ ...w, end: w.start + (w.w === 'is' ? 0.3 : 0.35) }))
+    const timed = { ...transcriptOf(words), sounds: [] }
+    const of = (t: Transcript) => buildCutPlan(t, clip(words)).cuts.filter((c) => c.kind === 'filler').map((c) => [c.on, c.reason])
+    expect(of(timed)).toEqual([[false, '“um”, left in: it runs into the words on both sides'], [true, '“uh”']])
+    // times that hide the pauses can't say that
+    expect(of(transcriptOf(words))).toEqual([[true, '“um”'], [true, '“uh”']])
+  })
+
+  it('a cut line leaves a breath of the quiet before the take that stays, where the sound is known', () => {
+    const words = said('We launched in twenty twenty. |1.2 We launched in twenty twenty one with three people.')
+    const second = words.filter((w) => w.w === 'We')[1]
+    const end = (sounds?: Transcript['sounds']) => buildCutPlan({ ...transcriptOf(words), sounds }, clip(words)).cuts.find((c) => c.kind !== 'pause')!.end
+    expect(end()).toBe(second.start)
+    expect(end([])).toBeCloseTo(second.start - 0.08, 3)
+  })
+
+  it('a pause with a sound in it is cut around the sound', () => {
+    const words = said('One two. |3 Three four.')
+    const from = words[1].end
+    const t = { ...transcriptOf(words), sounds: [{ start: from + 1, end: from + 1.5 }] }
+    const pauses = buildCutPlan(t, clip(words)).cuts.filter((c) => c.reason.startsWith('pause,') && c.start > from)
+    expect(pauses.map((c) => [c.start, c.end].map((x) => Math.round((x - from) * 100) / 100))).toEqual([[0.12, 0.88], [1.62, 2.93]])
+    expect(pauses[0].reason).toBe('pause, 1.0 s')
+  })
+
   it('a list that starts every line the same way is left alone; one word said twice is not a restart', () => {
     const words = said('We cut the pauses. |0.6 We add the captions and music. |0.6 It is very very good.')
     const plan = buildCutPlan(transcriptOf(words), clip(words))

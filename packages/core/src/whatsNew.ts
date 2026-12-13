@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'cuts-you-can-trust',
+    at: '2026-12-12T21:52:12-05:00',
+    title: 'Cuts you can trust',
+    text: 'Cuts in speech are now placed by listening to the sound, so words keep their endings and far more of the pauses are found. After an export, the finish check also listens to every cut and lists any word that sounds clipped: press Play to hear it, and Fix to give it more room.',
+    where: 'Clean up this recording, Remove pauses, Make shorts; then Check on an export',
+  },
+  {
     id: 'agents-signin',
     at: '2026-12-12T16:08:00-05:00',
     title: 'Connect Claude or ChatGPT by signing in',

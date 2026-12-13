@@ -5,6 +5,7 @@
 //   of a clip), a cut inside a word (heard as a click), captions too fast to read or saying what isn't said, text
 //   off the frame or under a platform's buttons, letters no font can draw, a graphic over the face, a caption over a
 //   graphic, a scene that stands in with text for a picture or clip that wasn't made.
+// - clippedJoins (joins.ts, step 14): what the speech model heard at each cut of the finished video.
 // - fileFindings: what ffmpeg found in the exported file (black or frozen picture, missing sound, clipping, loudness),
 //   kept only where the timeline doesn't explain it (a fade to black, a freeze frame, a pause in the speech).
 // - lookFindings (part 3b): what the space's AI saw on contact sheets of the export's frames, for what code can't
@@ -15,6 +16,7 @@
 // ticked ones in one go, so the editor commits them as one Undo. Times on a finding are timeline seconds; an export of
 // part of the timeline is shifted by its range (exportTime).
 import type { ExportRequest } from './api'
+import { captionsCut, captionsInsert } from './captionLines'
 import { retimeCaption, setCaptionText } from './captions'
 import { evaluate } from './evaluate'
 import { COVER_LIMIT, type Framing, faceCovered } from './framing'
@@ -44,6 +46,7 @@ export type FindingKind =
   | 'silence'
   | 'clipping'
   | 'loudness'
+  | 'join-clipped'
   | 'look-unreadable'
   | 'look-spelling'
   | 'look-picture'
@@ -53,6 +56,8 @@ export type FindingKind =
 /** One edit a fix makes; a fix's ops run in order. */
 export type FixOp =
   | { type: 'trim'; itemId: string; edge: 'start' | 'end'; t: number }
+  /** Gives a cut more room: this much of what was cut away at that edge comes back. */
+  | { type: 'room'; itemId: string; edge: 'start' | 'end'; by: number }
   | { type: 'delete'; itemIds: string[] }
   | { type: 'caption-time'; itemId: string; start: number; end: number }
   | { type: 'move'; moves: Array<{ itemId: string; x: number; y: number; scale?: number }> }
@@ -82,6 +87,8 @@ export interface Finding {
   /** A fault, or something worth a look (the code can't be sure). */
   sure: 'fault' | 'check'
   itemIds?: string[]
+  /** A join that sounds clipped: whose edge, where its recording is cut, and the word (core joins.ts). */
+  join?: { itemId: string; side: 'start' | 'end'; src: number; word: string }
   /** An edit of the timeline at that second. */
   fix?: FindingFix
   /** Fixed by exporting again, with these settings changed (or as it was: {}). */
@@ -150,10 +157,29 @@ export function applyFixes(p0: Project, findings: Array<Pick<Finding, 'fix' | 't
   return p
 }
 
+/** A trim, and the captions with it: on the main track what follows moves, so its captions do too. */
+function trimWithCaptions(p: Project, itemId: string, edge: 'start' | 'end', t: number): Project {
+  const before = findItem(p, itemId)
+  const q = trimItem(p, itemId, edge, t)
+  const after = findItem(q, itemId)
+  if (q === p || !before?.track.main || !after) return q
+  const by = after.item.duration - before.item.duration
+  const at = edge === 'start' ? before.item.start : itemEnd(before.item)
+  // trimItem made `q`, so it may be changed here
+  if (by > 0) captionsInsert(q, at, by, [])
+  else if (edge === 'start') captionsCut(q, at, at - by)
+  else captionsCut(q, at + by, at)
+  return q
+}
+
 function applyOp(p: Project, op: FixOp): Project {
   switch (op.type) {
     case 'trim':
-      return trimItem(p, op.itemId, op.edge, op.t)
+      return trimWithCaptions(p, op.itemId, op.edge, op.t)
+    case 'room': {
+      const i = findItem(p, op.itemId)?.item
+      return i ? trimWithCaptions(p, op.itemId, op.edge, round(op.edge === 'start' ? i.start - op.by : itemEnd(i) + op.by, 4)) : p
+    }
     case 'delete':
       return deleteItems(p, op.itemIds)
     case 'caption-time':
@@ -1044,6 +1070,8 @@ export interface FinishCheckResult {
   changedSince: boolean
   /** Checks that couldn't run, in plain words (no sound to check, a format with no picture). */
   notes: string[]
+  /** How many joins were listened to (absent: made before step 14). */
+  joins?: number
   checkedAt: number
 }
 

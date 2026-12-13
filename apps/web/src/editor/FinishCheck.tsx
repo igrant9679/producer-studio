@@ -9,7 +9,7 @@
 // Part 3b: "Have the AI look at the frames", its price shown first (core lookPrice on the space's script AI), asks the
 // server's export.look job; what the AI saw joins the list, a misspelt word with its fix.
 import type { AiSettings, ExportRecord, ExportRequest, Finding, FinishCheckResult, LookResult, Project } from '@producer/core'
-import { StageRenderer, applyFixes, aspectOf, checkProject, editable, exportTime, findItem, findingClock, isAudioFormat, lookFixed, lookPrice, presetCanvasSize, projectDuration, setAspect } from '@producer/core'
+import { StageRenderer, applyFixes, aspectOf, checkProject, editable, exportTime, fileFindingsNow, findItem, findingClock, isAudioFormat, lookFixed, lookPrice, presetCanvasSize, projectDuration, setAspect } from '@producer/core'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { api, waitForJob } from '../lib/api'
@@ -201,6 +201,7 @@ const KIND_NAMES: Partial<Record<Finding['kind'], string>> = {
   'flash-gap': 'Flash',
   'flash-sliver': 'Flash',
   'cut-mid-word': 'Cut',
+  'join-clipped': 'Cut',
   'caption-fast': 'Caption',
   'caption-words': 'Caption',
   'caption-unsafe': 'Captions',
@@ -234,7 +235,7 @@ function FinishCheckDialog() {
   const own = useMemo(() => projectFindings(project, result), [project, result])
   // what the AI saw stays as it said, except a fix already made (the word changed) until Undo brings it back
   const seen = useMemo(() => (looked?.findings ?? []).filter((f) => !lookFixed(project, f)), [looked, project])
-  const all = useMemo(() => [...own, ...(result?.findings ?? []), ...seen].sort((a, b) => (a.t ?? Infinity) - (b.t ?? Infinity)), [own, result, seen])
+  const all = useMemo(() => [...own, ...fileFindingsNow(project, result?.findings ?? [], own), ...seen].sort((a, b) => (a.t ?? Infinity) - (b.t ?? Infinity)), [project, own, result, seen])
   const tick = new Set(ticked.filter((id) => all.some((f) => f.id === id)))
   const fixable = all.filter((f) => f.fix || f.reexport?.loudness)
   const range = result?.request.range
@@ -288,7 +289,7 @@ function FinishCheckDialog() {
               {working ? 'Checking' : 'Checked'} <b>{checked.name}</b>{range ? `, ${findingClock(range.from)} to ${findingClock(range.to)} of the timeline` : ''}.
             </>
           ) : (
-            <>Checking the timeline. Export it to check the file too: black or frozen picture, missing sound, clipping and loudness.</>
+            <>Checking the timeline. Export it to check the file too: words clipped at a cut, black or frozen picture, missing sound, clipping and loudness.</>
           )}
         </p>
         {working && (
@@ -371,6 +372,7 @@ function FindingRow({ f, project, ticked, onTick, onShow, exportUrl, range }: { 
               Show me
             </button>
           )}
+          {f.kind === 'join-clipped' && exportUrl && at !== undefined && <PlayJoin url={exportUrl} at={at} />}
           {f.fix && STILL_KINDS.has(f.kind) && f.t !== undefined && (
             <button type="button" className="btn sm" aria-expanded={stills} onClick={() => setStills((v) => !v)}>
               {stills ? 'Hide before and after' : 'Before and after'}
@@ -381,6 +383,43 @@ function FindingRow({ f, project, ticked, onTick, onShow, exportUrl, range }: { 
       </div>
       {f.from !== 'project' && exportUrl && at !== undefined && <video className="ed-finish-frame" src={`${exportUrl}#t=${at}`} preload="metadata" muted playsInline aria-label={`The export at ${findingClock(at)}`} />}
     </li>
+  )
+}
+
+/** Seconds of the finished video played on each side of a join. */
+const PLAY_AROUND = 1.5
+
+/** Plays the finished video's sound across a join, so the person hears it before giving it more room. */
+function PlayJoin({ url, at }: { url: string; at: number }) {
+  const audio = useRef<HTMLAudioElement | null>(null)
+  const [state, setState] = useState<'idle' | 'playing' | 'failed'>('idle')
+  const stop = () => {
+    audio.current?.pause()
+    audio.current = null
+    setState('idle')
+  }
+  useEffect(() => () => audio.current?.pause(), [])
+  const play = () => {
+    const el = new Audio(url)
+    audio.current = el
+    const mine = () => audio.current === el
+    el.currentTime = Math.max(0, at - PLAY_AROUND)
+    el.ontimeupdate = () => mine() && el.currentTime >= at + PLAY_AROUND && stop()
+    el.onended = () => mine() && stop()
+    setState('playing')
+    el.play().catch(() => {
+      if (!mine()) return
+      audio.current = null
+      setState('failed')
+    })
+  }
+  return (
+    <>
+      <button type="button" className="btn sm" onClick={state === 'playing' ? stop : play} title="Hear the finished video across this cut">
+        {state === 'playing' ? 'Stop' : 'Play'}
+      </button>
+      {state === 'failed' && <span className="muted" role="status">It couldn’t be played here. Show me plays it in the editor.</span>}
+    </>
   )
 }
 

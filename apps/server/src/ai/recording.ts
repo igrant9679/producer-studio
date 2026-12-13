@@ -74,7 +74,7 @@ export function recordingPrompt(plan: CutPlan): { prompt: string; ids: Map<strin
 /** The plan for a clip of a recording (the job's work, also callable inline in tests). */
 export async function recordingCutPlan(jc: JobContext, i: RecordingCutInput): Promise<CutPlan> {
   jc.progress(0.02, 'Reading what was said')
-  const transcript: Transcript = await ensureTranscript(i.assetId, subContext(jc, 0.02, 0.6, 'Transcribing'))
+  const transcript: Transcript = await ensureTranscript(i.assetId, subContext(jc, 0.02, 0.6, 'Transcribing'), { exact: true })
   jc.check()
   const clip = { itemId: i.itemId, assetId: i.assetId, range: { start: i.start, end: i.end } }
   const plan = buildCutPlan(transcript, clip)

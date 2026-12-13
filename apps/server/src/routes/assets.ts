@@ -297,6 +297,7 @@ const TranscriptSchema = z.object({
       }),
     )
     .max(50_000),
+  sounds: z.array(z.object({ start: z.number(), end: z.number() })).max(50_000).optional(),
 })
 
 assetRoutes.patch('/:id', async (c) => {
