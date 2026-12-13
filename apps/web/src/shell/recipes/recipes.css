@@ -1,0 +1,33 @@
+/* Recipes (roadmap step 15): the save window, the run window and the Recipes page. */
+.ps-rc-field { margin-bottom: 14px; }
+.ps-rc-field .label { display: block; margin-bottom: 6px; }
+.ps-rc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ps-rc-checks { display: flex; flex-direction: column; gap: 8px; }
+.ps-rc-checks label { display: flex; align-items: flex-start; gap: 8px; font-size: 0.875rem; }
+.ps-rc-checks input { margin-top: 3px; flex: none; }
+.ps-rc-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); column-gap: 14px; }
+.ps-rc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ps-rc-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--border); }
+.ps-rc-main { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.ps-rc-main strong { font-size: 0.9375rem; }
+.ps-rc-main p { margin: 2px 0 6px; font-size: 0.8125rem; color: var(--text-2); }
+.ps-rc-meta { font-size: 0.75rem; color: var(--text-3); }
+.ps-rc-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ps-rc-pick { display: flex; flex-direction: column; gap: 8px; }
+.ps-rc-pick button { text-align: left; padding: 10px 12px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--border); color: inherit; font: inherit; cursor: pointer; }
+.ps-rc-pick button[aria-checked='true'] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.ps-rc-pick button span { display: block; font-size: 0.8125rem; color: var(--text-2); margin-top: 2px; }
+.ps-rc-recordings { list-style: none; margin: 6px 0 0; padding: 0; max-height: 240px; overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; }
+.ps-rc-recordings label { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 0.875rem; cursor: pointer; }
+.ps-rc-recordings li + li { border-top: 1px solid var(--border); }
+.ps-rc-recordings .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-rc-price { margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--surface-3); font-size: 0.8125rem; }
+.ps-rc-price p { margin: 0; }
+.ps-rc-price p + p { margin-top: 4px; }
+.ps-rc-batch { margin-bottom: 22px; }
+.ps-rc-batch-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.ps-rc-batch-head h3 { margin: 0; font-size: 0.9375rem; }
+.ps-rc-look { margin: 6px 0 0; padding-left: 18px; font-size: 0.8125rem; color: var(--text-2); }
+.ps-rc-made { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ps-rc-made li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.875rem; }
+.ps-rc-main .ps-rc-bad, .ps-rc-bad { color: var(--danger); font-size: 0.8125rem; }

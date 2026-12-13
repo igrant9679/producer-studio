@@ -32,6 +32,7 @@ import {
   planCutSeconds,
   recordingItemIds,
   sourceRange,
+  recipeFromProject,
 } from '@producer/core'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
@@ -45,6 +46,7 @@ import { openGraphics } from './GraphicsOverFootage'
 import { useEditor } from './store'
 import { useLibrary } from './uploads'
 import { RulesFollowed } from '../shell/rules/SaveRule'
+import { openSaveRecipe } from '../shell/recipes/SaveRecipe'
 
 type Phase =
   | { step: 'working'; progress: number; message: string; jobId?: string }
@@ -746,6 +748,12 @@ function DoneStep() {
     closeRecordingCleanup()
     void openGraphics({ assetIds, cutaways })
   }
+  const saveRecipe = () => {
+    if (demoBlocked('Recipes')) return
+    const steps = recipeFromProject(S().project)
+    closeRecordingCleanup()
+    openSaveRecipe(steps)
+  }
   return (
     <>
       <div className="ed-cleanup-body">
@@ -762,6 +770,9 @@ function DoneStep() {
         <p className="muted">Your AI suggests where with the graphics; you see each one before it goes on.{cutaways ? '' : ' Unticked, its cutaways are listed switched off.'}</p>
       </div>
       <footer>
+        <button type="button" className="btn sm" onClick={saveRecipe} title="Keep these choices and run them on your next recordings">
+          Save as a recipe
+        </button>
         <button type="button" className="btn sm" onClick={graphicsNext}>
           Add graphics next
         </button>

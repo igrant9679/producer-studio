@@ -1,6 +1,7 @@
 import {
   AudioLines,
   Captions,
+  ChefHat,
   Crop,
   Eraser,
   FileText,
@@ -10,7 +11,6 @@ import {
   Layers,
   Mic,
   Music,
-  Scissors,
   ScissorsLineDashed,
   Sparkles,
   SunMedium,
@@ -64,7 +64,7 @@ const GROUPS: Array<{ title: string; blurb: string; tools: Tool[] }> = [
       { title: 'Speed & freeze frame', body: 'Speed changes and ramps, smooth slow motion, the pitch toggle and held frames.', icon: <Gauge size={20} />, go: { tab: 'media' } },
       { title: 'Remove background', body: 'Cut out people without a green screen, or put a new background behind them: select a clip, then its Smart tab.', icon: <Eraser size={20} />, go: { tab: 'media', name: 'Remove background' } },
       { title: 'Stabilise', body: 'Smooth shaky handheld footage: select a clip, then its Smart tab.', icon: <Zap size={20} />, go: { tab: 'media', name: 'Stabilise' } },
-      { title: 'Batch edit', body: 'Apply one edit to many videos at once.', icon: <Scissors size={20} />, soon: true },
+      { title: 'Recipes', body: 'Save how you like a recording edited, then run it on one recording or twenty.', icon: <ChefHat size={20} />, go: { route: '/recipes' }, tint: GREEN },
     ],
   },
   {

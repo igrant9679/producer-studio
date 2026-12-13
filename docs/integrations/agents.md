@@ -81,6 +81,10 @@ One POST address for both eras, plain JSON answers, no sessions and no streams (
   `write_post` (the agent's words through `checkPostWords`, answered with `postProblems`; words a person edited need
   `replaceEdited`), `send_to_publisher` (`publisher.send`; refused as Ready to post refuses). Reading: `list_exports`,
   `get_post`. What the routes do too is shared: `startTrack`, `startSend`, `shareExport`.
+- **Recipes** (`agents/recipes.ts`, step 15b): `list_recipes` (reading: the recipes, and the latest runs with what each
+  made) and `run_recipe`. A recipe that asks no AI starts (`startRecipe`, a job per recording). One that asks the space's
+  AI never starts here: the answer is the price and a link (`/recipes?run=…&on=…`) where the person presses Run. No tool
+  saves, changes or deletes a recipe.
 - Each change is one saved version noted `Agent “<key>”: <change>`; the version before the first of a run is kept as
   "Before AI". Someone else's save in between (409): the project is read again and the change made on it, up to four times.
 - A transcript or a voiceover is a job. A call waits 25 seconds for it, then answers with the job's id for `get_job`.
@@ -88,5 +92,5 @@ One POST address for both eras, plain JSON answers, no sessions and no streams (
   settings; nothing is posted (Publisher waits for a person), and `share_export` and `send_to_publisher` are marked as
   reaching outside (`openWorldHint`); a project, recording or job of another space is "not in this space".
 
-Tests: `apps/server/src/test/agents.test.ts`, `agents-finish.test.ts`, `agents-signin.test.ts`,
+Tests: `apps/server/src/test/agents.test.ts`, `recipes.test.ts`, `agents-finish.test.ts`, `agents-signin.test.ts`,
 `apps/web/src/shell/__tests__/agents.test.tsx`, `connect.test.tsx`.

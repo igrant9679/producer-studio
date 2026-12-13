@@ -9,6 +9,7 @@ import {
   Eye,
   Menu,
   MonitorDown,
+  ChefHat,
   Clapperboard,
   Film,
   FolderOpen,
@@ -444,6 +445,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <NavItem to="/voice" icon={<AudioLines size={18} />} label="Voice Studio" />
             <NavItem to="/editor" icon={<Clapperboard size={18} />} label="Video Editor" />
             <NavItem to="/tools" icon={<LayoutGrid size={18} />} label="All tools" />
+            <NavItem to="/recipes" icon={<ChefHat size={18} />} label="Recipes" />
           </div>
           <div className="ps-nav-section">
             <span className="eyebrow">Templates &amp; projects</span>

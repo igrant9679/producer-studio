@@ -6,7 +6,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { Config } from '../config'
 import { ctx } from '../context'
 import { jobs } from '../db/schema'
-import { claimNext, enqueue, failJob, finishJob } from '../jobs/queue'
+import { claimNext, enqueue, failJob, finishJob, recipeSlots } from '../jobs/queue'
 import { replayQueue } from '../jobs/queue-info'
 import { QUICK_KINDS } from '../jobs/worker'
 import { claimJob, type Client, setup, signup, type TestEnv } from './helpers'
@@ -90,6 +90,25 @@ describe('fair share between spaces (P-3)', () => {
     }
   })
 
+  it('a recipe’s recordings go after the space’s other work, and only so many run at once', async () => {
+    const A = await team()
+    const ids = await queued(A.wsId, A.A.userId, ['recipe.run', 'recipe.run', 'export.render'])
+    const only = { workspaces: [A.wsId] }
+    try {
+      expect(recipeSlots(2)).toBe(1)
+      expect(recipeSlots(1)).toBe(1)
+      expect(recipeSlots(4)).toBe(3)
+      expect((await claimNext('w-recipe', undefined, only))!.id).toBe(ids[2])
+      expect((await claimNext('w-recipe', undefined, only))!.id).toBe(ids[0])
+      // the second waits for the first, though a slot asks for work
+      expect(await claimNext('w-recipe', undefined, only)).toBeNull()
+      await ctx().db.update(jobs).set({ status: 'done' }).where(eq(jobs.id, ids[0]))
+      expect((await claimNext('w-recipe', undefined, only))!.id).toBe(ids[1])
+    } finally {
+      await park(ids)
+    }
+  })
+
   it('claims at the same moment never take the same job', async () => {
     const A = await team()
     const B = await team()
@@ -161,6 +180,24 @@ describe('queue visibility (A-9)', () => {
     })
     expect(r.get('a2')).toEqual({ position: 1, passedOver: false, startMs: 10 * 60_000 })
     expect(r.get('b1')).toEqual({ position: 2, passedOver: false, startMs: 20 * 60_000 })
+  })
+
+  it('a recipe’s recordings go after other work and leave a slot free', () => {
+    const recipe = new Map([...durations, ['recipe.run', 20 * 60_000]])
+    const r = replayQueue({
+      running: [],
+      queued: [
+        { id: 'r1', kind: 'recipe.run', workspaceId: 'A' },
+        { id: 'r2', kind: 'recipe.run', workspaceId: 'A' },
+        { id: 'r3', kind: 'recipe.run', workspaceId: 'A' },
+        { id: 'x', kind: 'export.render', workspaceId: 'A' },
+      ],
+      workers: 1,
+      concurrency: 2,
+      quick: 0,
+      durations: recipe,
+    })
+    expect([...r.entries()].map(([id, v]) => [id, v.position, v.startMs! / 60_000])).toEqual([['x', 1, 0], ['r1', 2, 0], ['r2', 3, 20], ['r3', 4, 40]])
   })
 
   it('quick jobs use their own slot; a kind with no history makes the wait unknown', () => {

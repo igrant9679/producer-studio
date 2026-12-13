@@ -4,7 +4,7 @@
 // said against its short. With `check`, the finish check runs on each export as it finishes. With `posts` (part 8c),
 // once the exports are done each short gets its words to post and a thumbnail, one short at a time (the space's AI
 // is asked twice a short; one at a time keeps it under its rate limit), the first design that passes its checks chosen.
-import { type ExportResult, type ExportThumbs, type FinishCheckResult, type PostWords, type Project, type ThumbDesign, fileFindingsNow, passingDesigns, shortExportRequest } from '@producer/core'
+import { type ExportResult, type ExportThumbs, type FinishCheckResult, type PostWords, type Project, type ThumbDesign, fileFindingsNow, passingDesigns, shortExportRequest, videoExportRequest } from '@producer/core'
 import { create } from 'zustand'
 import { HttpError, api, waitForJob } from '../lib/api'
 import { browserNotify, claimJobNotice } from '../lib/notify'
@@ -15,6 +15,8 @@ export type ExportAllState = 'waiting' | 'exporting' | 'checking' | 'posting' | 
 export interface ExportAllItem {
   projectId: string
   name: string
+  /** A whole edit (a recipe's) rather than a short: exported at its own shape. */
+  kind?: 'video' | 'short'
   /** The short as it was made: the finish check's timeline findings are worked out on it. */
   project?: Project
   state: ExportAllState
@@ -50,7 +52,7 @@ export const queueFull = (e: unknown) => e instanceof HttpError && e.status === 
 const outOfMinutes = (e: unknown) => e instanceof HttpError && e.status === 429 && /minutes of processing/i.test(e.message)
 
 /** Export every short, `check`ing each one when asked. Resolves when the last one has finished (or failed). */
-export async function exportAll(shorts: Array<{ projectId: string; name: string; project?: Project }>, opts: { check: boolean; posts?: boolean }): Promise<void> {
+export async function exportAll(shorts: Array<{ projectId: string; name: string; kind?: 'video' | 'short'; project?: Project }>, opts: { check: boolean; posts?: boolean }): Promise<void> {
   if (S().running || !shorts.length) return
   const run = S().run + 1
   useExportAll.setState({ run, running: true, check: opts.check, posts: !!opts.posts, items: shorts.map((s) => ({ ...s, state: 'waiting' })) })
@@ -64,7 +66,7 @@ export async function exportAll(shorts: Array<{ projectId: string; name: string;
       continue
     }
     try {
-      const job = await api.exportProject(shorts[i].projectId, shortExportRequest(shorts[i].name))
+      const job = await api.exportProject(shorts[i].projectId, (shorts[i].kind === 'video' ? videoExportRequest : shortExportRequest)(shorts[i].name))
       pending.shift()
       // this tab follows it and says how it went: the shell's job notices leave it alone
       claimJobNotice(job.id)
@@ -185,8 +187,9 @@ export function exportAllSummary(items: ExportAllItem[], check: boolean, posts =
   const failed = items.filter((x) => x.state === 'failed').length
   const stopped = items.filter((x) => x.state === 'stopped').length
   const n = items.length
-  const word = (k: number) => (k === 1 ? 'short' : 'shorts')
-  const all = n === 1 ? 'The short was exported.' : n === 2 ? 'Both shorts exported.' : `All ${n} shorts exported.`
+  const one = items.some((x) => x.kind === 'video') ? 'video' : 'short'
+  const word = (k: number) => (k === 1 ? one : `${one}s`)
+  const all = n === 1 ? `The ${one} was exported.` : n === 2 ? `Both ${one}s exported.` : `All ${n} ${one}s exported.`
   const parts = [done.length === n ? all : `${done.length} of ${n} ${word(n)} exported.`]
   if (failed) parts.push(`${failed} couldn’t be.`)
   if (stopped) parts.push(`${stopped} not started.`)

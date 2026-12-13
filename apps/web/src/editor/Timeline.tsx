@@ -65,6 +65,7 @@ import {
   SlidersHorizontal,
   UserRound,
   Smartphone,
+  ChefHat,
 } from 'lucide-react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as A from './actions'
@@ -89,13 +90,14 @@ import { fitTimeline, registerTimelineFit } from './timelineView'
 import { InOutBand, TransportControls } from './TransportControls'
 import { ClipMediaMenuItems, canDropReplace, replaceMedia } from './clipMedia'
 import { SpeedBadge } from './SpeedPanel'
-import { clipSourceAt, cutawaysOver, revealsOnBeat, sourceOffset, sourceRange } from '@producer/core'
+import { clipSourceAt, cutawaysOver, recipeFromProject, revealsOnBeat, sourceOffset, sourceRange } from '@producer/core'
 import { peakBetween, useWaveformPeaks } from './waveform'
 import { openPasteAttributes } from './PasteAttributes'
 import { openGraphics } from './GraphicsOverFootage'
 import { personInFrontTargets, putPersonInFront } from './cutOutActions'
 import { canCleanUp, openRecordingCleanup } from './RecordingCleanup'
 import { openMakeShorts } from '../shell/MakeShorts'
+import { openSaveRecipe } from '../shell/recipes/SaveRecipe'
 import { openPunchIns } from './PunchIns'
 import {
   HEADER_W,
@@ -1432,6 +1434,7 @@ function ContextMenu({ ctx, onClose, onTransition }: { ctx: Ctx; onClose: () => 
           {canCleanUp(it) && <MenuItem icon={<ChartColumn size={14} />} label="Add graphics…" onClick={run(() => void openGraphics({ itemId: it.id }))} />}
           {it.type === 'video' && it.freezeAt === undefined && <MenuItem icon={<Smartphone size={14} />} label="Make shorts from this recording…" onClick={run(() => !A.demoBlocked('Make shorts') && openMakeShorts(it.assetId, cutawaysOver(useEditor.getState().project, it.assetId)))} />}
           {it.type === 'video' && it.freezeAt === undefined && <MenuItem icon={<ZoomIn size={14} />} label="Punch-in zooms…" onClick={run(() => openPunchIns(it.id))} />}
+          {canCleanUp(it) && <MenuItem icon={<ChefHat size={14} />} label="Save as a recipe…" onClick={run(() => !A.demoBlocked('Recipes') && openSaveRecipe(recipeFromProject(useEditor.getState().project)))} />}
           {inFrontOf.length > 0 && <MenuItem icon={<UserRound size={14} />} label="Put the person in front" onClick={run(() => void putPersonInFront(inFrontOf))} />}
           {(it.type === 'video' || it.type === 'audio') && (
             <MenuItem icon={<FileText size={14} />} label="Transcript editing" onClick={run(() => useEditor.setState({ activeLeftTab: 'transcript', leftCollapsed: false }))} />

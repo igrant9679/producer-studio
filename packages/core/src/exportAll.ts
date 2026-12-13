@@ -55,6 +55,9 @@ export function exportAllPlan(count: number, room: ExportRoom): ExportAllPlan {
   return { startNow, later, words: parts.join(' ') }
 }
 
+/** How a recording's whole edit is exported from a recipe's results: at its own shape, 1080p, 30 fps. */
+export const videoExportRequest = (name: string): ExportRequest => ({ resolution: '1080p', fps: 30, quality: 'high', format: 'mp4', name })
+
 /** How a short is exported: the Shorts, Reels and TikTok preset (9:16, 1080p, 30 fps), captions drawn on. */
 export function shortExportRequest(name: string): ExportRequest {
   const p = EXPORT_PRESETS.find((x) => x.id === 'shorts')!

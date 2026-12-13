@@ -53,6 +53,7 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Write it for me (step 10b) | `POST /api/record/script {workspaceId, topic (3–400), minutes 0.5–10, note?}` (editor) → job `ai.record.script` → `{script, words, rules?}` | ✅🧪 |
 | Publisher link (step 12b) | `GET/PUT/DELETE /api/publisher/spaces/:ws` (`PUT {url, token}`, owner; never answers the token) · `POST /api/publisher/spaces/:ws/check` (owner) → `{link: PublisherLinkView \| null}` | 🧪 |
 | Send to Publisher (step 12b) | `POST /api/publisher/exports/:id/send` (editor) → job `publisher.send` → `{exportId, published}` · `GET /api/publisher/exports/:id/file?exp&sig` (no sign-in: the signature) | 🧪 |
+| Recipes (step 15) | `GET /api/workspaces/:id/recipes` (viewer) → `{recipes, canEdit}` · `POST` `{name, steps: RecipeSteps}` (editor; 409 past 20) · `PATCH`/`DELETE …/:recipeId` (an owner, or whoever saved it) · `POST …/:recipeId/run {assetIds (1–20)}` (editor) → `{batch, jobIds}`, a job `recipe.run` each → `RecipeResult` · `GET /api/workspaces/:id/recipe-runs` → `{runs}` | ✅🧪 |
 | Agents (step 13a) | `POST /api/mcp` (an agent key; MCP) · `GET /api/agents/spaces/:ws` · `POST /api/agents/spaces/:ws/keys {name, access}` → `{key, secret}` · `DELETE …/keys/:id` | 🧪 |
 | Signing an AI app in (step 13c) | `GET /.well-known/oauth-protected-resource[/api/mcp]` · `GET /.well-known/oauth-authorization-server` · `POST /api/oauth/{register,token,revoke}` (the app) · `POST /api/agents/connect/{ask,yes} {query,…}` (the person, from `/connect`) | 🧪 |
 | Dub captions (step 11c) | `POST /api/captions/dub {workspaceId, projectId?, language, voice (core DUB_VOICES), lines: [{id, text, start, end}] (1–2000)}` (editor) → job `ai.dub` → `{asset, language, lines, sped, over, model}` | 🧪 |
@@ -1101,6 +1102,24 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   wrong. Fix = FixOp `room`, 0.15 s of what was cut away, the captions after it moving along; none where the words run
   together. `fileFindingsNow` drops the ones changed since. Agents: `check_video`, `fix_findings`.
   Measured on twelve public-domain recordings, the first 100 s of each (the numbers are in the weekly write-up).
+- **Recipes** (roadmap step 15, 12 Dec 2026; migration v32 `space_recipes`). `core/recipes.ts`: what a recipe keeps
+  (`RecipeSteps`, always read through `cleanSteps`), the choices read back from an edited project (`recipeFromProject`),
+  the parts of a run that need no server, and the price (`recipeTokens`, `recipePriceWords`: an estimate from each
+  recording's length, the looks at stock footage included). `ai/recipes.ts` is the job `recipe.run`, one per recording: it
+  calls the same code as Clean up this recording, Polish the voice, Graphics over footage and Make shorts, then writes the
+  projects last, all at once, with ids made from the job's (`p_<jobId>_<k>`), so a run that fails or restarts leaves
+  nothing half made and nothing twice. A step that fails is left out and said in `look`; the rest goes on. Cuts Producer
+  isn't sure of are left in and counted there. AI-drawn pictures are never drawn (each needs a yes to its price); a
+  graphic already in the space's library is used.
+  **Starting** (`startRecipe`, `routes/recipes.ts`): every recording is checked first, then a job for each or none.
+  Where the space has no AI, code picks the takes and the steps that need one are left out and said. **The queue**: recipes wait behind other work and never
+  take the last slot (`recipeSlots`), so twenty recordings don't hold up someone's export; `queue-info.ts` says the same.
+  **Windows**: `shell/recipes/SaveRecipe.tsx` (from Clean up's last step, a clip's menu, or the Recipes page),
+  `RunRecipe.tsx` (the Library's selection bar, or the page), `shell/pages/RecipesPage.tsx` (recipes, runs followed live,
+  Export all: the whole edit at its own shape, shorts with the Shorts preset, and the words to post if the recipe says
+  so). `/recipes?run=<id>&on=<asset ids>` opens the run window ready to start.
+  **Agents** (`agents/recipes.ts`): `list_recipes`, and `run_recipe`, which starts only a recipe that asks no AI; for the
+  rest it answers with the price and that link, and the person presses Run.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

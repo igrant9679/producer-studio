@@ -516,8 +516,8 @@ function ExportAllPanel({ workspaceId, made }: { workspaceId: string; made: Made
   )
 }
 
-/** One short's part in Export all, beside its name. */
-function ExportState({ projectId }: { projectId: string }) {
+/** One short's (or a recipe's video's) part in Export all, beside its name. */
+export function ExportState({ projectId }: { projectId: string }) {
   const it: ExportAllItem | undefined = useExportAll((s) => s.items.find((x) => x.projectId === projectId))
   if (!it) return null
   const pct = (p?: number) => (p ? ` ${Math.round(p * 100)}%` : '')

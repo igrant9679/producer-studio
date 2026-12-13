@@ -54,11 +54,15 @@ function wakeWorkers() {
  * Atomically claim the next queued job (of `kinds`, when given: a lane). Fair share (P-3): within the lane, the
  * space with the fewest jobs of that lane running goes first, then the oldest job; so one space's pile of exports
  * can't make every other space wait behind it. `workspaces` limits the claim to those spaces (tests on a shared
- * database). Claims take turns (a transaction-level advisory lock): two workers claiming at the same moment would
+ * database). A recipe's recordings (up to twenty at once) go after other waiting work and leave a slot free
+ * (recipeSlots), so an export asked for in the meantime isn't behind hours of them. Claims take turns (a transaction-level advisory lock): two workers claiming at the same moment would
  * otherwise both count the running jobs before either claim commits, and give one space two slots in one round. The
  * second claim's statement starts after the first committed, so it sees that job running.
  */
 export const CLAIM_LOCK_KEY = 74318
+
+/** How many recipe recordings run at once, whoever's: every shared slot but one (at least one). */
+export const recipeSlots = (concurrency = ctx().config.workerConcurrency) => Math.max(1, concurrency - 1)
 
 export async function claimNext(workerId: string, kinds?: readonly JobKind[], opts: { workspaces?: readonly string[] } = {}): Promise<JobRow | null> {
   const now = Date.now()
@@ -78,7 +82,8 @@ export async function claimNext(workerId: string, kinds?: readonly JobKind[], op
             sql`(SELECT q.id FROM jobs q
           LEFT JOIN (SELECT r.workspace_id, count(*) AS n FROM jobs r WHERE r.status = 'running' AND r.kind <> 'voice.relay' ${lane('r.kind')} GROUP BY r.workspace_id) busy ON busy.workspace_id = q.workspace_id
           WHERE q.status = 'queued' AND q.kind <> 'voice.relay' ${lane('q.kind')} ${only}
-          ORDER BY coalesce(busy.n, 0), q.created_at, q.id
+            AND (q.kind <> 'recipe.run' OR (SELECT count(*) FROM jobs b WHERE b.status = 'running' AND b.kind = 'recipe.run') < ${recipeSlots()})
+          ORDER BY coalesce(busy.n, 0), (q.kind = 'recipe.run'), q.created_at, q.id
           LIMIT 1 FOR UPDATE OF q SKIP LOCKED)`,
           ),
         )

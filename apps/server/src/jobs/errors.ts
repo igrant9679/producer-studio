@@ -36,6 +36,7 @@ const WHAT: Record<string, string> = {
   'project.music': 'Changing the music',
   'ai.recording.cut': 'Planning the cut',
   'ai.recording.shorts': 'Picking moments for shorts',
+  'recipe.run': 'Editing by your recipe',
   'media.voice': 'Polishing the voice',
   'ai.recording.graphics': 'Finding the moments for graphics',
   'ai.recording.picture': 'Drawing a picture',

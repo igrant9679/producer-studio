@@ -1,7 +1,7 @@
 // Drizzle table definitions. Timestamps are epoch milliseconds stored as double precision so both
 // drivers (PGlite, postgres-js) hand back plain JS numbers. DDL lives in migrate.ts (idempotent SQL).
 import { bigint, boolean, doublePrecision, integer, jsonb, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
-import type { BeatGraphic, ExportPublished, ExportThumbs, PostWords, Project } from '@producer/core'
+import type { BeatGraphic, ExportPublished, ExportThumbs, PostWords, Project, RecipeSteps } from '@producer/core'
 
 const ms = (name: string) => doublePrecision(name)
 /** Set by DB triggers from the global `change_seq` sequence on every insert/update (sync change feed). */
@@ -560,6 +560,18 @@ export const spaceRules = pgTable('space_rules', {
   where: text('where').notNull(),
   on: boolean('on').notNull().default(true),
   source: jsonb('source').$type<{ source: string; projectId?: string; projectName?: string }>(),
+  createdBy: text('created_by').notNull(),
+  createdAt: ms('created_at').notNull(),
+  updatedAt: ms('updated_at').notNull(),
+})
+
+/** v32: the space's recipes (roadmap step 15; core/recipes.ts). Their runs are 'recipe.run' jobs. Not synced. */
+export const spaceRecipes = pgTable('space_recipes', {
+  id: text('id').primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  name: text('name').notNull(),
+  steps: jsonb('steps').$type<RecipeSteps>().notNull(),
+  uses: integer('uses').notNull().default(0),
   createdBy: text('created_by').notNull(),
   createdAt: ms('created_at').notNull(),
   updatedAt: ms('updated_at').notNull(),

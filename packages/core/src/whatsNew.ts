@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'recipes',
+    at: '2026-12-13T00:51:03-05:00',
+    title: 'Recipes: edit the next recording the same way',
+    text: 'Edit one recording the way you like it and save it as a recipe: the cuts, zooms, voice polish, look, captions, graphics, cutaways and shorts. Then run it on another recording, or on twenty at once, for one price shown first. Each becomes a new project, with a list of what was done and what to look at before you export.',
+    where: 'Recipes in the sidebar; Save as a recipe after Clean up this recording; or tick recordings in the Library and choose Run a recipe',
+  },
+  {
     id: 'cuts-you-can-trust',
     at: '2026-12-12T21:52:12-05:00',
     title: 'Cuts you can trust',

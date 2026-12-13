@@ -44,7 +44,7 @@ export function registerHandler(kind: JobKind, h: Handler) {
 export function subContext(jc: JobContext, from: number, to: number, prefix?: string): JobContext {
   return {
     ...jc,
-    progress: (p, m) => jc.progress(p < 0 ? -1 : from + (to - from) * Math.max(0, Math.min(1, p)), m !== undefined && prefix ? `${prefix}: ${m}` : m),
+    progress: (p, m) => jc.progress(p < 0 ? -1 : from + (to - from) * Math.max(0, Math.min(1, p)), m !== undefined && prefix && m !== prefix ? `${prefix}: ${m}` : m),
   }
 }
 
@@ -104,6 +104,7 @@ const WHAT: Partial<Record<JobKind, string>> = {
   'project.music': 'Changing the music',
   'ai.recording.cut': 'Planning the cut',
   'ai.recording.shorts': 'Picking moments for shorts',
+  'recipe.run': 'Editing by your recipe',
   'media.voice': 'Polishing the voice',
   'ai.recording.graphics': 'Finding the moments for graphics',
   'ai.recording.picture': 'Drawing a picture',
@@ -130,7 +131,7 @@ export const QUICK_KINDS: readonly JobKind[] = ['asset.process', 'ai.transcribe'
 /** The longest a job of this kind may run: renders long, processing medium, voice short. */
 export function maxRunMs(kind: string): number {
   const l = ctx().config.jobLimits
-  if (kind === 'export.render' || kind === 'ai.produce.assemble' || kind === 'voicestudio.install') return l.renderMs
+  if (kind === 'export.render' || kind === 'ai.produce.assemble' || kind === 'voicestudio.install' || kind === 'recipe.run') return l.renderMs
   if (kind === 'ai.tts') return l.voiceMs
   return l.processingMs
 }

@@ -1,13 +1,14 @@
 // Queue visibility (A-9): for a space's queued jobs, their place in line, an estimated wait and why they wait. The
 // claim order is replayed: the worker slots (WORKER_CONCURRENCY shared + QUICK_JOB_CONCURRENCY quick-only, per worker
-// seen running jobs), the jobs running now, and the fair-share rule of claimNext (fewest running in the lane, then the
-// oldest). Durations are each kind's average run time over the last week (job.ms / job.runs in usage_daily); a wait
+// seen running jobs), the jobs running now, and the fair-share rule of claimNext (fewest running in the lane, then a
+// recipe's recordings last and never in every slot, then the oldest). Durations are each kind's average run time over the last week (job.ms / job.runs in usage_daily); a wait
 // that depends on a kind with no history is "unknown".
 import { and, eq, gte, inArray, ne, sql } from 'drizzle-orm'
 import type { JobKind, QueueInfo, QueueReason } from '@producer/core'
 import { ctx } from '../context'
 import { jobs, usageDaily } from '../db/schema'
 import { DAY_MS, utcDay } from '../services/metering'
+import { recipeSlots } from './queue'
 import { QUICK_KINDS } from './worker'
 
 /** At most this many queued jobs are replayed (past it, places in line are still counted; waits are unknown). */
@@ -62,11 +63,12 @@ export function replayQueue(input: {
   }
   // running jobs per space, as claimNext counts them: all of them for a shared slot, quick ones for a quick slot
   const busy = { any: new Map<string, number>(), quick: new Map<string, number>() }
-  const ends: Array<{ at: number; ws: string; quick: boolean }> = []
-  const start = (ws: string, quick: boolean, at: number) => {
+  const ends: Array<{ at: number; ws: string; quick: boolean; recipe: boolean }> = []
+  const start = (ws: string, kind: string, at: number) => {
+    const quick = isQuick(kind)
     busy.any.set(ws, (busy.any.get(ws) ?? 0) + 1)
     if (quick) busy.quick.set(ws, (busy.quick.get(ws) ?? 0) + 1)
-    ends.push({ at, ws, quick })
+    ends.push({ at, ws, quick, recipe: kind === 'recipe.run' })
   }
   for (const r of input.running) {
     const q = isQuick(r.kind)
@@ -75,7 +77,7 @@ export function replayQueue(input: {
     const d = dur(r.kind)
     // an overdue job is expected to need a little longer, not to be done already
     const left = Math.max((d ?? GUESS_MS) - r.elapsedMs, (d ?? GUESS_MS) * 0.1)
-    start(r.workspaceId, q, left)
+    start(r.workspaceId, r.kind, left)
     if (slot) Object.assign(slot, { used: true, freeAt: left, known: d !== undefined })
   }
   const out = new Map<string, Replayed>()
@@ -94,14 +96,17 @@ export function replayQueue(input: {
         if (e.quick) busy.quick.set(e.ws, (busy.quick.get(e.ws) ?? 1) - 1)
       }
     const counts = slot.quickOnly ? busy.quick : busy.any
+    const recipesFull = ends.filter((e) => e.recipe).length >= recipeSlots(input.concurrency)
+    const rank = (j: { kind: string; workspaceId: string }) => (counts.get(j.workspaceId) ?? 0) + (j.kind === 'recipe.run' ? 0.5 : 0)
     let pick = -1
     for (let i = 0; i < pending.length; i++) {
       if (slot.quickOnly && !isQuick(pending[i].kind)) continue
-      if (pick < 0 || (counts.get(pending[i].workspaceId) ?? 0) < (counts.get(pending[pick].workspaceId) ?? 0)) pick = i
+      if (recipesFull && pending[i].kind === 'recipe.run') continue
+      if (pick < 0 || rank(pending[i]) < rank(pending[pick])) pick = i
     }
     if (pick < 0) {
-      // a quick-only slot with nothing quick waiting stays idle
-      slot.freeAt = Infinity
+      // a quick-only slot with nothing quick waiting stays idle; a shared one with only recipes waiting, until one ends
+      slot.freeAt = slot.quickOnly ? Infinity : Math.min(...ends.filter((e) => e.recipe).map((e) => e.at))
       continue
     }
     const j = pending.splice(pick, 1)[0]
@@ -110,7 +115,7 @@ export function replayQueue(input: {
     const d = dur(j.kind)
     slot.freeAt = now + (d ?? GUESS_MS)
     slot.known = slot.known && d !== undefined
-    start(j.workspaceId, isQuick(j.kind), slot.freeAt)
+    start(j.workspaceId, j.kind, slot.freeAt)
   }
   for (const id of passed) {
     const r = out.get(id)

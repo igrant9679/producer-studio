@@ -12,7 +12,7 @@ import { clipSourceAt } from './speed'
 import { timelineAtSource } from './replace'
 import { CUTAWAY_PUSH } from './overlays'
 import { CAPTION_PRESETS } from './presets'
-import { applyCutPlan, buildCutPlan } from './retakes'
+import { type CutKind, applyCutPlan, buildCutPlan } from './retakes'
 import { verticalSafeRect } from './safeZones'
 import { type PersonSample, applyFollow, headHeight } from './follow'
 import { FACE_Y, type PunchStyle, applyPunchIns } from './punchIn'
@@ -147,8 +147,8 @@ export interface ShortOptions {
   asset: Asset
   moment: ShortMoment
   name?: string
-  /** Cut pauses, fillers and repeated lines (Edit my recording's plan, every repeated line keeping its last take). */
-  cut?: boolean
+  /** Cut pauses, fillers and repeated lines (Edit my recording's plan, every repeated line keeping its last take); a list: only those kinds. */
+  cut?: boolean | readonly CutKind[]
   captions?: boolean
   /** The hook as a title for the first seconds. */
   hook?: boolean
@@ -230,7 +230,11 @@ export function shortProject(o: ShortOptions): Project {
   p = addAsset(p, asset)
   const clip = createVideoItem(p.assets[asset.id], 0, { in: m.start, duration: r3(m.end - m.start), fit: 'cover', name: asset.name })
   p = addItem(p, clip)
-  if (o.cut !== false && asset.transcript) p = applyCutPlan(p, buildCutPlan(asset.transcript, { itemId: clip.id, assetId: asset.id, range: { start: m.start, end: m.end } }))
+  if (o.cut !== false && asset.transcript) {
+    const plan = buildCutPlan(asset.transcript, { itemId: clip.id, assetId: asset.id, range: { start: m.start, end: m.end } })
+    const kinds = typeof o.cut === 'object' ? o.cut : undefined
+    p = applyCutPlan(p, plan, kinds && new Set(plan.cuts.filter((c) => c.on && kinds.includes(c.kind)).map((c) => c.id)))
+  }
   const samples = o.samples?.filter((s) => s.t >= m.start - 1 && s.t <= m.end + 1) ?? []
   // zooms first: following reads the zoom to keep the person in the middle and the frame filled
   const punch = o.punch ?? 'smooth'

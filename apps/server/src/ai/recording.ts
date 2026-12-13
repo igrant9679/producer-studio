@@ -72,14 +72,14 @@ export function recordingPrompt(plan: CutPlan): { prompt: string; ids: Map<strin
 }
 
 /** The plan for a clip of a recording (the job's work, also callable inline in tests). */
-export async function recordingCutPlan(jc: JobContext, i: RecordingCutInput): Promise<CutPlan> {
+export async function recordingCutPlan(jc: JobContext, i: RecordingCutInput, o: { /** False: the AI isn't asked which take stays (a recipe that leaves repeats in). */ ask?: boolean } = {}): Promise<CutPlan> {
   jc.progress(0.02, 'Reading what was said')
   const transcript: Transcript = await ensureTranscript(i.assetId, subContext(jc, 0.02, 0.6, 'Transcribing'), { exact: true })
   jc.check()
   const clip = { itemId: i.itemId, assetId: i.assetId, range: { start: i.start, end: i.end } }
   const plan = buildCutPlan(transcript, clip)
   if (!plan.lines.length) return { ...plan, note: 'No speech was heard in this part of the recording, so there is nothing to cut by what is said.' }
-  if (!plan.groups.length) {
+  if (!plan.groups.length || o.ask === false) {
     jc.progress(1, 'Plan ready')
     return plan
   }

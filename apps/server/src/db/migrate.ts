@@ -1,5 +1,5 @@
 // Idempotent schema creation + a schema_version table for later migrations. Runs identically on PGlite and Postgres.
-export const SCHEMA_VERSION = 31
+export const SCHEMA_VERSION = 32
 
 export const DDL_V1 = `
 CREATE TABLE IF NOT EXISTS schema_version (id integer PRIMARY KEY, version integer NOT NULL, updated_at double precision NOT NULL);
@@ -934,6 +934,21 @@ CREATE INDEX IF NOT EXISTS agent_tokens_key_idx ON agent_tokens(key_id);
 DELETE FROM idempotency_keys WHERE path LIKE '/api/agents/%';
 `
 
+/** v32 — Recipes (roadmap step 15; core/recipes.ts): a space's saved ways of editing a recording. Not synced. */
+export const DDL_V32 = `
+CREATE TABLE IF NOT EXISTS space_recipes (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL,
+  name text NOT NULL,
+  steps jsonb NOT NULL,
+  uses integer NOT NULL DEFAULT 0,
+  created_by text NOT NULL,
+  created_at double precision NOT NULL,
+  updated_at double precision NOT NULL
+);
+CREATE INDEX IF NOT EXISTS space_recipes_workspace_idx ON space_recipes(workspace_id);
+`
+
 /** Ordered migrations after v1: [version, sql]. Append here; never edit a shipped entry. */
 export const MIGRATIONS: Array<[number, string]> = [
   [2, DDL_V2],
@@ -966,4 +981,5 @@ export const MIGRATIONS: Array<[number, string]> = [
   [29, DDL_V29],
   [30, DDL_V30],
   [31, DDL_V31],
+  [32, DDL_V32],
 ]

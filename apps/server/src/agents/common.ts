@@ -2,7 +2,7 @@
 // work waited for a little, transcripts made when the key may, and a project saved as the agent's.
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import { type ExportPublished, type Project, type Transcript, wordsNeedTiming } from '@producer/core'
+import { type ExportPublished, type Project, type RecipeResult, type Transcript, wordsNeedTiming } from '@producer/core'
 import { ToolError } from '../ai/tools'
 import { whisperAvailable, whisperLanguage } from '../ai/whisper'
 import { ctx } from '../context'
@@ -115,7 +115,7 @@ export async function transcriptOf(a: Agent, row: AssetRow, o: { exact?: boolean
 /** A job in a few words: never its whole result (a transcript, a script), only what it made. */
 export function jobForAgent(j: JobRow) {
   const d = jobDto(j)
-  const r = (d.result ?? {}) as { asset?: { id?: string; asset?: { id?: string } }; assetId?: string; exportId?: string; duration?: number; published?: ExportPublished }
+  const r = (d.result ?? {}) as Partial<Pick<RecipeResult, 'made' | 'did' | 'look'>> & { asset?: { id?: string; asset?: { id?: string } }; assetId?: string; exportId?: string; duration?: number; published?: ExportPublished }
   const assetId = r.asset?.asset?.id ?? r.asset?.id ?? r.assetId
   const done = d.status === 'done'
   return {
@@ -127,6 +127,8 @@ export function jobForAgent(j: JobRow) {
     ...(d.error ? { error: d.error } : {}),
     ...(done && assetId ? { assetId } : {}),
     ...(done && r.exportId ? { exportId: r.exportId } : {}),
+    // a recipe's run: the projects it made, what was done and what a person should look at
+    ...(done && d.kind === 'recipe.run' ? { projects: r.made, did: r.did, ...(r.look?.length ? { worthALook: r.look } : {}) } : {}),
     ...(done && r.published ? { url: r.published.url } : {}),
     ...(done && typeof r.duration === 'number' ? { seconds: r2(r.duration) } : {}),
   }

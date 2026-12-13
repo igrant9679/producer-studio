@@ -3,7 +3,7 @@
 // trash with Empty trash (A-13, A-14, A-15).
 import type { AssetRecord, AssetUsage } from '@producer/core'
 import clsx from 'clsx'
-import { ArchiveRestore, AudioLines, Check, Clapperboard, Copy, Download, Eye, FileUp, Image as ImageIcon, MoreHorizontal, Pencil, RotateCcw, Search, Sparkles, Trash2, Upload, Video, X } from 'lucide-react'
+import { ArchiveRestore, AudioLines, Check, ChefHat, Clapperboard, Copy, Download, Eye, FileUp, Image as ImageIcon, MoreHorizontal, Pencil, RotateCcw, Search, Sparkles, Trash2, Upload, Video, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, mediaUrl } from '../../lib/api'
@@ -12,6 +12,7 @@ import { CloudOnlyBadge, useOffline } from '../sync/offline'
 import { toast, toastError } from '../../lib/toast'
 import { InlineRename } from '../components/ProjectCard'
 import { filterAssets, ORIGIN_LABEL, projectFromClip, type AssetFilter, type LibraryView, type SortKey } from '../pages/libraryLogic'
+import { RunRecipeModal } from '../recipes/RunRecipe'
 import { liveBus, uploadFiles, uploadsIn, useUploads } from '../stores'
 import { useSystem } from '../system'
 import { CardSkeletons, ConfirmDialog, EmptyState, MenuList, Popover, Progress, Spinner, Thumb, useAsync, useEditGate, useFilePicker } from '../ui'
@@ -63,6 +64,7 @@ export function MediaTab({ v, update }: { v: LibraryView; update: (p: Partial<Li
   const [renaming, setRenaming] = useState<string>()
   const [confirm, setConfirm] = useState<{ items: AssetRecord[]; usage?: AssetUsage[] }>()
   const [moving, setMoving] = useState<AssetRecord[]>()
+  const [cooking, setCooking] = useState<AssetRecord[]>()
   const [replacing, setReplacing] = useState<{ id: string; progress: number }>()
   const [busy, setBusy] = useState(false)
   const uploads = useUploads((s) => s.items)
@@ -307,6 +309,7 @@ export function MediaTab({ v, update }: { v: LibraryView; update: (p: Partial<Li
           <button className="btn ghost sm" onClick={() => (s.all ? s.clear() : s.selectAll())}>{s.all ? 'Deselect all' : 'Select all'}</button>
           <span className="spacer" />
           <button className="btn sm" onClick={() => downloadAll(selected.map((a) => downloadUrl(mediaUrl(a.asset.id, 'source'))))}><Download size={14} /> Download</button>
+          {selected.some((a) => a.asset.kind === 'video') && <button className="btn sm" {...gate.props} onClick={() => setCooking(selected)}><ChefHat size={14} /> Run a recipe…</button>}
           <button className="btn sm" {...gate.props} onClick={() => setMoving(selected)}><Copy size={14} /> Copy or move…</button>
           <button className="btn sm" {...gate.props} onClick={() => void askDelete(selected)}><Trash2 size={14} /> Move to trash</button>
         </div>
@@ -350,6 +353,7 @@ export function MediaTab({ v, update }: { v: LibraryView; update: (p: Partial<Li
           {loading && <div className="row muted ps-lib-more"><Spinner size={14} /> Loading more…</div>}
         </>
       )}
+      {cooking && <RunRecipeModal picked={cooking} onClose={() => setCooking(undefined)} />}
       {preview && (
         <MediaPreview
           a={preview.a}

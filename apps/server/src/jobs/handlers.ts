@@ -16,6 +16,7 @@ import { copyAssetJob } from '../services/library'
 import { customizeLibraryJob, makeLibraryJob } from '../services/media-library'
 import { projectMusicJob } from '../services/project-music'
 import { recordingCutJob } from '../ai/recording'
+import { recipeRunJob } from '../ai/recipes'
 import { shortsJob } from '../ai/shorts'
 import { postWordsJob } from '../ai/postWords'
 import { thumbsJob } from '../ai/thumbnails'
@@ -80,6 +81,7 @@ export function registerHandlers() {
   registerHandler('project.music', projectMusicJob)
   registerHandler('ai.recording.cut', recordingCutJob)
   registerHandler('ai.recording.shorts', shortsJob)
+  registerHandler('recipe.run', recipeRunJob)
   registerHandler('ai.recording.graphics', recordingGraphicsJob)
   registerHandler('ai.recording.picture', recordingPictureJob)
   registerHandler('ai.recording.picture.render', recordingPictureRenderJob)

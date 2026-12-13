@@ -18,6 +18,7 @@ const pages = {
   templates: () => import('./pages/TemplatesPage'),
   library: () => import('./pages/LibraryPage'),
   tools: () => import('./pages/ToolsPage'),
+  recipes: () => import('./pages/RecipesPage'),
   brand: () => import('./pages/BrandPage'),
   space: () => import('./pages/SpacePage'),
   welcome: () => import('./pages/WelcomePage'),
@@ -46,6 +47,7 @@ const VoiceStudio = lazy(pages.voice)
 const TemplatesPage = lazy(pages.templates)
 const LibraryPage = lazy(pages.library)
 const ToolsPage = lazy(pages.tools)
+const RecipesPage = lazy(pages.recipes)
 const BrandPage = lazy(pages.brand)
 const SpacePage = lazy(pages.space)
 const WelcomePage = lazy(pages.welcome)
@@ -128,6 +130,7 @@ export function ShellRoutes() {
             <Route path="templates" element={<TemplatesPage />} />
             <Route path="library" element={<LibraryPage />} />
             <Route path="tools" element={<ToolsPage />} />
+            <Route path="recipes" element={<RecipesPage />} />
             <Route path="brand" element={<BrandPage />} />
             <Route path="space" element={<SpacePage />} />
             <Route path="welcome" element={<WelcomePage />} />

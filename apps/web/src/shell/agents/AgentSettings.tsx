@@ -185,7 +185,7 @@ export function AgentSettings() {
   return (
     <div className="ps-agents">
       <p className="ps-agent-lead">
-        Connect Claude, ChatGPT or another AI app you already use to {space ? <b>{space}</b> : 'this space'}, then ask it to find your recordings, read what is said, cut and caption projects, make shorts, export them and write the posts. Every change to a project shows in the editor and in version history, where you can go back. A video it sends to Publisher still waits for approval there. It can’t delete projects or media, invite people, change settings or spend this space’s AI.
+        Connect Claude, ChatGPT or another AI app you already use to {space ? <b>{space}</b> : 'this space'}, then ask it to find your recordings, read what is said, cut and caption projects, make shorts, run your recipes, export them and write the posts. Every change to a project shows in the editor and in version history, where you can go back. A video it sends to Publisher still waits for approval there. It can’t delete projects or media, invite people, change settings or spend this space’s AI.
       </p>
       {data.keys.length > 0 && (
         <ul className="ps-agent-keys">
