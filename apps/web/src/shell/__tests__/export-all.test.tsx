@@ -284,6 +284,7 @@ describe('Export all on the “shorts are ready” window', () => {
     vi.spyOn(api, 'recordingShorts').mockResolvedValue({ id: 'j1', status: 'queued', progress: 0 } as never)
     vi.spyOn(api, 'asset').mockResolvedValue({ asset, workspaceId: 'w1', status: 'ready', origin: 'upload', createdAt: 1 } as never)
     vi.spyOn(api, 'smartTools').mockResolvedValue({ follow: { available: false, why: 'off' }, why: {} } as never)
+    vi.spyOn(api, 'conversation').mockResolvedValue({ conversation: null })
     let n = 0
     vi.spyOn(api, 'createProject').mockImplementation(async (b) => ({ summary: { id: `p${++n}`, name: b.name } }) as never)
     const exportRoom = room ? vi.spyOn(api, 'exportRoom').mockResolvedValue(room) : vi.mocked(api.exportRoom)

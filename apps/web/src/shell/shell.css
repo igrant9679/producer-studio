@@ -254,6 +254,9 @@
   .ps-nav-foot { padding: 10px; }
   .ps-desktop-badge { display: none; }
   .ps-nav-head { justify-content: center; }
+  /* the rail scrolls, which would cut its menus off at its edge: they open beside it, level with their button */
+  .ps-nav .ps-pop { position: fixed; left: 76px !important; right: auto !important; top: auto !important; bottom: auto !important; align-self: flex-start; }
+  .ps-nav .ps-pop[data-up] { align-self: flex-end; }
 }
 @media (max-width: 1200px) {
   .ps-page { padding: 26px 26px 64px; }

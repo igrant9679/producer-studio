@@ -69,6 +69,8 @@ function partnersOf(p: Project, it: Item): Item[] {
 function look(it: Item): string {
   const { id: _i, start: _s, duration: _d, linkId: _l, ...rest } = it as Item & Record<string, unknown>
   for (const k of ['in', 'phase', 'fadeIn', 'fadeOut', 'animations', 'transitionOut', 'name']) delete (rest as Record<string, unknown>)[k]
+  // two pieces of one shot of a conversation: which of them the framing cut off doesn't matter
+  if (it.type === 'video' && it.shot) (rest as Record<string, unknown>).shot = [it.shot.kind, it.shot.who, it.shot.half]
   return JSON.stringify(rest)
 }
 

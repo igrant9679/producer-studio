@@ -1120,6 +1120,27 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   so). `/recipes?run=<id>&on=<asset ids>` opens the run window ready to start.
   **Agents** (`agents/recipes.ts`): `list_recipes`, and `run_recipe`, which starts only a recipe that asks no AI; for the
   rest it answers with the price and that link, and the person presses Run.
+- **Conversations** (roadmap step 16, 13 Dec 2026; no migration: kept in `assets.meta.conversation`). Who speaks when,
+  where each sits, and the cut to whoever is talking. `GET/POST/PATCH /api/assets/:id/conversation` and
+  `POST /api/assets/line-up`; one job, `media.conversation` (`media/conversation.ts`): transcribe if needed, tell the
+  voices apart (`media/diarize.ts`: pyannote segmentation-3.0, then WeSpeaker embeddings grouped by likeness), find the
+  faces in up to a few hundred pictures (`media/faces.ts`: YuNet), and match each voice to the mouth that moves while it
+  talks (`match: 'sure' | 'guess'`). All on the CPU in `vendor/voices` and `vendor/yunet` (licences and checksums in
+  their `PROVENANCE.md`; WeSpeaker's CC-BY-4.0 asks for the credit kept there). Nothing goes to an AI, and nobody is
+  recognised: the person names each voice. The names go on the transcript's segments, and a rename in the transcript
+  comes back (`followNames`); transcribing again keeps who said what (`ai/speech.ts`).
+  **Several cameras** (`media/lineup.ts`): each file's loudness curve is matched in stretches across the recording, which
+  gives its offset and its clock's drift; one with nothing in common starts with the others (`heard: false`) and the
+  window says so. The sound heard (the clearest, or all together) becomes a new audio asset, `as_<jobId>`, which owns
+  the transcript and the conversation. The job is refused past 3 hours or 6 files.
+  **Framing** is core's, with no server: `core/conversation.ts` `planShots` then `frameConversation`. A shot is an
+  ordinary piece of the recording with a `crop` and a `shot` mark; a split view's other half is a muted piece linked to
+  it on the track "Split view". `unframeConversation` joins up only what it cut and nobody has changed. Clean up first,
+  then frame: a cut made later splits a shot, which is harmless, and framing again re-plans it. Each shot keeps the
+  faces it was framed around (`shot.view`), so `setAspect` can frame it again for another shape (`reshapeShots`).
+  **Windows**: `editor/Conversation.tsx` (a clip's menu → Frame the conversation…; the Shot buttons in Properties),
+  `shell/EditConversation.tsx` (Create new → Edit a conversation; opens `/edit/:id?conversation=` or `?cameras=`).
+  Make shorts, recipes and the agents' `make_shorts` frame whoever is talking when the recording's people are known.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

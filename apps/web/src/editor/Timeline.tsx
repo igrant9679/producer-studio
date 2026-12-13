@@ -64,6 +64,7 @@ import {
   X,
   SlidersHorizontal,
   UserRound,
+  Users,
   Smartphone,
   ChefHat,
 } from 'lucide-react'
@@ -99,6 +100,7 @@ import { canCleanUp, openRecordingCleanup } from './RecordingCleanup'
 import { openMakeShorts } from '../shell/MakeShorts'
 import { openSaveRecipe } from '../shell/recipes/SaveRecipe'
 import { openPunchIns } from './PunchIns'
+import { openConversation } from './Conversation'
 import {
   HEADER_W,
   RULER_H,
@@ -1172,7 +1174,7 @@ const ClipView = memo(function ClipView({ item, trackKind, trackLocked, trackMai
   const color = kindColor({ kind: trackKind } as Track, item)
   const [dropOn, setDropOn] = useState(false)
   const label =
-    item.type === 'text' ? item.text : item.type === 'caption' ? item.text : item.name ?? asset?.name ?? item.type
+    item.type === 'text' ? item.text : item.type === 'caption' ? item.text : item.type === 'video' && item.shot?.label ? item.shot.label : item.name ?? asset?.name ?? item.type
   const Icon = item.type === 'video' ? Film : item.type === 'image' ? ImageIcon : item.type === 'audio' ? AudioLines : item.type === 'text' ? Type : item.type === 'shape' ? Shapes : item.type === 'adjustment' ? SlidersHorizontal : Subtitles
   const kfTimes = useMemo(() => {
     if (!('keyframes' in item) || !item.keyframes) return []
@@ -1434,6 +1436,7 @@ function ContextMenu({ ctx, onClose, onTransition }: { ctx: Ctx; onClose: () => 
           {canCleanUp(it) && <MenuItem icon={<ChartColumn size={14} />} label="Add graphics…" onClick={run(() => void openGraphics({ itemId: it.id }))} />}
           {it.type === 'video' && it.freezeAt === undefined && <MenuItem icon={<Smartphone size={14} />} label="Make shorts from this recording…" onClick={run(() => !A.demoBlocked('Make shorts') && openMakeShorts(it.assetId, cutawaysOver(useEditor.getState().project, it.assetId)))} />}
           {it.type === 'video' && it.freezeAt === undefined && <MenuItem icon={<ZoomIn size={14} />} label="Punch-in zooms…" onClick={run(() => openPunchIns(it.id))} />}
+          {it.type === 'video' && it.freezeAt === undefined && <MenuItem icon={<Users size={14} />} label="Frame the conversation…" onClick={run(() => void openConversation(it.id))} />}
           {canCleanUp(it) && <MenuItem icon={<ChefHat size={14} />} label="Save as a recipe…" onClick={run(() => !A.demoBlocked('Recipes') && openSaveRecipe(recipeFromProject(useEditor.getState().project)))} />}
           {inFrontOf.length > 0 && <MenuItem icon={<UserRound size={14} />} label="Put the person in front" onClick={run(() => void putPersonInFront(inFrontOf))} />}
           {(it.type === 'video' || it.type === 'audio') && (

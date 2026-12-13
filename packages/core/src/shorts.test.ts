@@ -5,7 +5,7 @@ import { createImageItem, createProject, createTrack, createVideoItem } from './
 import { verticalSafeRect } from './safeZones'
 import { HOOK_SECONDS, MAX_SHORTS, SHORT_SECONDS, SHORT_SIZE, checkMoments, momentText, nudgeMoment, overlapping, shortCaptionStyle, shortLines, shortProject, cutawaysOver } from './shorts'
 import { checkProject } from './finishCheck'
-import type { Asset, ImageItem, TextItem, Transcript, TranscriptWord, VideoItem } from './types'
+import type { Asset, ImageItem, Project, TextItem, Transcript, TranscriptWord, VideoItem } from './types'
 
 /** `n` sentences of ten words, each ending in a full stop, 0.6 s apart: about 4.1 s a line. */
 function talk(n: number): Transcript {
@@ -189,6 +189,37 @@ describe('punch-in zooms in a short', () => {
     expect(zoomed.length).toBeGreaterThan(1)
     expect(zoomed.some((v) => v.transform.scale > 1 || v.keyframes.scale)).toBe(true)
     expect(vids(shortProject({ asset, moment, punch: 'none' })).every((v) => v.transform.scale === 1 && !v.keyframes.scale)).toBe(true)
+  })
+})
+
+describe('a short of a conversation (step 16)', () => {
+  const seat = (id: string, x: number) => ({ id, box: { x, y: 0.4, w: 0.08, h: 0.2 }, share: 1, at: 1 })
+  const c = {
+    version: 1 as const,
+    people: [
+      { id: 'p1', name: 'Sam', seconds: 90, sample: { start: 1, end: 4 }, seat: 's1' },
+      { id: 'p2', name: 'Ada', seconds: 80, sample: { start: 26, end: 30 }, seat: 's2' },
+    ],
+    turns: [{ start: 0, end: 25, who: 0 }, { start: 25, end: 170, who: 1 }],
+    seats: [seat('s1', 0.25), seat('s2', 0.75)],
+  }
+  const m = checkMoments(lines, [{ fromLine: 4, toLine: 9, title: 'T', hook: 'H' }])[0]
+  const main = (p: Project) => p.tracks.find((t) => t.main)!.items as VideoItem[]
+  it('shows whoever is talking, filling the tall frame, and doesn’t also follow one person', () => {
+    const samples = Array.from({ length: 341 }, (_, i) => ({ t: i / 2, head: { x: i / 2 < 25 ? 0.3 : 0.7, y: 0.3 } }))
+    const p = shortProject({ asset, moment: m, conversation: c, samples })
+    const is = main(p)
+    expect([...new Set(is.map((i) => i.shot?.label))]).toEqual(['Sam', 'Ada'])
+    for (const i of is) {
+      expect(i.crop).toBeTruthy()
+      expect(i.keyframes?.x).toBeUndefined()
+      const w = (1 - i.crop!.left - i.crop!.right) * 1920
+      const h = (1 - i.crop!.top - i.crop!.bottom) * 1080
+      expect(w / h).toBeCloseTo(1080 / 1920, 1)
+    }
+  })
+  it('is an ordinary short when the recording cuts between people already, or nobody who talks is in the picture', () => {
+    for (const x of [{ ...c, edited: true }, { ...c, people: c.people.map(({ seat: _, ...q }) => q) }, null]) expect(main(shortProject({ asset, moment: m, conversation: x })).some((i) => i.shot)).toBe(false)
   })
 })
 

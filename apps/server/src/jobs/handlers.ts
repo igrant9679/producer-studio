@@ -21,6 +21,7 @@ import { shortsJob } from '../ai/shorts'
 import { postWordsJob } from '../ai/postWords'
 import { thumbsJob } from '../ai/thumbnails'
 import { trackJob } from '../media/track'
+import { conversationJob } from '../media/conversation'
 import { recordingGraphicsJob } from '../ai/graphics'
 import { recordingPictureJob, recordingPictureRenderJob } from '../ai/graphicPicture'
 import { exportCheckJob } from '../render/finishCheck'
@@ -73,6 +74,7 @@ export function registerHandlers() {
   registerHandler('media.voice', polishVoice)
   registerHandler('media.bgremove', removeBackground)
   registerHandler('media.track', trackJob)
+  registerHandler('media.conversation', conversationJob)
   registerHandler('media.smooth', makeSmoothCopy)
   registerHandler('media.sketch', sketchPicture)
   registerHandler('asset.copy', copyAssetJob)

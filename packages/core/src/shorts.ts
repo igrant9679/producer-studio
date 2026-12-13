@@ -14,6 +14,7 @@ import { CUTAWAY_PUSH } from './overlays'
 import { CAPTION_PRESETS } from './presets'
 import { type CutKind, applyCutPlan, buildCutPlan } from './retakes'
 import { verticalSafeRect } from './safeZones'
+import { type Conversation, canFrame, frameConversation } from './conversation'
 import { type PersonSample, applyFollow, headHeight } from './follow'
 import { FACE_Y, type PunchStyle, applyPunchIns } from './punchIn'
 import type { Asset, AudioItem, CaptionStyle, Item, Project, Transcript, VideoItem } from './types'
@@ -154,6 +155,8 @@ export interface ShortOptions {
   hook?: boolean
   /** Where the person's head is over the moment (the 'media.track' job): the frame follows them. */
   samples?: PersonSample[]
+  /** Who speaks when in it, when that has been worked out: each short shows whoever is talking (and `samples` isn't needed). */
+  conversation?: Conversation | null
   /** Punch-in zooms at the jump cuts and key moments (part 7c); smooth unless said. */
   punch?: PunchStyle
   /** Cutaways from the edited recording (step 9c, `cutawaysOver`): the ones inside the moment go on, over the same words. */
@@ -235,6 +238,7 @@ export function shortProject(o: ShortOptions): Project {
     const kinds = typeof o.cut === 'object' ? o.cut : undefined
     p = applyCutPlan(p, plan, kinds && new Set(plan.cuts.filter((c) => c.on && kinds.includes(c.kind)).map((c) => c.id)))
   }
+  if (canFrame(o.conversation)) p = frameConversation(p, asset.id, o.conversation).project
   const samples = o.samples?.filter((s) => s.t >= m.start - 1 && s.t <= m.end + 1) ?? []
   // zooms first: following reads the zoom to keep the person in the middle and the frame filled
   const punch = o.punch ?? 'smooth'

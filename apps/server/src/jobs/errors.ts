@@ -29,6 +29,7 @@ const WHAT: Record<string, string> = {
   'media.denoise': 'Denoising',
   'media.bgremove': 'Removing the background',
   'media.track': 'Finding where you are in the frame',
+  'media.conversation': 'Working out who speaks when',
   'media.smooth': 'Smooth slow motion',
   'media.sketch': 'Sketching the picture in',
   'library.make': 'Making a media library item',

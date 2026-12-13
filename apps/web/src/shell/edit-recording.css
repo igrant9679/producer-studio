@@ -50,3 +50,6 @@
 .ps-ms-check { display: flex; gap: 8px; align-items: flex-start; }
 .ps-ms-state { font-style: normal; font-size: 0.85em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
 .ps-ms-bad { color: var(--danger, #c0392b); }
+.ps-ec-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.ps-ec-list li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--border); }
+.ps-ec-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

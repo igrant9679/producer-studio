@@ -1,5 +1,6 @@
 // HTTP API contract shared by apps/web and apps/server. All routes are under /api, JSON bodies,
 // cookie auth (httpOnly `ps_session`). Errors: non-2xx with `ApiError` body.
+import type { Conversation } from './conversation'
 import type { Asset, Project, ProducerMeta, ScriptScene, Transcript } from './types'
 import type { SyncBlock, SyncFont, SyncKit, SyncUpload } from './sync'
 import type { RuleWhere } from './spaceRules'
@@ -382,6 +383,34 @@ export function transcriptRev(t: Transcript): string {
   return spk ? `${rev}:${spk.toString(36)}` : rev
 }
 
+// ---- conversations (roadmap step 16; conversation.ts) ----
+// GET   /api/assets/:id/conversation            -> ConversationInfo (null until somebody has asked for it)
+// POST  /api/assets/:id/conversation  {count?}  -> Job<ConversationResult>: who speaks when, and where each sits
+// PATCH /api/assets/:id/conversation  {people: [{id, name?, seat?}]} -> {conversation, asset: AssetRecord}
+// POST  /api/assets/line-up  LineUpRequest      -> Job<ConversationResult>: several cameras, lined up by their sound.
+//       The result's assetId is a new recording of what is heard; the conversation and its cameras are kept with it.
+export interface ConversationInfo {
+  conversation: Conversation | null
+  /** Why this server can't tell voices apart (absent: it can). */
+  missing?: string
+}
+
+export interface ConversationResult {
+  assetId: string
+  conversation: Conversation
+  /** Its lines under their speakers (absent when this server can't transcribe). */
+  transcript?: Transcript
+}
+
+export interface LineUpRequest {
+  assetIds: string[]
+  /** How many people speak, when the person said. */
+  count?: number
+  /** Whose sound to use: one recording's id, or 'all' together. Absent: the clearest, or all when they share none. */
+  sound?: string
+  projectId?: string
+}
+
 // ---- jobs ----
 // GET /api/jobs/:id                    -> Job
 // GET /api/jobs?projectId=&workspaceId=&cursor=&limit= -> Page<Job>
@@ -389,7 +418,7 @@ export function transcriptRev(t: Transcript): string {
 // GET /api/events?workspaceId=         -> text/event-stream, events: `job` (Job), `asset` (AssetRecord), `project`
 //   ({id, version, deleted?}: created, saved, renamed, trashed/restored, template flag, deleted), `workspace`
 //   ({id, name?, deleted, members?, brand?}: renamed, deleted, members changed, brand kit saved), `sync`
-export type JobKind = 'asset.process' | 'ai.transcribe' | 'ai.tts' | 'ai.produce.script' | 'ai.produce.assemble' | 'export.render' | 'voice.relay' | 'voicestudio.install' | 'voicestudio.task' | 'media.scenes' | 'media.stabilise' | 'media.denoise' | 'media.bgremove' | 'media.track' | 'media.smooth' | 'media.sketch' | 'asset.copy' | 'library.make' | 'library.custom' | 'project.music' | 'ai.recording.cut' | 'ai.recording.shorts' | 'recipe.run' | 'media.voice' | 'ai.recording.graphics' | 'ai.recording.picture' | 'ai.recording.picture.render' | 'export.check' | 'export.look' | 'media.website' | 'media.cutaway' | 'ai.record.script' | 'ai.captions.translate' | 'ai.dub' | 'publisher.send' | 'ai.export.post' | 'ai.export.thumbs'
+export type JobKind = 'asset.process' | 'ai.transcribe' | 'ai.tts' | 'ai.produce.script' | 'ai.produce.assemble' | 'export.render' | 'voice.relay' | 'voicestudio.install' | 'voicestudio.task' | 'media.scenes' | 'media.stabilise' | 'media.denoise' | 'media.bgremove' | 'media.track' | 'media.conversation' | 'media.smooth' | 'media.sketch' | 'asset.copy' | 'library.make' | 'library.custom' | 'project.music' | 'ai.recording.cut' | 'ai.recording.shorts' | 'recipe.run' | 'media.voice' | 'ai.recording.graphics' | 'ai.recording.picture' | 'ai.recording.picture.render' | 'export.check' | 'export.look' | 'media.website' | 'media.cutaway' | 'ai.record.script' | 'ai.captions.translate' | 'ai.dub' | 'publisher.send' | 'ai.export.post' | 'ai.export.thumbs'
 export type JobStatus = 'queued' | 'running' | 'done' | 'error' | 'cancelled'
 
 export interface Job<R = unknown> {

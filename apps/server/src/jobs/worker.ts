@@ -96,6 +96,7 @@ const WHAT: Partial<Record<JobKind, string>> = {
   'media.denoise': 'Denoising',
   'media.bgremove': 'Removing the background',
   'media.track': 'Finding where you are in the frame',
+  'media.conversation': 'Working out who speaks when',
   'media.smooth': 'Smooth slow motion',
   'media.sketch': 'Sketching the picture in',
   'asset.copy': 'Copying the clip',
@@ -131,7 +132,7 @@ export const QUICK_KINDS: readonly JobKind[] = ['asset.process', 'ai.transcribe'
 /** The longest a job of this kind may run: renders long, processing medium, voice short. */
 export function maxRunMs(kind: string): number {
   const l = ctx().config.jobLimits
-  if (kind === 'export.render' || kind === 'ai.produce.assemble' || kind === 'voicestudio.install' || kind === 'recipe.run') return l.renderMs
+  if (kind === 'export.render' || kind === 'ai.produce.assemble' || kind === 'voicestudio.install' || kind === 'recipe.run' || kind === 'media.conversation') return l.renderMs
   if (kind === 'ai.tts') return l.voiceMs
   return l.processingMs
 }

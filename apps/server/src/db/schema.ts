@@ -122,6 +122,8 @@ export interface AssetMeta {
   beats?: { bpm?: number; times: number[] }
   /** Graphics over footage (part 2b): where the person is in this recording, from the space's AI or the picture. */
   framing?: import('@producer/core').Framing
+  /** Who speaks when in it, the names given, and where each sits (roadmap step 16, media/conversation.ts). */
+  conversation?: import('@producer/core').Conversation
   tts?: { text: string; voice: string; speed: number; /** How it was said (VoiceStudio voices, see TtsInput.emotion). */ emotion?: string }
   codec?: string
   /** Made for a scene of a video made from an idea: what was asked for (re-assembling reuses it while that's unchanged). */

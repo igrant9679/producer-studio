@@ -305,6 +305,8 @@ export interface VideoItem extends ItemBase, VisualProps, SmartProps {
   pitchShift?: boolean
   /** Smooth slow motion (E-17): a copy of the picture with frames made in between, played in place of the source. */
   smooth?: SmoothCopy
+  /** What this piece shows of a conversation (roadmap step 16): who is framed, and how it was before. */
+  shot?: import('./conversation').ShotMark
 }
 
 /**

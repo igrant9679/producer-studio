@@ -31,6 +31,7 @@ import {
   runCaptions,
   runCuts,
   runPicture,
+  canFrame,
   shortProject,
   wordLines,
 } from '@producer/core'
@@ -232,15 +233,16 @@ async function makeShorts(jc: JobContext, i: RecipeRunInput, p: Project, asset: 
   const moments = plan.moments.slice(0, steps.shorts)
   if (!moments.length) return []
   let samples: PersonSample[] | undefined
+  const talk = (await loadAsset(i.assetId)).meta?.conversation
   try {
-    samples = (await trackJob(stepContext(jc, 0.88, 0.97, { workspaceId: i.workspaceId, assetId: i.assetId, ranges: moments.map((m) => ({ start: m.start, end: m.end })) }))).samples
+    if (!canFrame(talk)) samples = (await trackJob(stepContext(jc, 0.88, 0.97, { workspaceId: i.workspaceId, assetId: i.assetId, ranges: moments.map((m) => ({ start: m.start, end: m.end })) }))).samples
   } catch (err) {
     if (jc.signal.aborted || err instanceof CancelledError) throw err
     look.push(`The shorts are framed from the middle, not on the speaker (${why(err)}).`)
   }
   const carried = steps.cutaways ? cutawaysOver(p, asset.id) : []
   return moments.map((m) => {
-    const doc = shortProject({ asset, moment: m, name: m.title, cut: steps.cuts, captions: !!steps.captions, hook: true, punch: steps.zooms, samples, ...(carried.length ? { cutaways: carried } : {}) })
+    const doc = shortProject({ asset, moment: m, name: m.title, cut: steps.cuts, captions: !!steps.captions, hook: true, punch: steps.zooms, samples, conversation: talk, ...(carried.length ? { cutaways: carried } : {}) })
     return steps.look ? (applyRecordingLook(doc, [asset.id], steps.look)?.project ?? doc) : doc
   })
 }

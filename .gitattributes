@@ -2,3 +2,6 @@
 apps/server/vendor/lottie/lottie.js -text
 apps/server/vendor/peeps/peeps.json -text
 apps/server/vendor/modnet/modnet.onnx binary
+apps/server/vendor/voices/segmentation.onnx binary
+apps/server/vendor/voices/embedding.onnx binary
+apps/server/vendor/yunet/yunet.onnx binary

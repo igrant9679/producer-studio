@@ -2,20 +2,22 @@
 // of a clip's media, or a picture sketched in (editors). The editor swaps the copy in when the job is done.
 import { Hono } from 'hono'
 import * as z from 'zod/v4'
-import type { JobKind, SmartTool } from '@producer/core'
-import { SKETCH_SECONDS, SKETCH_STYLES } from '@producer/core'
+import type { ConversationInfo, JobKind, SmartTool } from '@producer/core'
+import { MAX_PEOPLE, NAME_MAX, SKETCH_SECONDS, SKETCH_STYLES, namePeople } from '@producer/core'
 import { type AppEnv, requireUser } from '../auth'
-import { jobDto } from '../dto'
+import { assetRecord, jobDto } from '../dto'
 import { HttpError, body, requireRole } from '../http'
 import { enqueue } from '../jobs/queue'
 import { assertQueueRoom } from '../limits'
 import fs from 'node:fs'
 import { ctx } from '../context'
 import { builtinMatting, cutOutStill } from '../media/matting'
+import { CAMERAS_MAX, conversationMissing, startConversation, startLineUp } from '../media/conversation'
 import { TRACK_LIMITS, startTrack } from '../media/track'
 import { probe } from '../media/process'
 import { smartToolsInfo } from '../media/smartTools'
-import { type AssetRow, loadAsset, localSource, tmpDir } from '../services/assets'
+import { type AssetRow, loadAsset, localSource, mergeAssetMeta, tmpDir } from '../services/assets'
+import { assertProjectInWorkspace } from '../services/projects'
 
 /** Mounted at /api/smart-tools. */
 export const smartToolsRoutes = new Hono<AppEnv>()
@@ -128,6 +130,52 @@ smartRoutes.post('/:id/track', async (c) => {
   const b = await body(c, z.object({ ranges: z.array(range).min(1).max(TRACK_LIMITS.ranges) }))
   const j = await startTrack(a, u.id, b.ranges)
   return c.json(jobDto(j))
+})
+
+/**
+ * Conversations (roadmap step 16). Who speaks when in a recording and where each sits, as far as it is known: null
+ * until the job ('media.conversation') has listened. The names are the person's own; nothing recognises anybody.
+ */
+smartRoutes.get('/:id/conversation', async (c) => {
+  const u = requireUser(c)
+  const a = await loadAsset(c.req.param('id'))
+  await requireRole(u.id, a.workspaceId, 'viewer')
+  const why = conversationMissing()
+  const known = a.meta?.conversation
+  return c.json({ conversation: known?.people.length ? known : null, ...(why ? { missing: why } : {}) } satisfies ConversationInfo)
+})
+
+const Count = z.number().int().min(1).max(MAX_PEOPLE).optional()
+
+smartRoutes.post('/:id/conversation', async (c) => {
+  const u = requireUser(c)
+  const a = await loadAsset(c.req.param('id'))
+  await requireRole(u.id, a.workspaceId, 'editor')
+  const b = await body(c, z.object({ count: Count }))
+  return c.json(jobDto(await startConversation(a, u.id, b.count)))
+})
+
+/** Names given, places in the picture put right. Two given the same name become one person; the transcript follows. */
+smartRoutes.patch('/:id/conversation', async (c) => {
+  const u = requireUser(c)
+  const a = await loadAsset(c.req.param('id'))
+  await requireRole(u.id, a.workspaceId, 'editor')
+  const b = await body(c, z.object({ people: z.array(z.object({ id: z.string().max(20), name: z.string().max(NAME_MAX * 2).optional(), seat: z.string().max(20).nullable().optional() })).max(MAX_PEOPLE) }))
+  if (!a.meta?.conversation?.people.length) throw new HttpError(409, 'conflict', 'Nobody has worked out who speaks in this recording yet')
+  const r = namePeople(a.meta.conversation, a.meta.transcript, b.people)
+  const row = await mergeAssetMeta(a.id, { conversation: r.conversation, ...(r.transcript ? { transcript: r.transcript } : {}) })
+  return c.json({ conversation: r.conversation, asset: assetRecord(row) })
+})
+
+/** One conversation recorded with several cameras (or a camera and a recorder): lined up by their sound, then as above. */
+smartRoutes.post('/line-up', async (c) => {
+  const u = requireUser(c)
+  const b = await body(c, z.object({ assetIds: z.array(z.string().max(80)).min(2).max(CAMERAS_MAX), count: Count, sound: z.string().max(80).optional(), projectId: z.string().max(80).optional() }))
+  const rows = await Promise.all(b.assetIds.map(loadAsset))
+  for (const a of rows) await requireRole(u.id, a.workspaceId, 'editor')
+  if (new Set(rows.map((a) => a.workspaceId)).size > 1) throw new HttpError(400, 'invalid', 'The recordings must be in the same space')
+  if (b.projectId) await assertProjectInWorkspace(b.projectId, rows[0].workspaceId)
+  return c.json(jobDto(await startLineUp(rows, u.id, { count: b.count, sound: b.sound, projectId: b.projectId })))
 })
 
 /**

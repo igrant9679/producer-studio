@@ -31,6 +31,7 @@ import { useEffect, useState } from 'react'
 import * as A from './actions'
 import { ColorInput, Empty, Field, KeyframeToggle, NumberInput, Section, Segmented, Slider, Toggle, useThrottledPlayhead } from './controls'
 import { resetDemoProject } from './demo'
+import { ShotButtons } from './Conversation'
 import { SpeedTab } from './SpeedPanel'
 import { PANEL_ID, PanelTabs, panelTabId } from './PanelTabs'
 import { AlignButtons } from './AlignTools'
@@ -300,6 +301,11 @@ function BasicTab({ item, main }: { item: VisualItem; main: boolean }) {
   const media = item.type === 'video' || item.type === 'image'
   return (
     <>
+      {item.type === 'video' && item.shot && (
+        <Section title="Shot">
+          <ShotButtons item={item} />
+        </Section>
+      )}
       <Section
         title="Transform"
         right={

@@ -398,6 +398,7 @@ export function Popover({ trigger, children, align = 'left', className, style, o
       {open && (
         <div
           ref={popRef}
+          data-up={flip.up || undefined}
           className={clsx('ps-pop', className)}
           onKeyDown={onKeyDown}
           style={{ top: 'calc(100% + 6px)', [side]: 0, ...style, ...(flip.side ? { [side === 'left' ? 'right' : 'left']: 'auto', [side]: 0 } : {}), ...(flip.up ? { top: 'auto', bottom: 'calc(100% + 6px)' } : {}) }}

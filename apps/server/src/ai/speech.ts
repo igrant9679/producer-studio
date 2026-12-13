@@ -1,7 +1,7 @@
 // Transcription and TTS as reusable steps (used by their jobs, by produce.assemble and by the assistant).
 import fs from 'node:fs'
 import path from 'node:path'
-import { isProfileVoice, type AssetRecord, type Transcript, wordsNeedTiming } from '@producer/core'
+import { isProfileVoice, type AssetRecord, type Conversation, type Transcript, labelTranscript, wordsNeedTiming } from '@producer/core'
 import { assetRecord } from '../dto'
 import type { JobContext } from '../jobs/worker'
 import { log } from '../log'
@@ -32,7 +32,8 @@ export async function transcribeAsset(assetId: string, language: string | undefi
     const src = await localSource(row, work, row.audioKey ?? row.sourceKey)
     jc.check()
     jc.progress(0.08, 'Transcribing')
-    const transcript = await transcribeFile(src, { language, workDir: work, signal: jc.signal, progress: (f) => jc.progress(0.08 + f * 0.9, 'Transcribing') })
+    const heard = await transcribeFile(src, { language, workDir: work, signal: jc.signal, progress: (f) => jc.progress(0.08 + f * 0.9, 'Transcribing') })
+    const transcript = withSpeakers(heard, (await loadAsset(assetId)).meta?.conversation)
     const asset = await mergeAssetMeta(assetId, { transcript })
     jc.progress(1, `${transcript.segments.length} segments`)
     return { asset, transcript }
@@ -40,6 +41,9 @@ export async function transcribeAsset(assetId: string, language: string | undefi
     fs.rm(work, { recursive: true, force: true }, () => undefined)
   }
 }
+
+/** New words under the people already told apart in the recording (media/conversation.ts). */
+const withSpeakers = (tr: Transcript, c: Conversation | undefined): Transcript => (c ? labelTranscript(tr, c.turns, c.people.map((p) => p.name)) : tr)
 
 /**
  * A transcript Whisper made before word times were matched to the sound (12 Dec 2026): its times can be half a second

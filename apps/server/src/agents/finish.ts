@@ -16,6 +16,7 @@ import {
   sendProblem,
   shortExportRequest,
   shortLines,
+  canFrame,
   shortProject,
   type ExportRequest,
   type PersonSample,
@@ -69,7 +70,7 @@ export const FINISH_EDIT = {
       captions: z.boolean().default(true),
       showHook: z.boolean().default(true),
       zooms: z.enum(PUNCH_STYLES.map((p) => p.style) as [string, ...string[]]).default('smooth').describe('Punch-in zooms at the cuts'),
-      followSpeaker: z.boolean().default(true).describe('Keep the speaker in the middle of the tall frame. This has to look at the video first, so it may answer with a job to wait for'),
+      followSpeaker: z.boolean().default(true).describe('Keep the speaker in the middle of the tall frame, or show whoever is talking in a conversation whose speakers have been found. This has to look at the video first, so it may answer with a job to wait for'),
       followJobId: z.string().max(100).optional().describe('The finished job an earlier make_shorts gave: call again with the same moments and this'),
     })
     .describe('Make shorts from a recording: each moment becomes its own 9:16 project, cut, captioned, with its hook. Read get_recording_lines first and pick by line number. Moments that are too long, too short or overlapping are put right or left out, and the answer says so.'),
@@ -265,7 +266,7 @@ async function makeShorts(a: Agent, raw: unknown, base?: string): Promise<string
     if (j.status === 'queued' || j.status === 'running') throw new ToolError(`Still looking for the speaker (job ${j.id}). Call get_job until it is done, then call this again.`)
     samples = (j.result as { samples?: PersonSample[] } | null)?.samples
     if (j.status !== 'done') notes.push('The speaker couldn’t be followed, so the shorts are framed from the middle.')
-  } else if (i.followSpeaker) {
+  } else if (i.followSpeaker && !canFrame(row.meta?.conversation)) {
     let id: string | undefined
     try {
       id = (await startTrack(row, a.user.id, moments.map((m) => ({ start: m.start, end: m.end })))).id
@@ -284,7 +285,7 @@ async function makeShorts(a: Agent, raw: unknown, base?: string): Promise<string
   const asset = { ...assetDoc(row), transcript }
   const made = []
   for (const m of moments) {
-    const doc = shortProject({ asset, moment: m, name: m.title, cut: i.cut, captions: i.captions, hook: i.showHook, punch: i.zooms as never, samples })
+    const doc = shortProject({ asset, moment: m, name: m.title, cut: i.cut, captions: i.captions, hook: i.showHook, punch: i.zooms as never, samples, ...(i.followSpeaker ? { conversation: row.meta?.conversation } : {}) })
     const p = await newProject(a, doc)
     made.push({ projectId: p.id, name: p.name, lines: [m.fromLine, m.toLine], seconds: r2(p.duration), ...link(base, p.id) })
   }

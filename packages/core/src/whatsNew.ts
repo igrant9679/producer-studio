@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'conversations',
+    at: '2026-12-13T12:53:58-05:00',
+    title: 'Conversations: it cuts to whoever is talking',
+    text: 'For interviews and podcasts. Producer works out who speaks when, you name each person once, and it frames whoever is talking, with a split view for quick exchanges. If everybody had a camera of their own, it lines the recordings up by their sound and cuts between them. Shorts made from that recording follow the conversation too.',
+    where: 'Create new → Edit a conversation; or right-click a video clip → Frame the conversation…',
+  },
+  {
     id: 'recipes',
     at: '2026-12-13T00:51:03-05:00',
     title: 'Recipes: edit the next recording the same way',

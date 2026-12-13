@@ -709,6 +709,24 @@ function EditRecordingHelp() {
       <p>
         At the end it lists what was done. It is an ordinary project from then on: each step is one Undo, the look is an adjustment layer you can change or delete, and the captions are edited in the Captions tab. The original recording is never changed. <b>Add graphics next</b> goes on to graphics over the footage.
       </p>
+      <div className="eyebrow">Conversations: interviews and podcasts</div>
+      <p>
+        <b>Create new → Edit a conversation</b> (or right-click a video clip → <b>Frame the conversation…</b>): Producer works out who speaks when, and asks you to name each person once. Press play to hear each voice, and check the face beside it; a face marked “best guess” is worth a second look. <b>Frame it</b> then cuts to whoever is talking. For quick exchanges choose a split view, everybody, or a cut every time; <b>Calm</b> makes fewer, longer shots.
+      </p>
+      <ul>
+        <li>
+          <b>Click a clip</b> to change who it shows, under <b>Shot</b> in Properties: one person, two side by side, or everyone. Open the window again to frame everything again, or to <b>Take the framing off</b>.
+        </li>
+        <li>
+          <b>A camera for each person:</b> choose all the recordings (up to six, and a sound recorder’s file too). They are lined up by their sound and put on the timeline as one, with the clearest sound under them. Two recordings with no sound in common start at the same moment instead, and Producer says so.
+        </li>
+        <li>
+          One recording with everybody in it is enlarged to show one person, so film in 4K if you can. A finished video that already cuts between people gets the names on its transcript, and nothing else.
+        </li>
+        <li>
+          Use <b>Clean up this recording</b> first, then frame. Once the people are known, <b>Make shorts</b> and recipes show whoever is talking too. Up to three hours and six people. The names are yours: Producer tells voices apart, it doesn’t recognise anybody, and nothing is sent to an AI.
+        </li>
+      </ul>
       <div className="eyebrow">Shorts from a long recording</div>
       <p>
         <b>Create new → Make shorts from a recording</b> (also under <b>New from recording</b>, or right-click a video clip → <b>Make shorts from this recording…</b>): your AI reads what is said and picks the moments that stand on their own, 15 to 75 seconds each, whole sentences only. Each comes with a title, a hook and why it was picked. Play any of them, tick the ones you want, change the title or hook, and move a start or end by a sentence. Each ticked moment becomes its own 9:16 project with the recording filling the frame, the pauses, fillers and retakes cut, captions above the apps’ buttons and the hook on screen for the first seconds. With <b>The frame follows you when you move</b> (on by default), Producer first finds where you are in each moment, about twice a second (a minute or two on the server), and the 9:16 frame holds still while you stay near the middle and pans smoothly when you move. You can change any pan in the short’s project like any other keyframe. <b>Punch-in zooms</b> (Smooth unless you pick another) push in a little after each jump cut, every other shot, and on the moments that matter (a number, a list, a comparison), around your face. Quick snaps in, Slow push creeps in through each shot, None leaves the picture as it is. In any project, right-click the recording → <b>Punch-in zooms…</b> to change the style or take them off; in Edit my recording the same choice sits beside the cut, off to start. When the shorts are made, <b>Export all</b> exports every one as an MP4 for Shorts, Reels and TikTok through the export queue. Before it starts it says how many your plan lets start at once; the rest start as those finish, as long as Producer stays open. Tick <b>Run the finish check on each one</b> to have every export checked, and each short shows what it found and a Download button.

@@ -3,7 +3,7 @@ import { Readable } from 'node:stream'
 import { type Context, Hono } from 'hono'
 import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import type { EmptyTrashResult, TrashResult, UploadTicket } from '@producer/core'
+import { type EmptyTrashResult, type TrashResult, type UploadTicket, followNames } from '@producer/core'
 import { type AppEnv, requireUser } from '../auth'
 import { ctx } from '../context'
 import { assets } from '../db/schema'
@@ -323,8 +323,11 @@ assetRoutes.patch('/:id', async (c) => {
   const only = matchRequired(c)
     ? and(eq(assets.name, row.name), t ? sql`(${assets.meta}->'transcript') = ${JSON.stringify(t)}::jsonb` : sql`(${assets.meta}->'transcript') IS NULL`)
     : undefined
+  // somebody renamed on the transcript is renamed in its conversation too
+  const talk = row.meta?.conversation
+  const people = talk && b.transcript ? { conversation: followNames(talk, t, b.transcript) } : {}
   const rec = assetRecord(
-    await updateAsset(row.id, { ...(b.name !== undefined ? { name: b.name } : {}), ...(b.transcript ? { meta: { transcript: b.transcript } } : {}) }, { only, otherwise: () => changedMeanwhile('This clip') }),
+    await updateAsset(row.id, { ...(b.name !== undefined ? { name: b.name } : {}), ...(b.transcript ? { meta: { transcript: b.transcript, ...people } } : {}) }, { only, otherwise: () => changedMeanwhile('This clip') }),
   )
   c.header('ETag', rec.etag!)
   return c.json(rec)

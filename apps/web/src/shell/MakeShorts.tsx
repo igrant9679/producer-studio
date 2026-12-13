@@ -2,7 +2,7 @@
 // uploaded or picked from the library, goes to the space's AI, which proposes its strongest moments by what is said
 // (job 'ai.recording.shorts'; code checks every one). The person ticks, renames and nudges them a line at a time, plays
 // each one, and every ticked moment becomes its own 9:16 project (core/shorts.ts shortProject): cut, captioned, hooked.
-import { type AssetRecord, type CarriedCutaway, type ExportRoom, PUNCH_STYLES, type Project, type PersonSample, type PunchStyle, type ShortMoment, type ShortsPlan, SHORT_SIZE, exportAllPlan, momentText, nudgeMoment, overlapping, shortProject } from '@producer/core'
+import { type AssetRecord, type CarriedCutaway, type ExportRoom, PUNCH_STYLES, canFrame, type Conversation, type Project, type PersonSample, type PunchStyle, type ShortMoment, type ShortsPlan, SHORT_SIZE, exportAllPlan, momentText, nudgeMoment, overlapping, shortProject } from '@producer/core'
 import clsx from 'clsx'
 import { Download, Library, Megaphone, Package, Pause, Play, Smartphone, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -142,14 +142,21 @@ export function MakeShortsModal({ onClose, assetId, cutaways }: { onClose: () =>
     onClose()
   }
 
-  const make = async (rec: AssetRecord, follow: boolean) => {
+  const make = async (rec: AssetRecord, follow: boolean, talk: Conversation | undefined, looking: boolean) => {
     if (!workspaceId) return
     const ticked = rows.filter((r) => r.on)
+    if (looking && opts.follow) {
+      // pressed before it was known whether this is a conversation: asked here, so the press counts
+      setStage({ step: 'making', done: 0, total: ticked.length })
+      const c = (await api.conversation(rec.asset.id).catch(() => null))?.conversation
+      if (!live.current) return
+      if (canFrame(c)) [follow, talk] = [true, c]
+    }
     const made: Made[] = []
     const failed: string[] = []
     let samples: PersonSample[] | undefined
     let note: string | undefined
-    if (follow && ticked.length) {
+    if (follow && !talk && ticked.length) {
       // where the person is over every ticked moment, in one job, before any short is made
       setStage({ step: 'making', done: 0, total: ticked.length, following: 0 })
       try {
@@ -171,7 +178,7 @@ export function MakeShortsModal({ onClose, assetId, cutaways }: { onClose: () =>
       const name = r.m.title.trim() || `${nameOf(rec.asset.name)} short ${i + 1}`
       try {
         const carried = opts.cutaways && rec.asset.id === assetId ? cutaways : undefined
-        const project = shortProject({ asset: rec.asset, moment: r.m, name, cut: opts.cut, captions: opts.captions, hook: opts.hook, punch: opts.punch, samples, ...(carried?.length ? { cutaways: carried } : {}) })
+        const project = shortProject({ asset: rec.asset, moment: r.m, name, cut: opts.cut, captions: opts.captions, hook: opts.hook, punch: opts.punch, samples, ...(follow && talk ? { conversation: talk } : {}), ...(carried?.length ? { cutaways: carried } : {}) })
         const res = await api.createProject({ workspaceId, name, width: SHORT_SIZE.width, height: SHORT_SIZE.height, project })
         made.push({ id: res.summary.id, name: res.summary.name, project })
       } catch (e) {
@@ -185,7 +192,7 @@ export function MakeShortsModal({ onClose, assetId, cutaways }: { onClose: () =>
 
   if (stage.step === 'library' && workspaceId) return <PickRecording workspaceId={workspaceId} action="Find its shorts" onClose={() => setStage({ step: 'pick' })} onPick={(rec) => void plan(rec)} />
 
-  if (stage.step === 'moments') return <Moments rec={stage.rec} plan={stage.plan} rows={rows} setRows={setRows} opts={opts} setOpts={setOpts} cutaways={stage.rec.asset.id === assetId ? (cutaways?.length ?? 0) : 0} onClose={cancel} onAgain={() => void plan(stage.rec)} onOther={() => setStage({ step: 'pick' })} onMake={(follow) => void make(stage.rec, follow)} />
+  if (stage.step === 'moments') return <Moments rec={stage.rec} plan={stage.plan} rows={rows} setRows={setRows} opts={opts} setOpts={setOpts} cutaways={stage.rec.asset.id === assetId ? (cutaways?.length ?? 0) : 0} onClose={cancel} onAgain={() => void plan(stage.rec)} onOther={() => setStage({ step: 'pick' })} onMake={(follow, talk, looking) => void make(stage.rec, follow, talk, looking)} />
 
   if (stage.step === 'done') {
     const open = (id: string) => {
@@ -301,11 +308,14 @@ function Moments({ rec, plan, rows, setRows, opts, setOpts, cutaways, onClose, o
   onClose: () => void
   onAgain: () => void
   onOther: () => void
-  onMake: (follow: boolean) => void
+  onMake: (follow: boolean, talk: Conversation | undefined, looking: boolean) => void
 }) {
   // whether this server can find the person (the cut-out model); an older server doesn't say, and the job is tried
   const tools = useAsync(() => api.smartTools(), [])
-  const followable = tools.data?.follow?.available !== false
+  // who speaks when, if that was worked out for this recording (Frame the conversation…): each short shows whoever is talking
+  const known = useAsync(() => api.conversation(rec.asset.id).catch(() => null), [rec.asset.id])
+  const talk = canFrame(known.data?.conversation) ? known.data!.conversation! : undefined
+  const followable = !!talk || tools.data?.follow?.available !== false
   const follow = opts.follow && followable
   const video = useRef<HTMLVideoElement>(null)
   const [playing, setPlaying] = useState<string | null>(null)
@@ -336,7 +346,7 @@ function Moments({ rec, plan, rows, setRows, opts, setOpts, cutaways, onClose, o
         <>
           <button className="btn ghost" onClick={onOther}>Another recording</button>
           {rows.length > 0 ? (
-            <button className="btn primary" disabled={!ticked.length} onClick={() => onMake(follow)}>
+            <button className="btn primary" disabled={!ticked.length} onClick={() => onMake(follow, talk, known.loading)}>
               {ticked.length === 1 ? 'Make 1 short' : `Make ${ticked.length} shorts`}
             </button>
           ) : (
@@ -391,11 +401,13 @@ function Moments({ rec, plan, rows, setRows, opts, setOpts, cutaways, onClose, o
                   ))}
                 </select>
               </label>
-              <label><input type="checkbox" checked={follow} disabled={!followable} onChange={(e) => setOpts((o) => ({ ...o, follow: e.target.checked }))} /> The frame follows you when you move</label>
+              <label><input type="checkbox" checked={follow} disabled={!followable} onChange={(e) => setOpts((o) => ({ ...o, follow: e.target.checked }))} /> {talk ? 'The frame shows whoever is talking' : 'The frame follows you when you move'}</label>
               <p className="muted">
                 {!followable
                   ? `This server can’t find you in the picture (${tools.data?.follow?.why?.replace(/\.$/, '') ?? 'no cut-out model'}), so the recording fills the frame from its middle. You can move it in each short’s project.`
-                  : follow
+                  : talk && follow
+                    ? 'You have named the people in this recording, so each short cuts to whoever is talking, with the two of them one above the other in quick exchanges.'
+                    : follow
                     ? `Finding where you are takes about ${followMinutes(ticked.map((r) => r.m))} min on the server first. The camera holds still while you stay near the middle and pans when you move.`
                     : 'The recording fills the 9:16 frame from its middle. You can move it in each short’s project.'}
               </p>

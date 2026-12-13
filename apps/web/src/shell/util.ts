@@ -79,6 +79,7 @@ export const JOB_LABELS: Record<JobKind, string> = {
   'media.denoise': 'Denoising',
   'media.bgremove': 'Removing the background',
   'media.track': 'Finding where you are in the frame',
+  'media.conversation': 'Working out who speaks when',
   'media.smooth': 'Smooth slow motion',
   'media.sketch': 'Sketching the picture in',
   'asset.copy': 'Copying a clip to another space',

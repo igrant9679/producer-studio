@@ -39,6 +39,14 @@ describe('finding what to cut', () => {
     expect(restarts[0].reason).toMatch(/^said again at 0:\d\d$/)
   })
 
+  it('a line said back by somebody else is an answer: only one person’s own repeat is a retake', () => {
+    const one = said('We launched in twenty twenty with three people.')
+    const two = said('We launched in twenty twenty with three people.', one[one.length - 1].end + 1)
+    const of = (a?: string, b?: string): Transcript => ({ language: 'en', engine: 'whisper', segments: [[one, a], [two, b]].map(([w, speaker]) => ({ ...transcriptOf(w as TranscriptWord[]).segments[0], ...(speaker ? { speaker: speaker as string } : {}) })) })
+    const retakes = (t: Transcript) => buildCutPlan(t, clip([...one, ...two])).groups.length
+    expect([retakes(of('Sam', 'Ada')), retakes(of('Sam', 'Sam')), retakes(of())]).toEqual([0, 1, 1])
+  })
+
   it('a line said again after a pause keeps the last complete take; three takes chain into one group', () => {
     const words = said('We launched in twenty twenty. |1.2 We launched in twenty twenty one with three people. |0.8 We launched in twenty twenty one with three people and no money. |0.7 It grew fast.')
     const groups = findRepeats(words)

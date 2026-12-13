@@ -84,6 +84,7 @@ export const NOTIFY_JOB_KINDS = [
   'ai.produce.assemble',
   'ai.transcribe',
   'ai.tts',
+  'media.conversation',
   'media.stabilise',
   'media.denoise',
   'media.bgremove',

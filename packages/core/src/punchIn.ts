@@ -45,11 +45,11 @@ export interface PunchMoment {
 const r3 = (v: number) => Math.round(v * 1000) / 1000
 const r4 = (v: number) => Math.round(v * 10000) / 10000
 
-/** The recording's pieces that can be zoomed, in timeline order. */
+/** The recording's pieces that can be zoomed, in timeline order (a half of a split view has no room to). */
 export function punchPieces(p: Project, assetId: string): VideoItem[] {
   return p.tracks
     .flatMap((t) => t.items)
-    .filter((i): i is VideoItem => i.type === 'video' && i.assetId === assetId && i.freezeAt === undefined)
+    .filter((i): i is VideoItem => i.type === 'video' && i.assetId === assetId && i.freezeAt === undefined && i.shot?.kind !== 'split')
     .sort((a, b) => a.start - b.start)
 }
 

@@ -2,7 +2,7 @@
 // moments to tick, rename and nudge, plays each one, warns when two overlap, and makes a 9:16 project for each ticked
 // moment from the recording with its transcript. With no moments it says why and offers to try again.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { SHORT_SIZE, captionTracks, checkMoments, shortLines, type PersonSample, type Asset, type AssetRecord, type Job, type Project, type ShortsPlan, type Transcript, type TranscriptWord } from '@producer/core'
+import { type ConversationInfo, SHORT_SIZE, captionTracks, checkMoments, shortLines, type PersonSample, type Asset, type AssetRecord, type Job, type Project, type ShortsPlan, type Transcript, type TranscriptWord } from '@producer/core'
 import { StrictMode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -52,6 +52,7 @@ function mockAll(plan: ShortsPlan, follow: { available: boolean; why?: string } 
   )
   vi.spyOn(api, 'asset').mockResolvedValue(record() as never)
   vi.spyOn(api, 'smartTools').mockResolvedValue({ follow, why: {} } as never)
+  vi.spyOn(api, 'conversation').mockResolvedValue({ conversation: null })
   vi.spyOn(api, 'exportRoom').mockResolvedValue({ waiting: 0, limit: 10, minutesUsed: 0, minutesLimit: 0 })
   const trackPerson = vi.spyOn(api, 'trackPerson').mockResolvedValue({ id: 'j2', status: 'queued', progress: 0 } as never)
   let n = 0
@@ -194,6 +195,46 @@ describe('Make shorts from a recording', () => {
     expect(await screen.findByRole('heading', { name: '1 short is ready to edit' })).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toContain('The big mistake: This space has reached its project limit')
     expect(screen.getByText('The number')).toBeTruthy()
+  })
+
+  const seat = (id: string, x: number) => ({ id, box: { x, y: 0.4, w: 0.08, h: 0.2 }, share: 1, at: 1 })
+  const TALK: ConversationInfo = {
+    conversation: {
+      version: 1,
+      named: true,
+      people: [
+        { id: 'p1', name: 'Sam', seconds: 90, sample: { start: 1, end: 4 }, seat: 's1' },
+        { id: 'p2', name: 'Ada', seconds: 80, sample: { start: 26, end: 30 }, seat: 's2' },
+      ],
+      turns: [{ start: 0, end: 25, who: 0 }, { start: 25, end: 60, who: 1 }, { start: 60, end: 170, who: 0 }],
+      seats: [seat('s1', 0.25), seat('s2', 0.75)],
+    },
+  }
+  it('cuts to whoever is talking when the people in the recording are known, without looking for anybody', async () => {
+    const { create, trackPerson } = mockAll(twoMoments(), { available: false })
+    vi.mocked(api.conversation).mockResolvedValue(TALK)
+    show(<MakeShortsModal assetId="rec" onClose={() => undefined} />)
+    const box = (await screen.findByRole('checkbox', { name: 'The frame shows whoever is talking' })) as HTMLInputElement
+    expect([box.checked, box.disabled]).toEqual([true, false])
+    fireEvent.click(screen.getByRole('button', { name: 'Make 2 shorts' }))
+    expect(await screen.findByRole('heading', { name: '2 shorts are ready to edit' })).toBeTruthy()
+    expect(trackPerson).not.toHaveBeenCalled()
+    const first = (create.mock.calls[0][0].project as Project).tracks.find((t) => t.main)!.items as Array<{ shot?: { label?: string } }>
+    const shown = first.map((i) => i.shot?.label).filter((l, k, all) => l !== all[k - 1])
+    expect(shown).toEqual(['Sam', 'Ada'])
+  })
+
+  it('counts a press made before it is known who speaks, and still cuts to whoever is talking', async () => {
+    const { create, trackPerson } = mockAll(twoMoments(), { available: false })
+    let tell!: (v: ConversationInfo) => void
+    vi.mocked(api.conversation).mockReturnValue(new Promise((r) => (tell = r)))
+    show(<MakeShortsModal assetId="rec" onClose={() => undefined} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Make 2 shorts' }))
+    expect(create).not.toHaveBeenCalled()
+    tell(TALK)
+    expect(await screen.findByRole('heading', { name: '2 shorts are ready to edit' })).toBeTruthy()
+    expect(trackPerson).not.toHaveBeenCalled()
+    expect(JSON.stringify(create.mock.calls[0][0].project)).toContain('"label":"Sam"')
   })
 
   it('finds where the person is over the ticked moments first, and each short’s frame follows them', async () => {

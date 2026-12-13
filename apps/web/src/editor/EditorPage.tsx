@@ -13,6 +13,7 @@ import { GraphicsHost } from './GraphicsOverFootage'
 import { RecordingCleanupHost, startRecordingEdit } from './RecordingCleanup'
 import { MakeShortsHost } from '../shell/MakeShorts'
 import { SaveRecipeHost } from '../shell/recipes/SaveRecipe'
+import { ConversationHost, startCameras, startConversationEdit } from './Conversation'
 import { PunchInsHost } from './PunchIns'
 import { SmoothJobsHost } from './SpeedPanel'
 import './editor.css'
@@ -77,6 +78,20 @@ export function EditorPage({ demo = false }: { demo?: boolean }) {
     }, { replace: true })
     void startRecordingEdit(recordingParam)
   }, [loaded, recordingParam, demo, setSearch])
+  // ?conversation=<assetId> or ?cameras=<id>,<id>… (Create new → Edit a conversation): who speaks when, then the framing
+  const talkParam = search.get('conversation')
+  const camerasParam = search.get('cameras')
+  useEffect(() => {
+    if (!loaded || !(talkParam || camerasParam) || demo || isReadOnly()) return
+    setSearch((cur) => {
+      const next = new URLSearchParams(cur)
+      next.delete('conversation')
+      next.delete('cameras')
+      return next
+    }, { replace: true })
+    if (talkParam) void startConversationEdit(talkParam)
+    else startCameras(camerasParam!.split(',').filter(Boolean))
+  }, [loaded, talkParam, camerasParam, demo, setSearch])
   useEffect(() => {
     if (!loaded || !checkParam || demo || isReadOnly()) return
     setSearch((cur) => {
@@ -262,6 +277,7 @@ function EditorShell() {
       <MakeShortsHost />
       <SaveRecipeHost />
       <PunchInsHost />
+      <ConversationHost />
       <GraphicsHost />
       <FinishCheckHost />
       <SmoothJobsHost />

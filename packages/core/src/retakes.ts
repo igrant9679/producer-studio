@@ -209,7 +209,10 @@ export function buildCutPlan(
   const pad = opts.pad ?? PAD
   const { start: rs, end: re } = clip.range
   const words = transcript.segments.flatMap((s) => s.words).filter((w) => w.end > rs + 0.01 && w.start < re - 0.01 && w.w.trim())
-  const groups = findRepeats(words).map((g) => {
+  // a line said back by somebody else is an answer, not another take
+  const speaker = (t: { start: number; end: number }) => transcript.segments.find((s) => (t.start + t.end) / 2 >= s.start - 0.01 && (t.start + t.end) / 2 <= s.end + 0.01)?.speaker
+  const repeats = findRepeats(words).filter((g) => new Set(g.takes.map(speaker)).size === 1)
+  const groups = repeats.map((g) => {
     const d = opts.decisions?.[g.id]
     return d ? { ...g, keep: d.keep, ...(d.why ? { why: d.why } : {}) } : g
   })

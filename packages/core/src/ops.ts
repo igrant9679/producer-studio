@@ -1,6 +1,7 @@
 // Pure editing operations. Every op takes a project and returns a NEW project (the input is never mutated),
 // so the editor can keep an undo stack of snapshots and the AI assistant can apply the same ops server-side.
 import { captionsCut } from './captionLines'
+import { reshapeShots } from './conversation'
 import { createAudioItem, createTrack } from './factory'
 import { captionStyleFromPreset, scaleTextStyle } from './presets'
 import type {
@@ -426,6 +427,8 @@ function cutAt(p: Project, track: Track, index: number, t: number): Item | null 
   right.start = round(t, 4)
   right.duration = round(rest, 4)
   it.duration = round(local, 4)
+  // a cut made by hand stays when a conversation's framing goes (conversation.ts marks the ones it makes)
+  if (right.type === 'video' && right.shot?.cut) delete right.shot.cut
   if (it.type === 'video' || it.type === 'audio') {
     const r = right as VideoItem | AudioItem
     // a reversed clip shows the later part of its range first, so the left piece takes that part
@@ -714,8 +717,10 @@ export function setCanvasSize(p0: Project, width: number, height: number): Proje
       }
     }
   }
+  const from = { width: p.width, height: p.height }
   p.width = w
   p.height = h
+  reshapeShots(p, from)
   return touch(p)
 }
 

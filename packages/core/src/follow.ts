@@ -173,7 +173,8 @@ export function applyFollow(p0: Project, assetId: string, samples: PersonSample[
   const p = structuredClone(p0)
   for (const track of p.tracks)
     for (const it of track.items) {
-      if (it.type !== 'video' || it.assetId !== assetId) continue
+      // a piece framed as part of a conversation is on its person already
+      if (it.type !== 'video' || it.assetId !== assetId || it.shot) continue
       const camera = followCamera(samples, visibleShare(p, it))
       const kfs = followKeyframes(p, it, camera)
       if (!kfs.length) continue

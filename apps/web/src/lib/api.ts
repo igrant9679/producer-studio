@@ -61,7 +61,7 @@ import type {
   Workspace,
   WriteRequest,
 } from '@producer/core'
-import type { FootageSource, ExportRoom, ExportThumbs, PostEdit, PostWords, ThumbDesign, FinishCheckResult, PersonSample, ShortsPlan, LibraryClip, LookResult, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
+import type { FootageSource, ExportRoom, ExportThumbs, PostEdit, PostWords, ThumbDesign, FinishCheckResult, Conversation, ConversationInfo, ConversationResult, LineUpRequest, PersonSample, ShortsPlan, LibraryClip, LookResult, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
 import { MULTIPART_FROM_BYTES, rememberUpload, resumeKey, savedUpload, sendParts, UploadPausedError, xhrTransport } from './multipartUpload'
 
 /** The cut-out on one still: the person over transparency, and the frame as recorded (data: URLs, the still's size). */
@@ -473,6 +473,12 @@ export const api = {
   smartTools: () => req<SmartToolsInfo>('GET', '/smart-tools'),
   smartTool: (assetId: string, tool: 'stabilise' | 'denoise' | 'remove-background' | 'sketch' | 'voice', body: SmartJobRequest = {}) => reqOnce<Job<SmartJobResult>>('POST', `/assets/${assetId}/${tool}`, body),
   /** The cut-out on one still (part 6d's preview): `at` seconds into the clip's file, back in a second or two. */
+  /** Conversations (roadmap step 16): who speaks when, and where each sits; null until the job has listened. */
+  conversation: (assetId: string) => req<ConversationInfo>('GET', `/assets/${assetId}/conversation`),
+  findSpeakers: (assetId: string, count?: number) => reqOnce<Job<ConversationResult>>('POST', `/assets/${assetId}/conversation`, count ? { count } : {}),
+  nameSpeakers: (assetId: string, people: Array<{ id: string; name?: string; seat?: string | null }>) => req<{ conversation: Conversation; asset: AssetRecord }>('PATCH', `/assets/${assetId}/conversation`, { people }),
+  /** Several recordings of one conversation, lined up by their sound. */
+  lineUp: (body: LineUpRequest) => reqOnce<Job<ConversationResult>>('POST', '/assets/line-up', body),
   trackPerson: (assetId: string, ranges: Array<{ start: number; end: number }>) => reqOnce<Job<{ samples: PersonSample[]; step: number }>>('POST', `/assets/${assetId}/track`, { ranges }),
   cutOutStill: (assetId: string, body: { at: number }) => reqOnce<CutOutStillResult>('POST', `/assets/${assetId}/cut-out-still`, body),
   /** Smooth slow motion (E-17): a copy of source `from`..`to` with frames made in between, at `fps`. */
