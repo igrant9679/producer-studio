@@ -1,7 +1,7 @@
 # The next roadmap, steps 14 to 19: edits you can trust, then more done for you
 
 *Written 12 December 2026, the day step 13 went live. Status: **approved the same day, with every
-recommendation. Step 14 is live (bc14368).** Steps 7 to 13 are in [next-roadmap.md](next-roadmap.md).*
+recommendation. Step 15 is live (571f1a1), and step 14 (bc14368).** Steps 7 to 13 are in [next-roadmap.md](next-roadmap.md).*
 
 ## The short version
 
@@ -157,9 +157,10 @@ price first, and it can't change a recipe.
 
 ### Cost and risks
 
-- **Cost:** the same AI calls the edit makes by hand, at most three a recording: which take to keep, the graphics, and the
-  shorts. The price is worked out from each recording's length and shown before you start. Cuts, voice, look, captions and
-  stock footage use no paid AI.
+- **Cost:** the same AI calls the edit makes by hand: which take to keep, the graphics, where the person is in the frame, the
+  shorts, and about two looks for each cutaway at whether the footage shows the right thing. The price is worked out from
+  each recording's length and shown before you start. Pauses, fillers, voice, look and captions use no paid AI. (Corrected on
+  13 December: the plan first said at most three calls, and that stock footage used none.)
 - **No one checks each cut as it is made.** The recipe uses the cuts Producer would tick for you. Anything it is less sure
   of is left in and said in the list.
 - **Pictures an AI draws** are left out, because you approve each one's price and still by hand. Ones already in your
@@ -169,6 +170,26 @@ price first, and it can't change a recipe.
 
 - Sharing recipes between spaces.
 - Running a recipe by itself when a file is uploaded.
+
+### As built (13 December 2026)
+
+- **The bench:** one recipe with no AI in it (pauses, fillers, zooms, voice, captions) on the twelve public-domain recordings
+  from step 14.
+
+| | |
+|---|---|
+| Recordings finished | 12 of 12 |
+| Footage before and after | 27:11 to 22:51 |
+| Cuts made | 136 |
+| Cuts that removed a word in the transcript | 0 |
+| Time on this computer (4 cores, other work running) | 69 minutes, about 2.5 a minute of recording |
+
+- **Not measured:** the steps that use AI, because this computer has no AI key, and the time on the live server.
+- **15b differs from the plan.** An AI app is connected on the promise that it can't spend the space's AI money. So it starts
+  only recipes that use no AI. For the others it gives the price and a link, and a person presses Run.
+- **Added:** recipes wait behind other jobs and never take the last place on the server, so twenty recordings don't hold up
+  an export.
+- **Worth knowing:** a pause is found by sound, so silent pictures at the start of a recording are cut as a pause.
 
 ## Steps 16 to 19 in brief
 

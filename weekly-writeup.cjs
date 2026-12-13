@@ -541,6 +541,22 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Recipes, roadmap step 15 (live)',
+    intro: 'Deployed at 12:51 AM ET on 13 December (571f1a1) while no jobs were running. Edit one recording the way you like it, save that as a recipe, and run it on the next one, or on twenty at once.',
+    bullets: [
+      ['What a recipe keeps: ', 'the cuts, zooms, voice polish, look, captions, graphics, cutaways, how many shorts, and whether to write the words to post.'],
+      ['Saving one: ', 'Save as a recipe at the end of Clean up this recording, or in a clip’s right-click menu. It starts from what you did to that recording. You can also make one from the Recipes page in the sidebar.'],
+      ['Running one: ', 'tick recordings in the Library and choose Run a recipe, or press Run on the Recipes page. One price for all of them shows first. You can close the tab while it works.'],
+      ['What you get: ', 'a new project for each recording, with a list of what was done and what to look at. Cuts Producer isn’t sure of are left in and counted there. Nothing is exported until you press Export.'],
+      ['Other work isn’t held up: ', 'recipes wait behind other jobs and always leave one place free on the server.'],
+      ['Claude and ChatGPT: ', 'a connected AI app can list your recipes and run one that uses no AI. If a recipe uses your space’s AI, the app can’t start it. It tells you the price and gives you a link, and you press Run. That keeps the promise that an AI app never spends your AI money.'],
+      ['Tested on real recordings: ', 'one recipe (pauses, fillers, zooms, voice, captions) on the same twelve public-domain recordings as step 14. All twelve finished. 136 cuts took 27 minutes of footage down to 23, and none removed a word from the transcript.'],
+      ['How long it takes: ', 'about two and a half minutes of work per minute of recording on this computer, mostly writing down what is said. I haven’t timed it on the live server.'],
+      ['Not tested for real: ', 'the steps that use AI (picking the best take, graphics, shorts). There is no AI key on this computer, so those were tested with stand-in answers only. Try one on a single recording before you run twenty.'],
+      ['Worth knowing: ', 'pauses are found by sound alone. If a recording opens with silent pictures, the recipe cuts them. Leave Pauses out of a recipe for that kind of footage.'],
+    ],
+  },
+  {
     title: 'Cuts you can trust, roadmap step 14 (live)',
     intro: 'Deployed at 10:04 at night on 12 December (bc14368) while no jobs were running. It makes the cuts in speech better everywhere they are made: Clean up this recording, Remove pauses, Make shorts, the transcript, and agents.',
     bullets: [
@@ -557,7 +573,7 @@ const SECTIONS = [
     ],
   },
   {
-    title: 'The next roadmap: steps 14 to 19 (approved; step 14 is live)',
+    title: 'The next roadmap: steps 14 to 19 (approved; steps 14 and 15 are live)',
     intro: 'You asked for the next roadmap once step 13 was live. I checked what Descript and OpusClip released in November and December, what one creator found when he replaced his editor with AI, and Producer’s own code. The full plan is on GitHub beside this document: plans/roadmap-steps-14-19.md on the reports branch.',
     bullets: [
       ['The short answer: ', 'Producer has the features; what it lacks is proof that they work well on real recordings. Reliability comes first.'],
@@ -919,6 +935,7 @@ const HISTORY = [
   ['12 Dec 2026', '13c, connecting an AI app by signing in, deployed (c481270). Step 13 complete. Waiting on you: connect Claude or ChatGPT on the live site.'],
   ['12 Dec 2026', 'The next roadmap (steps 14 to 19) written and added to the list of what I’m waiting on.'],
   ['12 Dec 2026', 'The roadmap approved with every recommendation (“go with your recommendations, without needing intervention from me”). Step 14, Cuts you can trust, built, measured and deployed. Removed the approval from the waiting list.'],
+  ['13 Dec 2026', 'Step 15, Recipes, built, tested on twelve recordings and deployed. Work stops here to look at the numbers before step 16, Conversations.'],
 ]
 
 // ---------------------------------------------------------------- layout
