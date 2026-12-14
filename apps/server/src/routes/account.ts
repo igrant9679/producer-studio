@@ -110,7 +110,7 @@ accountRoutes.post('/verify', async (c) => {
   return c.json({ ok: true, emailed })
 })
 
-const NotifyPatch = z.object({ browser: z.boolean(), emailJobs: z.boolean() }).partial().strict()
+const NotifyPatch = z.object({ browser: z.boolean(), emailJobs: z.boolean(), emailReviews: z.boolean() }).partial().strict()
 
 accountRoutes.put('/notifications', async (c) => {
   const u = await loadUser(requireUser(c).id)

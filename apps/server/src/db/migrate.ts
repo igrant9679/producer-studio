@@ -1,5 +1,5 @@
 // Idempotent schema creation + a schema_version table for later migrations. Runs identically on PGlite and Postgres.
-export const SCHEMA_VERSION = 33
+export const SCHEMA_VERSION = 34
 
 export const DDL_V1 = `
 CREATE TABLE IF NOT EXISTS schema_version (id integer PRIMARY KEY, version integer NOT NULL, updated_at double precision NOT NULL);
@@ -973,6 +973,29 @@ CREATE TABLE IF NOT EXISTS footage_index (
 CREATE INDEX IF NOT EXISTS footage_index_workspace_idx ON footage_index(workspace_id, status);
 `
 
+/**
+ * v34 (roadmap step 18, Review and approve): a share link can ask for a decision, and every answer is kept (the last one
+ * of each person counts). An export keeps where each item of the edit was, and a comment what was on screen at its time,
+ * so notes stay on their moments while the edit changes (core/review.ts). Decisions go with their project.
+ */
+export const DDL_V34 = `
+ALTER TABLE share_links ADD COLUMN IF NOT EXISTS ask_approval boolean NOT NULL DEFAULT false;
+ALTER TABLE exports ADD COLUMN IF NOT EXISTS pieces jsonb;
+ALTER TABLE comments ADD COLUMN IF NOT EXISTS anchor jsonb;
+CREATE TABLE IF NOT EXISTS share_decisions (
+  id text PRIMARY KEY,
+  token text NOT NULL,
+  project_id text NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  workspace_id text NOT NULL,
+  export_id text NOT NULL,
+  verdict text NOT NULL,
+  name text NOT NULL,
+  note text,
+  created_at double precision NOT NULL
+);
+CREATE INDEX IF NOT EXISTS share_decisions_project ON share_decisions (project_id, created_at);
+`
+
 /** Ordered migrations after v1: [version, sql]. Append here; never edit a shipped entry. */
 export const MIGRATIONS: Array<[number, string]> = [
   [2, DDL_V2],
@@ -1007,4 +1030,5 @@ export const MIGRATIONS: Array<[number, string]> = [
   [31, DDL_V31],
   [32, DDL_V32],
   [33, DDL_V33],
+  [34, DDL_V34],
 ]

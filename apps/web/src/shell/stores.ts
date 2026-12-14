@@ -1,6 +1,6 @@
 // Shell-wide live state: background jobs (fed by the workspace SSE stream), in-flight uploads, and a tiny
 // event bus so pages can react to `asset` / `project` events without opening their own EventSource.
-import type { AssetRecord, Job } from '@producer/core'
+import type { AssetRecord, Job, ReviewEvent } from '@producer/core'
 import { create } from 'zustand'
 import { api } from '../lib/api'
 import { onUserReset } from '../lib/session'
@@ -8,10 +8,12 @@ import { onUserReset } from '../lib/session'
 type AssetListener = (a: AssetRecord) => void
 type ProjectListener = (p: { id: string; version: number }) => void
 type JobListener = (j: Job) => void
+type ReviewListener = (ev: ReviewEvent) => void
 
 const assetListeners = new Set<AssetListener>()
 const projectListeners = new Set<ProjectListener>()
 const jobListeners = new Set<JobListener>()
+const reviewListeners = new Set<ReviewListener>()
 const resyncListeners = new Set<() => void>()
 
 export const liveBus = {
@@ -34,6 +36,14 @@ export const liveBus = {
   onJob(fn: JobListener) {
     jobListeners.add(fn)
     return () => void jobListeners.delete(fn)
+  },
+  /** Somebody answered on a share link that asks, or such a link changed (step 18). */
+  onReview(fn: ReviewListener) {
+    reviewListeners.add(fn)
+    return () => void reviewListeners.delete(fn)
+  },
+  emitReview(ev: ReviewEvent) {
+    reviewListeners.forEach((f) => f(ev))
   },
   emitAsset(a: AssetRecord) {
     assetListeners.forEach((f) => f(a))

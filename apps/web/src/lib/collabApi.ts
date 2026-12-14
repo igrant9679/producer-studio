@@ -1,6 +1,6 @@
 // Client for the collaboration routes (contract: packages/core/src/collab.ts): share-link settings, review comments,
 // presence and the activity feed. Kept beside lib/api.ts so the two change independently.
-import type { ActivityEntry, CreateShareRequest, NewComment, Page, ProjectPresence, ReviewComment, ShareLinkDetails, ShareLinkSettings, SharedPage } from '@producer/core'
+import type { ActivityEntry, CreateShareRequest, NewComment, NewDecision, Page, ProjectPresence, ProjectReview, ReviewComment, ShareLinkDetails, SharedPage, SharedReview, UpdateShareRequest } from '@producer/core'
 import { HttpError, noteStatus } from './api'
 
 async function call<T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}, credentials: RequestCredentials = 'include'): Promise<T> {
@@ -30,8 +30,12 @@ export const collabApi = {
   projectShares: (projectId: string) => call<ShareLinkDetails[]>('GET', `/projects/${enc(projectId)}/shares`),
   spaceShares: (workspaceId: string) => call<ShareLinkDetails[]>('GET', `/workspaces/${enc(workspaceId)}/shares`),
   createShare: (projectId: string, body: CreateShareRequest = {}) => call<ShareLinkDetails>('POST', `/projects/${enc(projectId)}/share`, body),
-  updateShare: (token: string, body: ShareLinkSettings) => call<ShareLinkDetails>('PATCH', `/share/${enc(token)}`, body),
+  updateShare: (token: string, body: UpdateShareRequest) => call<ShareLinkDetails>('PATCH', `/share/${enc(token)}`, body),
   revokeShare: (token: string) => call<{ ok: true }>('DELETE', `/share/${enc(token)}`),
+
+  // review and approve (step 18)
+  review: (projectId: string) => call<{ review: ProjectReview | null }>('GET', `/projects/${enc(projectId)}/review`),
+  reviewAgain: (projectId: string) => call<{ review: ProjectReview | null }>('POST', `/projects/${enc(projectId)}/review/again`, {}),
 
   // comments (E-22)
   comments: (projectId: string) => call<ReviewComment[]>('GET', `/projects/${enc(projectId)}/comments`),
@@ -51,4 +55,5 @@ export const shareApi = {
   unlock: (token: string, password: string) => call<{ key: string }>('POST', `/share/${enc(token)}/unlock`, { password }, {}, 'omit'),
   comments: (token: string, key?: string) => call<ReviewComment[]>('GET', `/share/${enc(token)}/comments`, undefined, key ? { 'x-share-key': key } : {}, 'omit'),
   addComment: (token: string, body: NewComment, key?: string) => call<ReviewComment>('POST', `/share/${enc(token)}/comments`, body, key ? { 'x-share-key': key } : {}, 'omit'),
+  decide: (token: string, body: NewDecision, key?: string) => call<SharedReview>('POST', `/share/${enc(token)}/decision`, body, key ? { 'x-share-key': key } : {}, 'omit'),
 }

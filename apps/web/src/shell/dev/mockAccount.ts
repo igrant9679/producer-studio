@@ -129,7 +129,7 @@ export function installAccountMocks(d: AccountMockDeps) {
   })
   on('POST', '/api/account/verify', () => (mockMail() ? json({ ok: true, emailed: true }) : fail(409, 'This server sends no mail, so addresses can’t be confirmed.', 'conflict')))
   on('PUT', '/api/account/notifications', (_m, _q, b) => {
-    notifications = { ...notifications, ...(typeof b.browser === 'boolean' ? { browser: b.browser } : {}), ...(typeof b.emailJobs === 'boolean' ? { emailJobs: b.emailJobs } : {}) }
+    notifications = { ...notifications, ...(typeof b.browser === 'boolean' ? { browser: b.browser } : {}), ...(typeof b.emailJobs === 'boolean' ? { emailJobs: b.emailJobs } : {}), ...(typeof b.emailReviews === 'boolean' ? { emailReviews: b.emailReviews } : {}) }
     return json(notifications)
   })
   on('GET', '/api/account/sessions', signedIn(() => json(sessions)))

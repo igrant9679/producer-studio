@@ -3,7 +3,7 @@
 import { Hono } from 'hono'
 import { and, eq, or } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import { COMMENT_MAX } from '@producer/core'
+import { COMMENT_MAX, timePieces } from '@producer/core'
 import { type AppEnv, requireUser } from '../auth'
 import { ctx } from '../context'
 import { activity, comments } from '../db/schema'
@@ -13,6 +13,7 @@ import { activityDto } from '../services/activity'
 import { addComment, announceComment, commentDtos, loadComment, NewCommentSchema, projectComments } from '../services/comments'
 import { beat, presenceOf } from '../services/presence'
 import { loadProjectRow } from '../services/projects'
+import { projectReview } from '../services/review'
 
 /** Mounted at /api/projects. */
 export const projectCollabRoutes = new Hono<AppEnv>()
@@ -24,13 +25,21 @@ projectCollabRoutes.get('/:id/comments', async (c) => {
   return c.json(await commentDtos(await projectComments(row.id), { userId: u.id, moderator: roleAtLeast(role, 'editor') }))
 })
 
+/** Where the project's review stands (step 18): who was asked, what they answered, whether there is a newer version. */
+projectCollabRoutes.get('/:id/review', async (c) => {
+  const u = requireUser(c)
+  const row = await loadProjectRow(c.req.param('id'))
+  await requireRole(u.id, row.workspaceId, 'viewer')
+  return c.json({ review: await projectReview(row) })
+})
+
 /** Viewers comment too: reviewing is what a viewer is for. */
 projectCollabRoutes.post('/:id/comments', async (c) => {
   const u = requireUser(c)
   const row = await loadProjectRow(c.req.param('id'))
   const role = await requireRole(u.id, row.workspaceId, 'viewer')
   const b = await body(c, NewCommentSchema)
-  const created = await addComment(row, b, { userId: u.id, name: u.name })
+  const created = await addComment(row, b, { userId: u.id, name: u.name }, 0, timePieces(row.doc))
   const [dto] = await commentDtos([created], { userId: u.id, moderator: roleAtLeast(role, 'editor') })
   announceComment(row.workspaceId, { projectId: row.id, comment: dto })
   return c.json(dto)

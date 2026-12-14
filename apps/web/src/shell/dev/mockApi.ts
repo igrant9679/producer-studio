@@ -29,7 +29,7 @@ import type {
   User,
   Workspace,
 } from '@producer/core'
-import { INVITE_TTL_MS, CLIP_LIBRARY, MUSIC_LIBRARY, VOICES, createProject as coreCreateProject, graphicKey, normalizeTags, savedName, searchSnippet, searchWords, suggestRules, type Correction, type RuleFrom, type RuleWhere, type KeepGraphic, type SavedGraphic, type SearchHit, type FootageMoment, type FootageSearch } from '@producer/core'
+import { decidedBy, reviewBadge, reviewState, standing, type ProjectReview, type ReviewDecision, INVITE_TTL_MS, CLIP_LIBRARY, MUSIC_LIBRARY, VOICES, createProject as coreCreateProject, graphicKey, normalizeTags, savedName, searchSnippet, searchWords, suggestRules, type Correction, type RuleFrom, type RuleWhere, type KeepGraphic, type SavedGraphic, type SearchHit, type FootageMoment, type FootageSearch } from '@producer/core'
 import { registerR3cMocks } from './mockR3c'
 import { installAccountMocks, mockMail } from './mockAccount'
 import { isMockOperator, registerOpsMocks } from './mockOps'
@@ -207,7 +207,7 @@ const exportsByProject: Record<string, ExportRecord[]> = {
   p_reel: [{ exportId: 'ex_3', projectId: 'p_reel', name: 'Behind the scenes reel', url: DEMO.clips[1].file, sizeBytes: 22_000_000, duration: 42, resolution: '1080p', fps: 60, createdAt: now - 3 * HOUR }],
   p_team1: [{ exportId: 'ex_4', projectId: 'p_team1', name: 'Q3 feature recap', url: DEMO.clips[2].file, sizeBytes: 64_000_000, duration: 128, resolution: '1080p', fps: 30, createdAt: now - 2 * HOUR }],
 }
-const shares: Record<string, { projectId: string; exportId?: string; createdAt?: number; createdBy?: string; views?: number; lastViewedAt?: number; expiresAt?: number | null; password?: string; allowDownload?: boolean; allowComments?: boolean }> = {
+const shares: Record<string, { projectId: string; exportId?: string; createdAt?: number; createdBy?: string; views?: number; lastViewedAt?: number; expiresAt?: number | null; password?: string; allowDownload?: boolean; allowComments?: boolean; askApproval?: boolean }> = {
   demo: { projectId: 'p_launch', exportId: 'ex_1', views: 3, lastViewedAt: now - 2 * HOUR, allowComments: true },
 }
 /** The request being answered (the share page sends its unlock key as X-Share-Key). */
@@ -318,7 +318,8 @@ const pub = (a: MockAsset): AssetRecord => {
 }
 const summary = (p: MockProject): ProjectSummary => {
   const { doc: _d, version: _v, ...rest } = p
-  return rest
+  const review = mockReview(p.id)
+  return review ? { ...rest, review: reviewBadge(review) } : rest
 }
 
 function currentUser(): User | undefined {
@@ -1397,8 +1398,44 @@ const linkDto = (token: string) => {
     hasPassword: !!s.password,
     allowDownload: s.allowDownload ?? true,
     allowComments: s.allowComments ?? false,
+    askApproval: s.askApproval ?? false,
+    ...(s.askApproval ? { review: { state: reviewState(answersOn(s)), by: decidedBy({ state: reviewState(answersOn(s)), people: standing(answersOn(s)) }) } } : {}),
+    ...newerThan(s.projectId, s.exportId),
   }
 }
+// review and approve (step 18): like the server, the last answer of each person on the export a link shows counts
+const decisions: Array<ReviewDecision & { projectId: string }> = []
+const answersOn = (s: { projectId: string; exportId?: string }) => decisions.filter((d) => d.projectId === s.projectId && d.exportId === s.exportId)
+const newerThan = (projectId: string, exportId?: string) => {
+  const list = exportsByProject[projectId] ?? []
+  const shown = list.find((e) => e.exportId === exportId)
+  const last = [...list].sort((a, b) => b.createdAt - a.createdAt)[0]
+  return shown && last && last.createdAt > shown.createdAt ? { newer: { exportId: last.exportId, name: last.name, at: last.createdAt } } : {}
+}
+const mockReview = (projectId: string): ProjectReview | null => {
+  const asking = Object.entries(shares).filter(([, s]) => s.projectId === projectId && s.askApproval && s.exportId && !(s.expiresAt != null && s.expiresAt <= Date.now()))
+  const about = new Set([...asking.map(([, s]) => s.exportId), ...decisions.filter((d) => d.projectId === projectId).map((d) => d.exportId)])
+  const ex = (exportsByProject[projectId] ?? []).filter((e) => about.has(e.exportId)).sort((a, b) => b.createdAt - a.createdAt)[0]
+  if (!ex) return null
+  const all = answersOn({ projectId, exportId: ex.exportId })
+  return { state: reviewState(all), exportId: ex.exportId, exportName: ex.name, people: standing(all), links: asking.filter(([, s]) => s.exportId === ex.exportId).map(([token]) => ({ token, url: `${location.origin}/r/${token}` })), ...newerThan(projectId, ex.exportId), edited: (projects.find((p) => p.id === projectId)?.updatedAt ?? 0) > ex.createdAt + 2000 }
+}
+const reviewEvent = (projectId: string, decision?: ReviewDecision) => {
+  const ws = projectWs(projectId)
+  const p = projects.find((x) => x.id === projectId)
+  for (const src of sources) if (src.workspaceId === ws) src.dispatch('review', { projectId, projectName: p?.name ?? '', review: mockReview(projectId), ...(decision ? { decision, to: [demoUser.id] } : {}) })
+}
+on('GET', '/api/projects/([^/]+)/review', (m) => json({ review: mockReview(m[1]) }))
+on('POST', '/api/projects/([^/]+)/review/again', (m) => {
+  const denied = editorOnly(projectWs(m[1]))
+  if (denied) return denied
+  const r = mockReview(m[1])
+  if (!r?.links.length) return fail(409, 'No working link asks for approval on this project. Make one first.', 'conflict')
+  if (!r.newer) return fail(409, 'They are already looking at this export. Export the video again first.', 'conflict')
+  for (const l of r.links) shares[l.token].exportId = r.newer.exportId
+  reviewEvent(m[1])
+  return json({ review: mockReview(m[1]) })
+})
 const activityLog: Array<Json & { id: string; workspaceId: string; createdAt: number }> = []
 const logActivity = (workspaceId: string, kind: string, data: Json = {}, actor = currentUser()?.name ?? 'Someone') =>
   activityLog.unshift({ id: nid('act'), workspaceId, kind, data, actor: { name: actor }, createdAt: Date.now() })
@@ -1408,6 +1445,8 @@ const applySettings = (token: string, b: Json) => {
   if (b.password !== undefined) s.password = (b.password as string | null) ?? undefined
   if (b.allowDownload !== undefined) s.allowDownload = !!b.allowDownload
   if (b.allowComments !== undefined) s.allowComments = !!b.allowComments
+  if (b.askApproval !== undefined) s.askApproval = !!b.askApproval
+  if (typeof b.exportId === 'string') s.exportId = b.exportId
 }
 on('POST', '/api/projects/([^/]+)/share', async (m, _q, b) => {
   await delay(200)
@@ -1421,6 +1460,7 @@ on('POST', '/api/projects/([^/]+)/share', async (m, _q, b) => {
     shares[token] = { projectId: m[1], exportId, createdAt: Date.now(), createdBy: currentUser()?.id }
     applySettings(token, b)
     logActivity(projectWs(m[1]) ?? '', 'share.created', { project: projects.find((p) => p.id === m[1])?.name })
+    if (b.askApproval) reviewEvent(m[1])
   }
   return json(linkDto(token))
 })
@@ -1433,6 +1473,7 @@ on('PATCH', '/api/share/([^/]+)', (m, _q, b) => {
   if (typeof b.password === 'string' && b.password.length < 4) return fail(400, 'password: A password needs at least 4 characters', 'invalid')
   applySettings(m[1], b)
   logActivity(projectWs(shares[m[1]].projectId) ?? '', 'share.changed', { project: projects.find((p) => p.id === shares[m[1]].projectId)?.name })
+  reviewEvent(shares[m[1]].projectId)
   return json(linkDto(m[1]))
 })
 on('DELETE', '/api/share/([^/]+)', (m) => {
@@ -1468,10 +1509,12 @@ on('GET', '/api/share/([^/]+)', async (m) => {
   const ex = (exportsByProject[p.id] ?? []).find((e) => e.exportId === s.exportId) ?? exportsByProject[p.id]?.[0]
   const sp = summary(p)
   return json({
-    project: { name: sp.name, width: sp.width, height: sp.height, duration: sp.duration, updatedAt: sp.updatedAt },
+    project: { name: sp.name, width: sp.width, height: sp.height, duration: ex?.duration ?? sp.duration, updatedAt: ex?.createdAt ?? sp.updatedAt },
     videoUrl: ex?.url,
     allowDownload: s.allowDownload ?? true,
-    allowComments: s.allowComments ?? false,
+    allowComments: (s.allowComments || s.askApproval) ?? false,
+    ...(ex ? { video: ex.createdAt.toString(36) } : {}),
+    ...(s.askApproval ? { review: sharedAnswers(s) } : {}),
     ...(ex && (s.allowDownload ?? true) ? { downloadUrl: ex.url } : {}),
   })
 })
@@ -1520,11 +1563,29 @@ on('DELETE', '/api/comments/([^/]+)', (m) => {
 const shareComments = (m: RegExpMatchArray, b?: Json) => {
   const g = shareGate(m[1], requestHeaders.get('x-share-key'))
   if (g.error) return g.error
-  if (!(g.s.allowComments ?? false)) return fail(403, 'Comments are turned off for this link.', 'forbidden')
+  if (!g.s.allowComments && !g.s.askApproval) return fail(403, 'Comments are turned off for this link.', 'forbidden')
   if (!b) return json(mockComments.filter((c) => c.projectId === g.p.id).map((c) => ({ ...c, canEdit: false, canDelete: false })))
   if (!String(b.name ?? '').trim()) return fail(400, 'Add your name so the team knows who commented.', 'invalid')
   return json({ ...newComment(g.p.id, b, { name: String(b.name).trim(), color: '#ffc24d', guest: true }), canEdit: false, canDelete: false })
 }
+const sharedAnswers = (s: { projectId: string; exportId?: string }) => ({ state: reviewState(answersOn(s)), people: standing(answersOn(s)).map((d) => ({ name: d.name, verdict: d.verdict, at: d.at })) })
+on('POST', '/api/share/([^/]+)/decision', (m, _q, b) => {
+  const g = shareGate(m[1], requestHeaders.get('x-share-key'))
+  if (g.error) return g.error
+  if (!g.s.askApproval) return fail(403, 'This link doesn’t ask for an answer.', 'forbidden')
+  const name = String(b.name ?? '').trim()
+  const note = String(b.note ?? '').trim()
+  if (!name) return fail(400, 'name: Add your name so the team knows who answered.', 'invalid')
+  if (b.verdict === 'changes') {
+    if (!note && !mockComments.some((c) => c.projectId === g.p.id && !c.parentId && !c.resolved && (c.author as Json).guest)) return fail(400, 'Say what should change, or leave a note on the moment.', 'invalid')
+    if (note) newComment(g.p.id, { body: note }, { name, color: '#ffc24d', guest: true })
+  }
+  const d: ReviewDecision & { projectId: string } = { id: nid('rv'), projectId: g.p.id, exportId: g.s.exportId!, verdict: b.verdict as ReviewDecision['verdict'], name, ...(b.verdict === 'approved' && note ? { note } : {}), at: Date.now() }
+  decisions.push(d)
+  logActivity(projectWs(g.p.id) ?? '', b.verdict === 'approved' ? 'review.approved' : 'review.changes', { project: g.p.name }, name)
+  reviewEvent(g.p.id, d)
+  return json(sharedAnswers(g.s))
+})
 on('GET', '/api/share/([^/]+)/comments', (m) => shareComments(m))
 on('POST', '/api/share/([^/]+)/comments', (m, _q, b) => shareComments(m, b))
 

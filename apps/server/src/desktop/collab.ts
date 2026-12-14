@@ -81,6 +81,14 @@ desktopCollabRoutes.get('/projects/:id/comments', async (c, next) => {
   return res
 })
 
+/** Share links people answer on are the cloud's, and so is where their review stands (step 18). */
+desktopCollabRoutes.get('/projects/:id/review', async (c, next) => {
+  requireUser(c)
+  const p = await cloudProject(c.req.param('id'))
+  if (!p) return next()
+  return forward(c, `/api/projects/${encodeURIComponent(c.req.param('id'))}/review`, p.workspaceId)
+})
+
 desktopCollabRoutes.post('/projects/:id/comments', async (c, next) => {
   requireUser(c)
   const p = await cloudProject(c.req.param('id'))
@@ -159,7 +167,7 @@ async function run(workspaceId: string, s: { until: number; abort: AbortControll
       }
       wait = 2000
       lastId = (await readEvents(res.body, s, (ev) => {
-        if (ev.event === 'comment' && ev.data) ctx().bus.publish(workspaceId, 'comment', JSON.parse(ev.data))
+        if ((ev.event === 'comment' || ev.event === 'review') && ev.data) ctx().bus.publish(workspaceId, ev.event, JSON.parse(ev.data))
       })) || lastId
     } catch (err) {
       if (s.abort.signal.aborted) break

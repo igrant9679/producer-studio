@@ -1,4 +1,4 @@
-import type { ProjectSummary } from '@producer/core'
+import { badgeText, peopleLine, type ProjectSummary, type ReviewBadge } from '@producer/core'
 import clsx from 'clsx'
 import { Check, MoreHorizontal, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -18,6 +18,13 @@ export function KindPill({ p }: { p: ProjectSummary }) {
       </span>
     )
   return null
+}
+
+/** Where a project somebody was asked to approve stands (step 18). */
+export function ReviewPill({ review }: { review?: ReviewBadge }) {
+  if (!review) return null
+  const by = review.by.length ? `${badgeText(review)}: ${peopleLine(review.by)}` : 'Waiting for an answer on its share link'
+  return <span className={`ps-kind-pill is-review ${review.state}${review.stale ? ' stale' : ''}`} title={by}>{badgeText(review)}</span>
 }
 
 /** Frame a project thumbnail in a 16:9 box, letterboxing portrait/square projects. */
@@ -119,6 +126,7 @@ export function ProjectCard({ p, onOpen, menu, selectable, selected, onToggleSel
           )}
           <div className="ps-pcard-sub">
             <KindPill p={p} />
+            <ReviewPill review={p.review} />
             <span>{sub ?? `Edited ${relativeTime(p.updatedAt)}`}</span>
           </div>
           {p.tags?.length ? (

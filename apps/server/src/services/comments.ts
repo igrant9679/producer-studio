@@ -1,8 +1,8 @@
 // Timecoded review comments (E-22). A thread is a first comment pinned to a time (and maybe a point on the frame)
 // with replies; members comment from the editor, share-page visitors with a name when the link allows it. Every
 // change goes out on the workspace's live stream as a `comment` event, so open editors update.
-import type { NewComment, ReviewComment } from '@producer/core'
-import { COMMENT_MAX, COMMENT_NAME_MAX } from '@producer/core'
+import type { NewComment, ReviewComment, TimePiece } from '@producer/core'
+import { COMMENT_MAX, COMMENT_NAME_MAX, anchorAt, placeNotes } from '@producer/core'
 import { asc, eq, inArray, sql } from 'drizzle-orm'
 import * as z from 'zod/v4'
 import { ctx } from '../context'
@@ -20,6 +20,7 @@ export const NewCommentSchema = z.object({
   y: z.number().min(0).max(1).optional(),
   parentId: z.string().max(100).optional(),
   name: z.string().trim().min(1).max(COMMENT_NAME_MAX).optional(),
+  video: z.string().max(40).optional(),
 })
 
 /** A visitor's colour: one of a few, from their name, so the same name keeps it. */
@@ -34,16 +35,24 @@ export interface Asker {
   userId?: string
   /** An editor or owner of the space: resolves and removes anyone's. */
   moderator: boolean
+  /** On the share page: no ids of the space's clips. */
+  visitor?: boolean
 }
 
-export async function commentDtos(rows: CommentRow[], asker: Asker, offset = 0): Promise<ReviewComment[]> {
+/**
+ * Comments as the asker sees them. Members get each note's time as it was written with its anchor, which the editor
+ * follows through the edit on screen. Visitors get the time in the video they are watching: `pieces` is that export's.
+ */
+export async function commentDtos(rows: CommentRow[], asker: Asker, offset = 0, pieces?: TimePiece[]): Promise<ReviewComment[]> {
   const ids = [...new Set(rows.map((r) => r.authorId).filter((x): x is string => !!x))]
   const people = ids.length ? await ctx().db.select({ id: users.id, color: users.avatarColor, name: users.name }).from(users).where(inArray(users.id, ids)) : []
   const byId = new Map(people.map((p) => [p.id, p]))
-  return rows.map((r) => commentDto(r, asker, offset, r.authorId ? byId.get(r.authorId) : undefined))
+  const placed = asker.visitor && pieces ? placeNotes(rows.map((r) => ({ id: r.id, at: r.at ?? undefined, anchor: r.anchor ?? undefined, cut: undefined as boolean | undefined })), pieces) : []
+  const now = new Map(placed.map((p) => [p.id, p]))
+  return rows.map((r) => commentDto({ ...r, at: now.get(r.id)?.at ?? r.at, anchor: asker.visitor ? null : r.anchor }, asker, offset, r.authorId ? byId.get(r.authorId) : undefined, now.get(r.id)?.cut))
 }
 
-function commentDto(r: CommentRow, asker: Asker, offset: number, person?: { color: string; name: string }): ReviewComment {
+function commentDto(r: CommentRow, asker: Asker, offset: number, person?: { color: string; name: string }, cut?: boolean): ReviewComment {
   const mine = !!asker.userId && r.authorId === asker.userId
   return {
     id: r.id,
@@ -52,6 +61,8 @@ function commentDto(r: CommentRow, asker: Asker, offset: number, person?: { colo
     author: { ...(r.authorId ? { id: r.authorId } : {}), name: person?.name ?? r.authorName, color: person?.color ?? guestColor(r.authorName), guest: !r.authorId },
     body: r.body,
     ...(r.at != null ? { at: Math.max(0, r.at - offset) } : {}),
+    ...(r.anchor ? { anchor: r.anchor } : {}),
+    ...(cut ? { cut } : {}),
     ...(r.x != null && r.y != null ? { x: r.x, y: r.y } : {}),
     ...(r.resolvedAt != null ? { resolved: { at: r.resolvedAt, ...(r.resolvedBy ? { by: r.resolvedBy } : {}) } } : {}),
     createdAt: r.createdAt,
@@ -78,13 +89,15 @@ export function announceComment(workspaceId: string, data: { projectId: string; 
 
 /**
  * Add a comment (or a reply) to a project. `offset` turns a time in a shared export of a range into project time.
- * A reply joins its thread's first comment and has no time of its own.
+ * A reply joins its thread's first comment and has no time of its own. `pieces` is where the items of the edit were in
+ * what the author was looking at: the note keeps what was on screen, and follows it.
  */
 export async function addComment(
   project: { id: string; workspaceId: string; name: string },
   b: NewComment,
   author: { userId?: string; name: string; shareToken?: string },
   offset = 0,
+  pieces?: TimePiece[],
 ): Promise<CommentRow> {
   let parentId: string | null = null
   if (b.parentId) {
@@ -107,6 +120,7 @@ export async function addComment(
     y: parentId || b.x === undefined || b.y === undefined ? null : b.y,
     resolvedAt: null,
     resolvedBy: null,
+    anchor: (!parentId && b.at !== undefined && pieces && anchorAt(pieces, b.at + offset)) || null,
     createdAt: now,
     updatedAt: now,
   }

@@ -34,7 +34,7 @@ import { assertQueueRoom } from '../limits'
 import { hydrateAssets } from '../services/projects'
 import { startTrack } from '../media/track'
 import { loadLink, startSend } from '../publisher'
-import { shareExport } from '../routes/share'
+import { lookAgain, shareExport } from '../routes/share'
 import { AssetId, ProjectId, assetOf, jobForAgent, json, link, newProject, parse, projectOf, r2, settle, transcriptOf, usable } from './common'
 import type { Agent } from './keys'
 
@@ -87,7 +87,11 @@ export const FINISH_EDIT = {
     .object({ exportId: ExportId })
     .describe('The finish check of an export: it watches and listens to the finished video. Lists joins that sound clipped (the word and the time), black or frozen picture, missing sound, captions too fast to read, text off the frame, and more, each with its id and the fix there is. It takes a while: when it answers with a job, call get_job until it is done, then call this again. fix_findings makes the fixes.'),
   share_export: z
-    .object({ exportId: ExportId })
+    .object({
+      exportId: ExportId,
+      askApproval: z.boolean().optional().describe('The page also asks for Approve or Ask for changes, and takes notes at moments of the video'),
+      sameLink: z.boolean().optional().describe('Show this export at the link reviewers already have and ask them again, instead of making a link. For after their notes are done'),
+    })
     .describe('A link to watch an export. Anyone who has the link can watch and download it, without an account, so only make one when the person asks for it. An export that has a link already gives that one.'),
   write_post: z
     .object({
@@ -129,7 +133,7 @@ export const FINISH_TITLES: Record<string, string> = {
 }
 
 /** Tools whose work can be seen outside Producer. */
-export const REACHES_OUT = new Set(['share_export', 'send_to_publisher'])
+export const REACHES_OUT = new Set(['share_export', 'send_to_publisher', 'finish_note'])
 
 // ---- exports ---------------------------------------------------------------------------------------------------------
 
@@ -346,9 +350,9 @@ export async function finishEdit(a: Agent, name: keyof typeof FINISH_EDIT, raw: 
     case 'share_export': {
       const i = parse(name, FINISH_EDIT.share_export, raw)
       const { ex, project } = await exportOf(a, i.exportId)
-      const l = await shareExport(project, ex.id, a.user.id, {}, { live: true })
+      const l = i.sameLink ? (await lookAgain(project, a.user.id, ex.id))[0] : await shareExport(project, ex.id, a.user.id, i.askApproval ? { askApproval: true } : {}, { live: true })
       const url = l.url.startsWith('http') ? l.url : `${base ?? ''}${l.url}`
-      return json({ ok: true, url, opens: l.hasPassword ? 'It has a password; the person who made the link knows it.' : 'Anyone with the link can watch it.', download: l.allowDownload, expires: l.expiresAt ? new Date(l.expiresAt).toISOString() : 'never' })
+      return json({ ok: true, url, opens: l.hasPassword ? 'It has a password; the person who made the link knows it.' : 'Anyone with the link can watch it.', download: l.allowDownload, asksForApproval: l.askApproval, expires: l.expiresAt ? new Date(l.expiresAt).toISOString() : 'never' })
     }
     case 'write_post':
       return writePost(a, raw)

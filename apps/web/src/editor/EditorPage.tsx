@@ -34,6 +34,7 @@ import { VersionPreviewBanner, VersionsPanel } from './VersionsPanel'
 import { loadLibrary, subscribeWorkspace, uploadFiles } from './uploads'
 import { isReadOnly, refuseReadOnly, startViewerMode } from './viewer'
 import { loadComments, onCommentEvent, resetComments } from './collab/comments'
+import { loadReview, onReviewEvent, resetReview } from './collab/review'
 import { onPresenceEvent, startPresence } from './collab/presence'
 import { useBrandFamilies } from './brandFonts'
 
@@ -122,17 +123,19 @@ export function EditorPage({ demo = false }: { demo?: boolean }) {
   useEffect(() => {
     if (demo || !workspaceId) return
     void loadLibrary(workspaceId)
-    return subscribeWorkspace(workspaceId, (ev) => void onProjectEvent(ev), { onResync: () => (void resyncProject(), void loadComments(useEditor.getState().projectId)), on: { comment: onCommentEvent, presence: onPresenceEvent } })
+    return subscribeWorkspace(workspaceId, (ev) => void onProjectEvent(ev), { onResync: () => (void resyncProject(), void loadComments(useEditor.getState().projectId), void loadReview(useEditor.getState().projectId)), on: { comment: onCommentEvent, review: onReviewEvent, presence: onPresenceEvent } })
   }, [demo, workspaceId])
 
   // review comments and who else is here (E-22, A-23)
   useEffect(() => {
     if (!loaded || demo) return
     void loadComments(id)
+    void loadReview(id)
     const stop = startPresence(id)
     return () => {
       stop()
       resetComments()
+      resetReview()
     }
   }, [loaded, demo, id])
 

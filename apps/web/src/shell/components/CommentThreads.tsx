@@ -103,7 +103,7 @@ export function CommentThreadView({ thread, active, actions }: { thread: Comment
   }
   const where = thread.at !== undefined ? clock(thread.at) : undefined
   return (
-    <li className={clsx('ps-cm-thread', thread.resolved && 'resolved', active && 'active')} aria-label={`${where ? `At ${where}: ` : ''}${thread.author.name}${thread.resolved ? ' (resolved)' : ''}`} data-comment={thread.id}>
+    <li className={clsx('ps-cm-thread', thread.resolved && 'resolved', active && 'active')} aria-label={`${where ? `At ${where}: ` : ''}${thread.author.name}${thread.resolved ? ' (done)' : ''}`} data-comment={thread.id}>
       <div className="ps-cm-top">
         {where ? (
           <button type="button" className="ps-cm-time" onClick={() => actions.onSeek(thread.at!)} aria-label={`Go to ${where}`}>
@@ -113,11 +113,12 @@ export function CommentThreadView({ thread, active, actions }: { thread: Comment
         ) : (
           <span className="ps-cm-time none">No time</span>
         )}
+        {thread.cut && <span className="ps-cm-cut" title="What was on screen here is no longer in the video. This is where it was.">No longer in the video</span>}
         <span className="spacer" />
-        {thread.resolved && <span className="ps-cm-resolved"><Check size={12} aria-hidden="true" /> Resolved{thread.resolved.by ? ` by ${thread.resolved.by}` : ''}</span>}
+        {thread.resolved && <span className="ps-cm-resolved"><Check size={12} aria-hidden="true" /> Done{thread.resolved.by ? ` by ${thread.resolved.by}` : ''}</span>}
         {actions.onResolve && (
           <button type="button" className="btn sm ghost" disabled={busy || !!actions.resolveTip} data-tip={actions.resolveTip} onClick={() => void run(() => actions.onResolve!(!thread.resolved))}>
-            {thread.resolved ? <RotateCcw size={12} /> : <Check size={12} />} {thread.resolved ? 'Reopen' : 'Resolve'}
+            {thread.resolved ? <RotateCcw size={12} /> : <Check size={12} />} {thread.resolved ? 'Reopen' : 'Mark done'}
           </button>
         )}
         {actions.onDelete && thread.canDelete && (

@@ -31,15 +31,18 @@ export interface NotificationPrefs {
   browser: boolean
   /** An email when an export or long job of yours finishes or fails (off unless turned on; needs mail on the server). */
   emailJobs: boolean
+  /** An email when somebody approves, or asks for changes on, a link of yours that asks (needs mail on the server). */
+  emailReviews: boolean
 }
 
-export const DEFAULT_NOTIFICATIONS: Readonly<NotificationPrefs> = Object.freeze({ browser: true, emailJobs: false })
+export const DEFAULT_NOTIFICATIONS: Readonly<NotificationPrefs> = Object.freeze({ browser: true, emailJobs: false, emailReviews: true })
 
 export function normalizeNotifications(raw: unknown): NotificationPrefs {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   return {
     browser: typeof o.browser === 'boolean' ? o.browser : DEFAULT_NOTIFICATIONS.browser,
     emailJobs: typeof o.emailJobs === 'boolean' ? o.emailJobs : DEFAULT_NOTIFICATIONS.emailJobs,
+    emailReviews: typeof o.emailReviews === 'boolean' ? o.emailReviews : DEFAULT_NOTIFICATIONS.emailReviews,
   }
 }
 

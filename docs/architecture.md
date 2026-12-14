@@ -319,7 +319,8 @@ and comment.
   video, poster and comments answer 401 until `POST /api/share/:token/unlock` gives a key, an HMAC over the token and
   an expiry keyed by the password hash, sent back as `?k=` or `X-Share-Key`), `allow_download`, `allow_comments`,
   `views` and `last_viewed_at`. `PATCH /api/share/:token` changes them (editors); `GET /api/workspaces/:id/shares`
-  lists a space's links. The share page fetches without cookies.
+  lists a space's links. The share page fetches without cookies. A link can also ask for approval: “Review and
+  approve” in server-status.md.
 - **Review comments** (`services/comments.ts`, `routes/collab.ts`, table `comments`): threads pinned to a project
   time and optionally a frame point (0–1); replies name the first comment. Members comment (viewers too); share
   visitors comment with a name when the link allows it, at video times mapped through the export's range. Changes go

@@ -133,6 +133,7 @@ const link = (over: Partial<ShareLinkDetails> = {}): ShareLinkDetails => ({
   hasPassword: false,
   allowDownload: true,
   allowComments: false,
+  askApproval: false,
   ...over,
 })
 

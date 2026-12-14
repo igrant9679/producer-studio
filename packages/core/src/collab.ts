@@ -22,6 +22,7 @@
 // POST   /api/projects/:id/presence {client, open}  -> ProjectPresence  (viewer; a heartbeat every PRESENCE_BEAT_MS)
 // Live updates on the workspace stream: `presence` (ProjectPresence) and `comment` ({projectId, comment?, removed?}).
 import type { Role, ShareLink, SharedVideo } from './api'
+import type { NoteAnchor, ReviewState, SharedReview } from './review'
 
 // ---------------- share links (A-16) ----------------
 export interface ShareLinkSettings {
@@ -31,6 +32,13 @@ export interface ShareLinkSettings {
   password?: string | null
   allowDownload?: boolean
   allowComments?: boolean
+  /** Ask whoever has the link to approve or ask for changes (review.ts). Notes come with it, whatever `allowComments` says. */
+  askApproval?: boolean
+}
+
+/** PATCH /api/share/:token also takes another export of the same project to show at the link. */
+export interface UpdateShareRequest extends ShareLinkSettings {
+  exportId?: string
 }
 
 export interface CreateShareRequest extends ShareLinkSettings {
@@ -51,12 +59,21 @@ export interface ShareLinkDetails extends ShareLink {
   hasPassword: boolean
   allowDownload: boolean
   allowComments: boolean
+  askApproval: boolean
+  /** Where the review of the export it shows stands, on a link that asks. */
+  review?: { state: ReviewState; by: string[] }
+  /** A later video export of the project than the one it shows. */
+  newer?: { exportId: string; name: string; at: number }
 }
 
 /** The public share page's answer. */
 export interface SharedPage extends SharedVideo {
   allowDownload: boolean
   allowComments: boolean
+  /** Which video this is: sent back with a note or an answer, which a newer version at the link refuses (409). */
+  video?: string
+  /** The link asks for a decision: what was answered so far. */
+  review?: SharedReview
   /** The video as a file (only when the link allows downloads). */
   downloadUrl?: string
 }
@@ -78,6 +95,10 @@ export interface ReviewComment {
   x?: number
   y?: number
   resolved?: { at: number; by?: string }
+  /** What was on screen at `at` when it was written (members only): review.ts placeNotes follows it through the edit. */
+  anchor?: NoteAnchor
+  /** Its moment is no longer in the video; `at` is the join where it was. */
+  cut?: boolean
   createdAt: number
   updatedAt: number
   /** The asker may change it (their own) or remove it (theirs, or they edit the space). */
@@ -93,6 +114,8 @@ export interface NewComment {
   parentId?: string
   /** A share-page visitor's name. */
   name?: string
+  /** A share-page visitor: the video they were watching (SharedPage.video). */
+  video?: string
 }
 
 export interface CommentThread extends ReviewComment {
@@ -128,6 +151,8 @@ export type ActivityKind =
   | 'share.changed'
   | 'share.revoked'
   | 'comment.added'
+  | 'review.approved'
+  | 'review.changes'
   | 'member.joined'
   | 'member.role'
   | 'member.removed'
@@ -165,6 +190,10 @@ export function activitySentence(e: ActivityEntry): string {
       return `${who} stopped a share link of ${project}`
     case 'comment.added':
       return `${who}${d.guest ? ' (guest)' : ''} ${d.reply ? 'replied on' : 'commented on'} ${project}`
+    case 'review.approved':
+      return `${who} (guest) approved ${project}`
+    case 'review.changes':
+      return `${who} (guest) asked for changes on ${project}`
     case 'member.joined':
       return `${who} joined the space as ${d.role ?? 'a member'}`
     case 'member.role':

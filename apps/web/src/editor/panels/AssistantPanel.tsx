@@ -12,6 +12,7 @@ import { RulesFollowed, SaveRuleButton, SaveRuleModal, useCanSaveRules } from '.
 import * as A from '../actions'
 import { rebase } from '../rebase'
 import { useEditor } from '../store'
+import { useAssistantAsk } from './assistantAsk'
 
 interface ChatMsg {
   role: 'user' | 'assistant'
@@ -88,6 +89,13 @@ export function AssistantPanel() {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: scrollBehavior() })
   }, [msgs, projectId])
   useEffect(() => () => abort.current?.abort(), [])
+  // a request written elsewhere (the open review notes) goes in the box, not out: the person reads and sends it
+  const asked = useAssistantAsk((s) => s.text)
+  useEffect(() => {
+    if (asked === undefined) return
+    setInput(asked)
+    useAssistantAsk.setState({ text: undefined })
+  }, [asked])
 
   /** `again`: the same request on the edit as it is now, in place of the reply that couldn't be applied. */
   const send = async (text: string, again = false) => {
@@ -196,7 +204,7 @@ export function AssistantPanel() {
           }}
         >
           <textarea
-            rows={2}
+            rows={Math.min(10, Math.max(2, input.split('\n').reduce((n, l) => n + Math.ceil((l.length || 1) / 32), 0)))}
             aria-label="Ask the assistant"
             placeholder="e.g. Split at the playhead and add a zoom transition"
             value={input}

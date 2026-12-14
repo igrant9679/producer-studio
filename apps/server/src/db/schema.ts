@@ -1,7 +1,7 @@
 // Drizzle table definitions. Timestamps are epoch milliseconds stored as double precision so both
 // drivers (PGlite, postgres-js) hand back plain JS numbers. DDL lives in migrate.ts (idempotent SQL).
 import { bigint, boolean, doublePrecision, integer, jsonb, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
-import type { BeatGraphic, ExportPublished, ExportThumbs, PostWords, Project, RecipeSteps } from '@producer/core'
+import type { BeatGraphic, ExportPublished, ExportThumbs, NoteAnchor, PostWords, Project, RecipeSteps, ReviewVerdict, TimePiece } from '@producer/core'
 
 const ms = (name: string) => doublePrecision(name)
 /** Set by DB triggers from the global `change_seq` sequence on every insert/update (sync change feed). */
@@ -254,6 +254,8 @@ export const exportsTable = pgTable('exports', {
   thumbs: jsonb('thumbs').$type<ExportThumbs>(),
   /** v29, Publish through Publisher (step 12b): the post this export became in Publisher. */
   published: jsonb('published').$type<ExportPublished>(),
+  /** v34, Review and approve (step 18): where each item was, so notes on this video find their moment in a later edit. */
+  pieces: jsonb('pieces').$type<TimePiece[]>(),
 })
 
 /** v29: a space's connection to MeYouSocial Publisher; the token sealed with SECRETS_KEY (ai/secrets.ts sealKey). */
@@ -342,8 +344,23 @@ export const shareLinks = pgTable('share_links', {
   passwordHash: text('password_hash'),
   allowDownload: boolean('allow_download').notNull().default(true),
   allowComments: boolean('allow_comments').notNull().default(false),
+  /** v34: the page asks for Approve or Ask for changes (core/review.ts). */
+  askApproval: boolean('ask_approval').notNull().default(false),
   views: integer('views').notNull().default(0),
   lastViewedAt: ms('last_viewed_at'),
+})
+
+/** v34: what people answered on a link that asks. Every answer is a row; each person's last one on an export counts. */
+export const shareDecisions = pgTable('share_decisions', {
+  id: text('id').primaryKey(),
+  token: text('token').notNull(),
+  projectId: text('project_id').notNull(),
+  workspaceId: text('workspace_id').notNull(),
+  exportId: text('export_id').notNull(),
+  verdict: text('verdict').$type<ReviewVerdict>().notNull(),
+  name: text('name').notNull(),
+  note: text('note'),
+  createdAt: ms('created_at').notNull(),
 })
 
 /** v11: timecoded review comments. A reply's parentId is its thread's first comment; visitors have no authorId. */
@@ -363,6 +380,8 @@ export const comments = pgTable('comments', {
   y: doublePrecision('y'),
   resolvedAt: ms('resolved_at'),
   resolvedBy: text('resolved_by'),
+  /** v34: what was on screen at `at` (core/review.ts). */
+  anchor: jsonb('anchor').$type<NoteAnchor>(),
   createdAt: ms('created_at').notNull(),
   updatedAt: ms('updated_at').notNull(),
 })
@@ -752,4 +771,4 @@ export const aiKeyShares = pgTable(
   (t) => [primaryKey({ columns: [t.toWorkspaceId, t.provider] })],
 )
 
-export const schema = { users, sessions, workspaces, memberships, invites, projects, assets, jobs, exportsTable, shareLinks, comments, activity, brandKits, voiceProfiles, tombstones, devices, workspaceAiSettings, aiKeys, aiKeyShares, userPreferences, projectVersions, idempotencyKeys, rateWindows, usageDaily, workspaceUsageSettings, extraBrandKits, brandFonts, spaceSettings, spaceRules, spaceGraphics, spaceCorrections, memberSettings, authTokens, syncHorizon, auditLog, presenceRows, uploadSessions }
+export const schema = { users, sessions, workspaces, memberships, invites, projects, assets, jobs, exportsTable, shareLinks, shareDecisions, comments, activity, brandKits, voiceProfiles, tombstones, devices, workspaceAiSettings, aiKeys, aiKeyShares, userPreferences, projectVersions, idempotencyKeys, rateWindows, usageDaily, workspaceUsageSettings, extraBrandKits, brandFonts, spaceSettings, spaceRules, spaceGraphics, spaceCorrections, memberSettings, authTokens, syncHorizon, auditLog, presenceRows, uploadSessions }

@@ -8,7 +8,8 @@ import { clock, CommentThreadView } from '../../shell/components/CommentThreads'
 import * as A from '../actions'
 import { Empty } from '../controls'
 import { useEditor } from '../store'
-import { addComment, removeComment, resolveComment, useComments } from './comments'
+import { addComment, removeComment, resolveComment, useComments, usePlacedComments } from './comments'
+import { AskAssistant, NotesProgress, ReviewBanner } from './ReviewBanner'
 import './collab.css'
 
 export function CommentsPanel() {
@@ -18,7 +19,8 @@ export function CommentsPanel() {
   const readOnly = useEditor((s) => s.readOnly)
   const tip = useEditor((s) => s.readOnlyTip)
   const me = useSession((s) => s.user?.id)
-  const { list, loading, error, showResolved, activeId, picking, point } = useComments()
+  const list = usePlacedComments()
+  const { loading, error, showResolved, activeId, picking, point } = useComments()
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const all = useMemo(() => threadsOf(list), [list])
@@ -49,6 +51,7 @@ export function CommentsPanel() {
 
   return (
     <div className="ed-comments">
+      <ReviewBanner left={open.length} />
       <form className="ps-cm-compose" onSubmit={submit} aria-label="Add a comment">
         <label className="ps-cm-sr" htmlFor={`${id}-body`}>Comment at {clock(playhead)}</label>
         <textarea
@@ -79,12 +82,13 @@ export function CommentsPanel() {
         </div>
       </form>
       <div className="ed-comments-head">
-        <span className="muted">{open.length} open{all.length > open.length ? `, ${all.length - open.length} resolved` : ''}</span>
+        <NotesProgress list={list} />
         <span className="spacer" />
         <label className="ed-comments-toggle">
-          <input type="checkbox" checked={showResolved} onChange={(e) => useComments.getState().set({ showResolved: e.target.checked })} /> Show resolved
+          <input type="checkbox" checked={showResolved} onChange={(e) => useComments.getState().set({ showResolved: e.target.checked })} /> Show done
         </label>
       </div>
+      <AskAssistant open={open} />
       {error && <p className="ps-field-err" role="alert">{error}</p>}
       {loading ? (
         <p className="muted">Loading comments…</p>
@@ -112,7 +116,7 @@ export function CommentsPanel() {
           })}
         </ul>
       ) : (
-        <Empty icon={<MessageSquare size={20} />} title={all.length ? 'Every thread is resolved' : 'No comments yet'}>
+        <Empty icon={<MessageSquare size={20} />} title={all.length ? 'Every note is done' : 'No comments yet'}>
           Move the playhead to a moment and say what should change. Comments from a share link land here too.
         </Empty>
       )}

@@ -30,7 +30,7 @@ import { useSession } from '../../lib/session'
 import { OfflineBadge, offlineMenuItem, useOffline } from '../sync/offline'
 import { toast, toastError } from '../../lib/toast'
 import { projectPath } from '../actions'
-import { InlineRename, KindPill, ProjectCard, ProjectThumb } from '../components/ProjectCard'
+import { InlineRename, KindPill, ProjectCard, ProjectThumb, ReviewPill } from '../components/ProjectCard'
 import { count, downloadAll, runAll, SpacePickerModal, TagsModal, useSelection } from '../library/bulk'
 import { MediaTab, MediaTrash } from '../library/MediaTab'
 import { GraphicsTab } from '../library/GraphicsTab'
@@ -80,6 +80,7 @@ function ProjectsTab({ trash, v, update }: { trash: boolean; v: LibraryView; upd
   }, [workspaceId, trash])
 
   useEffect(() => liveBus.onProject(() => reload()), [reload])
+  useEffect(() => liveBus.onReview(() => reload()), [reload])
   useEffect(() => liveBus.onResync(() => reload()), [reload])
 
   const list = useMemo(
@@ -397,7 +398,7 @@ function ProjectsTab({ trash, v, update }: { trash: boolean; v: LibraryView; upd
                       {p.tags?.length ? <span className="ps-pcard-tags" style={{ marginTop: 0 }}>{p.tags.slice(0, 2).map((t) => <span key={t} className="ps-tag">{t}</span>)}</span> : null}
                     </div>
                   </td>
-                  <td><KindPill p={p} />{!p.isTemplate && p.kind === 'edit' && <span className="muted">Edit</span>}</td>
+                  <td><ReviewPill review={p.review} /> <KindPill p={p} />{!p.isTemplate && p.kind === 'edit' && <span className="muted">Edit</span>}</td>
                   <td className="muted">{aspectLabel(p.width, p.height)}</td>
                   <td className="muted mono">{formatDuration(p.duration)}</td>
                   <td className="muted">{relativeTime(p.updatedAt)}</td>

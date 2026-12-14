@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { and, eq, inArray } from 'drizzle-orm'
-import { EXPORT_RESOLUTIONS, compileToHyperFrames, exportVideoTiming, isAudioFormat, loudnessLufs, projectDuration, projectForExport, languageCaptions, sidecarCaptions, type ExportPreviewResult, type ExportRequest, type ExportResult, type Project } from '@producer/core'
+import { EXPORT_RESOLUTIONS, compileToHyperFrames, exportVideoTiming, isAudioFormat, loudnessLufs, projectDuration, projectForExport, languageCaptions, sidecarCaptions, timePieces, type ExportPreviewResult, type ExportRequest, type ExportResult, type Project } from '@producer/core'
 import { childEnv } from '../child-env'
 import { REPO_ROOT, SERVER_ROOT } from '../config'
 import { ctx } from '../context'
@@ -20,6 +20,7 @@ import { ffmpeg, run } from '../media/proc'
 import { type AssetRow, assetPrefix, createAssetFromFile, localSource, updateAsset } from '../services/assets'
 import { recordActivity } from '../services/activity'
 import { hydrateAssets, loadProjectRow } from '../services/projects'
+import { announceExport } from '../services/review'
 import { brandFontFaces } from './brandFonts'
 import { pointAtPrepared, type PreparedSource, prepareVideoSource, probeSource, shownMatrix, usedWindows, worthTrimming } from './sources'
 import { buildFontFaces, fontsUsed } from './fonts'
@@ -681,10 +682,11 @@ export async function exportRender(jc: JobContext, steps: RenderSteps = { lint: 
       await saveExport(
         jc.job.id,
         jc.job.lockedBy,
-        { id: exportId, projectId: row.id, workspaceId: row.workspaceId, assetId: assetRow.id, jobId: jc.job.id, name, resolution: audioOnly ? 'audio' : input.resolution, fps: input.fps, format: input.format, sizeBytes, duration, createdBy: jc.job.userId, createdAt: Date.now() },
+        { id: exportId, projectId: row.id, workspaceId: row.workspaceId, assetId: assetRow.id, jobId: jc.job.id, name, resolution: audioOnly ? 'audio' : input.resolution, fps: input.fps, format: input.format, sizeBytes, duration, createdBy: jc.job.userId, createdAt: Date.now(), pieces: timePieces(whole) },
         result,
       )
       await recordActivity({ workspaceId: row.workspaceId, projectId: row.id, actorId: jc.job.userId, kind: 'project.exported', data: { project: row.name, name, format: input.format, resolution: audioOnly ? undefined : input.resolution } })
+      if (!audioOnly) await announceExport(row.id).catch((err) => log.warn('review not announced', { err }))
       jc.progress(1, 'Export ready')
       return result
     } catch (err) {

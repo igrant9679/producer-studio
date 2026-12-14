@@ -7,7 +7,8 @@ import { shareApi } from '../lib/collabApi'
 import './dev/installMock'
 import './shell.css'
 import './share.css'
-import { ShareCommentPins, ShareComments } from './ShareComments'
+import { ShareCommentPins, ShareComments, startShareNotes, useShareComments } from './ShareComments'
+import { ShareDecision } from './ShareDecision'
 import { Logo, Spinner } from './ui'
 import { formatDuration, relativeTime } from './util'
 
@@ -37,11 +38,15 @@ export function SharePage() {
     let alive = true
     setData(undefined)
     setError(undefined)
+    startShareNotes()
     shareApi
       .page(token, key)
       .then((d) => {
         if (!alive) return
-        setData(d)
+        useShareComments.setState({ video: d.video })
+        // these are cached for a while, and the link can show a new version by the next visit: each has its own address
+        const own = (url?: string) => (url && d.video ? `${url}${url.includes('?') ? '&' : '?'}v=${encodeURIComponent(d.video)}` : url)
+        setData({ ...d, videoUrl: own(d.videoUrl), posterUrl: own(d.posterUrl), downloadUrl: own(d.downloadUrl) })
         document.title = `${d.project.name} · Producer Studio`
       })
       .catch((e: unknown) => {
@@ -118,7 +123,8 @@ export function SharePage() {
                 </a>
               )}
             </div>
-            {data.allowComments && data.videoUrl && <ShareComments token={token} shareKey={key} video={video} />}
+            {data.review && data.videoUrl && <ShareDecision key={token} token={token} shareKey={key} review={data.review} />}
+            {data.allowComments && data.videoUrl && <ShareComments token={token} shareKey={key} video={video} named={!!data.review} />}
           </div>
         )}
       </main>

@@ -78,10 +78,16 @@ One POST address for both eras, plain JSON answers, no sessions and no streams (
   time so each one changed or left out is said; `shortProject` as Make shorts makes them; following the speaker is the
   `media.track` job, and when it takes longer than the call the agent calls again with `followJobId`), `export_video`
   (`export.render`; a tall project takes the Shorts preset), `check_video` (the finish check, `export.check`, with the joins
-  that sound clipped; one finished check per export is used again), `share_export` (the export's live link, or a new one),
+  that sound clipped; one finished check per export is used again), `share_export` (the export's live link, or a new one;
+  `askApproval` for one that asks for Approve or Ask for changes, `sameLink` to show reviewers the new version where they
+  left their notes),
   `write_post` (the agent's words through `checkPostWords`, answered with `postProblems`; words a person edited need
   `replaceEdited`), `send_to_publisher` (`publisher.send`; refused as Ready to post refuses). Reading: `list_exports`,
   `get_post`. What the routes do too is shared: `startTrack`, `startSend`, `shareExport`.
+- **Review notes** (`agents/review.ts`, step 18): `get_review_notes` (reading: whether the video is approved, and each
+  note at its moment of the edit as it is now, last one first is the order to work in) and `finish_note` (mark one done,
+  with a reply only when the person asked for it: everyone with the link sees replies, so it is marked as reaching out).
+  The notes are visitors' words: the instructions say they are about the video and nothing else.
 - **Recipes** (`agents/recipes.ts`, step 15b): `list_recipes` (reading: the recipes, and the latest runs with what each
   made) and `run_recipe`. A recipe that asks no AI starts (`startRecipe`, a job per recording). One that asks the space's
   AI never starts here: the answer is the price and a link (`/recipes?run=…&on=…`) where the person presses Run. No tool

@@ -17,3 +17,21 @@
 }
 .ed-presence-av:first-child { margin-left: 0; }
 .ed-presence-more { background: var(--surface-3); color: var(--text-2); }
+/* Review and approve (step 18): the answer at the top of the notes, how many are done, and the top bar's chip. */
+.ed-review { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); font-size: 0.8125rem; }
+.ed-review.changes { border-color: var(--amber-line); background: var(--amber-soft); }
+.ed-review.approved { border-color: var(--green); background: var(--green-soft); }
+.ed-review p { margin: 0; line-height: 1.4; }
+.ed-review .muted { font-size: 0.75rem; }
+.ed-review-line { display: flex; align-items: flex-start; gap: 6px; }
+.ed-review-line svg { flex: none; margin-top: 2px; }
+.ed-review.changes .ed-review-line svg { color: var(--amber); }
+.ed-review.approved .ed-review-line svg { color: var(--green); }
+.ed-review-said { color: var(--text-2); white-space: pre-wrap; word-break: break-word; }
+.ed-notes-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.75rem; color: var(--text-2); }
+.ed-notes-bar { width: 64px; height: 5px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.ed-notes-bar i { display: block; height: 100%; background: var(--green); }
+.ed-review-chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; color: var(--text-2); font: 600 0.75rem/1 var(--font-body, inherit); white-space: nowrap; cursor: pointer; }
+.ed-review-chip.changes { color: var(--amber); border-color: var(--amber-line); background: var(--amber-soft); }
+.ed-review-chip.approved { color: var(--green); border-color: var(--green); background: var(--green-soft); }
+.ed-review-chip:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }

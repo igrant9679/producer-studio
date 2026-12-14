@@ -24,3 +24,18 @@
 .ps-share-comments { width: 100%; margin-top: 26px; display: flex; flex-direction: column; gap: 12px; }
 .ps-share-comments h2 { margin: 0; display: flex; align-items: center; gap: 8px; font: 700 1.125rem/1.2 var(--font-display); }
 .ps-share .ps-share-check { display: flex; align-items: center; gap: 8px; font-size: 0.8125rem; }
+.ps-decide { width: 100%; margin-top: 22px; padding: 18px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border-strong); display: flex; flex-direction: column; gap: 10px; }
+.ps-decide.approved { border-color: var(--green); }
+.ps-decide.changes { border-color: var(--amber-line); }
+.ps-decide h2 { margin: 0; display: flex; align-items: center; gap: 8px; font: 700 1.1875rem/1.25 var(--font-display); }
+.ps-decide.approved h2 svg { color: var(--green); }
+.ps-decide.changes h2 svg { color: var(--amber); }
+.ps-decide p { margin: 0; color: var(--text-2); font-size: 0.875rem; }
+.ps-decide textarea { resize: vertical; min-height: 52px; width: 100%; padding: 6px 8px; height: auto; font: inherit; }
+.ps-decide-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.8125rem; }
+/* not the brand's red: this is the button that says yes */
+.ps-decide .btn.approve { background: var(--green); border-color: var(--green); color: var(--bg); }
+.ps-decide .btn.approve:hover:not(:disabled) { filter: brightness(1.08); }
+.ps-decide-answers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 0.8125rem; }
+.ps-decide-answers .approved { color: var(--green); }
+.ps-decide-answers .changes { color: var(--amber); }

@@ -400,8 +400,11 @@ describe('comments and activity on a linked desktop (carried from R2)', () => {
     const act = await desk.json('GET', `/api/workspaces/${A.workspaceId}/activity`)
     expect(act.status).toBe(200)
     expect(Array.isArray(act.body.items)).toBe(true)
+    // so is where its review stands (step 18): share links are answered there
+    expect((await desk.json('GET', `/api/projects/${id}/review`)).body).toEqual({ review: null })
     // offline: they say they need the connection
     proxy.down = true
+    expect((await desk.json('GET', `/api/projects/${id}/review`)).status).toBe(503)
     const gone = await desk.json('GET', `/api/projects/${id}/comments`)
     expect(gone.status).toBe(503)
     expect(gone.body.error).toMatch(/kept in the cloud/)

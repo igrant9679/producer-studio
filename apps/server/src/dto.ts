@@ -1,5 +1,5 @@
 // Row -> API DTO mappers (shapes from packages/core/src/api.ts).
-import { transcriptRev, type Asset, type AssetRecord, type AssetStatus, type ExportRecord, type Job, type JobKind, type JobStatus, type ProjectSummary, type ThumbDesign, type User } from '@producer/core'
+import { transcriptRev, type Asset, type AssetRecord, type AssetStatus, type ExportRecord, type Job, type JobKind, type JobStatus, type ProjectSummary, type ReviewBadge, type ThumbDesign, type User } from '@producer/core'
 import type { AssetMeta, assets, exportsTable, jobs, projects, users } from './db/schema'
 import { WAVEFORM_RATE, inlineWaveform } from './media/waveform'
 import { etagOf } from './etag'
@@ -11,7 +11,7 @@ export function userDto(u: typeof users.$inferSelect): User {
   return { id: u.id, email: u.email, name: u.name, avatarColor: u.avatarColor, createdAt: u.createdAt, emailVerified: u.emailVerifiedAt != null }
 }
 
-export function projectSummary(p: typeof projects.$inferSelect, extra: { tags?: string[] | null } = {}): ProjectSummary {
+export function projectSummary(p: typeof projects.$inferSelect, extra: { tags?: string[] | null; review?: ReviewBadge } = {}): ProjectSummary {
   const tags = extra.tags ?? p.doc?.tags
   return {
     id: p.id,
@@ -29,6 +29,7 @@ export function projectSummary(p: typeof projects.$inferSelect, extra: { tags?: 
     createdBy: p.createdBy,
     version: p.version,
     ...(Array.isArray(tags) && tags.length ? { tags } : {}),
+    ...(extra.review ? { review: extra.review } : {}),
   }
 }
 

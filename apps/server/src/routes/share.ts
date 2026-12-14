@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono'
 import crypto from 'node:crypto'
 import { and, desc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import { ASPECT_RATIOS, CHAPTERS_MAX, POST_TITLES, THUMB_DESIGNS, THUMB_DESIGN_NAMES, THUMB_FRAMES, THUMB_PICTURE_CENTS, type ThumbDesign, ZIP_MAX_BYTES, ZipWriter, applyPostEdit, crc32, postSheet, isAudioFormat, SHARE_PASSWORD_MAX, SHARE_PASSWORD_MIN, type ShareLinkDetails, type ShareLinkSettings, type SharedPage, type PublisherSendView, sendProblem } from '@producer/core'
+import { ASPECT_RATIOS, CHAPTERS_MAX, POST_TITLES, THUMB_DESIGNS, THUMB_DESIGN_NAMES, THUMB_FRAMES, THUMB_PICTURE_CENTS, type ThumbDesign, ZIP_MAX_BYTES, ZipWriter, applyPostEdit, crc32, postSheet, isAudioFormat, SHARE_PASSWORD_MAX, SHARE_PASSWORD_MIN, type ShareLinkDetails, type ShareLinkSettings, type SharedPage, type UpdateShareRequest, COMMENT_NAME_MAX, DECISION_NOTE_MAX, type PublisherSendView, sendProblem } from '@producer/core'
 import { type AppEnv, clientIp, hashPassword, requireUser, verifyPassword } from '../auth'
 import { ctx } from '../context'
 import { assets, exportsTable, jobs, projects, shareLinks, users } from '../db/schema'
@@ -20,6 +20,7 @@ import { thumbKeys } from '../ai/thumbnails'
 import { pictureKey } from '../ai/generate/capabilities'
 import { addComment, announceComment, commentDtos, NewCommentSchema, projectComments } from '../services/comments'
 import { loadProjectRow } from '../services/projects'
+import { announceReview, decide, decisionsOn, exportPieces, latestVideos, linkReview, linkStanding, projectReview, shareUrl, takesNotes } from '../services/review'
 import { variantTarget } from './assets'
 import { whisperAvailable } from '../ai/whisper'
 import { loadLink as loadPublisherLink } from '../publisher'
@@ -70,8 +71,6 @@ projectExportRoutes.on(['GET', 'HEAD'], '/:id/previews/:jobId', async (c) => {
   return serveObject(c, { key: previewKey(row.workspaceId, row.id, job.id), contentType: 'video/mp4', filename: `${row.name} draft.mp4` }, { cache: 'private, max-age=300' })
 })
 
-const shareUrl = (token: string) => `${ctx().config.publicUrl ?? ''}/r/${token}`
-
 type ShareRow = typeof shareLinks.$inferSelect
 
 const SettingsSchema = z.object({
@@ -79,6 +78,7 @@ const SettingsSchema = z.object({
   password: z.string().min(SHARE_PASSWORD_MIN, `A password needs at least ${SHARE_PASSWORD_MIN} characters`).max(SHARE_PASSWORD_MAX).nullable().optional(),
   allowDownload: z.boolean().optional(),
   allowComments: z.boolean().optional(),
+  askApproval: z.boolean().optional(),
 })
 
 /** The links with their project, export and creator names (A-16). */
@@ -87,10 +87,17 @@ async function linkDetails(rows: ShareRow[], now = Date.now()): Promise<ShareLin
   const live = rows.filter((r) => r.exportId)
   if (!live.length) return []
   const ps = await db.select({ id: projects.id, name: projects.name }).from(projects).where(inArray(projects.id, [...new Set(live.map((r) => r.projectId))]))
-  const exs = await db.select({ id: exportsTable.id, name: exportsTable.name }).from(exportsTable).where(inArray(exportsTable.id, live.map((r) => r.exportId!)))
+  const exs = await db.select({ id: exportsTable.id, name: exportsTable.name, createdAt: exportsTable.createdAt }).from(exportsTable).where(inArray(exportsTable.id, live.map((r) => r.exportId!)))
   const us = await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, [...new Set(live.map((r) => r.createdBy))]))
   const pName = new Map(ps.map((p) => [p.id, p.name]))
   const eName = new Map(exs.map((e) => [e.id, e.name]))
+  const made = new Map(exs.map((e) => [e.id, e.createdAt]))
+  const answers = await decisionsOn(live.filter((r) => r.askApproval).map((r) => r.token))
+  const latest = await latestVideos(ps.map((p) => p.id))
+  const newer = (r: ShareRow) => {
+    const l = latest.get(r.projectId)
+    return l && l.createdAt > (made.get(r.exportId!) ?? Infinity) ? { newer: { exportId: l.id, name: l.name, at: l.createdAt } } : {}
+  }
   const uName = new Map(us.map((u) => [u.id, u.name]))
   return live.map((r) => ({
     token: r.token,
@@ -108,6 +115,9 @@ async function linkDetails(rows: ShareRow[], now = Date.now()): Promise<ShareLin
     hasPassword: !!r.passwordHash,
     allowDownload: r.allowDownload,
     allowComments: r.allowComments,
+    askApproval: r.askApproval,
+    ...(r.askApproval ? { review: linkStanding(answers, r) } : {}),
+    ...newer(r),
   }))
 }
 
@@ -131,6 +141,10 @@ async function settingsPatch(b: ShareLinkSettings): Promise<{ set: Partial<Share
     set.allowComments = b.allowComments
     changes.push(b.allowComments ? 'comments on' : 'comments off')
   }
+  if (b.askApproval !== undefined) {
+    set.askApproval = b.askApproval
+    changes.push(b.askApproval ? 'asks for approval' : 'no longer asks for approval')
+  }
   return { set, changes }
 }
 
@@ -138,17 +152,20 @@ async function settingsPatch(b: ShareLinkSettings): Promise<{ set: Partial<Share
  * An export's link: the one it has, or a new one (`another`: a new one whatever there is; `live`: not one that has run
  * out). Used by Share and by an agent's share_export.
  */
-export async function shareExport(row: Pick<typeof projects.$inferSelect, 'id' | 'name' | 'workspaceId'>, exportId: string, userId: string, settings: ShareLinkSettings, o: { another?: boolean; live?: boolean } = {}): Promise<ShareLinkDetails> {
+export async function shareExport(row: Pick<typeof projects.$inferSelect, 'id' | 'name' | 'workspaceId' | 'updatedAt'>, exportId: string, userId: string, settings: ShareLinkSettings, o: { another?: boolean; live?: boolean } = {}): Promise<ShareLinkDetails> {
   if (!o.another) {
     const had = await ctx().db.select().from(shareLinks).where(and(eq(shareLinks.projectId, row.id), eq(shareLinks.exportId, exportId))).orderBy(shareLinks.createdAt)
     const now = Date.now()
-    const existing = o.live ? had.find((l) => l.expiresAt == null || l.expiresAt > now) : had[0]
+    // asked to ask for approval: a link that only shows the video isn't it
+    const fits = settings.askApproval ? had.filter((l) => l.askApproval) : had
+    const existing = o.live ? fits.find((l) => l.expiresAt == null || l.expiresAt > now) : fits[0]
     if (existing) return (await linkDetails([existing]))[0]
   }
   const { set } = await settingsPatch(settings)
-  const link: ShareRow = { token: randomToken(18), projectId: row.id, exportId, createdBy: userId, createdAt: Date.now(), expiresAt: null, passwordHash: null, allowDownload: true, allowComments: false, views: 0, lastViewedAt: null, ...set }
+  const link: ShareRow = { token: randomToken(18), projectId: row.id, exportId, createdBy: userId, createdAt: Date.now(), expiresAt: null, passwordHash: null, allowDownload: true, allowComments: false, askApproval: false, views: 0, lastViewedAt: null, ...set }
   await ctx().db.insert(shareLinks).values(link)
   await recordActivity({ workspaceId: row.workspaceId, projectId: row.id, actorId: userId, kind: 'share.created', data: { project: row.name } })
+  if (link.askApproval) await announceReview(row)
   return (await linkDetails([link]))[0]
 }
 
@@ -529,6 +546,14 @@ async function exportOffset(ex: { jobId: string | null } | undefined): Promise<n
   return typeof from === 'number' && from > 0 ? from : 0
 }
 
+/** Names the video a link shows now: the page puts it in the addresses it loads and sends it with what is said, so a new version isn't mistaken for the old one. */
+const videoMark = (ex: { createdAt: number }) => ex.createdAt.toString(36)
+
+/** What a visitor says is about the video they were watching. If the link shows another by now, they see that one first. */
+function sameVideo(ex: { createdAt: number } | undefined, video: string | undefined) {
+  if (video && ex && video !== videoMark(ex)) throw new HttpError(409, 'conflict', 'There is a new version of this video now. Load it, then send this again.', { newVersion: true })
+}
+
 shareRoutes.get('/:token', async (c) => {
   const { link, project, ex } = await resolveShare(c)
   const s = projectSummary(project)
@@ -537,13 +562,16 @@ shareRoutes.get('/:token', async (c) => {
   const k = link.passwordHash && key ? `?k=${encodeURIComponent(key)}` : ''
   const poster = ex ? (await loadAsset(ex.assetId).catch(() => null))?.thumbKey : undefined
   await ctx().db.update(shareLinks).set({ views: sql`${shareLinks.views} + 1`, lastViewedAt: Date.now() }).where(eq(shareLinks.token, link.token))
-  // public: only what the page shows (no workspace, creator or internal ids)
+  // public: only what the page shows (no workspace, creator or internal ids); how long and how new is the video's own,
+  // not the project's, which may have moved on since
   const shared: SharedPage = {
-    project: { name: s.name, width: s.width, height: s.height, duration: s.duration, updatedAt: s.updatedAt },
+    project: { name: s.name, width: s.width, height: s.height, duration: ex?.duration || s.duration, updatedAt: ex?.createdAt ?? s.updatedAt },
     videoUrl: ex ? `${base}/video${k}` : undefined,
     posterUrl: poster ? `${base}/poster${k}` : undefined,
     allowDownload: link.allowDownload,
-    allowComments: link.allowComments,
+    allowComments: takesNotes(link),
+    ...(ex ? { video: videoMark(ex) } : {}),
+    ...(ex && link.askApproval ? { review: await linkReview({ token: link.token, exportId: ex.id }) } : {}),
     ...(ex && link.allowDownload ? { downloadUrl: `${base}/video${k ? `${k}&` : '?'}download=1` } : {}),
   }
   return c.json(shared)
@@ -559,16 +587,54 @@ shareRoutes.post('/:token/unlock', async (c) => {
   return c.json({ key: accessKey(link) })
 })
 
-/** Change a link's settings: expiry, password, downloads, comments (editors). */
+/** A video export of this project, to show at a link. */
+export async function videoExport(projectId: string, id: string): Promise<string> {
+  const ex = (await ctx().db.select({ projectId: exportsTable.projectId, format: exportsTable.format }).from(exportsTable).where(eq(exportsTable.id, id)).limit(1))[0]
+  if (!ex || ex.projectId !== projectId) throw notFound('Export not found')
+  if (isAudioFormat(ex.format as never)) throw invalid('A share link shows a video. That export is sound only.')
+  return id
+}
+
+/**
+ * "Look again" (step 18): every working link that asks about this project's review now shows this export (the latest
+ * video if none is named), and asks afresh. The people who left notes open the link they already have.
+ */
+export async function lookAgain(project: typeof projects.$inferSelect, userId: string, exportId?: string): Promise<ShareLinkDetails[]> {
+  const review = await projectReview(project)
+  if (!review?.links.length) throw new HttpError(409, 'conflict', 'No working link asks for approval on this project. Make one first.')
+  const to = exportId ? await videoExport(project.id, exportId) : (review.newer?.exportId ?? review.exportId)
+  if (to === review.exportId) throw new HttpError(409, 'conflict', 'They are already looking at this export. Export the video again first.')
+  const rows = await ctx().db.update(shareLinks).set({ exportId: to }).where(inArray(shareLinks.token, review.links.map((l) => l.token))).returning()
+  await recordActivity({ workspaceId: project.workspaceId, projectId: project.id, actorId: userId, kind: 'share.changed', data: { project: project.name, changes: ['shows the new version'] } })
+  await announceReview(project)
+  return linkDetails(rows)
+}
+
+projectExportRoutes.post('/:id/review/again', async (c) => {
+  const u = requireUser(c)
+  const row = await loadProjectRow(c.req.param('id'))
+  await requireRole(u.id, row.workspaceId, 'editor')
+  const b = await body(c, z.object({ exportId: z.string().max(100).optional() }))
+  await lookAgain(row, u.id, b.exportId)
+  return c.json({ review: await projectReview(row) })
+})
+
+/** Change a link's settings: expiry, password, downloads, comments, approval, and which export it shows (editors). */
 shareRoutes.patch('/:token', async (c) => {
   const u = requireUser(c)
   const link = await loadLink(c.req.param('token'))
   const project = await loadProjectRow(link.projectId)
   await requireRole(u.id, project.workspaceId, 'editor')
-  const { set, changes } = await settingsPatch(await body(c, SettingsSchema))
+  const b: UpdateShareRequest = await body(c, SettingsSchema.extend({ exportId: z.string().max(100).optional() }))
+  const { set, changes } = await settingsPatch(b)
+  if (b.exportId !== undefined && b.exportId !== link.exportId) {
+    set.exportId = await videoExport(project.id, b.exportId)
+    changes.push('shows another export')
+  }
   if (!changes.length) return c.json((await linkDetails([link]))[0])
   const [updated] = await ctx().db.update(shareLinks).set(set).where(eq(shareLinks.token, link.token)).returning()
   await recordActivity({ workspaceId: project.workspaceId, projectId: project.id, actorId: u.id, kind: 'share.changed', data: { project: project.name, changes } })
+  if (link.askApproval || updated.askApproval) await announceReview(project)
   return c.json((await linkDetails([updated]))[0])
 })
 
@@ -580,6 +646,7 @@ shareRoutes.delete('/:token', async (c) => {
   await requireRole(u.id, project.workspaceId, 'editor')
   await ctx().db.delete(shareLinks).where(eq(shareLinks.token, link.token))
   await recordActivity({ workspaceId: project.workspaceId, projectId: project.id, actorId: u.id, kind: 'share.revoked', data: { project: project.name } })
+  if (link.askApproval) await announceReview(project)
   return c.json({ ok: true })
 })
 
@@ -601,23 +668,61 @@ shareRoutes.on(['GET', 'HEAD'], '/:token/poster', async (c) => {
   return serveObject(c, t, { cache: link.passwordHash ? 'private, max-age=300' : 'public, max-age=300' })
 })
 
-/** Review comments on the share page (E-22): only on a link that allows them; times are in the shared video. */
+/** Review comments on the share page (E-22): only on a link that takes them; times are in the shared video. */
 shareRoutes.get('/:token/comments', async (c) => {
   const { link, project, ex } = await resolveShare(c)
-  if (!link.allowComments) throw new HttpError(403, 'forbidden', 'Comments are turned off for this link.')
-  return c.json(await commentDtos(await projectComments(project.id), { moderator: false }, await exportOffset(ex)))
+  if (!takesNotes(link)) throw new HttpError(403, 'forbidden', 'Comments are turned off for this link.')
+  return c.json(await commentDtos(await projectComments(project.id), { moderator: false, visitor: true }, await exportOffset(ex), exportPieces(ex, project)))
 })
 
+type Shared = Awaited<ReturnType<typeof resolveShare>>
+
+/** A visitor's note: kept at its moment of the edit, and shown to the team at once. */
+async function visitorNote({ link, project, ex }: Shared, b: z.infer<typeof NewCommentSchema> & { name: string }) {
+  sameVideo(ex, b.video)
+  const offset = await exportOffset(ex)
+  const pieces = exportPieces(ex, project)
+  const row = await addComment(project, b, { name: b.name, shareToken: link.token }, offset, pieces)
+  const [mine] = await commentDtos([row], { moderator: false, visitor: true }, offset, pieces)
+  const [forTeam] = await commentDtos([row], { moderator: false })
+  announceComment(project.workspaceId, { projectId: project.id, comment: { ...forTeam, canEdit: false, canDelete: false } })
+  return mine
+}
+
 shareRoutes.post('/:token/comments', async (c) => {
-  const { link, project, ex } = await resolveShare(c)
-  if (!link.allowComments) throw new HttpError(403, 'forbidden', 'Comments are turned off for this link.')
+  const shared = await resolveShare(c)
+  if (!takesNotes(shared.link)) throw new HttpError(403, 'forbidden', 'Comments are turned off for this link.')
   const b = await body(c, NewCommentSchema)
   if (!b.name) throw new HttpError(400, 'invalid', 'Add your name so the team knows who commented.')
   await hit([{ key: `share-comment:${clientIp(c)}`, limit: 60, windowMs: 3600_000, message: 'Too many comments from this network.' }])
-  const offset = await exportOffset(ex)
-  const row = await addComment(project, b, { name: b.name, shareToken: link.token }, offset)
-  const [mine] = await commentDtos([row], { moderator: false }, offset)
-  const [forTeam] = await commentDtos([row], { moderator: false })
-  announceComment(project.workspaceId, { projectId: project.id, comment: { ...forTeam, canEdit: false, canDelete: false } })
-  return c.json(mine)
+  return c.json(await visitorNote(shared, { ...b, name: b.name }))
+})
+
+const DecisionSchema = z.object({
+  verdict: z.enum(['approved', 'changes']),
+  name: z.string().trim().min(1, 'Add your name so the team knows who answered.').max(COMMENT_NAME_MAX),
+  note: z.string().trim().max(DECISION_NOTE_MAX).optional(),
+  video: z.string().max(40).optional(),
+})
+
+/**
+ * Approve, or ask for changes (step 18): only on a link that asks, with everything the page itself needs (not expired,
+ * its password given). Asking for changes has to say what: the note here joins the notes, or there are some already.
+ */
+shareRoutes.post('/:token/decision', async (c) => {
+  const shared = await resolveShare(c)
+  const { link, project, ex } = shared
+  if (!link.askApproval) throw new HttpError(403, 'forbidden', 'This link doesn’t ask for an answer.')
+  if (!ex) throw new HttpError(409, 'conflict', 'There is no finished video to answer about yet.')
+  const b = await body(c, DecisionSchema)
+  sameVideo(ex, b.video)
+  const note = b.note || undefined
+  if (b.verdict === 'changes' && !note) {
+    const open = (await projectComments(project.id)).some((r) => r.shareToken === link.token && !r.parentId && r.resolvedAt == null)
+    if (!open) throw invalid('Say what should change, or leave a note on the moment.')
+  }
+  await hit([{ key: `share-decision:${clientIp(c)}`, limit: 30, windowMs: 3600_000, message: 'Too many answers from this network.' }])
+  if (b.verdict === 'changes' && note) await visitorNote(shared, { body: note, name: b.name })
+  // what should change is in the notes; only a word with an approval is kept with the answer
+  return c.json(await decide(link, project, ex.id, { verdict: b.verdict, name: b.name, ...(b.verdict === 'approved' && note ? { note } : {}) }))
 })

@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'review-approve',
+    at: '2026-12-14T14:08:19-05:00',
+    title: 'Ask for approval with a share link',
+    text: 'A share link can now ask whoever opens it to Approve the video or Ask for changes, with notes on the moments that need work. They need no account. You get the answer in Producer and the notes as a list to work through. Notes move with the video when you cut it, and after the next export you can show the new version at the same link.',
+    where: 'Share in the editor → Ask for approval; the notes are in the Comments panel',
+  },
+  {
     id: 'find-footage',
     at: '2026-12-14T11:04:38-05:00',
     title: 'Find it in your footage',

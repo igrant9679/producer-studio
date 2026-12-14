@@ -2,7 +2,7 @@
 // changed and revoked, comments, and member changes — with a link to each project.
 import type { ActivityEntry, ActivityKind } from '@producer/core'
 import { activitySentence } from '@producer/core'
-import { Activity, FilePlus2, Link2, MessageSquare, Pencil, Send, UserCog, UserMinus, UserPlus } from 'lucide-react'
+import { Activity, CircleCheck, FilePlus2, Link2, MessageSquare, MessageSquareWarning, Pencil, Send, UserCog, UserMinus, UserPlus } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { collabApi } from '../../lib/collabApi'
@@ -20,6 +20,8 @@ const ICON: Record<ActivityKind, ReactNode> = {
   'share.changed': <Link2 size={15} />,
   'share.revoked': <Link2 size={15} />,
   'comment.added': <MessageSquare size={15} />,
+  'review.approved': <CircleCheck size={15} />,
+  'review.changes': <MessageSquareWarning size={15} />,
   'member.joined': <UserPlus size={15} />,
   'member.role': <UserCog size={15} />,
   'member.removed': <UserMinus size={15} />,
@@ -30,7 +32,7 @@ const FILTERS: Array<{ id: string; label: string; test: (k: ActivityKind) => boo
   { id: 'all', label: 'Everything', test: () => true },
   { id: 'project', label: 'Projects', test: (k) => k.startsWith('project.') },
   { id: 'share', label: 'Sharing', test: (k) => k.startsWith('share.') },
-  { id: 'comment', label: 'Comments', test: (k) => k.startsWith('comment.') },
+  { id: 'comment', label: 'Comments and reviews', test: (k) => k.startsWith('comment.') || k.startsWith('review.') },
   { id: 'member', label: 'Members', test: (k) => k.startsWith('member.') },
 ]
 

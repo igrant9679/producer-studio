@@ -78,7 +78,7 @@ describe('the Comments panel (E-22)', () => {
     expect(within(list).getAllByRole('listitem', { name: /^At / }).map((li) => li.getAttribute('aria-label'))).toEqual(['At 0:05: Ada'])
     expect(within(list).getByText('agreed')).toBeTruthy()
     // the resolved one shows on asking
-    fireEvent.click(screen.getByLabelText('Show resolved'))
+    fireEvent.click(screen.getByLabelText('Show done'))
     expect(within(list).getAllByRole('listitem', { name: /^At / })).toHaveLength(2)
     fireEvent.click(within(list).getByRole('button', { name: 'Go to 0:12' }))
     expect(S().playhead).toBe(12)
@@ -111,9 +111,9 @@ describe('the Comments panel (E-22)', () => {
     await act(() => loadComments('p1'))
     useComments.setState({ list: useComments.getState().list.map((c) => ({ ...c, canDelete: true })) })
     const { unmount } = render(<CommentsPanel />)
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Resolve' })))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Mark done' })))
     expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ path: '/api/comments/c1', body: { resolved: true } })
-    fireEvent.click(screen.getByLabelText('Show resolved'))
+    fireEvent.click(screen.getByLabelText('Show done'))
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Delete the comment by Ada and its replies' })))
     expect(useComments.getState().list.map((c) => c.id)).toEqual(['c2'])
     unmount()
@@ -121,7 +121,7 @@ describe('the Comments panel (E-22)', () => {
     open('viewer')
     await act(() => loadComments('p1'))
     render(<CommentsPanel />)
-    const resolve = screen.getByRole('button', { name: 'Resolve' }) as HTMLButtonElement
+    const resolve = screen.getByRole('button', { name: 'Mark done' }) as HTMLButtonElement
     expect(resolve.disabled).toBe(true)
     expect(resolve.getAttribute('data-tip')).toMatch(/You’re a viewer/)
     // the composer is open to a viewer

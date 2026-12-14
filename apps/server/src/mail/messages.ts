@@ -117,3 +117,17 @@ export const jobMail = (o: { to: string; name: string; space: string; what: stri
     button: { label: o.ok ? 'Open it' : 'Open and try again', url: o.url },
     foot: `You get these because job emails are on in your ${APP} account settings. Turn them off there.`,
   })
+
+/** Somebody answered on a share link that asks for approval. Their own words stay in Producer: anyone can type there. */
+export const reviewMail = (o: { to: string; name: string; space: string; project: string; who: string; verdict: 'approved' | 'changes'; url: string }) => {
+  const what = o.verdict === 'approved' ? 'approved' : 'asked for changes on'
+  return compose({
+    to: o.to,
+    space: o.space,
+    subject: o.verdict === 'approved' ? `Approved: ${o.project}` : `Changes asked for: ${o.project}`,
+    heading: o.verdict === 'approved' ? `“${o.project}” was approved` : `Changes asked for on “${o.project}”`,
+    lines: [`Hi ${o.name}, ${o.who} ${what} “${o.project}” on your share link.`, ...(o.verdict === 'changes' ? ['Their notes are in the editor, each at its moment in the video.'] : [])],
+    button: { label: o.verdict === 'approved' ? 'Open the project' : 'See the notes', url: o.url },
+    foot: `${o.who} is the name they typed on the share page. You get these because review emails are on in your ${APP} account settings. Turn them off there.`,
+  })
+}

@@ -9,7 +9,7 @@ import { EventEmitter } from 'node:events'
 import type { Database } from './db'
 import { log } from './log'
 
-export type EventName = 'job' | 'asset' | 'project' | 'sync' | 'workspace' | 'presence' | 'comment'
+export type EventName = 'job' | 'asset' | 'project' | 'sync' | 'workspace' | 'presence' | 'comment' | 'review'
 
 export interface BusEvent {
   workspaceId: string

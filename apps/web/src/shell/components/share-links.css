@@ -16,3 +16,6 @@
 .ps-share-none { margin: 4px 0; }
 .ps-share-links-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-bottom: 10px; }
 .ps-share-links-head h2 { margin: 0; font: 700 1.125rem/1.2 var(--font-display); }
+.ps-share-ask { margin: 0 0 12px; align-items: flex-start; }
+.ps-share-chips .chip.review.changes { color: var(--amber); border-color: var(--amber-line); background: var(--amber-soft); }
+.ps-share-chips .chip.review.approved { color: var(--green); border-color: var(--green); background: var(--green-soft); }

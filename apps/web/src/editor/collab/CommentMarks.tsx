@@ -8,7 +8,7 @@ import { clock, CommentPins } from '../../shell/components/CommentThreads'
 import * as A from '../actions'
 import { useThrottledPlayhead } from '../controls'
 import { useEditor } from '../store'
-import { useComments } from './comments'
+import { useComments, usePlacedComments } from './comments'
 import './collab.css'
 
 export function openThread(id: string, at: number) {
@@ -18,7 +18,7 @@ export function openThread(id: string, at: number) {
 }
 
 export function CommentMarks({ zoom }: { zoom: number }) {
-  const list = useComments((s) => s.list)
+  const list = usePlacedComments()
   const activeId = useComments((s) => s.activeId)
   const marks = useMemo(() => commentMarks(list), [list])
   const byId = useMemo(() => new Map(list.map((c) => [c.id, c])), [list])
@@ -48,7 +48,7 @@ export function CommentMarks({ zoom }: { zoom: number }) {
 
 /** Mounted over the canvas stage (same box as the picture). */
 export function CanvasCommentPins() {
-  const list = useComments((s) => s.list)
+  const list = usePlacedComments()
   const picking = useComments((s) => s.picking)
   const point = useComments((s) => s.point)
   const time = useThrottledPlayhead()

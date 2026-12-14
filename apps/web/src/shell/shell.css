@@ -154,6 +154,9 @@
 .ps-kind-pill { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; font: 600 0.625rem/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; padding: 3px 6px; border-radius: 4px; background: var(--surface-3); color: var(--text-2); }
 .ps-kind-pill.is-ai { background: var(--accent-soft); color: var(--accent); }
 .ps-kind-pill.is-tpl { background: var(--cyan-soft); color: var(--cyan); }
+.ps-kind-pill.is-review.waiting { background: var(--cyan-soft); color: var(--cyan); }
+.ps-kind-pill.is-review.changes { background: var(--amber-soft); color: var(--amber); }
+.ps-kind-pill.is-review.approved:not(.stale) { background: var(--green-soft); color: var(--green); }
 
 /* ---------- misc primitives ---------- */
 .ps-empty {

@@ -286,8 +286,8 @@ describe('the account (A-17)', () => {
 
   it('notification choices default to browser on, email off', async () => {
     const A = await signup(t.app)
-    expect((await A.client.json('GET', '/api/account')).body.notifications).toEqual({ browser: true, emailJobs: false })
-    expect((await A.client.json('PUT', '/api/account/notifications', { emailJobs: true })).body).toEqual({ browser: true, emailJobs: true })
+    expect((await A.client.json('GET', '/api/account')).body.notifications).toEqual({ browser: true, emailJobs: false, emailReviews: true })
+    expect((await A.client.json('PUT', '/api/account/notifications', { emailJobs: true })).body).toEqual({ browser: true, emailJobs: true, emailReviews: true })
     expect((await A.client.json('PUT', '/api/account/notifications', { sms: true })).status).toBe(400)
     expect((await A.client.json('GET', '/api/account')).body.notifications.emailJobs).toBe(true)
   })
@@ -329,6 +329,9 @@ describe('app links can only sync (P-22)', () => {
     expect((await dev('POST', `/api/workspaces/${wsId}/invites`, { email: 'evil@example.com' })).status).toBe(403)
     expect((await dev('PATCH', `/api/workspaces/${wsId}/members/${bId}`, { role: 'viewer' })).status).toBe(403)
     expect((await dev('POST', '/api/ai/write', { prompt: 'x' })).status).toBe(403)
+    // it reads where a review stands (a project that isn't there: 404, not 403); what a link shows is changed on the website
+    expect((await dev('GET', '/api/projects/p_none/review')).status).toBe(404)
+    expect((await dev('POST', '/api/projects/p_none/review/again', {})).status).toBe(403)
     const devices = (await A.client.json('GET', '/api/devices')).body
     expect(devices[0].expiresAt).toBeGreaterThan(Date.now() + 89 * 24 * 3600_000)
   })

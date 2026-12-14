@@ -26,7 +26,7 @@ const me: User = { id: 'u_me', email: 'sam@example.com', name: 'Sam Lee', avatar
 const team: Workspace = { id: 'ws_team', name: 'Launch crew', role: 'owner', personal: false, memberCount: 2 }
 const cloud = (mail: boolean) => useSystem.setState({ info: { mode: 'cloud', version: '1', ai: { provider: 'anthropic-api', available: true, detail: '' }, capabilities: { transcribe: true, tts: true, render: true }, mail }, loaded: true })
 
-const account = (o: Partial<AccountInfo> = {}): AccountInfo => ({ user: me, emailVerified: false, mail: true, notifications: { browser: true, emailJobs: false }, soleOwnerOf: [], ...o })
+const account = (o: Partial<AccountInfo> = {}): AccountInfo => ({ user: me, emailVerified: false, mail: true, notifications: { browser: true, emailJobs: false, emailReviews: true }, soleOwnerOf: [], ...o })
 
 beforeEach(() => {
   calls = []
@@ -367,7 +367,7 @@ describe('job notices (A-8)', () => {
     )
 
   it('announces the end of a long job you started and watched, with Open; never someone else’s', async () => {
-    setNotifyPrefs({ browser: true, emailJobs: false })
+    setNotifyPrefs({ browser: true, emailJobs: false, emailReviews: true })
     mount()
     act(() => liveBus.emitJob(job({ id: 'j-other', startedBy: 'u_else' })))
     act(() => liveBus.emitJob(job({ id: 'j-other', startedBy: 'u_else', status: 'done' })))
@@ -392,7 +392,7 @@ describe('job notices (A-8)', () => {
   it('offers browser notifications once, from a button, on the first long job', async () => {
     const requestPermission = vi.fn(async () => 'granted')
     vi.stubGlobal('Notification', Object.assign(function () {}, { permission: 'default', requestPermission }))
-    setNotifyPrefs({ browser: true, emailJobs: false })
+    setNotifyPrefs({ browser: true, emailJobs: false, emailReviews: true })
     mount()
     act(() => liveBus.emitJob(job({ id: 'j-a' })))
     await waitFor(() => expect(useToasts.getState().toasts.some((t) => /browser notification/.test(t.text))).toBe(true))

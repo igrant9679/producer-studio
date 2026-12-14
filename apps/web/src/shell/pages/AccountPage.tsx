@@ -354,6 +354,13 @@ function Notifications({ info, onInfo }: { info: AccountInfo; onInfo: (a: Accoun
         </div>
         <Toggle on={info.mail && info.notifications.emailJobs} onChange={(v) => void set({ emailJobs: v })} label="Email when a job finishes" disabled={!info.mail} />
       </div>
+      <div className="ps-set-row">
+        <div>
+          <strong>Email when a video is approved</strong>
+          <span>{info.mail ? `An email to ${info.user.email} when somebody approves, or asks for changes on, a link you shared for approval.` : 'This server doesn’t send email. Answers show in Producer.'}</span>
+        </div>
+        <Toggle on={info.mail && info.notifications.emailReviews} onChange={(v) => void set({ emailReviews: v })} label="Email when a video is approved" disabled={!info.mail} />
+      </div>
     </>
   )
 }

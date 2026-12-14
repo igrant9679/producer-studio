@@ -1162,6 +1162,27 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   the recording being edited, a copy of it, or a stretch already on screen (`footageInUse`, `footageToUse`). Their
   clip itself is used from that moment (`BeatFootage.at`): nothing is copied, and Another never trashes it.
   **Agents**: `search_footage` gives the `assetId` and `in` that `add_media` takes.
+- **Review and approve** (roadmap step 18, 14 Dec 2026; migration v34 `share_decisions`, `share_links.ask_approval`,
+  `exports.pieces`, `comments.anchor`). A share link can ask for a decision: Approve or Ask for changes, with a typed
+  name and no account. Contract and rules in `core/review.ts`, `services/review.ts`; the page in `routes/share.ts`
+  (`POST /api/share/:token/decision`, 30 an hour per address) and `shell/ShareDecision.tsx`.
+  **What counts**: each person's last answer (by the name they typed, spaces and case aside) on the export the link
+  shows; one Ask for changes outweighs approvals. Asking for changes has to say what: words there join the notes, or
+  an open note from that link. A word with an approval is for the team only. `GET /api/projects/:id/review` is the
+  newest export a working link asks about or somebody answered on, with `newer` (a later video export) and `edited`;
+  project lists carry it as a badge. An approval is of that export: after an edit it reads “Earlier version approved”.
+  **Notes follow the edit**: a note keeps the clip and the moment in it (`anchor`), and each export where its items
+  were (`pieces`, so a note left on an older export lands right). `placeNotes` puts them on the timeline as it is now;
+  one whose moment was cut says so and sits at the join. Notes from before v34 keep their time.
+  **The new version** goes to the same link: `POST /api/projects/:id/review/again` (every asking link of the review) or
+  `PATCH /api/share/:token {exportId}`, and it is asked afresh. The page sends back which video it was showing
+  (`SharedPage.video`): an answer or a note about the old one gets a 409 and an offer to load the new one, and the mark
+  in the video's address keeps a cached old video from showing as the new one.
+  **Telling people**: a `review` live event (`to`: the link's and the project's makers) is a toast and a browser
+  notification anywhere in the app; whoever has the project open hears too. Email to the link's maker when the server
+  sends mail (Account → Email when a video is approved, on by default; at most 10 a day per link; a visitor's words are
+  never in it). **Agents**: `get_review_notes`, `finish_note`, and `share_export` with `askApproval` or `sameLink`.
+  A linked desktop reads a cloud project's review (`auth.ts` `DEVICE_ROUTES`); what a link shows is changed on the website.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

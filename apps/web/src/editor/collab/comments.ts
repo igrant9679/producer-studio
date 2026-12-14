@@ -1,7 +1,8 @@
 // The open project's review comments (E-22): loaded with the project, kept current by `comment` live updates, and
 // changed through the comment routes. Viewers comment too; resolving someone else's thread and removing other
 // people's comments are for editors (the server checks the same).
-import type { ReviewComment } from '@producer/core'
+import { placeNotes, timePieces, type ReviewComment } from '@producer/core'
+import { useMemo } from 'react'
 import { create } from 'zustand'
 import { collabApi } from '../../lib/collabApi'
 import { useSession } from '../../lib/session'
@@ -23,6 +24,13 @@ interface CommentsState {
 }
 
 export const useComments = create<CommentsState>((set) => ({ list: [], loading: false, showResolved: false, picking: false, set: (p) => set(p) }))
+
+/** The comments with each note at its moment in the edit as it is now (the cuts made since move them along). */
+export function usePlacedComments(): ReviewComment[] {
+  const list = useComments((s) => s.list)
+  const project = useEditor((s) => s.project)
+  return useMemo(() => (list.some((c) => c.anchor) ? placeNotes(list, timePieces(project)) : list), [list, project])
+}
 
 /** What the person may do with a comment, worked out here for comments that arrive live. */
 function withRights(c: ReviewComment): ReviewComment {

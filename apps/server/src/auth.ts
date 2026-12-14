@@ -160,6 +160,8 @@ const DEVICE_ROUTES: Array<[string, RegExp]> = [
   // a linked desktop shows a cloud project's comments and a cloud space's activity (desktop/collab.ts)
   ['GET|POST', /^\/api\/projects\/[^/]+\/comments$/],
   ['PATCH|DELETE', /^\/api\/comments\/[^/]+$/],
+  // and where its review stands, to read: what a share link shows is changed on the website
+  ['GET', /^\/api\/projects\/[^/]+\/review$/],
   ['GET', /^\/api\/workspaces\/[^/]+\/activity$/],
   // and a cloud space's settings and the person's own in it (desktop/settings-proxy.ts)
   ['GET|PUT', /^\/api\/workspaces\/[^/]+\/(voice-settings|voice-studio|onboarding)$/],

@@ -15,6 +15,7 @@ import { recordActivity } from '../services/activity'
 import { afterCursor, pageOrder, pageQuery, toPage } from '../paging'
 import { getBrand } from './workspaces'
 import { copyProjectTo } from '../services/library'
+import { reviewBadges } from '../services/review'
 
 export const projectRoutes = new Hono<AppEnv>()
 
@@ -60,7 +61,8 @@ projectRoutes.get('/', async (c) => {
     .where(and(...conds))
     .orderBy(...pageOrder(projects.updatedAt, projects.id))
     .limit(limit + 1)
-  return c.json(toPage(rows, limit, (r) => [r.updatedAt, r.id], ({ tags, ...r }) => projectSummary({ ...r, doc: undefined as never }, { tags: Array.isArray(tags) ? tags : null })))
+  const reviews = await reviewBadges(rows)
+  return c.json(toPage(rows, limit, (r) => [r.updatedAt, r.id], ({ tags, ...r }) => projectSummary({ ...r, doc: undefined as never }, { tags: Array.isArray(tags) ? tags : null, review: reviews.get(r.id) })))
 })
 
 export const ID_RE = /^[A-Za-z0-9_-]{6,80}$/

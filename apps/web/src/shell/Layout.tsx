@@ -1,4 +1,4 @@
-import type { AssetRecord, ProjectSummary } from '@producer/core'
+import type { AssetRecord, ProjectSummary, ReviewEvent } from '@producer/core'
 import clsx from 'clsx'
 import {
   Activity,
@@ -51,6 +51,7 @@ import { isActive, liveBus, uploadFiles, uploadsIn, useJobs, useUploads } from '
 import { StorageBanner } from './StorageBanner'
 import { WhatsNewBanner, WhatsNewModal, useWhatsNew } from './WhatsNew'
 import { useJobNotices } from './jobNotices'
+import { useReviewNotices } from './reviewNotices'
 import { CircleUser, Scissors, ShieldCheck, Smartphone } from 'lucide-react'
 import { EditConversationModal } from './EditConversation'
 import { EditRecordingModal } from './EditRecording'
@@ -207,6 +208,7 @@ function useWorkspaceEvents(workspaceId: string | undefined) {
         },
         asset: (a) => liveBus.emitAsset(a),
         project: (p) => liveBus.emitProject(p),
+        on: { review: (ev: ReviewEvent) => liveBus.emitReview(ev) },
         // renamed or deleted by another owner / tab / device
         workspace: (w) => {
           const { workspaces, refreshWorkspaces } = useSession.getState()
@@ -384,6 +386,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const contentRef = useRef<HTMLDivElement>(null)
   useWorkspaceEvents(workspaceId)
   useJobNotices()
+  useReviewNotices()
   useSyncPolling(workspaceId)
   const loadSystem = useSystem((s) => s.load)
   // the AI chip reflects the current workspace's AI settings (cloud)

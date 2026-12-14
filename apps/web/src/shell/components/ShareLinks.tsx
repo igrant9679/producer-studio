@@ -2,8 +2,8 @@
 // copy, settings (expiry, password, downloads, comments) and revoke. Used by the Exports page (the space's links)
 // and the editor's Share dialog (one project's).
 import type { ShareLinkDetails, ShareLinkSettings } from '@producer/core'
-import { SHARE_PASSWORD_MIN } from '@producer/core'
-import { Check, Copy, Download, Eye, KeyRound, Link2, Link2Off, MessageSquare, Plus, Settings2 } from 'lucide-react'
+import { SHARE_PASSWORD_MIN, peopleLine } from '@producer/core'
+import { Check, CircleCheckBig, Copy, Download, Eye, KeyRound, Link2, Link2Off, MessageSquare, Plus, RefreshCw, Settings2 } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { HttpError } from '../../lib/api'
 import { collabApi } from '../../lib/collabApi'
@@ -19,6 +19,11 @@ const EXPIRY: Array<{ id: string; label: string; ms: number | null }> = [
   { id: '7d', label: 'In 7 days', ms: 7 * DAY },
   { id: '30d', label: 'In 30 days', ms: 30 * DAY },
 ]
+
+/** Said where a link is made and where it is changed. */
+const ASK_HINT = 'the page asks whoever has the link to Approve or Ask for changes, with notes on moments'
+
+const ANSWER = { waiting: 'Waiting for an answer', changes: 'Changes asked for', approved: 'Approved' } as const
 
 export interface Gate {
   canEdit: boolean
@@ -43,6 +48,7 @@ function SettingsForm({ link, onSaved, onCancel }: { link: ShareLinkDetails; onS
   const [removePassword, setRemovePassword] = useState(false)
   const [allowDownload, setAllowDownload] = useState(link.allowDownload)
   const [allowComments, setAllowComments] = useState(link.allowComments)
+  const [askApproval, setAskApproval] = useState(link.askApproval)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string>()
 
@@ -59,6 +65,7 @@ function SettingsForm({ link, onSaved, onCancel }: { link: ShareLinkDetails; onS
     } else if (removePassword) body.password = null
     if (allowDownload !== link.allowDownload) body.allowDownload = allowDownload
     if (allowComments !== link.allowComments) body.allowComments = allowComments
+    if (askApproval !== link.askApproval) body.askApproval = askApproval
     setBusy(true)
     setErr(undefined)
     try {
@@ -97,7 +104,10 @@ function SettingsForm({ link, onSaved, onCancel }: { link: ShareLinkDetails; onS
         <input type="checkbox" checked={allowDownload} onChange={(e) => setAllowDownload(e.target.checked)} /> Allow downloads <span className="muted">(the page offers the file; the video plays either way)</span>
       </label>
       <label className="ps-share-check">
-        <input type="checkbox" checked={allowComments} onChange={(e) => setAllowComments(e.target.checked)} /> Allow comments <span className="muted">(visitors leave timecoded notes with their name)</span>
+        <input type="checkbox" checked={askApproval} onChange={(e) => setAskApproval(e.target.checked)} /> Ask for approval <span className="muted">({ASK_HINT})</span>
+      </label>
+      <label className="ps-share-check">
+        <input type="checkbox" checked={allowComments || askApproval} disabled={askApproval} onChange={(e) => setAllowComments(e.target.checked)} /> Allow comments <span className="muted">(visitors see this project’s comments and leave their own, with their name)</span>
       </label>
       {err && <div className="ps-field-err" role="alert">{err}</div>}
       <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
@@ -122,6 +132,17 @@ function LinkRow({ link, gate, showProject, onChange, onRemove }: { link: ShareL
       setTimeout(() => setCopied(false), 2000)
     } else toast(url)
   }
+  async function showNewer() {
+    setBusy(true)
+    try {
+      onChange(await collabApi.updateShare(link.token, { exportId: link.newer!.exportId }))
+      toast(`The link now shows “${link.newer!.name}”`)
+    } catch (e) {
+      toastError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
   async function revoke() {
     setBusy(true)
     try {
@@ -144,9 +165,14 @@ function LinkRow({ link, gate, showProject, onChange, onRemove }: { link: ShareL
           {showProject && link.exportName && <span className="muted">{link.exportName}</span>}
           <span className="ps-share-chips">
             {link.expired && <span className="chip danger">Expired</span>}
+            {link.review && (
+              <span className={`chip review ${link.review.state}`}>
+                <CircleCheckBig size={11} aria-hidden="true" /> {ANSWER[link.review.state]}{link.review.by.length ? ` by ${peopleLine(link.review.by)}` : ''}
+              </span>
+            )}
             {link.hasPassword && <span className="chip"><KeyRound size={11} aria-hidden="true" /> Password</span>}
             <span className="chip"><Download size={11} aria-hidden="true" /> {link.allowDownload ? 'Downloads on' : 'Downloads off'}</span>
-            <span className="chip"><MessageSquare size={11} aria-hidden="true" /> {link.allowComments ? 'Comments on' : 'Comments off'}</span>
+            <span className="chip"><MessageSquare size={11} aria-hidden="true" /> {link.allowComments || link.askApproval ? 'Comments on' : 'Comments off'}</span>
           </span>
         </div>
         <div className="ps-share-link-meta">
@@ -157,6 +183,11 @@ function LinkRow({ link, gate, showProject, onChange, onRemove }: { link: ShareL
       </div>
       <div className="row" style={{ gap: 6 }}>
         <button className="btn sm" onClick={() => void copy()} aria-label={`Copy the ${name} link`}>{copied ? <Check size={13} /> : <Copy size={13} />} {copied ? 'Copied' : 'Copy'}</button>
+        {link.newer && gate.canEdit && (
+          <button className="btn sm" onClick={() => void showNewer()} disabled={busy} data-tip="Show the newest export" data-tip-desc={`“${link.newer.name}”, made ${relativeTime(link.newer.at)}, is newer than what this link shows. The link stays the same${link.askApproval ? ', and asks for approval again' : ''}.`} aria-label={`Show the newest export at the ${name} link`}>
+            <RefreshCw size={13} /> Show newest
+          </button>
+        )}
         <button className="btn sm" onClick={() => setEditing((e) => !e)} aria-expanded={editing} disabled={!gate.canEdit} data-tip={gate.tip} aria-label={`Settings for the ${name} link`}>
           <Settings2 size={13} /> Settings
         </button>
@@ -195,6 +226,8 @@ export function ShareLinksDialog({ projectId, gate, onClose, onExportFirst }: { 
   const [links, setLinks] = useState<ShareLinkDetails[]>()
   const [error, setError] = useState<string>()
   const [noExport, setNoExport] = useState(false)
+  const [ask, setAsk] = useState(false)
+  const askId = useId()
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -211,7 +244,7 @@ export function ShareLinksDialog({ projectId, gate, onClose, onExportFirst }: { 
   async function create() {
     setBusy(true)
     try {
-      const l = await collabApi.createShare(projectId, { new: !!links?.length })
+      const l = await collabApi.createShare(projectId, { new: !!links?.length, ...(ask ? { askApproval: true } : {}) })
       setLinks((cur) => [l, ...(cur ?? []).filter((x) => x.token !== l.token)])
       if (await copyText(absoluteUrl(l.url))) toast('New review link copied')
     } catch (e) {
@@ -244,6 +277,10 @@ export function ShareLinksDialog({ projectId, gate, onClose, onExportFirst }: { 
           <button className="btn sm primary" onClick={onExportFirst}>Export</button>
         </div>
       )}
+      <label className="ps-share-check ps-share-ask" htmlFor={askId}>
+        <input id={askId} type="checkbox" checked={ask} disabled={!gate.canEdit} onChange={(e) => setAsk(e.target.checked)} />
+        <span>Ask for approval with {links?.length ? 'the new link' : 'this link'} <span className="muted">({ASK_HINT})</span></span>
+      </label>
       {error ? <div className="ps-alert" role="alert">{error}</div> : !links ? <Spinner size={18} /> : <ShareLinkList links={links} gate={gate} onChange={setLinks} />}
     </Modal>
   )

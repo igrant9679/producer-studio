@@ -231,6 +231,8 @@ export interface ProjectSummary {
   version?: number
   /** Library tags (A-12; PATCH /api/projects/:id {tags}). */
   tags?: string[]
+  /** Somebody was asked to approve it: where that stands (lists only). */
+  review?: import('./review').ReviewBadge
 }
 
 export interface CreateProjectRequest {

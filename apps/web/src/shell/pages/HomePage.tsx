@@ -1,6 +1,6 @@
 import type { ProjectSummary } from '@producer/core'
 import { ArrowRight, ArrowUpRight, AudioLines, Captions, Clapperboard, FileText, FolderOpen, ImageIcon, LayoutTemplate, Lightbulb, Paperclip, Plus, Sparkles, Video, X } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../../lib/api'
 import { useSession } from '../../lib/session'
@@ -8,6 +8,7 @@ import { projectPath, useCreateAndOpen, type EditorTab } from '../actions'
 import { OnboardingChecklist } from '../components/Onboarding'
 import { ProjectCard } from '../components/ProjectCard'
 import { AspectPickerModal } from '../modals'
+import { liveBus } from '../stores'
 import { setProducerHandoff } from '../producer/handoff'
 import { CardSkeletons, EmptyState, useAsync, useEditGate, useFilePicker, usePageTitle } from '../ui'
 import { formatBytes } from '../util'
@@ -35,11 +36,15 @@ const attachable = (f: File) => f.type.startsWith('video/') || f.type.startsWith
 
 export function useRecentProjects(limit = 8) {
   const workspaceId = useSession((s) => s.workspaceId)
-  return useAsync<ProjectSummary[]>(async () => {
+  const recent = useAsync<ProjectSummary[]>(async () => {
     if (!workspaceId) return []
     const list = await api.projects(workspaceId)
     return list.filter((p) => !p.trashed).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, limit)
   }, [workspaceId, limit])
+  // somebody answered on a share link: the card says so at once
+  const { reload } = recent
+  useEffect(() => liveBus.onReview(() => reload()), [reload])
+  return recent
 }
 
 export default function HomePage() {

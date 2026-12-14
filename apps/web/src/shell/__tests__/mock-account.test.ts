@@ -17,7 +17,7 @@ describe('the dev mock’s account routes', () => {
     expect((await call('GET', '/api/account')).body).toMatchObject({ user: { id: 'u_demo' }, mail: false, notifications: { browser: true, emailJobs: false } })
     expect((await call('POST', '/api/account/password', { current: 'nope', password: 'new-pass-123' })).status).toBe(403)
     expect((await call('POST', '/api/account/password', { current: 'password123', password: 'new-pass-123' })).status).toBe(200)
-    expect((await call('PUT', '/api/account/notifications', { emailJobs: true })).body).toEqual({ browser: true, emailJobs: true })
+    expect((await call('PUT', '/api/account/notifications', { emailJobs: true })).body).toEqual({ browser: true, emailJobs: true, emailReviews: true })
     expect((await call('POST', '/api/auth/forgot', { email: 'alex@example.com' })).body).toEqual({ ok: true, mail: false })
     expect((await call('GET', '/api/account/sessions')).body[0].current).toBe(true)
   })
