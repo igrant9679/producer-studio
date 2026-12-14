@@ -85,6 +85,7 @@ const AT_A_GLANCE = [
   ['14 Dec', 'Step 17, Find it in your footage: search recordings by what they show, and cutaways from your own footage first', 'Live 14 Dec'],
   ['14 Dec', 'Step 18, Review and approve: a share link that asks for Approve or Ask for changes, with notes that follow the edit', 'Live 14 Dec'],
   ['14 Dec', 'Step 19, Learn from results: how each video sent to Publisher did, beside the video, and told to the AI that picks shorts', 'Live 14 Dec'],
+  ['14 Dec', 'The next roadmap (steps 20 to 24) written and added to the list of what I’m waiting on', 'Waiting for your approval'],
 ]
 
 const SECTIONS = [
@@ -547,6 +548,19 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'The next roadmap, steps 20 to 24 (waiting for your approval)',
+    intro: 'You asked for the next roadmap once step 19 was live. I looked through Producer’s own code, what is still waiting on you, and what Riverside, Descript and OpusClip released lately. Nothing in it is built. The full plan is on GitHub beside this document: plans/roadmap-steps-20-24.md on the reports branch.',
+    bullets: [
+      ['The short answer: ', 'nineteen steps are live and the parts that use AI have hardly been measured. Make what exists dependable, quick and easy to learn, and add only one new thing to make.'],
+      ['20. Proof: ', 'I run the AI parts on real recordings, score them, and fix what scores badly. Producer also tells us when a page crashes for somebody, which nobody hears about today. Your list gets shorter. Planned in detail.'],
+      ['21. Faster exports: ', 'three exports on this computer took seven to nine times the video’s length. Measure where the time goes, then cut it. The live server hasn’t been timed.'],
+      ['22. Names spelled right: ', 'a list of your names, products and jargon for each space, used in transcripts, captions and posts.'],
+      ['23. Help that answers: ', 'a searchable guide inside Producer. Today’s Help is keyboard shortcuts and About.'],
+      ['24. Pictures to post: ', 'thumbnails, quote cards and carousels from your video, in your brand, in place of the “coming soon” tab.'],
+      ['Not in it: ', 'the Claude and ChatGPT directories (after step 23), a phone app, made-up video to smooth cuts, avatars, and more drawing styles.'],
+    ],
+  },
+  {
     title: 'Learn from results, roadmap step 19 (live)',
     intro: 'Deployed at 4:00 PM on 14 December (14b08aa) while no jobs were running. Publisher got its small half first (5ca8cbd). Producer now shows how each video you sent to Publisher did.',
     bullets: [
@@ -916,6 +930,8 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Approve the next roadmap (steps 20 to 24), or change it. ', 'Five decisions are at the end of plans/roadmap-steps-20-24.md, each with my recommendation: the order, an AI key with a $25 limit for measuring, two or three recordings of yours (optional), crash reports from browsers, and one stop after step 20.'],
+  ['Check the monthly AI limit for a space. ', 'A membership includes the server’s AI, and the monthly limit is off unless it is set. On producerstudio.app open Usage and look at “This space’s AI tokens this month”. If it shows no limit, set AI_TOKENS_PER_MONTH_PER_WORKSPACE on Railway.'],
   ['Send videos through Publisher so Results has something to show. ', 'Connect the space (below), send finished videos from Ready to post, and approve them in Publisher. Numbers follow within a day or so of posting, comparisons after a week and five other videos on the account.'],
   ['Send one video for approval. ', 'On producerstudio.app, open a project with an export, press Share, tick Ask for approval and send the link to somebody you trust. Tell me what they found unclear.'],
   ['Search your own footage. ', 'On producerstudio.app, Library → Assets, type something you know is in one of your recordings. Tell me what it missed and what it showed by mistake. I could only measure it on public photographs and interviews.'],

@@ -16,5 +16,8 @@ Writeups for the owner, kept apart from the app's code: this `reports` branch ne
   in late 2026 that Producer doesn't), the roadmap that came out of it (steps 7 to 12: shorts from one recording, ready
   to post, cutaways, record in Producer, other languages, publish), and the plan for step 7, waiting for the owner's
   approval.
+- **[plans/roadmap-steps-14-19.md](plans/roadmap-steps-14-19.md)**: steps 14 to 19, approved on 12 December, all live.
+- **[plans/roadmap-steps-20-24.md](plans/roadmap-steps-20-24.md)**: the next roadmap (proof, faster exports, names spelled
+  right, help, pictures to post), written on 14 December, waiting for the owner's approval.
 - `weekly-writeup.cjs` makes the document: its content is the data at the top. Edit it, then run
   `node weekly-writeup.cjs Producer-Studio-weekly.docx` with the `docx` npm package on the module path.
