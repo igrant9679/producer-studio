@@ -1,7 +1,7 @@
 # The next roadmap, steps 14 to 19: edits you can trust, then more done for you
 
 *Written 12 December 2026, the day step 13 went live. Status: **approved the same day, with every
-recommendation. Step 16 is live (d1e9df5), and steps 15 (571f1a1) and 14 (bc14368).** Steps 7 to 13 are in [next-roadmap.md](next-roadmap.md).*
+recommendation. Step 17 is live (d7ef354), and steps 16 (d1e9df5), 15 (571f1a1) and 14 (bc14368).** Steps 7 to 13 are in [next-roadmap.md](next-roadmap.md).*
 
 ## The short version
 
@@ -199,9 +199,9 @@ Each gets its own detailed plan when its turn comes.
 In short: 99.7% of a ten-minute podcast given to the right one of two people, and about 8 minutes of server work for an hour's
 recording to tell the voices apart, in the range I expected. Separate cameras were only tested on made-up files.
 
-**17. Find it in your footage.** Every upload gets a light index of what its shots show, beside what is said. The library's
-search uses both, cutaways look in your own footage before stock, and agents can search it. The model I would use
-(SigLIP 2, from Google) allows commercial use. Its speed on our server isn't known, so measuring it is part one.
+**17. Find it in your footage: live, 14 December.** What was built, measured and left open is in
+[find-footage.md](find-footage.md). In short: 82% of what a search shows is right and it finds 68% of what is there, measured on
+1,000 photographs, and a search takes about 0.15 seconds. The desktop app searches words and names only.
 
 **18. Review and approve.** A share link can ask for a decision: **Approve** or **Ask for changes**, with notes pinned to
 moments. The notes become a list in the editor, and an agent can work through them. Email notices need the email service

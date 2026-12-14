@@ -7,8 +7,8 @@ const {
   Table, TableCell, TableRow, TextRun, WidthType,
 } = require('docx')
 
-const UPDATED = '12 December 2026'
-const PERIOD = '20 November to 12 December 2026'
+const UPDATED = '14 December 2026';
+const PERIOD = '20 November to 14 December 2026'
 
 // ---------------------------------------------------------------- content
 
@@ -82,6 +82,7 @@ const AT_A_GLANCE = [
   ['12 Dec', 'Step 14, Cuts you can trust: cuts in speech placed by listening to the sound, and checked afterwards', 'Live 12 Dec'],
   ['13 Dec', 'Step 15, Recipes: save how you like a video edited and run it on up to twenty recordings', 'Live 13 Dec'],
   ['13 Dec', 'Step 16, Conversations: the video shows whoever is talking, with a camera each or one for everybody', 'Live 13 Dec'],
+  ['14 Dec', 'Step 17, Find it in your footage: search recordings by what they show, and cutaways from your own footage first', 'Live 14 Dec'],
 ]
 
 const SECTIONS = [
@@ -544,6 +545,22 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Find it in your footage, roadmap step 17 (live)',
+    intro: 'Deployed at 11:08 AM on 14 December (d7ef354) while no jobs were running. Type what you are looking for and see the moments in your own recordings and pictures that show it, or where somebody says it.',
+    bullets: [
+      ['Where: ', 'the search box in Library → Assets, Find a shot in the editor’s Media panel, and the Ctrl+K search.'],
+      ['What you get: ', 'a picture of each moment with its time. Click it and the clip opens right there. In the editor, + puts that shot on at the playhead. If your video is already there, it goes on top, with its own sound off.'],
+      ['Cutaways: ', 'they now look in your own footage first, then in free stock. The space’s AI checks each shot before it is used. Recipes do the same, so a recipe with cutaways can cost a little more: the price shown before you run it includes it.'],
+      ['Clips you already have: ', 'they are looked at when the server has nothing else to do, newest first. The search says how many are still waiting.'],
+      ['Cost and privacy: ', 'searching runs on our server and uses no AI credit. It knows what things look like, not who people are.'],
+      ['How often it is right: ', 'on 1,000 public photographs and 63 things to look for, 82% of what it shows is right, and it finds 68% of what is there.'],
+      ['On real recordings: ', 'I tried 19 searches on four interviews and six photographs. For the 13 things that were there, 12 searches found them, one of those with a stray shot beside it, and one found nothing (the boats in a photograph). The 6 things that weren’t there showed nothing. I used a few of these searches to choose the cut-off, so expect it to do a little worse on yours.'],
+      ['Speed: ', 'a four-minute clip takes 8 to 86 seconds to look through on this computer, and a search about 0.15 seconds once it has warmed up. I haven’t been able to time the live server: that needs your sign-in.'],
+      ['Tested: ', '3,127 automatic tests pass, 45 of them new. I planted 55 deliberate faults in the new code and the tests caught all of them.'],
+      ['Worth knowing: ', 'what is said can only be found in clips that have been transcribed. The search has a Listen to them button for the others. The desktop app searches words and names, but not pictures.'],
+    ],
+  },
+  {
     title: 'Conversations, roadmap step 16 (live)',
     intro: 'Deployed at 12:56 PM ET on 13 December (d1e9df5) while no jobs were running. For podcasts and interviews: Producer works out who speaks when, you name each person once, and the video shows whoever is talking.',
     bullets: [
@@ -595,7 +612,7 @@ const SECTIONS = [
     ],
   },
   {
-    title: 'The next roadmap: steps 14 to 19 (approved; steps 14, 15 and 16 are live)',
+    title: 'The next roadmap: steps 14 to 19 (approved; steps 14 to 17 are live)',
     intro: 'You asked for the next roadmap once step 13 was live. I checked what Descript and OpusClip released in November and December, what one creator found when he replaced his editor with AI, and Producer’s own code. The full plan is on GitHub beside this document: plans/roadmap-steps-14-19.md on the reports branch.',
     bullets: [
       ['The short answer: ', 'Producer has the features; what it lacks is proof that they work well on real recordings. Reliability comes first.'],
@@ -870,6 +887,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Search your own footage. ', 'On producerstudio.app, Library → Assets, type something you know is in one of your recordings. Tell me what it missed and what it showed by mistake. I could only measure it on public photographs and interviews.'],
   ['Try Edit a conversation on a real interview or podcast. ', 'On producerstudio.app, Create new → Edit a conversation. If you have one with a camera or a recorder for each person, use that: it is the part I could only test on made-up files. Tell me whether the right person is on screen, and whether the cuts come too often.'],
   ['Send two or three real recordings with the mistakes left in (optional). ', 'Step 14 was measured on public-domain recordings. Yours would show how it does with your voice and your room.'],
   ['Connect Claude or ChatGPT to a space. ', 'On producerstudio.app, Settings → Agents → Connect an AI app, copy the address and follow the steps for your app. Choose the space, press Allow, then ask it to list your Producer projects, and to change one you don’t mind changing. Tell me if a step doesn’t match what you see, and whether its edits are what you asked for. If you made a key before 2:57 pm on 12 December, remove it there.'],
@@ -960,6 +978,7 @@ const HISTORY = [
   ['12 Dec 2026', 'The roadmap approved with every recommendation (“go with your recommendations, without needing intervention from me”). Step 14, Cuts you can trust, built, measured and deployed. Removed the approval from the waiting list.'],
   ['13 Dec 2026', 'Step 15, Recipes, built, tested on twelve recordings and deployed. Work stops here to look at the numbers before step 16, Conversations.'],
   ['13 Dec 2026', 'Step 16, Conversations, built, measured and deployed (“go ahead with step 16 without needing intervention from me”). Next on the roadmap: 17, Find it in your footage.'],
+  ['14 Dec 2026', 'Step 17, Find it in your footage, built, measured and deployed (“go ahead with step 17 without needing intervention from me”). Next on the roadmap: 18, Review and approve.'],
 ]
 
 // ---------------------------------------------------------------- layout
