@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'results',
+    at: '2026-12-14T15:21:46-05:00',
+    title: 'See how your videos did',
+    text: 'Videos you send to Publisher now show their views, likes and comments in Producer once they are posted, and after a week how each did against your usual. With enough videos it says what your best ones have in common, and only when luck is unlikely to explain it. Make shorts tells your AI which earlier videos did well, as a hint you can turn off.',
+    where: 'Results, in the menu under Exports & sharing',
+  },
+  {
     id: 'review-approve',
     at: '2026-12-14T14:08:19-05:00',
     title: 'Ask for approval with a share link',

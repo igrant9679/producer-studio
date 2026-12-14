@@ -1,5 +1,5 @@
 // Idempotent schema creation + a schema_version table for later migrations. Runs identically on PGlite and Postgres.
-export const SCHEMA_VERSION = 34
+export const SCHEMA_VERSION = 35
 
 export const DDL_V1 = `
 CREATE TABLE IF NOT EXISTS schema_version (id integer PRIMARY KEY, version integer NOT NULL, updated_at double precision NOT NULL);
@@ -996,6 +996,17 @@ CREATE TABLE IF NOT EXISTS share_decisions (
 CREATE INDEX IF NOT EXISTS share_decisions_project ON share_decisions (project_id, created_at);
 `
 
+/**
+ * v35 (roadmap step 19, Learn from results): what an export was (read from the edit as it was rendered) and how the post
+ * it became in Publisher did (core/results.ts), and when the space last asked Publisher.
+ */
+export const DDL_V35 = `
+ALTER TABLE exports ADD COLUMN IF NOT EXISTS facts jsonb;
+ALTER TABLE exports ADD COLUMN IF NOT EXISTS results jsonb;
+ALTER TABLE publisher_links ADD COLUMN IF NOT EXISTS results_at bigint;
+ALTER TABLE publisher_links ADD COLUMN IF NOT EXISTS results_error text;
+`
+
 /** Ordered migrations after v1: [version, sql]. Append here; never edit a shipped entry. */
 export const MIGRATIONS: Array<[number, string]> = [
   [2, DDL_V2],
@@ -1031,4 +1042,5 @@ export const MIGRATIONS: Array<[number, string]> = [
   [32, DDL_V32],
   [33, DDL_V33],
   [34, DDL_V34],
+  [35, DDL_V35],
 ]

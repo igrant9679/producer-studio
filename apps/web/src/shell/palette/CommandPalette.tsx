@@ -2,7 +2,7 @@
 // project, jump to a page or a Settings section, change the theme, and whatever the space holds that matches (words
 // said in a clip, a voiceover's text, a script's narration...). Keyboard first: type, arrows, Enter, Escape.
 import type { SearchHit } from '@producer/core'
-import { AudioLines, Clapperboard, Download, FileText, Film, FolderOpen, Home, Image as ImageIcon, LayoutTemplate, Mic, Monitor, Moon, Palette, Search, Send, Settings, Sparkles, Sun, Trash2, Upload, User, Users, Video, Activity } from 'lucide-react'
+import { AudioLines, Clapperboard, Download, FileText, Film, FolderOpen, Home, Image as ImageIcon, LayoutTemplate, Mic, Monitor, Moon, Palette, Search, Send, Settings, Sparkles, Sun, Trash2, Upload, User, Users, Video, Activity, TrendingUp } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, HttpError } from '../../lib/api'
@@ -108,6 +108,7 @@ export function CommandPalette({ onClose, onNewVideo }: { onClose: () => void; o
       { id: 'go-media', group: 'Go to', title: 'Media', detail: 'Library · Assets', keywords: 'assets clips uploads library', icon: <ImageIcon size={15} />, run: go('/library?tab=assets') },
       { id: 'go-trash', group: 'Go to', title: 'Trash', detail: 'Library · Trash', keywords: 'deleted restore', icon: <Trash2 size={15} />, run: go('/library?tab=trash') },
       { id: 'go-exports', group: 'Go to', title: 'Exports & sharing', keywords: 'renders finished share links download', icon: <Download size={15} />, run: go('/exports') },
+      ...(desktop ? [] : [{ id: 'go-results', group: 'Go to', title: 'Results', detail: 'How your videos did', keywords: 'views likes analytics performance learn publisher posts', icon: <TrendingUp size={15} />, run: go('/results') }]),
       { id: 'go-templates', group: 'Go to', title: 'Templates', icon: <LayoutTemplate size={15} />, run: go('/templates') },
       { id: 'go-producer', group: 'Go to', title: 'Producer AI', icon: <Sparkles size={15} />, run: go('/producer') },
       { id: 'go-voice', group: 'Go to', title: 'Voice Studio', keywords: 'voices tts', icon: <AudioLines size={15} />, run: go('/voice') },

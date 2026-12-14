@@ -293,7 +293,7 @@ exportRoutes.get('/:id/post', async (c) => {
   const { ex } = await exportFor(c, 'viewer')
   // step 12b: Send to Publisher's state (web only: the desktop's videos aren't reachable by Publisher)
   const cloud = ctx().config.mode !== 'desktop'
-  const send: PublisherSendView | null = cloud ? { connected: !!(await loadPublisherLink(ex.workspaceId)), problem: sendProblem(ex), published: ex.published ?? null } : null
+  const send: PublisherSendView | null = cloud ? { connected: !!(await loadPublisherLink(ex.workspaceId)), problem: sendProblem(ex), published: ex.published ?? null, ...(ex.results ? { results: ex.results } : {}) } : null
   return c.json({ post: ex.post ?? null, send })
 })
 

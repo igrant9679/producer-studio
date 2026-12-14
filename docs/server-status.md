@@ -1183,6 +1183,28 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   sends mail (Account → Email when a video is approved, on by default; at most 10 a day per link; a visitor's words are
   never in it). **Agents**: `get_review_notes`, `finish_note`, and `share_export` with `askApproval` or `sameLink`.
   A linked desktop reads a cloud project's review (`auth.ts` `DEVICE_ROUTES`); what a link shows is changed on the website.
+- **Learn from results** (roadmap step 19, 14 Dec 2026; migration v35 `exports.facts`, `exports.results`,
+  `publisher_links.results_at`/`results_error`). Publisher says how each sent video did; the website's Results page shows
+  it beside the video. Rules in `core/results.ts` (pure), asking and keeping in `results.ts`, routes in
+  `routes/publisher.ts`: `GET /api/publisher/spaces/:ws/results` (viewer; what was last heard, `stale` when an hour old),
+  `POST …/results/refresh` (viewer; asks now, at most every 30 s), `PUT …/results/tell {tell}` (editor).
+  **Asking**: exports sent in the last 200 days, 40 at a time (an address may be 2,048 characters), by the page and by
+  the worker every 12 hours. A post gone from Publisher keeps its last numbers with `missing`; a refusal is kept in
+  words on the link and changes no numbers.
+  **Comparing**: a video's first week against the median of the OTHER videos of the same account, by the same figure
+  (views, else impressions), posted in the last 180 days; nothing under 5 others. Totals are shown, never compared:
+  they grow for weeks.
+  **In common** (`findPatterns`): nothing under 14 compared videos with facts; 8 questions (length, opens with a
+  question or a number, words on screen at the start, captions, cutaways, music, pace), each needing 5 videos a side,
+  a 1.3× difference and a permutation test at 5% over all eight together. Measured on made-up channels (400 of each
+  size): a channel with no pattern gets one claimed 2–5% of the time, against 76–99% for “show any 1.3× difference”; a
+  real 2× effect is found 2–8% of the time at 14 videos, 12–47% at 30, 30–84% at 50. So most spaces will read “nothing
+  stands out” for a long time, and that is the honest answer. `exports.facts` is read from the edit as it is exported:
+  exports made before v35 are compared but take no part here.
+  **The shorts picker** (`ai/shorts.ts` `pastPrompt`) is given up to 5 past videos of at most 2 minutes that had 1.5×
+  the usual or more, quoted, as a hint between equally strong moments; `ShortsPlan.learned` says how many. A space can
+  turn it off (`space_settings.tellResults`). **Agents**: `get_results` (reading). Website only: a desktop's videos
+  don't go to Publisher.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

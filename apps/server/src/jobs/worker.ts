@@ -11,6 +11,7 @@ import { recordJobMetrics, treeRss } from '../metrics'
 import { failAssetOfJob, reconcileAssets } from '../services/asset-recovery'
 import { recoverRelays } from '../routes/voice'
 import { assetPrefix, sweepTempDirs } from '../services/assets'
+import { sweepResults } from '../results'
 import { pruneOldRows } from '../services/retention'
 import { pruneUsage, recordJobRun, withActor } from '../services/metering'
 import { publicJobError, rawJobError } from './errors'
@@ -445,6 +446,12 @@ export function startWorker(opts: { concurrency: number; quickConcurrency?: numb
   }
   const firstPrune = setTimeout(prune, 3 * 60_000)
   const pruning = setInterval(prune, 6 * 3600_000)
+  // how the videos sent to Publisher did (step 19): asked twice a day, so it is there when shorts are picked
+  const askResults = () => void sweepResults().catch((err) => log.warn('asking Publisher for results failed', { err }))
+  const firstAsk = setTimeout(askResults, 5 * 60_000)
+  const asking = setInterval(askResults, 3600_000)
+  firstAsk.unref()
+  asking.unref()
   hb.unref()
   rec.unref()
   first.unref()
@@ -462,6 +469,8 @@ export function startWorker(opts: { concurrency: number; quickConcurrency?: numb
     clearInterval(tmpSweeps)
     clearTimeout(firstPrune)
     clearInterval(pruning)
+    clearTimeout(firstAsk)
+    clearInterval(asking)
     // a deploy is not a failed attempt: the jobs go back in the queue first, then their processes are stopped
     const ids = runningJobIds()
     await requeueForShutdown(ids, workerId).catch((err) => log.warn('requeue on shutdown failed', { err }))

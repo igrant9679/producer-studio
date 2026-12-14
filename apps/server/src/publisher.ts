@@ -31,7 +31,7 @@ export function cloudOnly() {
   if (ctx().config.mode === 'desktop') throw new HttpError(400, 'invalid', 'Sending to Publisher works from Producer Studio on the web: Publisher fetches the video from the server, and this computer isn’t reachable from the internet.')
 }
 
-type LinkRow = typeof publisherLinks.$inferSelect
+export type LinkRow = typeof publisherLinks.$inferSelect
 
 export function linkView(r: LinkRow | undefined): PublisherLinkView | null {
   if (!r) return null
@@ -51,7 +51,7 @@ export async function loadLink(workspaceId: string): Promise<LinkRow | undefined
 
 export async function saveLink(workspaceId: string, url: string, token: string, hint: string, userId: string): Promise<void> {
   const s = sealKey(token, aad(workspaceId))
-  const row = { url, tokenCiphertext: s.ciphertext, tokenIv: s.iv, tokenTag: s.tag, tokenHint: hint, checkedAt: null, checkError: null, checkWorkspace: null, checkAccounts: null, setBy: userId, setAt: Date.now() }
+  const row = { url, tokenCiphertext: s.ciphertext, tokenIv: s.iv, tokenTag: s.tag, tokenHint: hint, checkedAt: null, checkError: null, checkWorkspace: null, checkAccounts: null, resultsAt: null, resultsError: null, setBy: userId, setAt: Date.now() }
   await ctx()
     .db.insert(publisherLinks)
     .values({ workspaceId, ...row })
@@ -100,9 +100,9 @@ export function exportLink(exportId: string, now = Date.now(), base = ctx().conf
 
 // ---- talking to Publisher --------------------------------------------------------------------------------------
 
-async function call(r: LinkRow, method: 'GET' | 'POST', body: unknown, ms: number, signal?: AbortSignal): Promise<Response> {
+export async function call(r: LinkRow, method: 'GET' | 'POST', body: unknown, ms: number, signal?: AbortSignal, path = ''): Promise<Response> {
   // the address a person typed: a public name, every address public, before anything is sent to it
-  const { url } = await checkAddress(`${r.url}/api/v1/social-posts`, guard).catch((err: Error) => {
+  const { url } = await checkAddress(`${r.url}/api/v1/social-posts${path}`, guard).catch((err: Error) => {
     throw new HttpError(400, 'invalid', `Publisher’s address was refused: ${err.message}`)
   })
   const timeout = AbortSignal.timeout(ms)
@@ -122,7 +122,7 @@ async function call(r: LinkRow, method: 'GET' | 'POST', body: unknown, ms: numbe
 }
 
 /** Publisher's refusal, in words a person can act on. */
-async function refusal(res: Response): Promise<string> {
+export async function refusal(res: Response): Promise<string> {
   const said = await res
     .json()
     .then((j: { error?: unknown }) => (typeof j?.error === 'string' ? j.error.slice(0, 300) : ''))

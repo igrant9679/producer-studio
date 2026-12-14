@@ -43,9 +43,10 @@ describe('Send to Publisher in Ready to post', () => {
   })
 
   it('an export already sent opens its post; the desktop edition shows nothing', async () => {
-    server({ connected: true, problem: null, published: PUBLISHED })
+    server({ connected: true, problem: null, published: PUBLISHED, results: { state: 'posted', at: 1, accounts: [{ network: 'tiktok', account: 'a', status: 'posted', latest: { at: 1, views: 1240 } }] } })
     open()
     expect(await screen.findByRole('link', { name: /Open in Publisher/ })).toBeTruthy()
+    expect(screen.getByRole('link', { name: '1,240 views' }).getAttribute('href')).toBe('/results')
     cleanup()
     server(null)
     open()

@@ -3,13 +3,14 @@ import { CalendarClock, Check, ChevronLeft, ChevronRight, Download, ExternalLink
 import { useEffect, useMemo, useState } from 'react'
 import { openReadyToPost } from '../ReadyToPost'
 import { onThumbChosen, openThumbnails, postKitUrl } from '../Thumbnails'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../../lib/api'
 import { collabApi } from '../../lib/collabApi'
 import { useSession } from '../../lib/session'
 import { toast, toastError } from '../../lib/toast'
 import { SpaceShareLinks } from '../components/ShareLinks'
 import '../library/library.css'
+import { resultFigures } from '../publisher/resultWords'
 import { liveBus } from '../stores'
 import { ConfirmDialog, EmptyState, Soon, Spinner, Thumb, useAsync, useEditGate, usePageTitle } from '../ui'
 import { absoluteUrl, copyText, downloadUrl, formatBytes, formatDuration, relativeTime } from '../util'
@@ -231,6 +232,7 @@ export default function ExportsPage() {
                   <strong title={title}>{title}</strong>
                   <span>
                     <button className="ps-link" onClick={() => navigate(`/edit/${r.projectId}`)}>{r.projectName}</button> · {relativeTime(r.createdAt)}
+                    {r.sent && <> · <Link className="ps-link" to="/results" title="How it did, beside your other videos">{r.sent.results ? resultFigures(r.sent.results) : 'Sent to Publisher'}</Link></>}
                   </span>
                 </div>
                 <div className="ps-export-tags">

@@ -1,0 +1,32 @@
+/* Results (roadmap step 19). */
+.ps-res-asked { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 0.75rem; }
+.ps-res-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 14px; margin-bottom: 24px; }
+.ps-res-card { padding: 16px 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); font-size: 0.875rem; }
+.ps-res-card h2, .ps-res-bar h2 { margin: 0 0 8px; font-size: 1rem; }
+.ps-res-card p { margin: 8px 0 0; }
+.ps-res-patterns, .ps-res-told { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+.ps-res-tell { display: flex; gap: 8px; align-items: flex-start; }
+.ps-res-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.ps-res-bar h2 { margin: 0; }
+.ps-res-bar .input { width: 150px; }
+.ps-res-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ps-res-row { display: flex; gap: 16px; align-items: flex-start; padding: 12px 14px 12px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.ps-res-thumb { width: 120px; flex: none; }
+.ps-res-thumb .ps-thumb { border-radius: 8px; }
+.ps-res-main { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; font-size: 0.8125rem; overflow-wrap: anywhere; }
+.ps-res-main > strong { font-size: 0.875rem; }
+.ps-res-accounts { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
+.ps-res-accounts li { display: flex; gap: 4px 12px; flex-wrap: wrap; }
+.ps-res-net { min-width: 150px; font-weight: 600; }
+.ps-res-net .muted { font-weight: 400; }
+.ps-res-net a { color: var(--cyan); }
+.ps-res-side { flex: 0 0 170px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; text-align: right; font-size: 0.75rem; }
+.ps-res-ratio { padding: 3px 9px; border-radius: 999px; background: var(--surface-2); font-weight: 600; }
+.ps-res-ratio.well { background: var(--green-soft); color: var(--green); }
+@media (max-width: 720px) {
+  .ps-res-asked { align-items: flex-start; }
+  .ps-res-row { flex-wrap: wrap; }
+  .ps-res-thumb { width: 84px; }
+  .ps-res-main { flex-basis: 180px; }
+  .ps-res-side { flex: 1 1 100%; flex-direction: row; align-items: center; justify-content: space-between; text-align: left; }
+}

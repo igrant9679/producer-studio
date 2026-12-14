@@ -43,6 +43,26 @@ one after another, and says which couldn't go. Producer keeps `{postId, url, at,
 Producer trusts Publisher's `url` only when it is on Publisher's own origin; otherwise it builds
 `<publisher>/social/approvals?open=<id>`.
 
+## How it did (roadmap step 19)
+
+`GET <publisher>/api/v1/social-posts/results?ids=producer:<exportId>,…` with the same token (reading is enough; at most
+100 ids there, Producer asks 40 at a time) answers:
+
+```json
+{"posts": [{"externalId": "producer:ex_…", "id": "…", "url": "https://…", "state": "posted", "scheduledAt": null,
+  "accounts": [{"network": "tiktok", "account": "…", "name": "…", "status": "posted", "postedAt": "…", "link": "https://…",
+    "latest": {"at": "…", "views": 2000, "impressions": null, "reach": null, "likes": 85, "comments": 4, "shares": 2, "saves": null, "clicks": null},
+    "week": {"at": "…", "views": 700}}]}]}
+```
+
+- `state`: waiting (for approval) · changes · draft · scheduled · publishing · posted · partial · failed.
+- `latest` is the newest reading, a running total; `week` the first one taken a week after it went out (within four
+  days), or null. Publisher reads the networks once a day, for 30 days after a post. A figure nobody reported is null.
+- An id Publisher has no post for is left out: Producer keeps the last numbers and says the post is gone.
+- A Publisher without this address answers 404, and Producer says it needs its newest version.
+
+What Producer makes of it is in docs/server-status.md → “Learn from results”.
+
 ## The signed link
 
 `GET /api/publisher/exports/:id/file?exp&sig` needs no sign-in: `sig` is HMAC-SHA256 of `<id>.<exp>` with a key derived
@@ -53,3 +73,4 @@ allows 30 fetches an hour per export. Its address is PUBLIC_URL, else the https 
 
 - The desktop edition can't send: Publisher couldn't reach a video on someone's computer.
 - No thumbnail travels: Publisher's post has the video only.
+- A video posted by hand, or through Publisher without Producer, has no results here: nothing ties it to an export.

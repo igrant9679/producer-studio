@@ -83,7 +83,8 @@ One POST address for both eras, plain JSON answers, no sessions and no streams (
   left their notes),
   `write_post` (the agent's words through `checkPostWords`, answered with `postProblems`; words a person edited need
   `replaceEdited`), `send_to_publisher` (`publisher.send`; refused as Ready to post refuses). Reading: `list_exports`,
-  `get_post`. What the routes do too is shared: `startTrack`, `startSend`, `shareExport`.
+  `get_post`, `get_results` (step 19: how the videos sent to Publisher did, what the better ones have in common; a hint
+  for picking moments). What the routes do too is shared: `startTrack`, `startSend`, `shareExport`.
 - **Review notes** (`agents/review.ts`, step 18): `get_review_notes` (reading: whether the video is approved, and each
   note at its moment of the edit as it is now, last one first is the order to work in) and `finish_note` (mark one done,
   with a reply only when the person asked for it: everyone with the link sees replies, so it is marked as reaching out).

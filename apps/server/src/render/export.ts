@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { and, eq, inArray } from 'drizzle-orm'
-import { EXPORT_RESOLUTIONS, compileToHyperFrames, exportVideoTiming, isAudioFormat, loudnessLufs, projectDuration, projectForExport, languageCaptions, sidecarCaptions, timePieces, type ExportPreviewResult, type ExportRequest, type ExportResult, type Project } from '@producer/core'
+import { EXPORT_RESOLUTIONS, compileToHyperFrames, exportVideoTiming, isAudioFormat, loudnessLufs, projectDuration, projectForExport, languageCaptions, sidecarCaptions, timePieces, videoFacts, type ExportPreviewResult, type ExportRequest, type ExportResult, type Project } from '@producer/core'
 import { childEnv } from '../child-env'
 import { REPO_ROOT, SERVER_ROOT } from '../config'
 import { ctx } from '../context'
@@ -577,6 +577,16 @@ async function saveExport(jobId: string, lockedBy: string | null | undefined, va
   emitJob(job)
 }
 
+/** What the video was, for Learn from results (step 19). An export never fails for it. */
+function factsOf(project: Project) {
+  try {
+    return videoFacts(project)
+  } catch (err) {
+    log.warn('export facts not read', { err })
+    return null
+  }
+}
+
 /** The render steps (tests stand in for Chrome). */
 export interface RenderSteps {
   lint: typeof lintComposition
@@ -682,7 +692,7 @@ export async function exportRender(jc: JobContext, steps: RenderSteps = { lint: 
       await saveExport(
         jc.job.id,
         jc.job.lockedBy,
-        { id: exportId, projectId: row.id, workspaceId: row.workspaceId, assetId: assetRow.id, jobId: jc.job.id, name, resolution: audioOnly ? 'audio' : input.resolution, fps: input.fps, format: input.format, sizeBytes, duration, createdBy: jc.job.userId, createdAt: Date.now(), pieces: timePieces(whole) },
+        { id: exportId, projectId: row.id, workspaceId: row.workspaceId, assetId: assetRow.id, jobId: jc.job.id, name, resolution: audioOnly ? 'audio' : input.resolution, fps: input.fps, format: input.format, sizeBytes, duration, createdBy: jc.job.userId, createdAt: Date.now(), pieces: timePieces(whole), facts: audioOnly ? null : factsOf(project) },
         result,
       )
       await recordActivity({ workspaceId: row.workspaceId, projectId: row.id, actorId: jc.job.userId, kind: 'project.exported', data: { project: row.name, name, format: input.format, resolution: audioOnly ? undefined : input.resolution } })

@@ -41,6 +41,16 @@ describe('<ExportsPage> downloads', () => {
 })
 
 describe('<ExportsPage> every export of the space (A-19)', () => {
+  it('says beside a video that it was sent, then how it did (step 19)', async () => {
+    const results = { state: 'posted' as const, at: 1, accounts: [{ network: 'tiktok', account: 'a', status: 'posted', latest: { at: 1, views: 1240 } }] }
+    vi.spyOn(api, 'spaceExports').mockResolvedValue({ items: [row({ sent: { at: 1 } }), row({ exportId: 'ex_2', sent: { at: 1, results } }), row({ exportId: 'ex_3' })] })
+    vi.spyOn(collabApi, 'spaceShares').mockResolvedValue([])
+    render(<MemoryRouter><ExportsPage /></MemoryRouter>)
+    expect((await screen.findByRole('link', { name: 'Sent to Publisher' })).getAttribute('href')).toBe('/results')
+    expect(screen.getByRole('link', { name: '1,240 views' })).toBeTruthy()
+    expect(document.querySelectorAll('a[href="/results"]')).toHaveLength(2)
+  })
+
   it('lists them a page at a time, with format badges, search and a format filter', async () => {
     const list = vi.spyOn(api, 'spaceExports').mockImplementation(async (_ws, o) =>
       o?.cursor ? { items: [row({ exportId: 'ex_old', name: 'Old cut', createdAt: 1 })] } : { items: [row(), row({ exportId: 'ex_2', name: 'Podcast', format: 'mp3', resolution: 'audio' })], nextCursor: 'c1' },

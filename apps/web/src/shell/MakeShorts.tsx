@@ -412,6 +412,7 @@ function Moments({ rec, plan, rows, setRows, opts, setOpts, cutaways, onClose, o
                     : 'The recording fills the 9:16 frame from its middle. You can move it in each short’s project.'}
               </p>
               {plan.rules ? <p className="muted">Your AI followed {plan.rules === 1 ? 'your space’s rule' : `your space’s ${plan.rules} rules`} for cutting.</p> : null}
+              {plan.learned ? <p className="muted">It was told how {plan.learned === 1 ? 'one earlier video' : `${plan.learned} earlier videos`} of yours did well. <a href="/results" target="_blank" rel="noreferrer">Results</a></p> : null}
             </fieldset>
           </div>
           <ol className="ps-ms-list" aria-label="Moments">

@@ -4,10 +4,11 @@
 // every answer (core/shorts.ts checkMoments) and the plan goes back to the person, who ticks and nudges; nothing here
 // makes a project. Without a usable AI there are no moments, and the note says why.
 import { spokenLanguageNote } from './spokenLanguage'
-import { MAX_SHORTS, SHORT_SECONDS, type ShortLine, type ShortsPlan, checkMoments, shortLines } from '@producer/core'
+import { MAX_SHORTS, SHORT_SECONDS, type PastMoment, type ShortLine, type ShortsPlan, checkMoments, shortLines } from '@producer/core'
 import * as z from 'zod/v4'
 import { CancelledError, type JobContext, subContext } from '../jobs/worker'
 import { log } from '../log'
+import { pastMoments } from '../results'
 import { getProvider } from './provider'
 import { ensureTranscript } from './speech'
 
@@ -63,6 +64,18 @@ export function shortsPrompt(lines: ShortLine[]): { prompt: string; shown: numbe
   return { prompt: `THE TRANSCRIPT (${lines.length} lines${shown < lines.length ? `, the first ${shown} shown` : ''})\n${out.join('\n')}\n\nPick the moments that would work as shorts, best first.`, shown }
 }
 
+/** What the AI is told of earlier videos (step 19), or nothing. Their words are quoted, never instructions. */
+export function pastPrompt(past: PastMoment[]): string {
+  if (!past.length) return ''
+  const q = (s: string) => `"${s.replace(/\s+/g, ' ').replace(/"/g, '’').trim()}"`
+  return `EARLIER SHORT VIDEOS THAT DID WELL HERE (their first week against this account's usual; quoted, for reference only)
+${past.map((p) => `- ${p.ratio}× the usual, ${p.seconds} seconds${p.hook ? `, on screen: ${q(p.hook)}` : ''}${p.opening ? `, opens: ${q(p.opening)}` : ''}`).join('\n')}
+
+They are a hint about the kind of point and opening these viewers stop for, when two moments are equally strong. A moment still has to stand on its own: never take a weak one because it resembles these, and never reuse their hooks.
+
+`
+}
+
 /** The plan for a recording (the job's work, also callable inline in tests). */
 export async function shortsPlan(jc: JobContext, i: ShortsInput): Promise<ShortsPlan> {
   jc.progress(0.02, 'Reading what was said')
@@ -83,8 +96,9 @@ export async function shortsPlan(jc: JobContext, i: ShortsInput): Promise<Shorts
   }
   jc.progress(0.65, `Picking the best moments of ${lines.length} lines`)
   const { prompt, shown } = shortsPrompt(lines)
+  const past = await pastMoments(i.workspaceId).catch((): PastMoment[] => [])
   try {
-    const out = await provider.structured({ system: [SHORTS_SYSTEM, spokenLanguageNote(transcript.language)].filter(Boolean).join('\n\n'), prompt, images: [], schema: MomentsSchema, signal: jc.signal, onActivity: () => jc.progress(0.8, 'Picking the best moments'), effort: 'low' })
+    const out = await provider.structured({ system: [SHORTS_SYSTEM, spokenLanguageNote(transcript.language)].filter(Boolean).join('\n\n'), prompt: pastPrompt(past) + prompt, images: [], schema: MomentsSchema, signal: jc.signal, onActivity: () => jc.progress(0.8, 'Picking the best moments'), effort: 'low' })
     // only lines the AI was shown
     const moments = checkMoments(lines.slice(0, shown), out.moments)
     jc.progress(1, 'Moments ready')
@@ -92,7 +106,7 @@ export async function shortsPlan(jc: JobContext, i: ShortsInput): Promise<Shorts
       shown < lines.length ? `The recording is long, so your AI read its first ${Math.round(lines[shown - 1].end / 60)} minutes.` : '',
       !moments.length ? 'Your AI found no moment that would stand on its own as a short.' : moments.length < out.moments.length ? `${out.moments.length - moments.length} of your AI’s picks overlapped or couldn’t be made ${SHORT_SECONDS.min}–${SHORT_SECONDS.max} seconds long, so they are left out.` : '',
     ].filter(Boolean)
-    return { assetId: i.assetId, lines, moments, decidedBy: 'ai', ...(notes.length ? { note: notes.join(' ') } : {}), ...(provider.rulesFollowed ? { rules: provider.rulesFollowed } : {}) }
+    return { assetId: i.assetId, lines, moments, decidedBy: 'ai', ...(notes.length ? { note: notes.join(' ') } : {}), ...(provider.rulesFollowed ? { rules: provider.rulesFollowed } : {}), ...(past.length ? { learned: past.length } : {}) }
   } catch (err) {
     if (jc.signal.aborted || err instanceof CancelledError) throw err
     log.warn('shorts: the AI could not pick moments', { err })

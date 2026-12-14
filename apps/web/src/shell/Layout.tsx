@@ -52,7 +52,7 @@ import { StorageBanner } from './StorageBanner'
 import { WhatsNewBanner, WhatsNewModal, useWhatsNew } from './WhatsNew'
 import { useJobNotices } from './jobNotices'
 import { useReviewNotices } from './reviewNotices'
-import { CircleUser, Scissors, ShieldCheck, Smartphone } from 'lucide-react'
+import { CircleUser, Scissors, ShieldCheck, Smartphone, TrendingUp } from 'lucide-react'
 import { EditConversationModal } from './EditConversation'
 import { EditRecordingModal } from './EditRecording'
 import { MakeShortsModal } from './MakeShorts'
@@ -396,6 +396,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
   const gate = useEditGate()
   // below 1000 px the sidebar is a drawer behind the menu button
+  const desktop = useSystem((s) => s.info?.mode === 'desktop')
   const [navOpen, setNavOpen] = useState(false)
   const navRef = useRef<HTMLElement>(null)
   const menuBtnRef = useRef<HTMLButtonElement>(null)
@@ -457,6 +458,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <NavItem to="/templates" icon={<LayoutTemplate size={18} />} label="Templates" />
             <NavItem to="/library" icon={<FolderOpen size={18} />} label="Library" />
             <NavItem to="/exports" icon={<Send size={18} />} label="Exports & sharing" />
+            {!desktop && <NavItem to="/results" icon={<TrendingUp size={18} />} label="Results" />}
           </div>
           <div className="ps-nav-section">
             <span className="eyebrow">Spaces</span>

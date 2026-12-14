@@ -11,7 +11,7 @@ import { setAgentWait } from '../agents/common'
 import { ensureTranscript } from '../ai/speech'
 import { dtwModel, transcribeFile } from '../ai/whisper'
 import { ctx } from '../context'
-import { assets, jobs, projects } from '../db/schema'
+import { assets, exportsTable, jobs, projects } from '../db/schema'
 import { assetDoc } from '../dto'
 import { finishJob } from '../jobs/queue'
 import { inlineContext } from '../jobs/worker'
@@ -183,6 +183,9 @@ const clipped = (r: FinishCheckResult) => r.findings.filter((f) => f.kind === 'j
 describe('the finish check listens to the joins', () => {
   it('lists the word that came back wrong at a cut made inside it, with room as its fix', async () => {
     const { exportId, delta } = await cutProject(0.2)
+    // what the video was is kept on its export, for Learn from results (step 19): what is left in it, not the recording
+    const kept = (await ctx().db.select().from(exportsTable).where(eq(exportsTable.id, exportId)))[0].facts
+    expect(kept).toMatchObject({ shape: 'wide', captions: false, music: false, overlays: 0, opening: left.join(' ') })
     const calls = whisper(heardAs({ delta: 'dell' }))
     const r = await check(exportId)
     expect(clipped(r)).toHaveLength(1)

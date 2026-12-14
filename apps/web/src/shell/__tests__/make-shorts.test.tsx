@@ -32,6 +32,7 @@ const twoMoments = (): ShortsPlan => ({
   lines,
   decidedBy: 'ai',
   rules: 2,
+  learned: 3,
   moments: checkMoments(lines, [
     { fromLine: 4, toLine: 9, title: 'The big mistake', hook: 'Everyone gets this wrong', why: 'a mistake and its fix' },
     { fromLine: 10, toLine: 15, title: 'The number', hook: 'Ninety percent fail here', why: 'a number that surprises' },
@@ -101,6 +102,7 @@ describe('Make shorts from a recording', () => {
     expect(within(one).getByText('What is said').closest('details')!.textContent).toContain('s4w0')
     expect((within(two).getByLabelText('Hook') as HTMLInputElement).value).toBe('Ninety percent fail here')
     expect(screen.getByText('Your AI followed your space’s 2 rules for cutting.')).toBeTruthy()
+    expect(screen.getByText(/It was told how 3 earlier videos of yours did well/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Make 2 shorts' })).toBeTruthy()
   })
 

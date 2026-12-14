@@ -23,6 +23,7 @@ const pages = {
   space: () => import('./pages/SpacePage'),
   welcome: () => import('./pages/WelcomePage'),
   exports: () => import('./pages/ExportsPage'),
+  results: () => import('./pages/ResultsPage'),
   activity: () => import('./pages/ActivityPage'),
   audit: () => import('./pages/AuditPage'),
   operator: () => import('./pages/OperatorPage'),
@@ -52,6 +53,7 @@ const BrandPage = lazy(pages.brand)
 const SpacePage = lazy(pages.space)
 const WelcomePage = lazy(pages.welcome)
 const ExportsPage = lazy(pages.exports)
+const ResultsPage = lazy(pages.results)
 const ActivityPage = lazy(pages.activity)
 const AuditPage = lazy(pages.audit)
 const OperatorPage = lazy(pages.operator)
@@ -135,6 +137,7 @@ export function ShellRoutes() {
             <Route path="space" element={<SpacePage />} />
             <Route path="welcome" element={<WelcomePage />} />
             <Route path="exports" element={<ExportsPage />} />
+            <Route path="results" element={<ResultsPage />} />
             <Route path="activity" element={<ActivityPage />} />
             <Route path="audit" element={<AuditPage />} />
             <Route path="operator" element={<OperatorPage />} />

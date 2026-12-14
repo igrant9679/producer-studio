@@ -51,6 +51,8 @@ export interface ShortsPlan {
   note?: string
   /** How many of the space's rules the AI was given. */
   rules?: number
+  /** How many earlier videos that did well it was told about (step 19, results.ts). */
+  learned?: number
 }
 
 /** How long a short may be (seconds): what the AI is asked for, and what code lets through. */

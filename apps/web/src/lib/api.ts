@@ -505,6 +505,9 @@ export const api = {
   savePublisherLink: (ws: string, b: { url: string; token: string }) => reqOnce<{ link: import('@producer/core').PublisherLinkView }>('PUT', `/publisher/spaces/${encodeURIComponent(ws)}`, b),
   checkPublisherLink: (ws: string) => reqOnce<{ link: import('@producer/core').PublisherLinkView }>('POST', `/publisher/spaces/${encodeURIComponent(ws)}/check`, {}),
   removePublisherLink: (ws: string) => reqOnce<{ link: null }>('DELETE', `/publisher/spaces/${encodeURIComponent(ws)}`),
+  spaceResults: (ws: string) => req<import('@producer/core').SpaceResults>('GET', `/publisher/spaces/${encodeURIComponent(ws)}/results`),
+  refreshSpaceResults: (ws: string) => reqOnce<import('@producer/core').SpaceResults>('POST', `/publisher/spaces/${encodeURIComponent(ws)}/results/refresh`, {}),
+  tellResults: (ws: string, tell: boolean) => req<import('@producer/core').SpaceResults>('PUT', `/publisher/spaces/${encodeURIComponent(ws)}/results/tell`, { tell }),
   sendToPublisher: (exportId: string) => reqOnce<Job<{ exportId: string; published: import('@producer/core').ExportPublished }>>('POST', `/publisher/exports/${encodeURIComponent(exportId)}/send`, {}),
   /** Step 13a: the keys AI apps use to read and edit a space; the key itself is in makeAgentKey's answer only. */
   agentKeys: (ws: string) => req<import('@producer/core').AgentKeys>('GET', `/agents/spaces/${encodeURIComponent(ws)}`),

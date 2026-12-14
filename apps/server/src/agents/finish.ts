@@ -2,6 +2,7 @@
 // a link to share one, the words to post with it, and Send to Publisher. The agent is the AI here: Producer's own code
 // checks what it picked and wrote (core checkMoments, checkPostWords, postProblems), and the space's AI is never asked.
 import {
+  resultState,
   type Finding,
   type FinishCheckResult,
   MAX_SHORTS,
@@ -34,6 +35,7 @@ import { assertQueueRoom } from '../limits'
 import { hydrateAssets } from '../services/projects'
 import { startTrack } from '../media/track'
 import { loadLink, startSend } from '../publisher'
+import { spaceResults } from '../results'
 import { lookAgain, shareExport } from '../routes/share'
 import { AssetId, ProjectId, assetOf, jobForAgent, json, link, newProject, parse, projectOf, r2, settle, transcriptOf, usable } from './common'
 import type { Agent } from './keys'
@@ -48,6 +50,9 @@ export const FINISH_READ = {
     .object({ projectId: ProjectId })
     .describe('A project’s finished exports, newest first: exportId, its file’s assetId (get_recording_lines reads what is said in it), length, size, whether its words to post are written and whether it went to Publisher.'),
   get_post: z.object({ exportId: ExportId }).describe('The words written to post with an export (titles, description, chapters, hashtags, a caption per platform), anything wrong with them, and whether it can go to Publisher.'),
+  get_results: z
+    .object({ limit: z.number().int().min(1).max(100).default(30) })
+    .describe('How the videos sent to Publisher did: where each stands, its numbers per account, and its first week against the usual of the same account (2 is twice as many; left out until that can be said). Also what the better ones have in common, when there are enough videos to say it isn’t luck. Use it when picking moments for new shorts, as a hint and not a rule.'),
 } as const
 
 export const FINISH_EDIT = {
@@ -124,6 +129,7 @@ export const FINISH_EDIT = {
 export const FINISH_TITLES: Record<string, string> = {
   list_exports: 'List exports',
   get_post: 'Read the words to post',
+  get_results: 'Read how videos did',
   make_shorts: 'Make shorts',
   export_video: 'Export a video',
   check_video: 'Check a finished video',
@@ -173,6 +179,26 @@ export async function finishRead(a: Agent, name: keyof typeof FINISH_READ, raw: 
           made: new Date(e.createdAt).toISOString(),
           wordsToPost: !!e.post,
           ...(e.published ? { inPublisher: e.published.url } : {}),
+        })),
+      })
+    }
+    case 'get_results': {
+      const i = parse(name, FINISH_READ.get_results, raw)
+      const r = await spaceResults(a.workspaceId)
+      const day = (t: number | undefined) => (t ? new Date(t).toISOString() : undefined)
+      return json({
+        connected: r.connected,
+        ...(r.at ? { asked: day(r.at) } : {}),
+        ...(r.error ? { problem: r.error } : {}),
+        inCommon: r.patterns.have < r.patterns.need ? `Too early to say: ${r.patterns.have} of the ${r.patterns.need} videos it needs can be compared.` : r.patterns.patterns.length ? r.patterns.patterns.map((p) => `${p.who}: ${p.times}× the others (${p.count} against ${p.others}). Goes together; not proof of why.`) : `Nothing stands out among ${r.patterns.have} videos that luck wouldn’t give.`,
+        didWell: r.told,
+        videos: r.videos.slice(0, i.limit).map((v) => ({
+          exportId: v.exportId,
+          name: v.name,
+          seconds: r2(v.seconds),
+          stands: resultState(v.results, Date.now()),
+          ...(v.compared && 'ratio' in v.compared ? { againstUsual: r2(v.compared.ratio) } : {}),
+          accounts: (v.results?.accounts ?? []).map((x) => ({ network: x.network, status: x.status, ...(x.postedAt ? { out: day(x.postedAt) } : {}), ...(x.link ? { link: x.link } : {}), ...(x.latest ? { numbers: { ...x.latest, at: day(x.latest.at) } } : {}) })),
         })),
       })
     }

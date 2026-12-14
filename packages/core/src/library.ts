@@ -1,6 +1,7 @@
 // The Library's API beyond plain lists (phase 5, release 3): the media trash, replacing a clip's file, copying and
 // moving projects between spaces, the space-wide exports list and search.
 import type { AssetRecord, ExportRecord, Page, ProjectSummary, UploadTicket } from './api'
+import type { PostResults } from './results'
 
 // ---- media trash (A-14, P-23) ----
 // GET    /api/assets?workspaceId=&trashed=1          -> Page<AssetRecord>  (the trash; without it, the library)
@@ -55,6 +56,8 @@ export interface SpaceExport extends ExportRecord {
   assetId: string
   /** Links that show this export. */
   shares: number
+  /** It was sent to Publisher; `results` once Publisher has said how it did (step 19). */
+  sent?: { at: number; results?: PostResults }
 }
 
 export interface DeleteExportResult {

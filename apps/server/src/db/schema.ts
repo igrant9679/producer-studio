@@ -1,7 +1,7 @@
 // Drizzle table definitions. Timestamps are epoch milliseconds stored as double precision so both
 // drivers (PGlite, postgres-js) hand back plain JS numbers. DDL lives in migrate.ts (idempotent SQL).
 import { bigint, boolean, doublePrecision, integer, jsonb, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
-import type { BeatGraphic, ExportPublished, ExportThumbs, NoteAnchor, PostWords, Project, RecipeSteps, ReviewVerdict, TimePiece } from '@producer/core'
+import type { BeatGraphic, ExportPublished, ExportThumbs, NoteAnchor, PostResults, PostWords, Project, RecipeSteps, ReviewVerdict, TimePiece, VideoFacts } from '@producer/core'
 
 const ms = (name: string) => doublePrecision(name)
 /** Set by DB triggers from the global `change_seq` sequence on every insert/update (sync change feed). */
@@ -256,6 +256,9 @@ export const exportsTable = pgTable('exports', {
   published: jsonb('published').$type<ExportPublished>(),
   /** v34, Review and approve (step 18): where each item was, so notes on this video find their moment in a later edit. */
   pieces: jsonb('pieces').$type<TimePiece[]>(),
+  /** v35, Learn from results (step 19): what the video was, and how its post in Publisher did. */
+  facts: jsonb('facts').$type<VideoFacts>(),
+  results: jsonb('results').$type<PostResults>(),
 })
 
 /** v29: a space's connection to MeYouSocial Publisher; the token sealed with SECRETS_KEY (ai/secrets.ts sealKey). */
@@ -273,6 +276,9 @@ export const publisherLinks = pgTable('publisher_links', {
   /** What the last good check said: Publisher's workspace name and its connected accounts. */
   checkWorkspace: text('check_workspace'),
   checkAccounts: integer('check_accounts'),
+  /** v35: when Publisher was last asked how the videos did, and why it didn't say. */
+  resultsAt: ms('results_at'),
+  resultsError: text('results_error'),
   setBy: text('set_by').notNull(),
   setAt: ms('set_at').notNull(),
 })

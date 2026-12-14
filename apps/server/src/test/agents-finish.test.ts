@@ -96,7 +96,7 @@ beforeAll(async () => {
 describe('the tools offered', () => {
   it('a reading key sees exports and words, and can’t make, share or send', async () => {
     const reads = agentTools('read').map((t) => t.name)
-    expect(reads).toEqual(expect.arrayContaining(['list_exports', 'get_post']))
+    expect(reads).toEqual(expect.arrayContaining(['list_exports', 'get_post', 'get_results']))
     for (const name of ['make_shorts', 'export_video', 'share_export', 'write_post', 'send_to_publisher']) {
       expect(reads).not.toContain(name)
       expect((await tool(name, {}, readKey)).text).toMatch(/only reads/)
@@ -224,6 +224,21 @@ describe('exports', () => {
     expect((await tool('export_video', { projectId: p })).text).toMatch(/empty/)
     expect((await tool('export_video', { projectId: p }, other.key)).text).toMatch(/No project/)
     expect((await jobsOf('export.render')).length).toBe(before)
+  })
+
+  it('get_results says how the sent videos did, what can’t be said yet, and nothing of another space’s (step 19)', async () => {
+    const e = await addExport()
+    const at = Date.now() - 21 * 86_400_000
+    const views = (n: number) => ({ state: 'posted' as const, at, accounts: [{ network: 'tiktok', account: 'a1', status: 'posted', postedAt: at, link: 'https://t.example/1', latest: { at, views: n * 4 }, week: { at, views: n } }] })
+    const published = { postId: 'p', url: 'https://pub.example.com/p', at, by: ownerId }
+    await ctx().db.update(exportsTable).set({ published, results: views(300) }).where(eq(exportsTable.id, e.id))
+    for (let i = 0; i < 5; i++) await ctx().db.update(exportsTable).set({ published, results: views(100) }).where(eq(exportsTable.id, (await addExport()).id))
+    const r = (await tool('get_results', {}, readKey)).data
+    expect(r.videos).toHaveLength(6)
+    expect(r.videos.find((v: { exportId: string }) => v.exportId === e.id)).toMatchObject({ stands: 'Posted', againstUsual: 3, accounts: [{ network: 'tiktok', numbers: { views: 1200 } }] })
+    expect(r.inCommon).toContain('Too early to say: 0 of the 14')
+    expect((await tool('get_results', { limit: 2 })).data.videos).toHaveLength(2)
+    expect((await tool('get_results', {}, other.key)).data.videos).toEqual([])
   })
 
   it('lists a project’s, and only for its space', async () => {

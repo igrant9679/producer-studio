@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, waitForJob } from '../../lib/api'
 import { toast, toastError } from '../../lib/toast'
 import { Spinner } from '../ui'
+import { resultFigures } from './resultWords'
 import './publisher.css'
 
 /** Why the button can't be pressed now, or null. */
@@ -27,9 +28,12 @@ export function SendToPublisher({ exportId, send, dirty, canEdit, onSent }: { ex
 
   if (send.published)
     return (
-      <a className="btn ghost" href={send.published.url} target="_blank" rel="noreferrer" title="The post this video became in Publisher, waiting for approval there">
-        <ExternalLink size={14} /> Open in Publisher
-      </a>
+      <>
+        <a className="btn ghost" href={send.published.url} target="_blank" rel="noreferrer" title="The post this video became in Publisher">
+          <ExternalLink size={14} /> Open in Publisher
+        </a>
+        {send.results && <a className="ps-pub-result" href="/results" target="_blank" rel="noreferrer" title="How it did, beside your other videos">{resultFigures(send.results)}</a>}
+      </>
     )
   const blocked = sendBlocked(send, { dirty, canEdit })
   async function go() {

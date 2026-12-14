@@ -22,7 +22,7 @@ function allWords(expr: SQL, words: string[]): SQL {
 
 /** Mounted at /api/exports before the per-project list: `?workspaceId=` lists every export of the space. */
 /** An export's columns without its words to post (a list only says whether there are any). */
-const { post: _post, thumbs: _thumbs, ...exportColumns } = getTableColumns(exportsTable)
+const { post: _post, thumbs: _thumbs, facts: _facts, ...exportColumns } = getTableColumns(exportsTable)
 
 export const spaceExportRoutes = new Hono<AppEnv>()
 
@@ -65,6 +65,7 @@ spaceExportRoutes.get('/', async (c, next) => {
         ...(r.thumbnail ? { projectThumbnailUrl: mediaPath(r.thumbnail, 'thumb') } : {}),
         assetId: r.ex.assetId,
         shares: Number(r.shares) || 0,
+        ...(r.ex.published ? { sent: { at: r.ex.published.at, ...(r.ex.results ? { results: r.ex.results } : {}) } } : {}),
       }),
     ),
   )

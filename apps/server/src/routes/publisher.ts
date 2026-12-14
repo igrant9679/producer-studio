@@ -15,6 +15,7 @@ import { serveObject } from '../media/serve'
 import { audit } from '../services/audit'
 import { loadAsset } from '../services/assets'
 import { loadProjectRow } from '../services/projects'
+import { refreshResults, setTelling, spaceResults } from '../results'
 import { checkLink, cloudOnly, publicBase, linkView, loadLink, removeLink, saveLink, verifyExport, startSend } from '../publisher'
 
 export const publisherRoutes = new Hono<AppEnv>()
@@ -59,6 +60,33 @@ publisherRoutes.delete('/spaces/:ws', async (c) => {
     await audit(c, { kind: 'publisher.disconnected', workspaceId: ws, data: {} })
   }
   return c.json({ link: null })
+})
+
+/** How the videos sent there did (step 19): as last asked; `stale` says the page should ask again. */
+publisherRoutes.get('/spaces/:ws/results', async (c) => {
+  const u = requireUser(c)
+  const ws = c.req.param('ws')
+  await requireRole(u.id, ws, 'viewer')
+  return c.json(await spaceResults(ws))
+})
+
+publisherRoutes.post('/spaces/:ws/results/refresh', async (c) => {
+  cloudOnly()
+  const u = requireUser(c)
+  const ws = c.req.param('ws')
+  await requireRole(u.id, ws, 'viewer')
+  await refreshResults(ws)
+  return c.json(await spaceResults(ws))
+})
+
+/** Whether the AI that picks shorts is told what did well here. */
+publisherRoutes.put('/spaces/:ws/results/tell', async (c) => {
+  const u = requireUser(c)
+  const ws = c.req.param('ws')
+  const b = await body(c, z.object({ tell: z.boolean() }))
+  await requireRole(u.id, ws, 'editor')
+  await setTelling(ws, b.tell)
+  return c.json(await spaceResults(ws))
 })
 
 /** Send to Publisher: the export becomes a post on Publisher that waits for approval there. */

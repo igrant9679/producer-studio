@@ -4,6 +4,7 @@
 // server's job (apps/server/src/publisher.ts) and the web's Ready to post use these.
 import type { PostPlatform, PostWords } from './postWords'
 import { POST_PLATFORMS } from './postWords'
+import type { PostResults } from './results'
 
 /** What an export became in Publisher (exports.published, v29). */
 export interface ExportPublished {
@@ -34,6 +35,8 @@ export interface PublisherSendView {
   connected: boolean
   problem: string | null
   published: ExportPublished | null
+  /** How the post did, once Publisher has said (step 19). */
+  results?: PostResults
 }
 
 /** Tokens Publisher makes (Settings → API tokens) start with this. */
