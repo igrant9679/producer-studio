@@ -85,7 +85,8 @@ const AT_A_GLANCE = [
   ['14 Dec', 'Step 17, Find it in your footage: search recordings by what they show, and cutaways from your own footage first', 'Live 14 Dec'],
   ['14 Dec', 'Step 18, Review and approve: a share link that asks for Approve or Ask for changes, with notes that follow the edit', 'Live 14 Dec'],
   ['14 Dec', 'Step 19, Learn from results: how each video sent to Publisher did, beside the video, and told to the AI that picks shorts', 'Live 14 Dec'],
-  ['14 Dec', 'The next roadmap (steps 20 to 24) written and added to the list of what I’m waiting on', 'Waiting for your approval'],
+  ['14 Dec', 'The next roadmap (steps 20 to 24) written and added to the list of what I’m waiting on', 'Approved 14 Dec'],
+  ['14 Dec', 'Step 20, part 20b: Producer tells its own server when a page breaks; and Clean up this recording keeps the take you finished', 'Live 14 Dec'],
 ]
 
 const SECTIONS = [
@@ -548,11 +549,23 @@ const SECTIONS = [
     ],
   },
   {
-    title: 'The next roadmap, steps 20 to 24 (waiting for your approval)',
-    intro: 'You asked for the next roadmap once step 19 was live. I looked through Producer’s own code, what is still waiting on you, and what Riverside, Descript and OpusClip released lately. Nothing in it is built. The full plan is on GitHub beside this document: plans/roadmap-steps-20-24.md on the reports branch.',
+    title: 'Proof, roadmap step 20 (part live, part waiting for an AI key)',
+    intro: 'Deployed at 6:21 PM on 14 December (d74ae23) while no jobs were running. Two of the three parts are under way: crash reports are live, and the scoring of the AI parts is ready to run and needs a key only you can make.',
+    bullets: [
+      ['Crash reports: ', 'when a page breaks for somebody, Producer tells its own server which kind of page it was, which browser, and the exact line of our code. Operator → Crashes lists them, the same fault in one row with how many people met it.'],
+      ['What they leave out: ', 'what people typed, the names of files and projects, and the address they were at. Settings → When a page breaks says so. The desktop app sends nothing.'],
+      ['Found while getting ready to score: ', 'if you said a line, started it again and gave up, Clean up this recording left both in, or kept the broken one. It could also lose the first words of a line said in two breaths. I put repeated lines into eight real recordings, in three passes, 174 in all: 78 came out right before, 156 do now. Recordings with nothing added are cut exactly as before. No AI was used for this.'],
+      ['The scoring: ', 'a program on this computer runs Producer’s own AI on three 20-minute recordings and four drawn scenes: which take is kept, shorts picked twice to see if they agree, graphics and cutaways, the words to post, and what it cost. I have only run it with made-up answers, so there are no scores yet. It stops before it reaches the limit.'],
+      ['Tested: ', '3,308 automatic tests pass in Producer. I planted 55 deliberate faults in the crash reports’ code. The tests catch all but one, a lock for two reports arriving at the same instant, which needs the live kind of database to show. On a local copy I made three pages crash: each was reported once, with the right line of code and nothing private.'],
+      ['Worth knowing: ', 'a crash is only reported by people using this version or later. An error whose wording isn’t the browser’s own has its message left out, because it could hold something private; the line of code is still there.'],
+    ],
+  },
+  {
+    title: 'The roadmap, steps 20 to 24 (approved 14 December)',
+    intro: 'You asked for the next roadmap once step 19 was live. I looked through Producer’s own code, what is still waiting on you, and what Riverside, Descript and OpusClip released lately. You approved it the same day with every recommendation. The full plan is on GitHub beside this document: plans/roadmap-steps-20-24.md on the reports branch.',
     bullets: [
       ['The short answer: ', 'nineteen steps are live and the parts that use AI have hardly been measured. Make what exists dependable, quick and easy to learn, and add only one new thing to make.'],
-      ['20. Proof: ', 'I run the AI parts on real recordings, score them, and fix what scores badly. Producer also tells us when a page crashes for somebody, which nobody hears about today. Your list gets shorter. Planned in detail.'],
+      ['20. Proof: ', 'I run the AI parts on real recordings, score them, and fix what scores badly. Producer also tells us when a page crashes for somebody, which nobody heard about before. Your list gets shorter. Under way.'],
       ['21. Faster exports: ', 'three exports on this computer took seven to nine times the video’s length. Measure where the time goes, then cut it. The live server hasn’t been timed.'],
       ['22. Names spelled right: ', 'a list of your names, products and jargon for each space, used in transcripts, captions and posts.'],
       ['23. Help that answers: ', 'a searchable guide inside Producer. Today’s Help is keyboard shortcuts and About.'],
@@ -930,7 +943,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
-  ['Approve the next roadmap (steps 20 to 24), or change it. ', 'Five decisions are at the end of plans/roadmap-steps-20-24.md, each with my recommendation: the order, an AI key with a $25 limit for measuring, two or three recordings of yours (optional), crash reports from browsers, and one stop after step 20.'],
+  ['Make an AI key for the scoring. ', 'At console.anthropic.com, make a workspace with a $25 monthly spending limit and a key in it, used for nothing else. Paste the key, alone, into C:\\Users\\Admin\\producer-bench\\ai-key.txt on this computer (Notepad; not into the chat), then say “the key is in”. I score one recording first and tell you what it cost. Until then there are no scores for the AI parts.'],
   ['Check the monthly AI limit for a space. ', 'A membership includes the server’s AI, and the monthly limit is off unless it is set. On producerstudio.app open Usage and look at “This space’s AI tokens this month”. If it shows no limit, set AI_TOKENS_PER_MONTH_PER_WORKSPACE on Railway.'],
   ['Send videos through Publisher so Results has something to show. ', 'Connect the space (below), send finished videos from Ready to post, and approve them in Publisher. Numbers follow within a day or so of posting, comparisons after a week and five other videos on the account.'],
   ['Send one video for approval. ', 'On producerstudio.app, open a project with an export, press Share, tick Ask for approval and send the link to somebody you trust. Tell me what they found unclear.'],
@@ -957,7 +970,6 @@ const WAITING = [
   ['Try “Add graphics” on the live site. ', 'Right-click a recording of yourself talking (one with numbers or a list in it) and choose “Add graphics…”. Tell me which moments it should have picked or skipped, whether the panels went on the side away from you, and how the graphics look beside you and on the whole screen: size, colours, the sound.'],
   ['Draw one picture on the live site. ', 'In “Add graphics…”, switch on a picture (or make a moment one with Edit) and press Draw it on its still. It uses your AI’s credit (roughly $1.20 on Claude Opus 5.5). Tell me how it looks over your video and what the Usage page says it cost, so the price shown can be measured instead of estimated.'],
   ['Try “Edit my recording” on the live site, all four steps. ', 'New video → Edit my recording, with a recording of yourself talking. Tell me what it got wrong: a cut it should not make, a stumble it missed, a voice that sounds worse after polishing (Play before and Play after make it easy to hear), looks that don’t suit you, or captions in the wrong style.'],
-  ['Send two or three real recordings with mistakes in them. ', 'Yours or a member’s, with stumbles and repeated lines. Real speech is what the retake finder has to be tested on; I will tune it on what they show.'],
   ['Point MEMBERSHIP_URL at the membership page. ', 'On Railway (Producer Studio service) it is set to https://www.meyousocial.com, the home page, so the sign-up page and “Get a membership” send people there. Set it to https://www.meyousocial.com/membership/ (no #join on the end).'],
   ['Add your OpenRouter key when you’re ready. ', 'Paste it into Railway as OPENROUTER_API_KEY on the Producer Studio service; until then OpenRouter works only with a space’s own key. Switching the server’s AI to OpenRouter (Operator → AI) is a separate choice for later.'],
   ['Re-assemble the paper boat film and check the joins. ', 'Re-assembling reuses every clip, so Google makes no new ones. Then export it and tell me how the joins look, and whether I can delete the film.'],
@@ -1028,6 +1040,7 @@ const HISTORY = [
   ['14 Dec 2026', 'Step 17, Find it in your footage, built, measured and deployed (“go ahead with step 17 without needing intervention from me”). Next on the roadmap: 18, Review and approve.'],
   ['14 Dec 2026', 'Step 18, Review and approve, built, tested and deployed (“go ahead with step 18 without needing intervention from me”). Next on the roadmap: 19, Learn from results.'],
   ['14 Dec 2026', 'Step 19, Learn from results, built, tested and deployed in Publisher and Producer (“go ahead with step 19 without needing intervention from me”). Roadmap steps 14 to 19 are done; nothing new is started.'],
+  ['14 Dec 2026', 'Roadmap steps 20 to 24 approved with every recommendation (“go with your recommendations, without needing intervention from me”). Part 20b, crash reports, deployed with a fix to which take is kept. The scoring is ready and waits for your AI key. Took one repeated item off the waiting list.'],
 ]
 
 // ---------------------------------------------------------------- layout

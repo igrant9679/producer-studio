@@ -1,6 +1,6 @@
 # The next roadmap, steps 20 to 24: prove it, speed it up, finish what's started
 
-*Written 14 December 2026, the day step 19 went live. Status: **waiting for your approval. Nothing here is built.**
+*Written 14 December 2026, the day step 19 went live. Status: **approved the same day, with every recommendation. 20b is live (14 December); 20a is ready and waits for an AI key; step 21 is being measured.**
 Steps 14 to 19 are in [roadmap-steps-14-19.md](roadmap-steps-14-19.md).*
 
 ## The short version
