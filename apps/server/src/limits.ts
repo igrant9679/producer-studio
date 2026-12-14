@@ -140,6 +140,14 @@ export async function limitSignup(ip: string) {
   ])
 }
 
+/** Crash reports (step 20b): a page that breaks over and over, or somebody making them up, can't fill the table. */
+export async function limitCrashes(who: string) {
+  await hit([
+    { key: `crash:${who}`, limit: 20, windowMs: HOUR, message: 'Enough reports for now.' },
+    { key: 'crash:all', limit: 600, windowMs: HOUR, message: 'Enough reports for now.' },
+  ])
+}
+
 export async function limitDevices(userId: string) {
   const l = ctx().config.limits
   await hit([{ key: `devices:${userId}`, limit: l.devicesPerHour, windowMs: HOUR, message: 'Too many apps were linked to this account.' }])

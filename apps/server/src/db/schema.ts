@@ -777,4 +777,29 @@ export const aiKeyShares = pgTable(
   (t) => [primaryKey({ columns: [t.toWorkspaceId, t.provider] })],
 )
 
-export const schema = { users, sessions, workspaces, memberships, invites, projects, assets, jobs, exportsTable, shareLinks, shareDecisions, comments, activity, brandKits, voiceProfiles, tombstones, devices, workspaceAiSettings, aiKeys, aiKeyShares, userPreferences, projectVersions, idempotencyKeys, rateWindows, usageDaily, workspaceUsageSettings, extraBrandKits, brandFonts, spaceSettings, spaceRules, spaceGraphics, spaceCorrections, memberSettings, authTokens, syncHorizon, auditLog, presenceRows, uploadSessions }
+/** v36: one way the app broke in people's browsers (core/crash.ts, services/crashes.ts). */
+export const crashGroups = pgTable('crash_groups', {
+  id: text('id').primaryKey(),
+  kind: text('kind').notNull(),
+  name: text('name').notNull(),
+  message: text('message').notNull(),
+  place: text('place'),
+  trail: jsonb('trail').$type<string[]>().notNull(),
+  pages: jsonb('pages').$type<string[]>().notNull(),
+  browsers: jsonb('browsers').$type<string[]>().notNull(),
+  /** The newest version it was seen in: the live one, once it has been seen there. */
+  build: text('build').notNull(),
+  times: integer('times').notNull(),
+  firstAt: ms('first_at').notNull(),
+  lastAt: ms('last_at').notNull(),
+  fixedAt: ms('fixed_at'),
+})
+
+/** v36: who met a crash, as a keyed hash: enough to count people, not to name them. */
+export const crashPeople = pgTable(
+  'crash_people',
+  { crashId: text('crash_id').notNull(), person: text('person').notNull() },
+  (t) => [primaryKey({ columns: [t.crashId, t.person] })],
+)
+
+export const schema = { crashGroups, crashPeople, users, sessions, workspaces, memberships, invites, projects, assets, jobs, exportsTable, shareLinks, shareDecisions, comments, activity, brandKits, voiceProfiles, tombstones, devices, workspaceAiSettings, aiKeys, aiKeyShares, userPreferences, projectVersions, idempotencyKeys, rateWindows, usageDaily, workspaceUsageSettings, extraBrandKits, brandFonts, spaceSettings, spaceRules, spaceGraphics, spaceCorrections, memberSettings, authTokens, syncHorizon, auditLog, presenceRows, uploadSessions }

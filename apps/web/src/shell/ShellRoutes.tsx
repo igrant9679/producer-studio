@@ -2,6 +2,7 @@ import { AlertTriangle, Lock, RotateCcw } from 'lucide-react'
 import { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import './dev/installMock'
+import { reportCrash } from '../lib/crash'
 import './shell.css'
 import './pages.css'
 import './voicestudio/voicestudio.css'
@@ -84,13 +85,14 @@ function PageFallback() {
 }
 
 /** Keeps the nav usable when a page throws; resets when the route changes. */
-class PageBoundary extends Component<{ children: ReactNode; resetKey: string }, { error?: Error }> {
+export class PageBoundary extends Component<{ children: ReactNode; resetKey: string }, { error?: Error }> {
   state: { error?: Error } = {}
   static getDerivedStateFromError(error: Error) {
     return { error }
   }
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('[shell] page crashed', error, info.componentStack)
+    reportCrash(error, 'page')
   }
   componentDidUpdate(prev: { resetKey: string }) {
     if (prev.resetKey !== this.props.resetKey && this.state.error) this.setState({ error: undefined })

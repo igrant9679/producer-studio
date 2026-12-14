@@ -31,7 +31,7 @@ export interface RepeatGroup {
   id: string
   kind: 'retake' | 'restart'
   takes: Array<{ start: number; end: number; text: string }>
-  /** The take that stays: -1 = all of them (the repeat was meant); default the last. */
+  /** The take that stays: -1 = all of them (the repeat was meant); default the last one that was finished. */
   keep: number
   /** Why, from the AI (absent when the default was used). */
   why?: string
@@ -46,7 +46,7 @@ export interface CutPlan {
   lines: Array<{ start: number; end: number; text: string }>
   groups: RepeatGroup[]
   cuts: CutCandidate[]
-  /** 'ai': the space's AI chose the takes; 'default': every repeated line keeps its last take. */
+  /** 'ai': the space's AI chose the takes; 'default': every repeated line keeps its last finished take. */
   decidedBy: 'ai' | 'default'
   note?: string
   /** How many of the space's rules the AI was given to follow ("Followed this space's 4 rules"). */
@@ -121,6 +121,18 @@ function saysAgain(a: Line, b: Line): boolean {
 }
 
 /**
+ * Is line `b` a go at line `a` that was given up: the same words from the start, stopped partway, and then something
+ * else? ("We talk about the name of the show. We talk about the name of … And that was …") At least four words: two
+ * lines that only begin alike are somebody making a list. When the next line carries on the sentence (it starts with a
+ * small letter), `b` was not given up.
+ */
+function givenUp(a: Line, b: Line, next: Line | undefined): boolean {
+  if (b.tokens.length < 4 || b.tokens.length >= a.tokens.length) return false
+  if (/[^.][.?!]["”’)]*$/.test(b.text) || !b.tokens.every((w, k) => w === a.tokens[k])) return false
+  return !next || /^["“‘(]*\p{Lu}/u.test(next.text)
+}
+
+/**
  * The repeated lines of a stretch of words. Restarts: the same two to six words said twice in a row inside one
  * line ("so by this point, so by this point in time"). Retakes: a line said again within the next few lines.
  */
@@ -154,10 +166,16 @@ export function findRepeats(words: TranscriptWord[]): RepeatGroup[] {
   for (let i = 0; i < lines.length; i++) {
     if (inGroup.has(i)) continue
     const chain = [i]
+    const stopped = new Set<number>()
     let cur = i
     for (let j = i + 1; j < lines.length && j <= cur + LOOK_AHEAD; j++) {
       if (lines[j].start - lines[cur].end > LOOK_AHEAD_S) break
-      if (!inGroup.has(j) && saysAgain(lines[cur], lines[j])) {
+      if (inGroup.has(j)) continue
+      if (givenUp(lines[cur], lines[j], lines[j + 1])) {
+        // the whole take before it is still the one a later line is held against
+        chain.push(j)
+        stopped.add(j)
+      } else if (saysAgain(lines[cur], lines[j])) {
         chain.push(j)
         cur = j
       }
@@ -171,7 +189,8 @@ export function findRepeats(words: TranscriptWord[]): RepeatGroup[] {
       id: `retake-${Math.round(lines[i].start * 1000)}`,
       kind: 'retake',
       takes: chain.map((k) => ({ start: r3(lines[k].start), end: r3(lines[k].end), text: lines[k].text })),
-      keep: chain.length - 1,
+      // the last one that was finished
+      keep: chain.length - 1 - [...chain].reverse().findIndex((k) => !stopped.has(k)),
     })
   }
   return groups.sort((x, y) => x.takes[0].start - y.takes[0].start)
@@ -198,7 +217,7 @@ function groupCuts(g: RepeatGroup): CutCandidate[] {
 
 /**
  * The cut plan for the part of a recording a clip shows. `decisions` (from the AI) say which take of each repeated
- * line stays, by group id; without them every repeated line keeps its last take.
+ * line stays, by group id; without them every repeated line keeps its last finished take.
  */
 export function buildCutPlan(
   transcript: Transcript,
@@ -223,7 +242,11 @@ export function buildCutPlan(
     const k = words.findIndex((w) => Math.abs(w.start - end) < 0.005)
     return k > 0 ? r3(end - Math.min(BREATH, Math.max(0, end - words[k - 1].end) / 2)) : end
   }
-  const cuts: CutCandidate[] = groups.flatMap(groupCuts).map((c) => ({ ...c, end: breath(c.end) }))
+  // a line said in two breaths is two repeated lines, one inside the other: what goes with one never takes the start of
+  // the take that stays of the other
+  const staying = groups.flatMap((g) => (g.keep < 0 ? g.takes : [g.takes[g.kind === 'restart' ? g.takes.length - 1 : Math.min(g.takes.length - 1, g.keep)]]))
+  const upTo = (c: CutCandidate) => Math.min(c.end, ...staying.filter((t) => t.start > c.start && t.start < c.end).map((t) => t.start))
+  const cuts: CutCandidate[] = groups.flatMap(groupCuts).map((c) => ({ ...c, end: breath(upTo(c)) }))
   const covered = (a: number, b: number) => cuts.some((c) => c.on && c.start <= a + 0.01 && c.end >= b - 0.01)
   // pauses: between words, before the first and after the last
   const pause = (from: number, to: number, what: string) => {

@@ -18,6 +18,20 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'given-up-takes',
+    at: '2026-12-14T16:52:53-05:00',
+    title: 'Clean up keeps the take you finished',
+    text: 'If you say a line, start it again and give up, Producer now keeps the whole one and cuts the rest. It also no longer loses the first words of a line you said in two breaths.',
+    where: 'Right-click a recording → Clean up this recording, and in Edit my recording, recipes and shorts',
+  },
+  {
+    id: 'crash-reports',
+    at: '2026-12-14T16:43:21-05:00',
+    title: 'Producer tells us when a page breaks',
+    text: 'If a page stops working, Producer now tells its own server what went wrong and where in its code, so it can be fixed without you having to write in. It leaves out what you typed, the names of your files and the address you were at.',
+    where: 'Settings → When a page breaks says what is sent',
+  },
+  {
     id: 'results',
     at: '2026-12-14T15:21:46-05:00',
     title: 'See how your videos did',

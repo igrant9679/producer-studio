@@ -143,7 +143,7 @@ describe('Clean up this recording', () => {
     fakeAi(() => ({ decisions: [] }), false)
     const off = await plan({ projectId: await newProject(), itemId: 'it_1', assetId: await addRecording(), start: 0, end: duration })
     expect(off.decidedBy).toBe('default')
-    expect(off.note).toMatch(/^Your AI isn’t available \(No AI key is set\)\. So every repeated line keeps its last take/)
+    expect(off.note).toMatch(/^Your AI isn’t available \(No AI key is set\)\. So every repeated line keeps its last finished take/)
     expect(off.cuts.filter((c) => c.kind === 'retake').map((c) => c.text)).toEqual(['Our price is ninety dollars.'])
     fakeAi(() => {
       throw new Error('overloaded')

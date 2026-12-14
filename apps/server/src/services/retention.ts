@@ -9,6 +9,7 @@ import { ctx } from '../context'
 import { auditLog, authTokens, invites, jobs, presenceRows, sessions } from '../db/schema'
 import { log } from '../log'
 import { sweepLibrary } from './library'
+import { pruneCrashes } from './crashes'
 import { compactTombstones, syncHorizon } from './tombstones'
 
 const DAY = 24 * 3600 * 1000
@@ -31,7 +32,7 @@ async function pruneTombstones(): Promise<number> {
   return compactTombstones(cfg.retention.tombstoneDays)
 }
 
-export async function pruneOldRows(now = Date.now()): Promise<{ sessions: number; jobs: number; invites: number; tokens: number; tombstones: number; audit: number; presence: number }> {
+export async function pruneOldRows(now = Date.now()): Promise<{ sessions: number; jobs: number; invites: number; tokens: number; tombstones: number; audit: number; presence: number; crashes: number }> {
   const db = ctx().db
   const { retention } = ctx().config
   const s = await db.delete(sessions).where(lt(sessions.expiresAt, now)).returning({ id: sessions.id })
@@ -60,8 +61,9 @@ export async function pruneOldRows(now = Date.now()): Promise<{ sessions: number
   const a = retention.auditDays ? await db.delete(auditLog).where(lt(auditLog.at, now - retention.auditDays * DAY)).returning({ id: auditLog.id }) : []
   // tabs that stopped beating long ago (the presence sweep drops them within seconds while anyone is around)
   const p = await db.delete(presenceRows).where(lt(presenceRows.seen, now - 10 * PRESENCE_TTL_MS)).returning({ id: presenceRows.client })
+  const cr = await pruneCrashes(now)
   const t = await pruneTombstones()
-  const out = { sessions: s.length, jobs: j.length, invites: i.length, tokens: tk.length, tombstones: t, audit: a.length, presence: p.length }
+  const out = { sessions: s.length, jobs: j.length, invites: i.length, tokens: tk.length, tombstones: t, audit: a.length, presence: p.length, crashes: cr }
   if (Object.values(out).some(Boolean)) log.info('pruned old rows', out)
   // trashed media and exports past their retention (services/library.ts; MEDIA_TRASH_DAYS, EXPORT_RETENTION_DAYS)
   await sweepLibrary(now).catch((err) => log.warn('library retention failed', { err }))

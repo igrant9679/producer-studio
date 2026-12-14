@@ -3,7 +3,7 @@
 // audit log, and the Media library (the editor's music and clips, made with a space's keys). Everyone else sees a
 // page that isn't there.
 import type { AuditEntry, LibraryItemStatus, LibraryKind, OperatorJob, OperatorUser, OperatorUserDetail, OrphanScan, PlatformAiProvider, PlatformAiSettings, StorageUsageRow } from '@producer/core'
-import { Ban, Bot, Clapperboard, Copy, HardDrive, ListChecks, RotateCcw, Search, ShieldCheck, Sparkles, Trash2, UserCheck, UserX, Users } from 'lucide-react'
+import { Ban, Bot, Bug, Clapperboard, Copy, HardDrive, ListChecks, RotateCcw, Search, ShieldCheck, Sparkles, Trash2, UserCheck, UserX, Users } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { opsApi } from '../../lib/opsApi'
 import { toast, toastError } from '../../lib/toast'
@@ -11,12 +11,14 @@ import { useSession } from '../../lib/session'
 import { ConfirmDialog, EmptyState, Spinner, TabPanel, Tabs, usePageTitle } from '../ui'
 import { formatBytes, relativeTime } from '../util'
 import { AuditList } from './AuditPage'
+import { Crashes } from './Crashes'
 import './activity.css'
 
-type Tab = 'people' | 'jobs' | 'storage' | 'library' | 'ai' | 'audit'
+type Tab = 'people' | 'jobs' | 'crashes' | 'storage' | 'library' | 'ai' | 'audit'
 const TABS: Array<{ id: Tab; label: string; icon: JSX.Element }> = [
   { id: 'people', label: 'People', icon: <Users size={15} /> },
   { id: 'jobs', label: 'Jobs', icon: <ListChecks size={15} /> },
+  { id: 'crashes', label: 'Crashes', icon: <Bug size={15} /> },
   { id: 'storage', label: 'Storage', icon: <HardDrive size={15} /> },
   { id: 'library', label: 'Media library', icon: <Clapperboard size={15} /> },
   { id: 'ai', label: 'AI', icon: <Bot size={15} /> },
@@ -634,12 +636,12 @@ export default function OperatorPage() {
         <div>
           <span className="eyebrow">Server</span>
           <h1>Operator</h1>
-          <p>Find and help people, look after jobs and storage, make the media library, choose the server’s AI, and read the audit log. Everything done here is written to the audit log.</p>
+          <p>Find and help people, look after jobs and storage, see what has broken in people’s browsers, make the media library, choose the server’s AI, and read the audit log. Everything done here is written to the audit log.</p>
         </div>
       </div>
       <Tabs id="ps-operator" tabs={TABS} value={tab} onChange={setTab} label="Operator tools" />
       <TabPanel tabs="ps-operator" value={tab}>
-        {tab === 'people' ? <People /> : tab === 'jobs' ? <Jobs /> : tab === 'storage' ? <Storage /> : tab === 'library' ? <MediaLibrary /> : tab === 'ai' ? <ServerAi /> : <Audit />}
+        {tab === 'people' ? <People /> : tab === 'jobs' ? <Jobs /> : tab === 'crashes' ? <Crashes /> : tab === 'storage' ? <Storage /> : tab === 'library' ? <MediaLibrary /> : tab === 'ai' ? <ServerAi /> : <Audit />}
       </TabPanel>
     </div>
   )

@@ -19,6 +19,7 @@ import { audit, listAudit } from '../services/audit'
 import { requireOperator } from '../services/operator'
 import { platformAiView, setPlatformAi } from '../services/platform-ai'
 import { dryRunOrphans, removeOrphans } from '../services/orphans'
+import { listCrashes, markCrash } from '../services/crashes'
 import { libraryStatus, makeLibrary } from '../services/media-library'
 
 export const operatorRoutes = new Hono<AppEnv>()
@@ -286,6 +287,18 @@ operatorRoutes.get('/audit', async (c) => {
       ...(c.req.query('q') ? { q: c.req.query('q')!.trim().slice(0, 200) } : {}),
     }),
   )
+})
+
+// ---------------- crash reports (roadmap step 20b) ----------------
+
+operatorRoutes.get('/crashes', async (c) => c.json(await listCrashes()))
+
+operatorRoutes.post('/crashes/:id/fixed', async (c) => {
+  const b = await body(c, z.object({ fixed: z.boolean() }))
+  const g = await markCrash(c.req.param('id'), b.fixed)
+  if (!g) throw notFound('That crash isn’t listed any more')
+  await audit(c, { kind: 'operator.crash.fixed', target: g.place ?? g.name, data: { fixed: b.fixed } })
+  return c.json(g)
 })
 
 // ---------------- the media library (21 Nov 2026) ----------------

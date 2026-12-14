@@ -24,6 +24,7 @@
 // GET  /api/operator/ai-default                     -> PlatformAiSettings (which shared key serves spaces with no AI choice)
 // PUT  /api/operator/ai-default {defaultProvider?, openrouterModel?} -> PlatformAiSettings  (OpenRouter only once
 //                                                       OPENROUTER_API_KEY is set on the server)
+// GET  /api/operator/crashes, POST /api/operator/crashes/:id/fixed -> crash.ts
 // Every POST and PUT above is written to the audit log.
 
 export type AuditKind =
@@ -63,6 +64,7 @@ export type AuditKind =
   | 'operator.storage.orphans'
   | 'operator.library.make'
   | 'operator.ai.default'
+  | 'operator.crash.fixed'
   // a membership website's provisioning (routes/provision.ts) and what it leads to
   | 'signin.link'
   | 'membership.provisioned'
@@ -214,6 +216,8 @@ export function auditSentence(e: AuditEntry): string {
       return `Operator ${who} removed ${str(d.removed)} orphaned storage objects`
     case 'operator.ai.default':
       return `Operator ${who} made ${d.defaultProvider === 'openrouter' ? 'OpenRouter' : 'the server’s Claude'} the server’s AI for spaces that chose none${d.openrouterModel ? ` (OpenRouter model ${str(d.openrouterModel)})` : ''}`
+    case 'operator.crash.fixed':
+      return `Operator ${who} marked a crash ${d.fixed ? 'fixed' : 'not fixed'}${e.target ? `: ${e.target}` : ''}`
     case 'signin.link':
       return `${who} signed in with a link from the membership website`
     case 'membership.provisioned':

@@ -1183,6 +1183,24 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   sends mail (Account → Email when a video is approved, on by default; at most 10 a day per link; a visitor's words are
   never in it). **Agents**: `get_review_notes`, `finish_note`, and `share_export` with `askApproval` or `sameLink`.
   A linked desktop reads a cloud project's review (`auth.ts` `DEVICE_ROUTES`); what a link shows is changed on the website.
+- **Takes that were given up** (roadmap step 20a, 14 Dec 2026; `core/retakes.ts`). A line said whole, then begun again
+  and dropped, is a repeat whose finished take stays (it was left in twice, or the broken go was kept); four words at
+  least, stopped mid-sentence, and the next line starts a new sentence. A line said in two breaths and then again keeps
+  its first words (one repeated line's cut took the start of the other's good take). 174 repeats put into ten real
+  recordings: said once and whole 156 times (was 78); the untouched recordings are cut exactly as before.
+- **Crash reports** (roadmap step 20b, 14 Dec 2026; migration v36 `crash_groups`, `crash_people`). When a page breaks in
+  somebody's browser the app tells its own server: `POST /api/crashes` (anyone, signed in or not; 20 an hour per person
+  or address, 600 in all; 204). Sent by the three error screens and, for what no page catches, the window's `error` and
+  `unhandledrejection` (`web/lib/crash.ts`), from a built app only, each fault once and five per page load; the
+  desktop's server keeps none.
+  **What a report may hold** is `core/crash.ts`, applied in the browser and again on arrival. It lets through what is
+  known to be safe: an error's message only when a browser made it about code (its property names dropped), a plain
+  `Error`'s never, the page as a pattern (`/edit/…`), the built file, line and column, the browser's name and version.
+  **One row per fault** (`services/crashes.ts`): the place is looked up in the source maps the image keeps (never
+  served), and the fault is named by what went wrong and the words on that line of our code, so it is the same one in the
+  next version. People are counted by a keyed hash. Marked fixed, it comes back only when the live version reports it.
+  Kept 90 days after the last time, at most 1,000 kinds. Read in Operator → Crashes (`GET /api/operator/crashes`,
+  `POST …/:id/fixed`); Settings → When a page breaks says what is sent.
 - **Learn from results** (roadmap step 19, 14 Dec 2026; migration v35 `exports.facts`, `exports.results`,
   `publisher_links.results_at`/`results_error`). Publisher says how each sent video did; the website's Results page shows
   it beside the video. Rules in `core/results.ts` (pure), asking and keeping in `results.ts`, routes in

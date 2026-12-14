@@ -8,6 +8,7 @@ import './styles/a11y.css'
 import './shell/dev/installMock'
 import { App, loadEditor } from './App'
 import { initAppearance } from './lib/appearance'
+import { watchForCrashes } from './lib/crash'
 import { installAutoplayGuard } from './lib/motion'
 import { ROUTER_FUTURE } from './lib/router'
 import { useSession } from './lib/session'
@@ -15,6 +16,7 @@ import { preloadRoute } from './shell/ShellRoutes'
 
 initAppearance()
 installAutoplayGuard()
+watchForCrashes()
 
 // A deep link shouldn't wait in a chain (sign-in check, then the page's code): ask who's signed in and fetch the
 // page's code at the same time, before React mounts. The app shell shows with placeholders meanwhile.

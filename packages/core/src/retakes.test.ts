@@ -47,6 +47,36 @@ describe('finding what to cut', () => {
     expect([retakes(of('Sam', 'Ada')), retakes(of('Sam', 'Sam')), retakes(of())]).toEqual([0, 1, 1])
   })
 
+  it('a line said whole, then begun again and given up: the whole one stays, and the go that stopped is cut', () => {
+    const words = said('We talk about the name of the show. |0.9 We talk about the name |1 And that was really drawn from a feeling.')
+    const plan = buildCutPlan(transcriptOf(words), clip(words))
+    expect(plan.groups.map((g) => [g.takes.map((t) => t.text), g.keep])).toEqual([[['We talk about the name of the show.', 'We talk about the name'], 0]])
+    const cut = plan.cuts.filter((c) => c.kind === 'retake')
+    expect(cut.map((c) => [c.text, c.reason])).toEqual([['We talk about the name', 'the take at 0:00 is kept']])
+    // and said whole once more after that: the last whole one stays
+    const again = said('We talk about the name of the show. |0.9 We talk about the name |1 We talk about the name of the show. |1 It grew.')
+    expect(findRepeats(again).map((g) => [g.takes.length, g.keep])).toEqual([[3, 2]])
+  })
+
+  it('lines that only begin alike are not a go that was given up', () => {
+    const groups = (s: string) => findRepeats(said(s)).length
+    // the sentence goes on after a breath
+    expect(groups('We have our own little fire department here on site. |0.6 We have our own little |0.6 clinic too.')).toBe(0)
+    // three words are too few to tell
+    expect(groups('We went to Rome in the spring that year. |0.6 We went to |0.6 Paris after that.')).toBe(0)
+    // a short sentence, finished
+    expect(groups('We talk about the name of the show a lot. |0.6 We talk about names. |0.6 And then.')).toBe(0)
+    expect(groups('We talk about the name every single week here. |0.6 We talk about the name. |0.6 And then.')).toBe(0)
+  })
+
+  it('a line said in two breaths, then again: the second go keeps its first words', () => {
+    const words = said('So we |0.5 were kind of inspired by shows like |0.9 So we |0.5 were kind of inspired by shows like that. |0.8 I loved them.')
+    const plan = buildCutPlan(transcriptOf(words), clip(words))
+    const ranges = planRanges(plan)
+    const left = words.filter((w) => !ranges.some((r) => r.start <= (w.start + w.end) / 2 && (w.start + w.end) / 2 < r.end)).map((w) => w.w)
+    expect(left.join(' ')).toBe('So we were kind of inspired by shows like that. I loved them.')
+  })
+
   it('a line said again after a pause keeps the last complete take; three takes chain into one group', () => {
     const words = said('We launched in twenty twenty. |1.2 We launched in twenty twenty one with three people. |0.8 We launched in twenty twenty one with three people and no money. |0.7 It grew fast.')
     const groups = findRepeats(words)

@@ -1,6 +1,6 @@
 import type { AiSettings, Device, DesktopSettings } from '@producer/core'
 import clsx from 'clsx'
-import { AlertTriangle, Bot, CheckCircle2, Cloud, CloudOff, Cpu, Download, FolderOpen, HardDrive, Info, Laptop, ListChecks, LogIn, Mic, Paintbrush, RefreshCw, Save, Send, Sparkles, Unlink, User } from 'lucide-react'
+import { AlertTriangle, Bot, Bug, CheckCircle2, Cloud, CloudOff, Cpu, Download, FolderOpen, HardDrive, Info, Laptop, ListChecks, LogIn, Mic, Paintbrush, RefreshCw, Save, Send, Sparkles, Unlink, User } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { HttpError } from '../../lib/api'
@@ -537,6 +537,14 @@ export default function SettingsPage() {
           {!desktop && (
             <Section id="agents" icon={<Bot size={18} />} title="Agents" sub="Let Claude, or another AI app you use, work in this space for you.">
               <AgentSettings />
+            </Section>
+          )}
+
+          {!desktop && (
+            <Section id="crashes" icon={<Bug size={18} />} title="When a page breaks" sub="Producer tells its own server, so it can be fixed.">
+              <p className="muted" style={{ margin: 0 }}>
+                A report says what went wrong, where in Producer’s code, which kind of page it was and which browser. It leaves out what you typed, the names of your files and projects, and the address you were at. It counts how many people met the fault, without your name. Nothing goes to anybody else, and it is deleted 90 days after the last time.
+              </p>
             </Section>
           )}
 

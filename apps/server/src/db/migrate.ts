@@ -1,5 +1,5 @@
 // Idempotent schema creation + a schema_version table for later migrations. Runs identically on PGlite and Postgres.
-export const SCHEMA_VERSION = 35
+export const SCHEMA_VERSION = 36
 
 export const DDL_V1 = `
 CREATE TABLE IF NOT EXISTS schema_version (id integer PRIMARY KEY, version integer NOT NULL, updated_at double precision NOT NULL);
@@ -1007,6 +1007,34 @@ ALTER TABLE publisher_links ADD COLUMN IF NOT EXISTS results_at bigint;
 ALTER TABLE publisher_links ADD COLUMN IF NOT EXISTS results_error text;
 `
 
+/**
+ * v36 (roadmap step 20b, crash reports): the ways the app has broken in people's browsers, one row each, and who met each
+ * (a keyed hash, only to count them). What a report may hold is core/crash.ts. Kept 90 days after the last time.
+ */
+export const DDL_V36 = `
+CREATE TABLE IF NOT EXISTS crash_groups (
+  id text PRIMARY KEY,
+  kind text NOT NULL,
+  name text NOT NULL,
+  message text NOT NULL,
+  place text,
+  trail jsonb NOT NULL,
+  pages jsonb NOT NULL,
+  browsers jsonb NOT NULL,
+  build text NOT NULL,
+  times integer NOT NULL DEFAULT 0,
+  first_at double precision NOT NULL,
+  last_at double precision NOT NULL,
+  fixed_at double precision
+);
+CREATE INDEX IF NOT EXISTS crash_groups_last ON crash_groups (last_at);
+CREATE TABLE IF NOT EXISTS crash_people (
+  crash_id text NOT NULL REFERENCES crash_groups(id) ON DELETE CASCADE,
+  person text NOT NULL,
+  PRIMARY KEY (crash_id, person)
+);
+`
+
 /** Ordered migrations after v1: [version, sql]. Append here; never edit a shipped entry. */
 export const MIGRATIONS: Array<[number, string]> = [
   [2, DDL_V2],
@@ -1043,4 +1071,5 @@ export const MIGRATIONS: Array<[number, string]> = [
   [33, DDL_V33],
   [34, DDL_V34],
   [35, DDL_V35],
+  [36, DDL_V36],
 ]

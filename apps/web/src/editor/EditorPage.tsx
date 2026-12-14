@@ -3,6 +3,7 @@ import { ChevronsLeft, Loader2, TriangleAlert, Upload } from 'lucide-react'
 import { Component, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { HttpError } from '../lib/api'
+import { reportCrash } from '../lib/crash'
 import { toast, toastError } from '../lib/toast'
 import { Canvas } from './Canvas'
 import { ExportDialog, HelpDialog } from './Dialogs'
@@ -165,13 +166,14 @@ export function EditorPage({ demo = false }: { demo?: boolean }) {
   )
 }
 
-class EditorErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+export class EditorErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null }
   static getDerivedStateFromError(error: Error) {
     return { error }
   }
   componentDidCatch(error: Error) {
     console.error('Editor crashed', error)
+    reportCrash(error, 'editor')
     // keep the user's work: push whatever is in memory to storage/server
     void flush().catch(() => undefined)
   }

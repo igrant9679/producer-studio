@@ -48,5 +48,6 @@ export function bodyLimitFor(method: string, path: string): number | null {
   if (path.startsWith('/api/ai/') || path.startsWith('/api/voice/') || path.startsWith('/api/sync')) return 8 * MB
   // a brand kit's font file (A-21: at most 5 MB, checked by the route too)
   if (/^\/api\/workspaces\/[^/]+\/brand\/fonts$/.test(path)) return 6 * MB
+  if (path === '/api/crashes') return 16 * 1024
   return 1 * MB
 }

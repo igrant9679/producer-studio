@@ -3,6 +3,7 @@
 import { AlertTriangle, MonitorSmartphone, RotateCcw, X } from 'lucide-react'
 import { Component, useState, type ErrorInfo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { reportCrash } from '../lib/crash'
 import './shell.css'
 import { CardSkeletons, EmptyState, Logo } from './ui'
 
@@ -61,6 +62,7 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, { error
   }
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('[app] crashed', error, info.componentStack)
+    reportCrash(error, 'app')
   }
   render() {
     if (!this.state.error) return this.props.children
