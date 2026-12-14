@@ -1141,6 +1141,27 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   **Windows**: `editor/Conversation.tsx` (a clip's menu → Frame the conversation…; the Shot buttons in Properties),
   `shell/EditConversation.tsx` (Create new → Edit a conversation; opens `/edit/:id?conversation=` or `?cameras=`).
   Make shorts, recipes and the agents' `make_shorts` frame whoever is talking when the recording's people are known.
+- **Find it in your footage** (roadmap step 17, 14 Dec 2026; migration v33 `footage_index`). Every uploaded, stock or
+  AI video and picture is looked at once and can be found by what it shows. `GET /api/footage` (how much can be
+  searched) and `GET /api/footage/search` (moments: `seen`, `said`, `named`), viewers and up. Rules in
+  `core/footage.ts`, the model's process in `media/look.ts` + `scripts/look-worker.mjs`, the index, the search and
+  cutaways' choice in `services/footage-index.ts`, the list in `apps/web/src/footage/`.
+  **Looking** isn't a job: a loop in the worker process takes the newest clip nobody has looked at, makes way for real
+  jobs (at most 2 minutes a part), and a deploy may stop it (no try is counted; it is taken up again). So it is not in
+  `/api/health`'s `running`. The proxy's key frames are sampled every 0.5–2 s (at most 900 a clip), a picture hardly
+  different from the last is passed by, and stretches that look alike are kept once, as 768 one-byte numbers. A file
+  seen before (same sha256) isn't looked at again; a replaced file is. Nobody is recognised: “me” is “a person”.
+  **The model** is SigLIP 2 base/16 at 224 px (Google, Apache-2.0), as ONNX on the CPU; the Dockerfile fetches it
+  pinned and checked. Use its 4-bit picture half: on 300 COCO photographs the 8-bit one finds the right picture first
+  56% of the time, the 4-bit one 79%, the whole model 81%. A match needs 0.078 likeness and 70% of the best one found
+  (`LOOK_CUT`, `LOOK_SHARE`): on 1,000 photographs and 63 searches, 82% of what is shown is right and 68% of what is
+  there is found. Measure again before changing the model or the wording. Without the files (a desktop, a dev machine without
+  `LOOK_MODEL_DIR`), names and words are still searched and the answer says so.
+  **Cutaways**: `source: 'auto'` (the window's default, recipes too) tries up to three moments of their own uploads,
+  the space's AI looking at each, then stock; `'own'` only theirs; a request with no source still means stock. Never
+  the recording being edited, a copy of it, or a stretch already on screen (`footageInUse`, `footageToUse`). Their
+  clip itself is used from that moment (`BeatFootage.at`): nothing is copied, and Another never trashes it.
+  **Agents**: `search_footage` gives the `assetId` and `in` that `add_media` takes.
 - **AI**: provider = Anthropic API (`claude-opus-5`, adaptive thinking, `fallbacks: "default"`). Without `ANTHROPIC_API_KEY` every AI
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.

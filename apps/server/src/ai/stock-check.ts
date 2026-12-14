@@ -90,6 +90,20 @@ export function shortReason(reason: string): string {
   return `${(space > 30 ? cut.slice(0, space) : cut).replace(/[,:\s]+$/, '')}…`
 }
 
+/** Whether a moment of the person's own footage shows what a cutaway is about (null: no AI to ask, so the match stands). */
+export async function ownShows(o: { workspaceId: string; file: string; /** Seconds into a clip; absent for a picture. */ at?: number; query: string; said: string; work: string; signal: AbortSignal }): Promise<StockVerdict | null> {
+  const picture = path.join(o.work, `own-${crypto.randomBytes(4).toString('hex')}.jpg`)
+  try {
+    await ffmpeg(['-y', '-v', 'error', ...(o.at !== undefined ? ['-ss', String(Math.max(0, o.at))] : []), '-i', o.file, '-vf', 'scale=512:-2', '-frames:v', '1', '-q:v', '5', picture], { signal: o.signal })
+  } catch (err) {
+    if (o.signal.aborted) throw err
+    return null
+  }
+  if (!fs.existsSync(picture)) return null
+  const v = await STOCK.shows({ workspaceId: o.workspaceId, picture, photo: o.at === undefined, query: o.query, scene: { headline: o.query, narration: o.said }, signal: o.signal })
+  return v && { ...v, reason: shortReason(v.reason) }
+}
+
 /** A small JPEG of a downloaded photo, or of a clip's most typical frame in its first seconds. */
 async function lookAt(file: string, photo: boolean, work: string, signal: AbortSignal): Promise<string | null> {
   const out = path.join(work, `look-${crypto.randomBytes(4).toString('hex')}.jpg`)

@@ -579,6 +579,26 @@ export const spaceRecipes = pgTable('space_recipes', {
   updatedAt: ms('updated_at').notNull(),
 })
 
+/** v33: what a clip's pictures show, for search (roadmap step 17; services/footage-index.ts). Not synced, never sent out. */
+export const footageIndex = pgTable('footage_index', {
+  assetId: text('asset_id').primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  model: text('model').notNull(),
+  /** The file it was made from: another one (Replace) is looked at again. */
+  sourceKey: text('source_key').notNull(),
+  status: text('status').$type<'working' | 'done' | 'error'>().notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  lockedBy: text('locked_by'),
+  lockedAt: ms('locked_at'),
+  /** Each stretch's first and last second, in a row: [from, to, from, to, …]. */
+  spans: jsonb('spans').$type<number[]>().notNull().default([]),
+  vectors: text('vectors').notNull().default(''),
+  error: text('error'),
+  /** How long looking took. */
+  ms: ms('ms'),
+  updatedAt: ms('updated_at').notNull(),
+})
+
 /** v24: the space's graphics library ("Memory", part 4b; core/spaceGraphics.ts). `drawing`: a picture's code and env, to render it again at another length. Not synced. */
 export const spaceGraphics = pgTable('space_graphics', {
   id: text('id').primaryKey(),

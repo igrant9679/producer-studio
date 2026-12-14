@@ -1,5 +1,5 @@
 // Idempotent schema creation + a schema_version table for later migrations. Runs identically on PGlite and Postgres.
-export const SCHEMA_VERSION = 32
+export const SCHEMA_VERSION = 33
 
 export const DDL_V1 = `
 CREATE TABLE IF NOT EXISTS schema_version (id integer PRIMARY KEY, version integer NOT NULL, updated_at double precision NOT NULL);
@@ -949,6 +949,30 @@ CREATE TABLE IF NOT EXISTS space_recipes (
 CREATE INDEX IF NOT EXISTS space_recipes_workspace_idx ON space_recipes(workspace_id);
 `
 
+/**
+ * v33: what a space's footage shows (roadmap step 17; services/footage-index.ts): one row a clip, its stretches' times and
+ * the picture model's numbers for them (base64, one byte each). Made by the server, never sent anywhere or synced; made
+ * again when the clip's file or the model changes. `status` working | done | error, with a lease while it is looked at.
+ */
+export const DDL_V33 = `
+CREATE TABLE IF NOT EXISTS footage_index (
+  asset_id text PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE,
+  workspace_id text NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  model text NOT NULL,
+  source_key text NOT NULL,
+  status text NOT NULL,
+  attempts integer NOT NULL DEFAULT 0,
+  locked_by text,
+  locked_at double precision,
+  spans jsonb NOT NULL DEFAULT '[]'::jsonb,
+  vectors text NOT NULL DEFAULT '',
+  error text,
+  ms double precision,
+  updated_at double precision NOT NULL
+);
+CREATE INDEX IF NOT EXISTS footage_index_workspace_idx ON footage_index(workspace_id, status);
+`
+
 /** Ordered migrations after v1: [version, sql]. Append here; never edit a shipped entry. */
 export const MIGRATIONS: Array<[number, string]> = [
   [2, DDL_V2],
@@ -982,4 +1006,5 @@ export const MIGRATIONS: Array<[number, string]> = [
   [30, DDL_V30],
   [31, DDL_V31],
   [32, DDL_V32],
+  [33, DDL_V33],
 ]

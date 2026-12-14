@@ -103,7 +103,7 @@ export function recipeSays(s: RecipeSteps): string[] {
   if (s.look) out.push(`${FILTERS.find((f) => f.id === s.look)?.name ?? s.look} look`)
   if (s.captions) out.push(s.captions.from === 'brand' ? 'Captions in your brand’s look' : 'Captions in a look you saved')
   if (s.graphics) out.push('Graphics')
-  if (s.cutaways) out.push('Cutaways from stock')
+  if (s.cutaways) out.push('Cutaways, from your own footage first')
   if (s.shorts) out.push(s.shorts === 1 ? '1 short' : `Up to ${s.shorts} shorts`)
   if (s.posts) out.push('Words to post with the export')
   return out
@@ -246,8 +246,8 @@ export function recipeTokens(s: RecipeSteps, seconds: number): { input: number; 
     // where the person is in the frame: one strip of small pictures
     ask(1900, 300)
   }
-  // each result from the stock libraries is looked at before it is used; about two looks a cutaway
-  if (s.cutaways) for (let k = 0; k < 2 * Math.max(1, Math.floor(seconds / CUTAWAY_EVERY)); k++) ask(1700, 150)
+  // each moment of their own footage, then each stock result, is looked at before it is used; about three looks a cutaway
+  if (s.cutaways) for (let k = 0; k < 3 * Math.max(1, Math.floor(seconds / CUTAWAY_EVERY)); k++) ask(1700, 150)
   if (s.shorts) ask(1100 + said, 1800)
   return { input, output, questions }
 }

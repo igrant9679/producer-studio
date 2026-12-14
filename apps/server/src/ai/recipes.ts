@@ -21,6 +21,7 @@ import {
   captionsFor,
   cutawaysOver,
   editedLength,
+  footageInUse,
   graphicIsUsable,
   placeBeats,
   recipeBeats,
@@ -47,6 +48,7 @@ import { polishVoice } from '../media/voice'
 import { recordActivity } from '../services/activity'
 import { loadAsset } from '../services/assets'
 import { getBrandKit } from '../services/brand'
+import { footageToUse } from '../services/footage-index'
 import { insertProject } from '../services/projects'
 import { graphicSounds, recordingFraming, recordingGraphicsPlan } from './graphics'
 import { recordingCutPlan } from './recording'
@@ -194,15 +196,19 @@ async function putGraphics(jc: JobContext, i: RecipeRunInput, p: Project, ids: s
   const beats = new Map(use.map((b) => [b.id, b]))
   const cuts = place(use).filter((pb) => pb.beat.graphic.kind === 'cutaway')
   let missed = 0
+  // step 17: their own footage first (never the recording itself), each moment once
+  const inUse = await footageToUse(i.workspaceId, footageInUse(p))
+  const taken: string[] = []
   for (const [k, pb] of cuts.entries()) {
     const g = pb.beat.graphic
     if (g.kind !== 'cutaway') continue
     jc.check()
     const from = 0.7 + (0.14 * k) / cuts.length
-    const want = { workspaceId: i.workspaceId, projectId: p.id, search: g.search, said: pb.words.map((w) => w.w).join(' ').slice(0, 600), seconds: pb.duration, aspect: cutawayAspect(p.width, p.height) }
+    const want = { workspaceId: i.workspaceId, projectId: p.id, search: g.search, said: pb.words.map((w) => w.w).join(' ').slice(0, 600), seconds: pb.duration, aspect: cutawayAspect(p.width, p.height), source: 'auto' as const, ...inUse, avoid: taken }
     try {
       const r: CutawayResult = await cutawayJob(stepContext(jc, from, from + 0.14 / cuts.length, want))
-      beats.set(pb.beat.id, { ...pb.beat, footage: { search: g.search, source: r.source, asset: r.asset, ...(r.credit ? { credit: r.credit } : {}), ...(r.passedOver.length ? { passedOver: r.passedOver } : {}), tried: [r.url] } })
+      beats.set(pb.beat.id, { ...pb.beat, footage: { search: g.search, source: r.source, asked: 'auto', asset: r.asset, ...(r.at !== undefined ? { at: r.at } : {}), ...(r.credit ? { credit: r.credit } : {}), ...(r.passedOver.length ? { passedOver: r.passedOver } : {}), tried: [r.url] } })
+      if (r.source === 'own') taken.push(r.url)
     } catch (err) {
       if (jc.signal.aborted || err instanceof CancelledError) throw err
       log.info('recipe: no footage for a cutaway', { search: g.search, err })
@@ -210,7 +216,7 @@ async function putGraphics(jc: JobContext, i: RecipeRunInput, p: Project, ids: s
       missed++
     }
   }
-  if (missed) look.push(`${missed === 1 ? '1 cutaway was' : `${missed} cutaways were`} left out: no free footage showed what is said.`)
+  if (missed) look.push(`${missed === 1 ? '1 cutaway was' : `${missed} cutaways were`} left out: neither your own footage nor free stock showed what is said.`)
   // a cutaway with no room on the timeline was never looked for
   const placed = place([...beats.values()].filter((b) => b.graphic.kind !== 'cutaway' || b.footage))
   let sounds: GraphicSound[] = []

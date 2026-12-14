@@ -1,7 +1,7 @@
 // Left icon rail + collapsible asset panel.
-import type { Asset, AssetRecord, AudioItem } from '@producer/core'
+import type { Asset, AssetRecord, AudioItem, FootageMoment } from '@producer/core'
 import { useVoices } from '../shell/components/VoiceCard'
-import { CLIP_LIBRARY, DRAWING_STYLES, MUSIC_LIBRARY, TEXT_TEMPLATES, VOICES, addAsset, addItem, createAudioItem, createShapeItem, isPathShape, itemEnd, libraryItem, shapePath, usedAssetIds, type LibraryClip, type LibraryEntry, type LibraryTrack, type ShapeItem } from '@producer/core'
+import { CLIP_LIBRARY, DRAWING_STYLES, MUSIC_LIBRARY, TEXT_TEMPLATES, VOICES, addAsset, addItem, createAudioItem, createShapeItem, isPathShape, itemEnd, libraryItem, momentClock, shapePath, usedAssetIds, type LibraryClip, type LibraryEntry, type LibraryTrack, type ShapeItem } from '@producer/core'
 import clsx from 'clsx'
 import {
   AlertTriangle,
@@ -28,8 +28,11 @@ import {
   Upload,
   Wand2,
   Replace,
+  Search,
+  X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { FootageList, FOOTAGE_MIN, useFootageSearch } from '../footage/FootageFind'
 import { api, waitForJob } from '../lib/api'
 import { toast, toastError } from '../lib/toast'
 import * as A from './actions'
@@ -212,9 +215,34 @@ function MediaPanel() {
   // a clip that failed can't be used: they go last, under the ones that can
   const ordered = [...shown.filter((x) => !isFailed(x.status)), ...shown.filter((x) => isFailed(x.status))]
   const failed = list.filter((x) => isFailed(x.status))
+  // step 17: find a shot by what it shows or what is said, and put it on from there
+  const [q, setQ] = useState('')
+  const demo = useEditor((s) => s.demo)
+  const workspaceId = useEditor((s) => s.workspaceId)
+  const footage = useFootageSearch(demo ? undefined : workspaceId, q)
+  const [watching, setWatching] = useState<FootageMoment>()
+  const finding = !demo && q.trim().length >= FOOTAGE_MIN
+  const addMoment = (m: FootageMoment) => putMoment(m)
   return (
     <>
       <UploadBox accept="video/*,image/*,audio/*" label="Upload from this device" />
+      {!demo && (
+        <div className="ft-box">
+          <Search size={14} className="look" aria-hidden />
+          <input className="input" type="text" value={q} maxLength={200} onChange={(e) => setQ(e.target.value)} placeholder="Find a shot: “whiteboard”" aria-label="Find a shot in your footage" />
+          {q && (
+            <button type="button" className="btn ghost sm icon" onClick={() => setQ('')} aria-label="Clear the search">
+              <X size={13} />
+            </button>
+          )}
+        </div>
+      )}
+      {finding ? (
+        <div style={{ marginTop: 14 }}>
+          <FootageList r={footage} q={q} narrow names canListen onOpen={setWatching} onAdd={addMoment} />
+        </div>
+      ) : (
+        <>
       <div className="ed-seg ed-media-scope" role="tablist" aria-label="Which media">
         {([['project', `This project${ours.length ? ` · ${ours.length}` : ''}`], ['library', `Library · ${list.length}`], ['clips', 'Clip library'], ['graphics', 'Graphics']] as const).map(([v, label]) => (
           <button key={v} role="tab" aria-selected={scope === v} className={clsx(scope === v && 'on')} onClick={() => setChosen(v)}>
@@ -294,8 +322,48 @@ function MediaPanel() {
       </div>
         </>
       )}
+        </>
+      )}
+      {watching && (
+        <ClipPreview
+          title={watching.asset.asset.name}
+          detail={watching.asset.asset.kind === 'image' ? undefined : `From ${momentClock(watching.at)}`}
+          src={assetUrl(watching.asset.asset, watching.asset.asset.id, watching.asset.asset.kind === 'video' ? 'proxy' : 'media')}
+          kind={watching.asset.asset.kind}
+          startAt={watching.at}
+          poster={thumbUrl(watching.asset.asset)}
+          onAdd={() => addMoment(watching)}
+          onClose={() => setWatching(undefined)}
+        />
+      )}
     </>
   )
+}
+
+/** The least of a clip put on for a moment: a glimpse is hard to take hold of on the timeline. */
+const MOMENT_MIN = 3
+
+/**
+ * A found shot goes where the playhead is: on the main track when it is free there, else on a layer over it (the main
+ * track would push it to the end). A shot picked for what it shows goes over somebody talking without its own sound.
+ */
+export function putMoment(m: FootageMoment): string | undefined {
+  const { project, playhead } = useEditor.getState()
+  const range = momentRange(m)
+  const until = playhead + (range.duration ?? (m.asset.asset.kind === 'image' ? 4 : m.asset.asset.duration ?? 4))
+  const over = m.asset.asset.kind !== 'audio' && !!project.tracks.find((t) => t.main)?.items.some((i) => i.start < until - 0.01 && i.start + i.duration > playhead + 0.01)
+  const muted = over && m.why === 'seen' && m.asset.asset.kind === 'video'
+  const id = A.addAssetAt(m.asset.asset, playhead, { ...range, overlay: over, muted })
+  if (id && muted) toast('Added over your video, with its own sound off')
+  return id
+}
+
+/** What of a clip is put on for a moment found in it: from there to where the shot (or the line) ends. */
+export function momentRange(m: FootageMoment): { in?: number; duration?: number } {
+  const length = m.asset.asset.duration
+  if (m.asset.asset.kind === 'image' || m.why === 'named' || !length) return {}
+  const at = Math.max(0, Math.min(m.at, length - Math.min(MOMENT_MIN, length)))
+  return { in: at, duration: Math.round(Math.min(length - at, Math.max(MOMENT_MIN, m.end - at)) * 1000) / 1000 }
 }
 
 /** "1.2 GB": file sizes for the hover card. */

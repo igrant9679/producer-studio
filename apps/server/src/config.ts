@@ -57,6 +57,9 @@ export interface Config {
   whisperModelMulti?: string
   whisperThreads: number
   kokoroCache?: string
+  /** The picture model's folder (step 17: searching what footage shows); without it only words and names are searched. */
+  lookModelDir?: string
+  lookThreads: number
   producerSkillDir: string
   webDist: string
   chromePath?: string
@@ -239,6 +242,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     whisperModelMulti,
     whisperThreads: Number(env.WHISPER_THREADS ?? Math.max(2, Math.min(8, os.cpus().length - 1))),
     kokoroCache,
+    lookModelDir: env.LOOK_MODEL_DIR || firstExisting(['/opt/look/vision.onnx', path.join(dataDir, 'models', 'look', 'vision.onnx')])?.replace(/[\\/]vision\.onnx$/, ''),
+    // a clip is looked through behind everything else: half the cores at most, two at the most
+    lookThreads: envInt(env, 'LOOK_THREADS', Math.max(1, Math.min(2, Math.floor(os.cpus().length / 2))), 1),
     // the user's installed skill wins; apps/server/skill is a vendored snapshot (looks + house rules) for deploys
     producerSkillDir:
       env.PRODUCER_SKILL_DIR ||

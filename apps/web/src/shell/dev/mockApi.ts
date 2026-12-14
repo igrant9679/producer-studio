@@ -29,7 +29,7 @@ import type {
   User,
   Workspace,
 } from '@producer/core'
-import { INVITE_TTL_MS, CLIP_LIBRARY, MUSIC_LIBRARY, VOICES, createProject as coreCreateProject, graphicKey, normalizeTags, savedName, searchSnippet, searchWords, suggestRules, type Correction, type RuleFrom, type RuleWhere, type KeepGraphic, type SavedGraphic, type SearchHit } from '@producer/core'
+import { INVITE_TTL_MS, CLIP_LIBRARY, MUSIC_LIBRARY, VOICES, createProject as coreCreateProject, graphicKey, normalizeTags, savedName, searchSnippet, searchWords, suggestRules, type Correction, type RuleFrom, type RuleWhere, type KeepGraphic, type SavedGraphic, type SearchHit, type FootageMoment, type FootageSearch } from '@producer/core'
 import { registerR3cMocks } from './mockR3c'
 import { installAccountMocks, mockMail } from './mockAccount'
 import { isMockOperator, registerOpsMocks } from './mockOps'
@@ -1218,6 +1218,24 @@ on('DELETE', '/api/exports/([^/]+)', (m) => {
     return json({ ok: true, links, keptFile: false })
   }
   return fail(404, 'Export not found', 'not_found')
+})
+// like the server's footage search (step 17): the mock has no eyes, so what a clip shows is taken from its name
+on('GET', '/api/footage/search', async (_m, q) => {
+  await delay(160)
+  const ws = q.get('workspaceId') ?? ''
+  const words = searchWords(q.get('q') ?? '')
+  const has = (text: string) => words.length > 0 && words.every((w) => text.toLowerCase().includes(w))
+  const here = assets.filter((a) => a.workspaceId === ws && !a.trashedAt && a.status === 'ready')
+  const moments: FootageMoment[] = here.flatMap((a) => {
+    const length = a.asset.duration ?? 0
+    const seg = a.asset.transcript?.segments.find((s) => has(s.text))
+    return [
+      ...(a.asset.kind !== 'audio' && has(a.asset.name) ? [{ asset: pub(a), at: Math.round(length / 3), end: Math.round(length / 3) + Math.min(5, length / 2), why: 'seen' as const }] : []),
+      ...(seg ? [{ asset: pub(a), at: seg.start, end: seg.end, why: 'said' as const, snippet: searchSnippet(seg.text, words) }] : []),
+      ...(has(a.asset.name) ? [{ asset: pub(a), at: 0, end: length, why: 'named' as const }] : []),
+    ]
+  })
+  return json({ q: q.get('q') ?? '', sees: true, looked: here.length, waiting: 0, unheard: 0, unheardIds: [], moments } satisfies FootageSearch)
 })
 // like the server's search (A-11): names, tags, words said in clips and voiceover text, voices, exports, members
 on('GET', '/api/search', async (_m, q) => {

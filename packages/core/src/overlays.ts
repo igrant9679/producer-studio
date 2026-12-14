@@ -294,7 +294,8 @@ function websiteItems(pb: PlacedBeat, canvas: { width: number; height: number },
 function cutawayItems(pb: PlacedBeat, canvas: { width: number; height: number }, pal: Palette, label: string): Placed[] {
   const { start, duration } = pb
   const box: GraphicBox = { x: 0, y: 0, w: canvas.width, h: canvas.height }
-  const asset = footageFor(pb.beat)?.asset
+  const found = footageFor(pb.beat)
+  const asset = found?.asset
   const anim: ItemAnimations = { in: { preset: 'fade', duration: 0.25 }, out: { preset: 'fade', duration: 0.25 } }
   if (!asset?.width || !asset.height) {
     const S = Math.min(canvas.width, canvas.height) / 1080
@@ -319,7 +320,8 @@ function cutawayItems(pb: PlacedBeat, canvas: { width: number; height: number },
       },
     ]
   const long = asset.duration ?? duration
-  const skip = long > duration + 1 ? Math.min(0.5, long - duration) : 0
+  // the person's own footage starts at the moment that shows it
+  const skip = found?.at !== undefined ? Math.max(0, Math.min(found.at, long - Math.min(duration, long))) : long > duration + 1 ? Math.min(0.5, long - duration) : 0
   return [
     {
       layer: 'shape',

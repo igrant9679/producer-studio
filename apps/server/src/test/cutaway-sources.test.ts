@@ -79,7 +79,7 @@ afterAll(() => {
 describe('where a cutaway’s footage comes from (step 9b)', () => {
   it('says which sources the space has: no library clips and no video model at first', async () => {
     const r = await client.json<{ available: boolean; sources: unknown }>('GET', `/api/cutaways?workspaceId=${workspaceId}`)
-    expect(r.body.sources).toEqual({ stock: true, library: 0 })
+    expect(r.body.sources).toEqual({ stock: true, own: 0, library: 0 })
   })
 
   it('the media library: the made clip whose words match, the space’s copy, then none other; nothing unrelated', async () => {
@@ -107,7 +107,7 @@ describe('where a cutaway’s footage comes from (step 9b)', () => {
     expect(no.status).toBe(400)
     expect(JSON.stringify(no.body)).toMatch(/no AI video model/)
     hasVideo.add(workspaceId)
-    expect((await client.json<{ sources: unknown }>('GET', `/api/cutaways?workspaceId=${workspaceId}`)).body.sources).toEqual({ stock: true, library: 2, ai: { provider: 'fal', model: 'wan-2.2', maxSeconds: 8, pricePerSecond: 0.08 } })
+    expect((await client.json<{ sources: unknown }>('GET', `/api/cutaways?workspaceId=${workspaceId}`)).body.sources).toEqual({ stock: true, own: 0, library: 2, ai: { provider: 'fal', model: 'wan-2.2', maxSeconds: 8, pricePerSecond: 0.08 } })
     const r = await find({ search: 'harbour at dawn', seconds: 4.3, source: 'ai' })
     expect(asked.at(-1)).toEqual({ prompt: cutawayPrompt('harbour at dawn'), aspect: '16:9', seconds: 5 })
     expect(asked.at(-1)!.prompt).toMatch(/showing harbour at dawn\. .*No words, captions/)

@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'find-footage',
+    at: '2026-12-14T11:04:38-05:00',
+    title: 'Find it in your footage',
+    text: 'Type what you are looking for, like “whiteboard” or “people outdoors”, and see the moments in your recordings and pictures that show it, or where it is said, and open the clip right there. Cutaways now look in your own footage before free stock. It knows what things look like, not who people are. Clips you already have are being looked through now, newest first.',
+    where: 'The search box in the Library’s Assets; Find a shot in the editor’s Media panel',
+  },
+  {
     id: 'conversations',
     at: '2026-12-13T12:53:58-05:00',
     title: 'Conversations: it cuts to whoever is talking',

@@ -4,11 +4,17 @@
 import { Plus, Wand2 } from 'lucide-react'
 import { EditorDialog } from './Dialogs'
 
-export function ClipPreview({ title, detail, src, poster, onAdd, onCustomize, onClose }: { title: string; detail?: string; src: string; poster?: string; onAdd?: () => void; onCustomize?: () => void; onClose: () => void }) {
+export function ClipPreview({ title, detail, src, poster, kind = 'video', startAt, onAdd, onCustomize, onClose }: { title: string; detail?: string; src: string; poster?: string; kind?: 'video' | 'audio' | 'image'; /** Seconds to start from (a moment found in it). */ startAt?: number; onAdd?: () => void; onCustomize?: () => void; onClose: () => void }) {
   return (
     <EditorDialog title={title} onClose={onClose} style={{ maxWidth: 760 }}>
       <div className="ed-clip-preview">
-        <video src={src} poster={poster} controls autoPlay playsInline aria-label={`${title}, preview`} />
+        {kind === 'image' ? (
+          <img src={src} alt={`${title}, preview`} />
+        ) : kind === 'audio' ? (
+          <audio src={startAt ? `${src}#t=${startAt}` : src} controls autoPlay aria-label={`${title}, preview`} />
+        ) : (
+          <video src={startAt ? `${src}#t=${startAt}` : src} poster={startAt ? undefined : poster} controls autoPlay playsInline aria-label={`${title}, preview`} />
+        )}
         {detail && <p className="muted">{detail}</p>}
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           {onAdd && (

@@ -4,16 +4,20 @@
 // media. A clip first; when no clip shows it, a photo (the editor pushes in on it slowly). "Another" sends the results
 // already used, so the next one is found. Part 9b: or the media library's clip that best matches the words
 // (`libraryClipsFor`), or an AI clip made from them by the space's own video model (priced in the window first).
+// Step 17: or a moment of the space's own uploads whose picture shows it (services/footage-index.ts), which `auto` tries
+// before stock. Their clip itself is used, starting at that moment: nothing is copied, and nothing of theirs is deleted.
 import fs from 'node:fs'
-import { type Asset, type FootageSource, type MediaCredit, libraryClipsFor } from '@producer/core'
+import { type Asset, type FootageAsk, type FootageSource, type MediaCredit, libraryClipsFor, ownFootageUrl, parseOwnFootage } from '@producer/core'
 import { assetDoc } from '../dto'
 import { HttpError } from '../http'
 import type { JobContext } from '../jobs/worker'
-import { findStock } from '../ai/stock-check'
+import { findStock, ownShows } from '../ai/stock-check'
 import { makeAiClip } from '../ai/produce'
 import { addLibraryItem, listClips, requireItem } from '../services/media-library'
-import { createAssetFromFile, tmpDir } from '../services/assets'
-import { processAsset } from './process'
+import { createAssetFromFile, localSource, tmpDir } from '../services/assets'
+import { type OwnFootage, ownFootageFor } from '../services/footage-index'
+import { log } from '../log'
+import { processAsset, renderMediaKey } from './process'
 
 export const CUTAWAY_JOB = 'media.cutaway' as const
 
@@ -28,10 +32,13 @@ export interface CutawayInput {
   seconds: number
   /** The project's shape. */
   aspect: '16:9' | '9:16' | '1:1'
-  /** Results already used here (their addresses; `library:<id>` for the library's clips). */
+  /** Results already used here (their addresses; `library:<id>` for the library's clips, `own:<id>@<s>` for their own). */
   avoid?: string[]
-  /** Where the footage comes from (absent: stock). */
-  source?: FootageSource
+  /** Where the footage comes from (absent: stock). `auto`: their own footage if some of it shows this, else stock. */
+  source?: FootageAsk
+  /** Their own clips not to use (the recording being edited), and the stretches of others already on screen. */
+  skip?: string[]
+  used?: Array<{ assetId: string; from: number; to: number }>
 }
 
 export interface CutawayResult {
@@ -43,6 +50,8 @@ export interface CutawayResult {
   /** A photo, because no clip showed it. */
   photo?: boolean
   source: FootageSource
+  /** Where in the clip it starts (their own footage). */
+  at?: number
   /** The library clip it is (source 'library'), and its title. */
   clipId?: string
   title?: string
@@ -73,6 +82,12 @@ export async function cutawayJob(jc: JobContext): Promise<CutawayResult> {
   if (i.source === 'library') return libraryCutawayJob(jc, i)
   const work = tmpDir('cutaway')
   try {
+    if (i.source === 'own' || i.source === 'auto') {
+      const own = await ownCutaway(jc, i, work)
+      if (own) return own
+      if (i.source === 'own')
+        throw new HttpError(404, 'not_found', i.avoid?.some((u) => u.startsWith('own:')) ? `Nothing else in your own footage shows “${i.search}” for long enough. Try stock.` : `Nothing in your own footage shows “${i.search}” for long enough. Try other words, or stock.`)
+    }
     if (i.source === 'ai') return await aiCutawayJob(jc, i, work)
     const scene = { headline: i.search, narration: i.said ?? '' }
     let found: Awaited<ReturnType<typeof findStock>>
@@ -108,6 +123,45 @@ export async function cutawayJob(jc: JobContext): Promise<CutawayResult> {
   } finally {
     fs.rm(work, { recursive: true, force: true }, () => undefined)
   }
+}
+
+/** How many moments of their own footage the AI looks at before stock is tried. */
+export const OWN_LOOKS = 3
+
+/** The moment of their own uploads that best shows it, or null when none does (the space's AI has the last word, if it has one). */
+async function ownCutaway(jc: JobContext, i: CutawayInput, work: string): Promise<CutawayResult | null> {
+  jc.progress(0.02, 'Looking through your footage')
+  const tried = (i.avoid ?? []).flatMap((u) => parseOwnFootage(u) ?? [])
+  let found: OwnFootage[]
+  try {
+    found = await ownFootageFor({
+      workspaceId: i.workspaceId,
+      q: i.search,
+      seconds: i.seconds,
+      skip: i.skip ?? [],
+      // a moment tried already, and what is right beside it, isn't "another"
+      used: [...(i.used ?? []), ...tried.map((t) => ({ assetId: t.assetId, from: t.at, to: t.at + i.seconds }))],
+      signal: jc.signal,
+    })
+  } catch (err) {
+    if (jc.signal.aborted) throw err
+    log.warn('cutaway: their own footage could not be searched', { err })
+    return null
+  }
+  const passedOver: string[] = []
+  for (const f of found.slice(0, OWN_LOOKS)) {
+    jc.check()
+    const file = await localSource(f.asset, work, renderMediaKey(f.asset, true)).catch(() => null)
+    if (!file) continue
+    const verdict = await ownShows({ workspaceId: i.workspaceId, file, at: f.asset.kind === 'image' ? undefined : (f.at + f.end) / 2, query: i.search, said: i.said ?? '', work, signal: jc.signal })
+    if (verdict && !verdict.shows) {
+      passedOver.push(verdict.reason)
+      continue
+    }
+    jc.progress(1, 'Found it in your footage')
+    return { asset: assetDoc(f.asset), passedOver, url: ownFootageUrl(f.asset.id, f.at), source: 'own', at: f.at, title: f.asset.name, ...(f.asset.kind === 'image' ? { photo: true } : {}) }
+  }
+  return null
 }
 
 /** The media library's clip that best matches the words: the space's copy of it (added once, then reused). */

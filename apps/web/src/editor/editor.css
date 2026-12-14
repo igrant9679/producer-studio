@@ -167,7 +167,8 @@
 .ed-cover-brandover .stamp { font-size: 0.5rem; font-weight: 700; background: rgba(0,0,0,.45); padding: 1px 3px; border-radius: 2px; }
 .ed-cover-brandover .stamp-logo { max-height: 18%; max-width: 24%; }
 .ed-cover-brand { display: flex; gap: 8px; align-items: center; font-size: 0.75rem; color: var(--text-2); margin: -4px 0 4px; }
-.ed-clip-preview video { width: 100%; max-height: 60vh; background: #000; border-radius: 8px; }
+.ed-clip-preview video, .ed-clip-preview img { width: 100%; max-height: 60vh; background: #000; border-radius: 8px; object-fit: contain; }
+.ed-clip-preview audio { width: 100%; }
 .ed-clip-preview p { margin: 0; font-size: 0.75rem; }
 /* the wand beside + on a library clip: make it your own */
 .ed-asset.ed-libclip .add.mine { right: auto; left: 5px; background: var(--media-scrim); color: var(--on-media); }

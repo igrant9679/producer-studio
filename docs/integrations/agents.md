@@ -68,7 +68,8 @@ One POST address for both eras, plain JSON answers, no sessions and no streams (
 ## The tools (`agents/tools.ts`, shared helpers in `agents/common.ts`)
 
 - **Reading** (every key): `get_space`, `list_projects`, `get_timeline`, `get_transcript` (an item's words at timeline
-  times), `list_recordings`, `get_recording_lines` (numbered lines, the lines Make shorts counts in), `get_job`.
+  times), `list_recordings`, `search_footage` (moments by what they show or what is said, with the `in` `add_media` takes),
+  `get_recording_lines` (numbered lines, the lines Make shorts counts in), `get_job`.
 - **Editing** (edit keys): `create_project`, `add_media`, `transcribe_recording`, `fix_findings` (what `check_video` found, as
   one change), and the editor assistant's own tools
   (`ai/tools.ts` `TOOL_SCHEMAS`) with a `projectId`: a tool added there is offered here too. Not `offer_rule` (a card in

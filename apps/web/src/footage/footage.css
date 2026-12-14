@@ -1,0 +1,24 @@
+/* Find it in your footage (step 17): moments found by what they show or what is said, in the Library and the editor. */
+.ft { margin-bottom: 18px; }
+.ft-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.ft-head h3 { margin: 0; font-size: 0.875rem; font-weight: 650; }
+.ft-sub { margin: 12px 0 8px; font-size: 0.75rem; font-weight: 600; color: var(--text-2); }
+.ft-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.ft.narrow .ft-grid { gap: 8px; grid-template-columns: 1fr 1fr; }
+.ft-card { min-width: 0; position: relative; }
+.ft-open { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; font: inherit; border-radius: 8px; }
+.ft-thumb { position: relative; display: block; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; background: var(--media-bg); border: 1px solid var(--border); }
+.ft-open:hover .ft-thumb { border-color: var(--border-strong); }
+.ft-thumb img, .ft-thumb video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ft-thumb video { opacity: 0; }
+.ft-thumb video.on { opacity: 1; }
+.ft-thumb .sound { position: absolute; inset: 0; display: grid; place-content: center; color: var(--text-3); }
+.ft-time { position: absolute; right: 5px; bottom: 5px; font: 500 0.6875rem var(--font-mono); background: var(--media-scrim); padding: 1px 5px; border-radius: 4px; color: var(--on-media); }
+.ft-name { display: block; margin-top: 6px; font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ft-said { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; font-size: 0.75rem; color: var(--text-2); }
+.ft-add { position: absolute; right: 5px; top: 5px; width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; background: var(--accent-fill); color: var(--on-accent); border: 0; cursor: pointer; }
+.ft-note { margin: 10px 0 0; font-size: 0.75rem; color: var(--text-2); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ft-box { position: relative; margin: 12px 0 0; }
+.ft-box input { width: 100%; padding-left: 30px; padding-right: 30px; }
+.ft-box svg.look { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--text-3); pointer-events: none; }
+.ft-box button { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); }

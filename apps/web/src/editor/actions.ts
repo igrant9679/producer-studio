@@ -324,13 +324,14 @@ function withTrack(p0: Project, kind: TrackKind, aboveIndex?: number): { p: Proj
  * Add an asset at time `at`. Visuals go to the main track unless `overlay` (a new overlay track on top, or
  * directly above stacking index `overlay.above`); audio goes to a free audio track.
  */
-export function addAssetAt(asset: Asset, at: number, opts: { trackId?: string; overlay?: boolean | { above: number } } = {}): string | undefined {
+export function addAssetAt(asset: Asset, at: number, opts: { trackId?: string; overlay?: boolean | { above: number }; /** Only this part of it: from `in`, for `duration`. */ in?: number; duration?: number; /** Without its sound. */ muted?: boolean } = {}): string | undefined {
   let p = S().project
+  const part = opts.in !== undefined && opts.duration !== undefined ? { in: opts.in, duration: opts.duration } : {}
   if (!p.assets[asset.id]) p = addAsset(p, asset)
   let item: Item
-  if (asset.kind === 'video') item = createVideoItem(asset, at)
+  if (asset.kind === 'video') item = createVideoItem(asset, at, part)
   else if (asset.kind === 'image') item = createImageItem(asset, at, { duration: 4 })
-  else item = createAudioItem(asset, at)
+  else item = createAudioItem(asset, at, part)
   let trackId = opts.trackId
   if (!trackId && opts.overlay && asset.kind !== 'audio') {
     const r = withTrack(p, 'overlay', typeof opts.overlay === 'object' ? opts.overlay.above : undefined)
@@ -341,6 +342,7 @@ export function addAssetAt(asset: Asset, at: number, opts: { trackId?: string; o
     const free = p.tracks.find((t) => t.kind === 'audio' && !t.locked && !t.items.some((i) => i.start < at + item.duration && itemEnd(i) > at))
     trackId = free?.id
   }
+  if (opts.muted && item.type === 'video') item.muted = true
   p = addItem(p, item, trackId)
   S().commit(p, `Add ${asset.kind}`, { selection: [item.id] })
   return item.id

@@ -13,8 +13,8 @@
 // transparent video only when the graphics are put on. Part 4b ("Memory"): every graphic put on is kept in the space's
 // graphics library, and a moment that matches a saved one is offered it first ("From your library"), a picture for free.
 import type { RuleSuggestion } from '@producer/core'
-import type { Beat, BeatGraphic, FootageSource, BeatKind, BeatLine, BeatPlan, BrandKitDoc, Framing, GraphicLayout, GraphicSide, GraphicSound, KeepGraphic, Palette, PersonBox, PlacedBeat, Project, TranscriptWord } from '@producer/core'
-import { BEAT_KIND_NAMES, PERSON_BEAT_KINDS, cutawaySource, footageFor, defaultLayout, COVER_LIMIT, PICTURE_MAX, StageRenderer, applyGraphics, brandPalette, changeBeatKind, editable, estimateCost, faceCovered, findItem, graphicBox, graphicIsUsable, graphicItems, graphicSummary, kindsTurnedOff, layoutsFor, pictureBox, pictureDrawn, pictureSize, placeBeats, recordingEnd, recordingItemIds, recordingWords, sideFor, unSaved, websiteAddress, websiteSize, wordLines } from '@producer/core'
+import type { Beat, BeatGraphic, FootageAsk, BeatKind, BeatLine, BeatPlan, BrandKitDoc, Framing, GraphicLayout, GraphicSide, GraphicSound, KeepGraphic, Palette, PersonBox, PlacedBeat, Project, TranscriptWord } from '@producer/core'
+import { BEAT_KIND_NAMES, PERSON_BEAT_KINDS, cutawaySource, footageFor, momentClock, ownFootageUrl, defaultLayout, COVER_LIMIT, PICTURE_MAX, StageRenderer, applyGraphics, brandPalette, changeBeatKind, editable, estimateCost, faceCovered, findItem, graphicBox, graphicIsUsable, graphicItems, graphicSummary, kindsTurnedOff, layoutsFor, pictureBox, pictureDrawn, pictureSize, placeBeats, recordingEnd, recordingItemIds, recordingWords, sideFor, unSaved, websiteAddress, websiteSize, wordLines } from '@producer/core'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CUT_OUT_ABOUT, putPersonInFront } from './cutOutActions'
 import { loadSmartTools, toolUnavailable, useSmart } from './smartActions'
@@ -176,7 +176,7 @@ export function footageWanted(pb: PlacedBeat): boolean {
 }
 
 /** What finding a cutaway's footage is doing, by where it comes from. */
-const FINDING: Record<FootageSource, string> = { stock: 'Searching stock footage', library: 'Looking through your media library', ai: 'Making an AI clip' }
+const FINDING: Record<FootageAsk, string> = { auto: 'Looking through your footage', own: 'Looking through your footage', stock: 'Searching stock footage', library: 'Looking through your media library', ai: 'Making an AI clip' }
 
 /** Where this space's cutaways can come from, asked once a space (step 9b). */
 let sourcesAsked: { ws: string; p: Promise<CutawaySources | undefined> } | undefined
@@ -217,7 +217,8 @@ export function aiClipPrice(ai: CutawaySources['ai'], seconds: number): string {
 }
 
 /**
- * Step 9: find a cutaway's footage (free stock, the space's AI looking at each result first). `again` finds another:
+ * Step 9: find a cutaway's footage (step 17: the person's own first, then free stock, the space's AI looking at each
+ * result first). `again` finds another:
  * the ones already used for these search words are skipped. Says so beside the cutaway when nothing showed it.
  */
 export async function findFootage(pb: PlacedBeat, again = false): Promise<boolean> {
@@ -229,10 +230,13 @@ export async function findFootage(pb: PlacedBeat, again = false): Promise<boolea
   const mine = () => G().session === session && G().open
   const prev = G().beats.find((b) => b.id === id)?.footage
   const source = cutawaySource(g)
-  const avoid = again && prev?.search === g.search && prev.source === source ? (prev.tried ?? []) : []
+  const avoid = again && prev?.search === g.search && (prev.asked ?? prev.source) === source ? (prev.tried ?? []) : []
+  // a moment of their own footage another cutaway here has isn't offered twice
+  const others = G().beats.flatMap((b) => (b.id !== id && b.footage?.source === 'own' ? [ownFootageUrl(b.footage.asset.id, b.footage.at ?? 0)] : []))
+  const skip = [...avoid, ...others].slice(-40)
   setWork(id, { progress: 0, message: FINDING[source] })
   try {
-    const job = await api.findCutaway({ projectId: S().project.id, search: g.search, said: pb.words.map((w) => w.w).join(' ').slice(0, 600), seconds: Math.round(pb.duration * 100) / 100, ...(avoid.length ? { avoid } : {}), ...(source !== 'stock' ? { source } : {}) })
+    const job = await api.findCutaway({ projectId: S().project.id, search: g.search, said: pb.words.map((w) => w.w).join(' ').slice(0, 600), seconds: Math.round(pb.duration * 100) / 100, ...(skip.length ? { avoid: skip } : {}), source })
     if (!mine()) return void api.cancelJob(job.id).catch(() => undefined), false
     setWork(id, { jobId: job.id, progress: job.progress, message: FINDING[source] })
     const done = await waitForJob<CutawayFound>(job.id, (j) => mine() && setWork(id, { jobId: job.id, progress: j.progress, message: j.message ?? '' }))
@@ -240,13 +244,16 @@ export async function findFootage(pb: PlacedBeat, again = false): Promise<boolea
     const r = done.result
     if (!r?.asset) throw new Error('The footage didn’t come back')
     // the clip this one replaces was only ever on the stills: to the trash (restorable), not left in the project's media
-    if (prev?.asset && prev.asset.id !== r.asset.id && !S().project.tracks.some((t) => t.items.some((it) => 'assetId' in it && it.assetId === prev.asset.id)))
+    // (never their own footage: that is theirs, and was there before)
+    if (prev?.asset && prev.source !== 'own' && prev.asset.id !== r.asset.id && !S().project.tracks.some((t) => t.items.some((it) => 'assetId' in it && it.assetId === prev.asset.id)))
       void api.deleteAsset(prev.asset.id).catch(() => undefined)
     setBeat(id, {
       footage: {
         search: g.search,
-        source: r.source ?? source,
+        source: r.source ?? (source === 'auto' ? 'stock' : source),
+        ...(source === 'auto' ? { asked: 'auto' as const } : {}),
         asset: r.asset,
+        ...(r.at !== undefined ? { at: r.at } : {}),
         ...(r.credit ? { credit: r.credit } : r.title ? { credit: { author: r.title } } : {}),
         ...(r.passedOver?.length ? { passedOver: r.passedOver } : {}),
         ...(r.clipId ? { clipId: r.clipId } : {}),
@@ -753,7 +760,7 @@ function BeatEditor({ beat }: { beat: Beat }) {
             What the footage shows (a few plain words, like “harbour at dawn”)
             <input value={g.search} maxLength={60} onChange={(e) => set({ kind: 'cutaway', search: e.target.value, ...(g.source ? { source: g.source } : {}) })} />
           </label>
-          <span className="muted">A few seconds of footage over the whole screen while you keep talking: free stock by default (your AI looks at each clip it finds before using it, up to six small pictures), or on the next step a clip from your media library or an AI clip. You see the one chosen on the next step.</span>
+          <span className="muted">A few seconds of footage over the whole screen while you keep talking: your own footage when some of it shows this, else free stock (your AI looks at each one before using it, up to nine small pictures), or on the next step a clip from your media library or an AI clip. You see the one chosen on the next step.</span>
         </>
       )}
       {g.kind === 'website' && (
@@ -903,7 +910,7 @@ export function doneSentence(d: { count: number; pictures?: number; cutaways?: n
   const g = graphics
     ? `${graphics} ${graphics === 1 ? 'graphic' : 'graphics'} added on their own tracks above the footage. ${graphics === 1 ? 'It is' : 'They are'} ordinary shapes and text${d.pictures ? ` (${d.pictures === 1 ? 'the picture is a drawn video' : 'the pictures are drawn videos'})` : ''}: change a word, move one or change its timing by hand.`
     : ''
-  const c = cuts ? `${cuts === 1 ? 'A cutaway' : `${cuts} cutaways`} added over the footage: stock footage, silent, so your voice goes on underneath. Move ${cuts === 1 ? 'it' : 'one'} or change ${cuts === 1 ? 'its' : 'its'} timing by hand.` : ''
+  const c = cuts ? `${cuts === 1 ? 'A cutaway' : `${cuts} cutaways`} added over the footage, silent, so your voice goes on underneath. Move ${cuts === 1 ? 'it' : 'one'} or change ${cuts === 1 ? 'its' : 'its'} timing by hand.` : ''
   return [g, c].filter(Boolean).join(' ')
 }
 
@@ -931,17 +938,21 @@ export function CutawayControls({ pb, work }: { pb: PlacedBeat; work?: PictureWo
       </div>
     )
   // the places this space has footage in; the one chosen is offered even when it has gone (so it can be changed)
-  const offered: FootageSource[] = ['stock', ...(sources?.library || source === 'library' ? (['library'] as const) : []), ...(sources?.ai || source === 'ai' ? (['ai'] as const) : [])]
-  const choose = (to: FootageSource) => {
+  // with none of their own looked through, finding the best is finding stock: one button
+  const own = !!sources?.own || source === 'own' || source === 'stock'
+  const offered: FootageAsk[] = ['auto', ...(own ? (['own', 'stock'] as const) : []), ...(sources?.library || source === 'library' ? (['library'] as const) : []), ...(sources?.ai || source === 'ai' ? (['ai'] as const) : [])]
+  const choose = (to: FootageAsk) => {
     if (to === source) return
     const { source: _old, ...rest } = g
-    setBeat(pb.beat.id, { graphic: to === 'stock' ? rest : { ...rest, source: to } })
+    setBeat(pb.beat.id, { graphic: to === 'auto' ? rest : { ...rest, source: to } })
     setWork(pb.beat.id, null)
   }
   const credit = creditLine(f?.credit)
   const what = !f
     ? ''
-    : f.source === 'library'
+    : f.source === 'own'
+      ? `From your own footage: “${f.asset.name}”${f.asset.kind === 'video' ? `, from ${momentClock(f.at ?? 0)}` : ''}`
+      : f.source === 'library'
       ? `From your media library${f.credit?.author ? `: ${f.credit.author}` : ''}`
       : f.source === 'ai'
         ? 'An AI clip made from your words'
@@ -952,7 +963,7 @@ export function CutawayControls({ pb, work }: { pb: PlacedBeat; work?: PictureWo
         <div role="group" aria-label="Where the footage comes from" className="ed-gfx-where">
           {offered.map((s) => (
             <button key={s} type="button" className={s === source ? 'btn sm' : 'btn sm ghost'} aria-pressed={s === source} onClick={() => choose(s)}>
-              {s === 'stock' ? 'Stock (free)' : s === 'library' ? 'Your media library' : 'An AI clip'}
+              {s === 'auto' ? (own ? 'Yours, then stock' : 'Stock (free)') : s === 'own' ? 'Your footage' : s === 'stock' ? 'Stock (free)' : s === 'library' ? 'Your media library' : 'An AI clip'}
             </button>
           ))}
         </div>

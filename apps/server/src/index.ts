@@ -9,6 +9,7 @@ import { startWorker, stopWorker } from './jobs/worker'
 import { log } from './log'
 import { tts } from './ai/tts'
 import { startStorageMonitor, stopStorageMonitor } from './services/storage-health'
+import { startLooking, stopLooking } from './services/footage-index'
 
 // first, before anything can spawn a child: the desktop secrets live in memory only, never in our environment
 takeDesktopSecrets()
@@ -50,6 +51,8 @@ if (config.role === 'all' || config.role === 'worker') {
   ;(await import('./routes/health')).startWorkerWatchdog()
   // a fresh server fetches the voice model now, not during someone's first voiceover
   void tts.prepare()
+  // what each clip's pictures show, for search: looked at behind everything else (nothing to do without its model)
+  startLooking()
 }
 // cloud only: a desktop's local disk needs no watching, and its cloud media has its own error paths
 if (config.mode === 'cloud') startStorageMonitor()
@@ -76,6 +79,7 @@ async function shutdown(sig: string) {
   const desktopStopped = desktop?.stopDesktopServices()
   server?.close()
   // running jobs go back in the queue (not a failed attempt), then their processes are stopped
+  await stopLooking().catch((err) => log.warn('stopping the footage look failed', { err }))
   await stopWorker().catch((err) => log.warn('stopping the worker failed', { err }))
   await desktopStopped?.catch((err) => log.warn('stopping desktop services failed', { err }))
   tts.stop()

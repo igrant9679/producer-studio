@@ -125,18 +125,21 @@ describe('the words as they play on the timeline', () => {
 })
 
 describe('where a cutaway’s footage comes from (step 9b)', () => {
-  it('keeps a library or AI source, stock when absent; footage counts only while its words and source are the cutaway’s', () => {
+  it('keeps a source that was asked for, their own footage then stock when absent; footage counts only while its words and source are the cutaway’s', () => {
     expect(normalizeGraphic('cutaway', { search: 'harbour at dawn', source: 'ai' })).toEqual({ kind: 'cutaway', search: 'harbour at dawn', source: 'ai' })
     expect(normalizeGraphic('cutaway', { search: 'harbour at dawn', source: 'library' })).toEqual({ kind: 'cutaway', search: 'harbour at dawn', source: 'library' })
-    expect(normalizeGraphic('cutaway', { search: 'harbour at dawn', source: 'stock' })).toEqual({ kind: 'cutaway', search: 'harbour at dawn' })
+    expect(normalizeGraphic('cutaway', { search: 'harbour at dawn', source: 'stock' })).toEqual({ kind: 'cutaway', search: 'harbour at dawn', source: 'stock' })
     expect(normalizeGraphic('cutaway', { search: 'harbour at dawn', source: 'elsewhere' })).toEqual({ kind: 'cutaway', search: 'harbour at dawn' })
-    expect(cutawaySource({ kind: 'cutaway', search: 'x' })).toBe('stock')
+    expect(cutawaySource({ kind: 'cutaway', search: 'x' })).toBe('auto')
     const asset = { id: 'a1', kind: 'video' as const, name: 'Cutaway', src: '/a.mp4', duration: 8 }
-    const footage = { search: 'harbour at dawn', source: 'stock' as const, asset }
+    const footage = { search: 'harbour at dawn', source: 'stock' as const, asked: 'auto' as const, asset }
+    // found by asking for stock alone: not an answer to "their own first"
+    expect(footageFor({ graphic: { kind: 'cutaway', search: 'harbour at dawn' }, footage: { ...footage, asked: undefined } })).toBeUndefined()
+    expect(footageFor({ graphic: { kind: 'cutaway', search: 'harbour at dawn', source: 'stock' }, footage: { ...footage, asked: undefined } })).toBeTruthy()
     expect(footageFor({ graphic: { kind: 'cutaway', search: 'harbour at dawn' }, footage })).toBe(footage)
     expect(footageFor({ graphic: { kind: 'cutaway', search: 'harbour at dawn', source: 'ai' }, footage })).toBeUndefined()
     expect(footageFor({ graphic: { kind: 'cutaway', search: 'harbour at night' }, footage })).toBeUndefined()
-    expect(footageFor({ graphic: { kind: 'cutaway', search: 'harbour at dawn', source: 'library' }, footage: { ...footage, source: 'library' } })).toBeTruthy()
+    expect(footageFor({ graphic: { kind: 'cutaway', search: 'harbour at dawn', source: 'library' }, footage: { ...footage, asked: undefined, source: 'library' } })).toBeTruthy()
     expect(footageFor({ graphic: { kind: 'term', text: 'x' }, footage })).toBeUndefined()
   })
 })

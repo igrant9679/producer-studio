@@ -356,7 +356,7 @@ describe('Graphics over footage', () => {
     expect(found).toHaveBeenCalledTimes(2)
     const video = S().project.tracks.flatMap((t) => t.items).find((i) => i.type === 'video' && i.assetId === 'stock2')
     expect(video).toMatchObject({ name: 'Cutaway · team planning at a whiteboard', volume: 0, fit: 'cover' })
-    await within(dialog).findByText('1 graphic added on their own tracks above the footage. It is ordinary shapes and text: change a word, move one or change its timing by hand. A cutaway added over the footage: stock footage, silent, so your voice goes on underneath. Move it or change its timing by hand.')
+    await within(dialog).findByText('1 graphic added on their own tracks above the footage. It is ordinary shapes and text: change a word, move one or change its timing by hand. A cutaway added over the footage, silent, so your voice goes on underneath. Move it or change its timing by hand.')
     // footage isn't a graphic: the library keeps only the number
     await waitFor(() => expect(keep).toHaveBeenCalled())
     expect(keep.mock.calls[0][1].graphics.map((g) => g.graphic.kind)).toEqual(['stat'])
@@ -367,7 +367,7 @@ describe('Graphics over footage', () => {
     expect(creditLine({ author: 'Ana http://a.example/x', source: 'Pexels' })).toBe('Ana on Pexels')
     expect(creditLine({ source: 'Pexels' })).toBe('Pexels')
     expect(creditLine(undefined)).toBe('')
-    expect(doneSentence({ count: 2, cutaways: 2 })).toBe('2 cutaways added over the footage: stock footage, silent, so your voice goes on underneath. Move one or change its timing by hand.')
+    expect(doneSentence({ count: 2, cutaways: 2 })).toBe('2 cutaways added over the footage, silent, so your voice goes on underneath. Move one or change its timing by hand.')
     expect(doneSentence({ count: 3, pictures: 1 })).toMatch(/^3 graphics added .* They are ordinary shapes and text \(the picture is a drawn video\)/)
   })
 
@@ -418,6 +418,53 @@ describe('Graphics over footage', () => {
     const video = S().project.tracks.flatMap((t) => t.items).find((it) => it.type === 'video' && it.assetId === 'libclip')
     expect(video).toMatchObject({ volume: 0, fit: 'cover' })
     expect(S().project.tracks.flatMap((t) => t.items).some((it) => it.type === 'video' && it.assetId === 'aiclip')).toBe(false)
+  })
+
+  it('step 17: their own footage first: the moment it starts from, never the same one twice, and never put in the trash', async () => {
+    mockPlan({
+      beats: (lines) => [
+        { id: 'c1', start: lines[1].start, end: lines[1].end, graphic: { kind: 'cutaway', search: 'a busy workshop' }, why: 'a place', on: true, from: 'ai' },
+        { id: 'c2', start: lines[3].start, end: lines[3].end, graphic: { kind: 'cutaway', search: 'a busy workshop' }, why: 'a place', on: true, from: 'ai' },
+      ],
+    })
+    vi.spyOn(api, 'cutawaysAvailable').mockResolvedValue({ available: true, sources: { stock: true, own: 3, library: 0 } } as never)
+    render(<GraphicsHost />)
+    await act(() => openGraphics({ itemId: 'va' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Graphics over footage' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'See the stills' }))
+    const stills = within(within(dialog).getByRole('list', { name: 'The stills' })).getAllByRole('listitem')
+    expect(stills).toHaveLength(2)
+    const where = await within(stills[0]).findByRole('group', { name: 'Where the footage comes from' })
+    expect(within(where).getAllByRole('button').map((b) => b.textContent)).toEqual(['Yours, then stock', 'Your footage', 'Stock (free)'])
+    const mine: Asset = { id: 'tour', kind: 'video', name: 'Workshop tour.mov', src: '/t.mp4', duration: 90, width: 1280, height: 720 }
+    const stock: Asset = { id: 'st', kind: 'video', name: 'Cutaway', src: '/s.mp4', duration: 9, width: 1280, height: 720 }
+    let n = 0
+    const found = vi.spyOn(api, 'findCutaway').mockImplementation(async () => ({ id: `j${++n}`, status: 'queued', progress: 0 }) as never)
+    vi.spyOn(api, 'job').mockImplementation(async (id: string) =>
+      ({
+        id,
+        status: 'done',
+        progress: 1,
+        result: id === 'j3' ? { asset: stock, passedOver: [], url: 'https://x/1', source: 'stock', credit: { author: 'Ana', source: 'Pexels' } } : { asset: mine, passedOver: [], url: id === 'j1' ? 'own:tour@31.5' : 'own:tour@70', at: id === 'j1' ? 31.5 : 70, source: 'own', title: mine.name },
+      }) as unknown as Job as never,
+    )
+    const trash = vi.spyOn(api, 'deleteAsset').mockResolvedValue({} as never)
+    fireEvent.click(within(stills[0]).getByRole('button', { name: 'Find it now' }))
+    await within(stills[0]).findByText(/From your own footage: “Workshop tour\.mov”, from 0:31/)
+    expect(found.mock.calls[0][0].source).toBe('auto')
+    // the other cutaway isn't offered the moment this one has
+    fireEvent.click(within(stills[1]).getByRole('button', { name: 'Find it now' }))
+    await within(stills[1]).findByText(/from 1:10/)
+    expect(found.mock.calls[1][0].avoid).toEqual(['own:tour@31.5'])
+    // Another: stock this time. Their clip stays where it was
+    fireEvent.click(within(stills[0]).getByRole('button', { name: 'Another' }))
+    await within(stills[0]).findByText(/Stock footage: Ana on Pexels/)
+    expect(found.mock.calls[2][0].avoid).toEqual(['own:tour@31.5', 'own:tour@70'])
+    expect(trash).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Put 2 graphics on$/ }))
+    await waitFor(() => expect(S().project.assets.tour).toBeTruthy())
+    const on = S().project.tracks.flatMap((t) => t.items).find((i) => i.type === 'video' && i.assetId === 'tour')
+    expect(on).toMatchObject({ in: 70, volume: 0, fit: 'cover' })
   })
 
   it('step 9b: an AI clip’s price in words', () => {

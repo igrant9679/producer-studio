@@ -232,7 +232,7 @@ describe('cutaways (step 9)', () => {
   })
 
   it('found footage covers the frame, silent, a moment into the clip, fading in and out', () => {
-    const [pb] = placeBeats([cut({ footage: { search: 'harbour at dawn', source: 'stock', asset: clip } })], said, 100)
+    const [pb] = placeBeats([cut({ footage: { search: 'harbour at dawn', source: 'stock', asked: 'auto', asset: clip } })], said, 100)
     const parts = graphicItems(pb, W, HOUSE_PALETTE)
     expect(parts).toHaveLength(1)
     const v = parts[0].item as import('./types').VideoItem
@@ -246,13 +246,18 @@ describe('cutaways (step 9)', () => {
     expect(v.animations?.in?.preset).toBe('fade')
     expect(v.animations?.out?.preset).toBe('fade')
     // a clip shorter than the moment starts at its beginning and is never stretched past its end
-    const tiny = graphicItems({ ...pb, beat: { ...pb.beat, footage: { search: 'harbour at dawn', source: 'stock', asset: { ...clip, duration: 2 } } } }, W, HOUSE_PALETTE)[0].item as import('./types').VideoItem
+    // step 17: their own footage starts at the moment that shows it, and never past its end
+    const own = (at: number) => graphicItems({ ...pb, beat: { ...pb.beat, footage: { search: 'harbour at dawn', source: 'own', asked: 'auto', at, asset: { ...clip, duration: 60 } } } }, W, HOUSE_PALETTE)[0].item as import('./types').VideoItem
+    expect(own(31.5).in).toBe(31.5)
+    expect(own(0).in).toBe(0)
+    expect(own(59).in).toBeCloseTo(60 - pb.duration, 5)
+    const tiny = graphicItems({ ...pb, beat: { ...pb.beat, footage: { search: 'harbour at dawn', source: 'stock', asked: 'auto', asset: { ...clip, duration: 2 } } } }, W, HOUSE_PALETTE)[0].item as import('./types').VideoItem
     expect(tiny.in).toBe(0)
     expect(tiny.duration).toBe(2)
   })
 
   it('a photo pushes in slowly; footage found for other words, or none, shows a card saying what it will be', () => {
-    const [pb] = placeBeats([cut({ footage: { search: 'harbour at dawn', source: 'stock', asset: photo } })], said, 100)
+    const [pb] = placeBeats([cut({ footage: { search: 'harbour at dawn', source: 'stock', asked: 'auto', asset: photo } })], said, 100)
     const img = graphicItems(pb, W, HOUSE_PALETTE)[0].item as import('./types').ImageItem
     expect(img.type).toBe('image')
     expect(img.fit).toBe('cover')
@@ -266,7 +271,7 @@ describe('cutaways (step 9)', () => {
   it('goes on with its footage in the project’s media, over the recording and under the captions', () => {
     const p0 = addAsset(createProject({ width: 1920, height: 1080 }), { id: 'rec', kind: 'video', name: 'rec.mp4', src: '/r.mp4', duration: 60, width: 1920, height: 1080 })
     const p = addItem(p0, createVideoItem(p0.assets.rec, 0, { duration: 60 }))
-    const placed = placeBeats([cut({ footage: { search: 'harbour at dawn', source: 'stock', asset: clip } })], said, 60)
+    const placed = placeBeats([cut({ footage: { search: 'harbour at dawn', source: 'stock', asked: 'auto', asset: clip } })], said, 60)
     const r = applyGraphics(p, placed, HOUSE_PALETTE)
     expect(r.project.assets.as_clip).toEqual(clip)
     const at = evaluate(r.project, placed[0].start + 1).layers

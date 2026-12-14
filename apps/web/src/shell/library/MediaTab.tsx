@@ -6,6 +6,7 @@ import clsx from 'clsx'
 import { ArchiveRestore, AudioLines, Check, ChefHat, Clapperboard, Copy, Download, Eye, FileUp, Image as ImageIcon, MoreHorizontal, Pencil, RotateCcw, Search, Sparkles, Trash2, Upload, Video, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { FootageList, FOOTAGE_MIN, useFootageSearch } from '../../footage/FootageFind'
 import { api, mediaUrl } from '../../lib/api'
 import { useSession } from '../../lib/session'
 import { CloudOnlyBadge, useOffline } from '../sync/offline'
@@ -103,6 +104,8 @@ export function MediaTab({ v, update }: { v: LibraryView; update: (p: Partial<Li
   const pick = useFilePicker('video/*,audio/*,image/*', true, upload)
   const list = useMemo(() => filterAssets(data ?? [], { filter: v.media, q: v.q, sort: v.sort }), [data, v.media, v.q, v.sort])
   const order = useMemo(() => list.map((a) => a.asset.id), [list])
+  // step 17: the words typed are looked for in what the clips show and what is said in them, not only their names
+  const footage = useFootageSearch(workspaceId, v.q)
   const s = useSelection(order, workspaceId)
   const selecting = s.sel.size > 0
   const pending = uploadsIn(uploads, workspaceId).filter((u) => u.status === 'uploading')
@@ -322,13 +325,16 @@ export function MediaTab({ v, update }: { v: LibraryView; update: (p: Partial<Li
         </div>
       )}
 
+      {v.q.trim().length >= FOOTAGE_MIN && <FootageList r={footage} q={v.q} canListen={gate.canEdit} onOpen={(m) => setPreview({ a: data?.find((x) => x.asset.id === m.asset.asset.id) ?? m.asset, at: m.at || undefined })} />}
+
       {error ? (
         <div className="ps-alert">Couldn’t load media. <button className="btn sm" onClick={reload}>Retry</button></div>
       ) : loading && !data ? (
         <div className="ps-grid"><CardSkeletons n={8} /></div>
       ) : !list.length && !pending.length ? (
-        v.q || v.media !== 'all' ? (
-          <EmptyState icon={<Search size={24} />} title="No media matches" body="Try another type or search term." action={<button className="btn" onClick={() => update({ media: 'all', q: '' })}>Clear filters</button>} />
+        // what was found is above: a box saying nothing was would be about names only
+        footage.found?.moments.some((m) => m.why !== 'named') ? null : v.q || v.media !== 'all' ? (
+          <EmptyState icon={<Search size={24} />} title="No clip has that in its name" body="Try another type or search term." action={<button className="btn" onClick={() => update({ media: 'all', q: '' })}>Clear filters</button>} />
         ) : (
           <EmptyState icon={<Upload size={24} />} title="Drop files anywhere here" body="Upload recordings, music, voiceovers and images. Everything in this space’s library is available in the editor and to Producer AI." action={<button className="btn primary" {...gate.props} onClick={pick}><Upload size={15} /> Upload media</button>} />
         )

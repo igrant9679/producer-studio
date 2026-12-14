@@ -142,7 +142,9 @@ export function CommandPalette({ onClose, onNewVideo }: { onClose: () => void; o
         run: () => navigate(hitPath(h)),
       }),
     )
-    return term ? [...res, ...cmd] : cmd
+    // step 17: the same words looked for in what the space's clips show
+    const look: Row[] = term.length >= 2 && workspaceId ? [{ id: 'footage', group: 'Your footage', title: `Find “${term}” in your footage`, detail: 'What your clips show, and what is said in them', icon: <ImageIcon size={15} />, run: () => navigate(`/library?tab=assets&q=${encodeURIComponent(term)}`) }] : []
+    return term ? [...res, ...cmd, ...look] : cmd
   }, [commands, term, hits, workspaceId, navigate])
 
   useEffect(() => setHi(0), [term, rows.length])
@@ -217,7 +219,7 @@ export function CommandPalette({ onClose, onNewVideo }: { onClose: () => void; o
               </div>
             )
           })}
-          {term.length >= 2 && !searching && !rows.length && !failed && <div className="ps-palette-empty" role="status">Nothing matches “{term}” in this space.</div>}
+          {term.length >= 2 && !searching && !rows.some((r) => r.id !== 'footage') && !failed && <div className="ps-palette-empty" role="status">Nothing matches “{term}” in this space.</div>}
           {failed && <div className="ps-palette-empty" role="alert">{failed}</div>}
         </div>
         <div className="ps-palette-foot" aria-hidden>

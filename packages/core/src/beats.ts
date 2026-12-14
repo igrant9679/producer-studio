@@ -21,8 +21,9 @@ export type BeatGraphic =
   | { kind: 'website'; url: string; confirmed: boolean; /** The space's AI chooses where it stops (a few cents). */ ai?: boolean }
   /** Step 9: a cutaway: a few seconds of footage of what is said (stock, the library or an AI clip), over the whole
    * screen while the voice goes on. `search` is what the footage should show, in a few words; `source` where it comes
-   * from (part 9b: the media library or an AI clip; absent, free stock). */
-  | { kind: 'cutaway'; search: string; source?: Exclude<FootageSource, 'stock'> }
+   * from (part 9b: the media library or an AI clip; step 17: the person's own footage); absent, their own first, then
+   * free stock. */
+  | { kind: 'cutaway'; search: string; source?: FootageSource }
 
 export type BeatKind = BeatGraphic['kind']
 /** The graphics the space's library keeps. A website is only ever the person's; a cutaway is footage, not a graphic. */
@@ -33,17 +34,19 @@ export const AI_BEAT_KINDS: Exclude<BeatKind, 'website'>[] = [...BEAT_KINDS, 'cu
 export const PERSON_BEAT_KINDS: BeatKind[] = [...BEAT_KINDS, 'cutaway', 'website']
 export const BEAT_KIND_NAMES: Record<BeatKind, string> = { stat: 'A number', list: 'A list', compare: 'A comparison', bars: 'Bars', timeline: 'A timeline', term: 'A term or name', picture: 'A picture (AI-drawn)', website: 'A website', cutaway: 'A cutaway (footage)' }
 
-/** Where a cutaway's footage comes from: free stock (the default), the media library, or an AI clip (priced first). */
-export type FootageSource = 'stock' | 'library' | 'ai'
+/** Where a cutaway's footage comes from: the space's own uploads (step 17), free stock, the media library, or an AI clip (priced first). */
+export type FootageSource = 'own' | 'stock' | 'library' | 'ai'
+/** What may be asked for: one of those, or `auto`: the person's own footage when some of it shows it, else stock. */
+export type FootageAsk = FootageSource | 'auto'
 
-/** Where this cutaway's footage is to come from (stock when it doesn't say). */
-export const cutawaySource = (g: Extract<BeatGraphic, { kind: 'cutaway' }>): FootageSource => g.source ?? 'stock'
+/** Where this cutaway's footage is to come from (their own first, then stock, when it doesn't say). */
+export const cutawaySource = (g: Extract<BeatGraphic, { kind: 'cutaway' }>): FootageAsk => g.source ?? 'auto'
 
 /** The footage found for this beat, while it is still what the cutaway asks for (the same words, from the same place). */
 export function footageFor(b: Pick<Beat, 'graphic' | 'footage'>): BeatFootage | undefined {
   const g = b.graphic
   const f = b.footage
-  return g.kind === 'cutaway' && f && f.search === g.search && f.source === cutawaySource(g) ? f : undefined
+  return g.kind === 'cutaway' && f && f.search === g.search && (f.asked ?? f.source) === cutawaySource(g) ? f : undefined
 }
 
 /** A cutaway's footage, once found (step 9). */
@@ -51,7 +54,11 @@ export interface BeatFootage {
   /** What was searched for: other search words find it again. */
   search: string
   source: FootageSource
+  /** What was asked for, when that was `auto` (the source says what it turned out to be). */
+  asked?: 'auto'
   asset: Asset
+  /** Where in the clip it starts (the person's own footage: the moment that shows it). */
+  at?: number
   /** Who made it and where it is from (stock and library clips). */
   credit?: { author?: string; url?: string; source?: string; licence?: string }
   /** What the space's AI turned down before this one, each in a few words. */
@@ -407,7 +414,7 @@ export function normalizeGraphic(kind: string, raw: Record<string, unknown>): Be
       g = { kind, description: clip(raw.description, PICTURE_MAX) }
       break
     case 'cutaway':
-      g = { kind, search: words(raw.search, CUTAWAY_WORDS, 60), ...(raw.source === 'library' || raw.source === 'ai' ? { source: raw.source } : {}) }
+      g = { kind, search: words(raw.search, CUTAWAY_WORDS, 60), ...(raw.source === 'own' || raw.source === 'stock' || raw.source === 'library' || raw.source === 'ai' ? { source: raw.source } : {}) }
       break
     // a website is never the AI's, nor kept in the library: it doesn't come back from either
   }

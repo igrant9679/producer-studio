@@ -123,6 +123,16 @@ describe('the command palette (A-10)', () => {
 })
 
 describe('search everything (A-11)', () => {
+  it('offers to look for the words in what the clips show (step 17), even when nothing has them in its name', async () => {
+    vi.spyOn(api, 'search').mockResolvedValue({ q: 'white board', hits: [] })
+    show()
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    fireEvent.change(box(), { target: { value: 'white board' } })
+    expect(await screen.findByText('Nothing matches “white board” in this space.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('option', { name: /Find “white board” in your footage/ }))
+    expect(where()).toBe('/library?tab=assets&q=white%20board')
+  })
+
   const results: SearchResults = {
     q: 'widget',
     hits: [

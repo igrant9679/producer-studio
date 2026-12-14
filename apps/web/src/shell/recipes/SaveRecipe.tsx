@@ -128,7 +128,7 @@ export function SaveRecipeModal({ initial = DEFAULT_STEPS, recipe, fromEdit, onC
       <div className="ps-rc-checks">
         <label><input type="checkbox" checked={steps.voice} onChange={(e) => set({ voice: e.target.checked })} /> Polish the voice</label>
         <label><input type="checkbox" checked={steps.graphics} onChange={(e) => set({ graphics: e.target.checked })} /> Graphics your AI suggests (drawn pictures stay a choice you make in the editor)</label>
-        <label><input type="checkbox" checked={steps.cutaways} onChange={(e) => set({ cutaways: e.target.checked })} /> Cutaways from free stock footage</label>
+        <label><input type="checkbox" checked={steps.cutaways} onChange={(e) => set({ cutaways: e.target.checked })} /> Cutaways, from your own footage first, then free stock</label>
         <label><input type="checkbox" checked={steps.posts} onChange={(e) => set({ posts: e.target.checked })} /> When you export them: words to post and a thumbnail for each</label>
       </div>
       {empty && <p className="muted" role="status">Turn on at least one step.</p>}
