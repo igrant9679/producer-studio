@@ -84,6 +84,7 @@ const AT_A_GLANCE = [
   ['13 Dec', 'Step 16, Conversations: the video shows whoever is talking, with a camera each or one for everybody', 'Live 13 Dec'],
   ['14 Dec', 'Step 17, Find it in your footage: search recordings by what they show, and cutaways from your own footage first', 'Live 14 Dec'],
   ['14 Dec', 'Step 18, Review and approve: a share link that asks for Approve or Ask for changes, with notes that follow the edit', 'Live 14 Dec'],
+  ['14 Dec', 'Step 19, Learn from results: how each video sent to Publisher did, beside the video, and told to the AI that picks shorts', 'Live 14 Dec'],
 ]
 
 const SECTIONS = [
@@ -546,6 +547,19 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Learn from results, roadmap step 19 (live)',
+    intro: 'Deployed at 4:00 PM on 14 December (14b08aa) while no jobs were running. Publisher got its small half first (5ca8cbd). Producer now shows how each video you sent to Publisher did.',
+    bullets: [
+      ['Where: ', 'Results, in the menu under Exports & sharing on producerstudio.app. The number also shows beside the video on Exports and in Ready to post.'],
+      ['What it shows: ', 'where each post stands and, once it is out, views, likes, comments, shares and saves for each account.'],
+      ['Against your usual: ', 'a week after a video goes out, its first week is compared with your other videos on the same account. It needs five others.'],
+      ['What your best ones have in common: ', 'said only when luck is unlikely to explain it. It needs at least 14 compared videos, and usually 30 to 50. On made-up channels with no pattern it claimed one 2 to 5 times in 100; a page showing any 1.3× difference would do so 76 to 99 times in 100.'],
+      ['Make shorts: ', 'your AI is told how up to five of your past short videos opened and how well they did, as a hint. The page shows what it is told, and a tick turns it off.'],
+      ['Tested: ', '3,280 automatic tests pass in Producer and 29 checks in Publisher. I planted 52 faults in Producer’s new code and 14 in Publisher’s; the tests caught all but three, and those three change nothing a person could see. On a local copy with 34 made-up videos, looking at the page found two mistakes the tests had missed, both fixed: a hook like “Still doing this? Here’s why” wasn’t counted as a question, and the tick for telling the AI was invisible. A real export recorded what the video was.'],
+      ['Worth knowing: ', 'it has only met made-up numbers. Real ones appear once a space is connected to Publisher and a video sent from Producer is approved and posted. Videos posted any other way are not counted. The live site was checked from outside after the deploy: the database is on version 35, the new addresses refuse anyone who isn’t signed in, and no job was interrupted.'],
+    ],
+  },
+  {
     title: 'Review and approve, roadmap step 18 (live)',
     intro: 'Deployed at 2:15 PM on 14 December (1ac5f69) while no jobs were running. A share link can now ask for a decision: Approve, or Ask for changes, with notes on moments of the video.',
     bullets: [
@@ -627,7 +641,7 @@ const SECTIONS = [
     ],
   },
   {
-    title: 'The next roadmap: steps 14 to 19 (approved; steps 14 to 18 are live)',
+    title: 'The roadmap of steps 14 to 19 (done: all six are live)',
     intro: 'You asked for the next roadmap once step 13 was live. I checked what Descript and OpusClip released in November and December, what one creator found when he replaced his editor with AI, and Producer’s own code. The full plan is on GitHub beside this document: plans/roadmap-steps-14-19.md on the reports branch.',
     bullets: [
       ['The short answer: ', 'Producer has the features; what it lacks is proof that they work well on real recordings. Reliability comes first.'],
@@ -902,6 +916,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Send videos through Publisher so Results has something to show. ', 'Connect the space (below), send finished videos from Ready to post, and approve them in Publisher. Numbers follow within a day or so of posting, comparisons after a week and five other videos on the account.'],
   ['Send one video for approval. ', 'On producerstudio.app, open a project with an export, press Share, tick Ask for approval and send the link to somebody you trust. Tell me what they found unclear.'],
   ['Search your own footage. ', 'On producerstudio.app, Library → Assets, type something you know is in one of your recordings. Tell me what it missed and what it showed by mistake. I could only measure it on public photographs and interviews.'],
   ['Try Edit a conversation on a real interview or podcast. ', 'On producerstudio.app, Create new → Edit a conversation. If you have one with a camera or a recorder for each person, use that: it is the part I could only test on made-up files. Tell me whether the right person is on screen, and whether the cuts come too often.'],
@@ -996,6 +1011,7 @@ const HISTORY = [
   ['13 Dec 2026', 'Step 16, Conversations, built, measured and deployed (“go ahead with step 16 without needing intervention from me”). Next on the roadmap: 17, Find it in your footage.'],
   ['14 Dec 2026', 'Step 17, Find it in your footage, built, measured and deployed (“go ahead with step 17 without needing intervention from me”). Next on the roadmap: 18, Review and approve.'],
   ['14 Dec 2026', 'Step 18, Review and approve, built, tested and deployed (“go ahead with step 18 without needing intervention from me”). Next on the roadmap: 19, Learn from results.'],
+  ['14 Dec 2026', 'Step 19, Learn from results, built, tested and deployed in Publisher and Producer (“go ahead with step 19 without needing intervention from me”). Roadmap steps 14 to 19 are done; nothing new is started.'],
 ]
 
 // ---------------------------------------------------------------- layout

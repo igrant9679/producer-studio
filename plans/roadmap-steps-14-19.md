@@ -1,7 +1,7 @@
 # The next roadmap, steps 14 to 19: edits you can trust, then more done for you
 
 *Written 12 December 2026, the day step 13 went live. Status: **approved the same day, with every
-recommendation. Step 18 is live (1ac5f69), and steps 17 (d7ef354), 16 (d1e9df5), 15 (571f1a1) and 14 (bc14368).** Steps 7 to 13 are in [next-roadmap.md](next-roadmap.md).*
+recommendation. All six steps are live: 19 (14b08aa), 18 (1ac5f69), 17 (d7ef354), 16 (d1e9df5), 15 (571f1a1) and 14 (bc14368).** Steps 7 to 13 are in [next-roadmap.md](next-roadmap.md).*
 
 ## The short version
 
@@ -207,9 +207,10 @@ recording to tell the voices apart, in the range I expected. Separate cameras we
 [review-and-approve.md](review-and-approve.md). In short: a share link asks for **Approve** or **Ask for changes**, notes follow
 their moment through the edit, and the new version is shown at the same link. Email notices wait for the email service.
 
-**19. Learn from results.** Publisher sends back how each video did. Producer shows it beside the video, and says what
-your best ones have in common only once there are enough to mean something. The shorts picker is told which of your past
-moments did well. It needs a small change in Publisher as well.
+**19. Learn from results: live, 14 December.** What was built, the choices made and what is left are in
+[learn-from-results.md](learn-from-results.md). In short: a **Results** page shows how each video sent to Publisher did against
+your usual, says what the best ones have in common only when luck is unlikely to explain it, and the shorts picker is told
+which past videos did well.
 
 ## Not in this roadmap
 
