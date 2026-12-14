@@ -83,6 +83,7 @@ const AT_A_GLANCE = [
   ['13 Dec', 'Step 15, Recipes: save how you like a video edited and run it on up to twenty recordings', 'Live 13 Dec'],
   ['13 Dec', 'Step 16, Conversations: the video shows whoever is talking, with a camera each or one for everybody', 'Live 13 Dec'],
   ['14 Dec', 'Step 17, Find it in your footage: search recordings by what they show, and cutaways from your own footage first', 'Live 14 Dec'],
+  ['14 Dec', 'Step 18, Review and approve: a share link that asks for Approve or Ask for changes, with notes that follow the edit', 'Live 14 Dec'],
 ]
 
 const SECTIONS = [
@@ -545,6 +546,20 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Review and approve, roadmap step 18 (live)',
+    intro: 'Deployed at 2:15 PM on 14 December (1ac5f69) while no jobs were running. A share link can now ask for a decision: Approve, or Ask for changes, with notes on moments of the video.',
+    bullets: [
+      ['Where: ', 'Share in the editor → Ask for approval, when you make a link or in its Settings.'],
+      ['What they see: ', 'the video, “Is this video ready?”, a box for their name, notes on moments, and the two buttons. They need no account.'],
+      ['What you see: ', 'a notice with a button to the notes, and the project’s card says In review, Changes asked for or Approved. In the editor the notes are a list: go to the moment, make the change, press Mark done. Ask the assistant writes the open notes into the AI assistant’s box for you to read and send.'],
+      ['Notes keep their place: ', 'when you cut something, every note after it moves with its moment. If the moment itself was cut, the note says so.'],
+      ['The next version: ', 'after a new export, Show the new version puts it at the link they already have and asks again. Nobody can approve a version they haven’t seen: an answer from an old open page is not taken for the new video.'],
+      ['AI apps: ', 'Claude or ChatGPT, once connected, can read the notes, make the changes and mark them done.'],
+      ['Tested: ', '3,239 automatic tests pass, 35 of them new. I planted 44 deliberate faults in the new code and the tests caught all of them. I also went through the whole round on a real project on this computer, as the client and as the editor.'],
+      ['Worth knowing: ', 'names are what people type, and nobody checks them. Everyone with the link sees the project’s comments, your team’s too. Email notices are built, and start working once an email service is set up; until then answers show in Producer. I checked on the live site that it is up and refuses what it should, but made no link there: that would have meant signing in to your account.'],
+    ],
+  },
+  {
     title: 'Find it in your footage, roadmap step 17 (live)',
     intro: 'Deployed at 11:08 AM on 14 December (d7ef354) while no jobs were running. Type what you are looking for and see the moments in your own recordings and pictures that show it, or where somebody says it.',
     bullets: [
@@ -612,7 +627,7 @@ const SECTIONS = [
     ],
   },
   {
-    title: 'The next roadmap: steps 14 to 19 (approved; steps 14 to 17 are live)',
+    title: 'The next roadmap: steps 14 to 19 (approved; steps 14 to 18 are live)',
     intro: 'You asked for the next roadmap once step 13 was live. I checked what Descript and OpusClip released in November and December, what one creator found when he replaced his editor with AI, and Producer’s own code. The full plan is on GitHub beside this document: plans/roadmap-steps-14-19.md on the reports branch.',
     bullets: [
       ['The short answer: ', 'Producer has the features; what it lacks is proof that they work well on real recordings. Reliability comes first.'],
@@ -887,6 +902,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Send one video for approval. ', 'On producerstudio.app, open a project with an export, press Share, tick Ask for approval and send the link to somebody you trust. Tell me what they found unclear.'],
   ['Search your own footage. ', 'On producerstudio.app, Library → Assets, type something you know is in one of your recordings. Tell me what it missed and what it showed by mistake. I could only measure it on public photographs and interviews.'],
   ['Try Edit a conversation on a real interview or podcast. ', 'On producerstudio.app, Create new → Edit a conversation. If you have one with a camera or a recorder for each person, use that: it is the part I could only test on made-up files. Tell me whether the right person is on screen, and whether the cuts come too often.'],
   ['Send two or three real recordings with the mistakes left in (optional). ', 'Step 14 was measured on public-domain recordings. Yours would show how it does with your voice and your room.'],
@@ -915,7 +931,7 @@ const WAITING = [
   ['Add your OpenRouter key when you’re ready. ', 'Paste it into Railway as OPENROUTER_API_KEY on the Producer Studio service; until then OpenRouter works only with a space’s own key. Switching the server’s AI to OpenRouter (Operator → AI) is a separate choice for later.'],
   ['Re-assemble the paper boat film and check the joins. ', 'Re-assembling reuses every clip, so Google makes no new ones. Then export it and tell me how the joins look, and whether I can delete the film.'],
   ['Answer the website session. ', 'Give it the go-ahead for the WordPress plugin, and decide: whether to add a pick-your-tools step for Member and Contributor; whether the 14-day free trials get the tools (trials run on the server’s AI at your cost); and whether you can edit wp-config.php.'],
-  ['Decide when you’re ready: ', 'what each membership tier gets in Producer Studio (for example monthly AI clip seconds or storage), and an email service (Producer Studio sends no email today).'],
+  ['Decide when you’re ready: ', 'what each membership tier gets in Producer Studio (for example monthly AI clip seconds or storage), and an email service (Producer Studio sends no email today; invitations, finished jobs and approvals would all use it).'],
 ]
 
 const WAITING_OTHER = [
@@ -979,6 +995,7 @@ const HISTORY = [
   ['13 Dec 2026', 'Step 15, Recipes, built, tested on twelve recordings and deployed. Work stops here to look at the numbers before step 16, Conversations.'],
   ['13 Dec 2026', 'Step 16, Conversations, built, measured and deployed (“go ahead with step 16 without needing intervention from me”). Next on the roadmap: 17, Find it in your footage.'],
   ['14 Dec 2026', 'Step 17, Find it in your footage, built, measured and deployed (“go ahead with step 17 without needing intervention from me”). Next on the roadmap: 18, Review and approve.'],
+  ['14 Dec 2026', 'Step 18, Review and approve, built, tested and deployed (“go ahead with step 18 without needing intervention from me”). Next on the roadmap: 19, Learn from results.'],
 ]
 
 // ---------------------------------------------------------------- layout
