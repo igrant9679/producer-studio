@@ -51,7 +51,8 @@ Nobody is recognised: "me" means "a person". Nothing leaves the server to be sea
 ## What isn't known
 
 - **How well it does on your footage.** I measured on public photographs and four public interviews.
-- **A run on the live site.** It needs a signed-in person. The server started normally with the model on it.
+- **A run on the live site.** It needs a signed-in person. The server started normally with the
+  model installed, but I haven't seen a search there.
 
 ## Limits
 
