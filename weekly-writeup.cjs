@@ -570,7 +570,7 @@ const SECTIONS = [
       ['After a small edit: ', 'the same video exported again took 20 seconds, and with one caption word changed 29 seconds, because the parts that didn’t change are kept for a week.'],
       ['The joins: ', 'every frame was compared with the old way: the worst was 0.84 of 255 brightness levels apart, which is encoding noise, and nothing jumps where pieces meet. The comparison found a real one-frame slip where a clip starts half a frame in; that is fixed. The same test passes on the live server’s kind of system.'],
       ['A bigger server: ', 'more browser workers made no difference on 4 cores. The copied stretches run side by side, two per pair of cores, so 8 cores should roughly halve what is left of a plain export; videos full of transitions gain little.'],
-      ['Tested: ', 'every automatic test passes in Producer (373 test files, plus 12 that make real exports, run by hand: those pass too). The live server hasn’t been timed, because timing it means making exports there.'],
+      ['Tested: ', 'every automatic test passes in Producer (373 test files), and so do the six slower ones that make real exports, run by hand. The live server hasn’t been timed, because timing it means making exports there.'],
     ],
   },
   {
