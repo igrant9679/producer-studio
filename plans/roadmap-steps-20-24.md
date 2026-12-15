@@ -1,6 +1,6 @@
 # The next roadmap, steps 20 to 24: prove it, speed it up, finish what's started
 
-*Written 14 December 2026, the day step 19 went live. Status: **approved the same day, with every recommendation. 20b is live (14 December); 20a is ready and waits for an AI key; step 21 is being measured.**
+*Written 14 December 2026, the day step 19 went live. Status: **approved the same day, with every recommendation. 20b is live (14 December); 20a is ready and waits for an AI key; step 21 is live (14 December, 61127c1).**
 Steps 14 to 19 are in [roadmap-steps-14-19.md](roadmap-steps-14-19.md).*
 
 ## The short version
@@ -117,6 +117,13 @@ Each gets its own detailed plan when its turn comes.
   them straight from the recording; and after a small edit, redo only the part that changed.
 - Joins between copied and drawn stretches must not show. If they do, that idea is dropped.
 - I won't promise a figure before measuring. If the server itself is the limit, I'll tell you what a bigger one would do.
+- *Done 14 December (61127c1).* Measured on this computer (4 cores, 30 s of 1080p, the export job end to end, whole → in
+  parts): one clip 205 → 75 s, cuts 211 → 59 s, captions 180 → 72 s, punch-ins and a title 166 → 90 s, a 4K recording
+  254 → 100 s, crossfade + picture in picture + a grade on every clip 177 → 150 s. The same video again: 20 s; one
+  caption word changed: 29 s. All three ideas kept: the joins don't show (worst frame 0.84 of 255 levels from the whole
+  export, in Debian 0.82). A bigger server: extra browser workers gained nothing on 4 cores, but the copied stretches
+  run two to a core-pair at once, so 8 cores should roughly halve what is left of a plain export; the browser-only
+  parts (transitions, picture in picture) gain little.
 
 **22. Names spelled right.**
 - A list per space: the right spelling, and what it tends to be heard as. Correcting a word in a transcript offers to add it.

@@ -87,6 +87,7 @@ const AT_A_GLANCE = [
   ['14 Dec', 'Step 19, Learn from results: how each video sent to Publisher did, beside the video, and told to the AI that picks shorts', 'Live 14 Dec'],
   ['14 Dec', 'The next roadmap (steps 20 to 24) written and added to the list of what I’m waiting on', 'Approved 14 Dec'],
   ['14 Dec', 'Step 20, part 20b: Producer tells its own server when a page breaks; and Clean up this recording keeps the take you finished', 'Live 14 Dec'],
+  ['14 Dec', 'Step 21, Faster exports: most MP4 exports in half the time or less, and an export after a small change quicker still', 'Live 14 Dec'],
 ]
 
 const SECTIONS = [
@@ -561,12 +562,24 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Faster exports, roadmap step 21 (live)',
+    intro: 'Deployed at 9:54 PM on 14 December (61127c1) while no jobs were running. Most MP4 exports now take half the time or less, and the joins don’t show.',
+    bullets: [
+      ['What changed: ', 'until now the browser drew every frame of an export. Now the stretches with nothing drawn over the footage are copied from the recording; each caption or title is drawn once; only transitions, picture in picture and similar effects still go through the browser. If any part fails, the export is made the old way.'],
+      ['Measured on this computer (30 seconds of 1080p, before → after): ', 'one clip 205 → 75 s; a cut every 3 seconds 211 → 59 s; with captions 180 → 72 s; with punch-ins and a title 166 → 90 s; a 4K recording 254 → 100 s; with a crossfade, picture in picture and a colour grade on every clip 177 → 150 s (most of that one is still the browser).'],
+      ['After a small edit: ', 'the same video exported again took 20 seconds, and with one caption word changed 29 seconds, because the parts that didn’t change are kept for a week.'],
+      ['The joins: ', 'every frame was compared with the old way: the worst was 0.84 of 255 brightness levels apart, which is encoding noise, and nothing jumps where pieces meet. The comparison found a real one-frame slip where a clip starts half a frame in; that is fixed. The same test passes on the live server’s kind of system.'],
+      ['A bigger server: ', 'more browser workers made no difference on 4 cores. The copied stretches run side by side, two per pair of cores, so 8 cores should roughly halve what is left of a plain export; videos full of transitions gain little.'],
+      ['Tested: ', 'every automatic test passes in Producer (373 test files). The live server hasn’t been timed, because timing it means making exports there.'],
+    ],
+  },
+  {
     title: 'The roadmap, steps 20 to 24 (approved 14 December)',
     intro: 'You asked for the next roadmap once step 19 was live. I looked through Producer’s own code, what is still waiting on you, and what Riverside, Descript and OpusClip released lately. You approved it the same day with every recommendation. The full plan is on GitHub beside this document: plans/roadmap-steps-20-24.md on the reports branch.',
     bullets: [
       ['The short answer: ', 'nineteen steps are live and the parts that use AI have hardly been measured. Make what exists dependable, quick and easy to learn, and add only one new thing to make.'],
       ['20. Proof: ', 'I run the AI parts on real recordings, score them, and fix what scores badly. Producer also tells us when a page crashes for somebody, which nobody heard about before. Your list gets shorter. Under way.'],
-      ['21. Faster exports: ', 'three exports on this computer took seven to nine times the video’s length. Measure where the time goes, then cut it. The live server hasn’t been timed.'],
+      ['21. Faster exports: ', 'most MP4 exports in half the time or less, and quicker still after a small change. Live 14 December.'],
       ['22. Names spelled right: ', 'a list of your names, products and jargon for each space, used in transcripts, captions and posts.'],
       ['23. Help that answers: ', 'a searchable guide inside Producer. Today’s Help is keyboard shortcuts and About.'],
       ['24. Pictures to post: ', 'thumbnails, quote cards and carousels from your video, in your brand, in place of the “coming soon” tab.'],
@@ -1041,6 +1054,7 @@ const HISTORY = [
   ['14 Dec 2026', 'Step 18, Review and approve, built, tested and deployed (“go ahead with step 18 without needing intervention from me”). Next on the roadmap: 19, Learn from results.'],
   ['14 Dec 2026', 'Step 19, Learn from results, built, tested and deployed in Publisher and Producer (“go ahead with step 19 without needing intervention from me”). Roadmap steps 14 to 19 are done; nothing new is started.'],
   ['14 Dec 2026', 'Roadmap steps 20 to 24 approved with every recommendation (“go with your recommendations, without needing intervention from me”). Part 20b, crash reports, deployed with a fix to which take is kept. The scoring is ready and waits for your AI key. Took one repeated item off the waiting list.'],
+  ['14 Dec 2026', 'Step 21, Faster exports, measured, built, compared frame by frame and deployed (“go ahead with step 21 without needing intervention from me”). Next on the roadmap: 22, Names spelled right; 20a still waits for your AI key.'],
 ]
 
 // ---------------------------------------------------------------- layout
