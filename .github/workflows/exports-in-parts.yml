@@ -69,3 +69,10 @@ jobs:
         working-directory: apps/server
         env:
           REAL_RENDER: '1'
+      - name: The colour test made whole, to compare
+        if: always()
+        run: npx vitest run src/test/colour-export.real.test.ts
+        working-directory: apps/server
+        env:
+          REAL_RENDER: '1'
+          EXPORT_PASSES: '0'
