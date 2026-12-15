@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'faster-exports',
+    at: '2026-12-14T21:25:15-05:00',
+    title: 'Faster exports',
+    text: 'Most MP4 exports now take half the time or less: the stretches of your video with nothing drawn over them are copied from the recording instead of being drawn frame by frame (transitions and picture in picture are still drawn, so a video full of them gains less). Export again after a small change and the parts you did not touch are reused, so it is quicker still.',
+    where: 'Export → MP4',
+  },
+  {
     id: 'given-up-takes',
     at: '2026-12-14T16:52:53-05:00',
     title: 'Clean up keeps the take you finished',

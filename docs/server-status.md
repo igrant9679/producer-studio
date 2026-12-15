@@ -1227,7 +1227,11 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   a small edit only the pieces it touched are made again. **Alone**: an export running alone (no other long job on its
   worker) gets the whole machine's Chrome workers and ffmpeg slots (`renderShare`), one beside another its half.
   **Measured** on this computer (4 cores; 30 s of 1080p, standard quality, the export job end to end; whole → parts):
-  {{TIMES}}. Every frame compared with the whole export: {{COMPARE}}. Each is in
+  one clip 205 → 75 s, a cut every 3 s 211 → 59 s, with captions 180 → 72 s, with punch-ins and a title
+  166 → 90 s, a 4K recording 254 → 100 s, with a crossfade, a picture in picture and a grade on every clip 177 → 150 s
+  (most of it the browser's); the captioned one again with nothing changed 20 s (all 11 pieces kept), with one caption
+  word changed 29 s (9 kept). Every frame compared with the whole export: the worst frame 0.84 of 255 levels from the whole export's (encoding
+  noise; the limit is 2.5), no step at any join, the sound's correlation above 0.99; in Debian 0.82. Each is in
   `src/test/parts-export.real.test.ts` (REAL_RENDER=1), also run in Debian bookworm's image with its ffmpeg 5.1 by
   `.github/workflows/exports-in-parts.yml`. WebM and GIF are made whole.
 - **Learn from results** (roadmap step 19, 14 Dec 2026; migration v35 `exports.facts`, `exports.results`,
