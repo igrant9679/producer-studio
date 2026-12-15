@@ -64,15 +64,11 @@ jobs:
         working-directory: apps/server
         env:
           REAL_RENDER: '1'
+      # Not colour-export.real: it compares an export with Chrome's preview, and Linux headless Chrome shows the
+      # preview's colours its own way (on 14 Dec the whole export and the one in parts gave the same pixels here,
+      # [0,215,0] and [255,23,0], against previews of [0,255,2] and [253,0,2]). It runs on Windows.
       - name: The real-render tests, now through the parts
-        run: npx vitest run src/test/colour-export.real.test.ts src/test/adjust-text.real.test.ts src/test/speed-export.real.test.ts src/test/brand-font.real.test.ts
+        run: npx vitest run src/test/adjust-text.real.test.ts src/test/speed-export.real.test.ts src/test/brand-font.real.test.ts
         working-directory: apps/server
         env:
           REAL_RENDER: '1'
-      - name: The colour test made whole, to compare
-        if: always()
-        run: npx vitest run src/test/colour-export.real.test.ts
-        working-directory: apps/server
-        env:
-          REAL_RENDER: '1'
-          EXPORT_PASSES: '0'
