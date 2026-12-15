@@ -1186,7 +1186,7 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
 - **Takes that were given up** (roadmap step 20a, 14 Dec 2026; `core/retakes.ts`). A line said whole, then begun again
   and dropped, is a repeat whose finished take stays (it was left in twice, or the broken go was kept); four words at
   least, stopped mid-sentence, and the next line starts a new sentence. A line said in two breaths and then again keeps
-  its first words (one repeated line's cut took the start of the other's good take). 174 repeats put into ten real
+  its first words (one repeated line's cut took the start of the other's good take). 174 repeats put into eight real
   recordings: said once and whole 156 times (was 78); the untouched recordings are cut exactly as before.
 - **Crash reports** (roadmap step 20b, 14 Dec 2026; migration v36 `crash_groups`, `crash_people`). When a page breaks in
   somebody's browser the app tells its own server: `POST /api/crashes` (anyone, signed in or not; 20 an hour per person
@@ -1201,6 +1201,35 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   next version. People are counted by a keyed hash. Marked fixed, it comes back only when the live version reports it.
   Kept 90 days after the last time, at most 1,000 kinds. Read in Operator → Crashes (`GET /api/operator/crashes`,
   `POST …/:id/fixed`); Settings → When a page breaks says what is sent.
+- **Faster exports** (roadmap step 21, 14 Dec 2026; no migration). An MP4 export is made in parts when that is quicker
+  (`render/passes.ts`), and whole as before otherwise or when any part fails (logged `export in parts failed`).
+  **Sorting** (`core/passes.ts`, pure): every frame is `video` (one clip that plays straight, at speed 1, opaque, not
+  HDR or see-through, filling the canvas or placed on it; a colour grade or colour filter over it; words and pictures
+  over that), `still` (no footage) or `full` (anything else: a transition, picture in picture, masks and keys, a blurred
+  fill, blend modes, speed changes, reverse, freeze). Pieces are at most 10 s; runs of fewer than 4 frames join their
+  neighbours. **Making** (`render/passes.ts`, `render/pieces.ts`), side by side: the timeline's sound by HyperFrames on a
+  64×64 blank page at 1 fps (the same mix); each different caption, title or graphic once, transparent
+  (`compilePictures`, `--format png-sequence`); the `full` stretches back to back in one browser render
+  (`compileStretches`, crf 6, re-encoded as pieces); every other piece by ffmpeg: the recording read as HyperFrames reads
+  it (the same JPEG step, `-q:v 2`, so the colours match), placed with `scale`/`crop` or `perspective` (a punch-in moves
+  between pixels), coloured by a 65³ table (`colourCube`), pictures laid over in full-range YUV (through RGB moves
+  saturated colours half a level), encoded with HyperFrames' own x264 settings for the quality. Pieces join with
+  `concat` and no second encoding; every piece's frames and the whole's are counted. **The same frames**: HyperFrames
+  reads a clip from its media start, and ffmpeg's frame writer can show the first frame twice (a clip that starts half a
+  frame between two of its file's, in some files: found by the test's crossfade into a clip placed half a frame in), so a
+  piece past a clip's first frame reads one frame early and drops it after the writer (`PassPiece.before`), and a page of
+  stretches starts each clip that goes on from before a stretch a frame early too (`STRETCH_LEAD`). **Which ffmpeg**: the one
+  HyperFrames runs (`engineFfmpeg`): two builds turn a JPEG into video a level apart. **The check**: before the first
+  export made this way a server makes a small piece both plainly and through everything a piece can go through
+  (`checkPieces`); if they differ, every export is made whole and a warning says why. `EXPORT_PASSES=0` turns it off.
+  **Kept pieces** (`render/pieceCache.ts`): a piece is named by its commands with each file named by what is in it, and
+  kept in `DATA_DIR/cache/export-pieces` (`EXPORT_PIECE_CACHE_GB`, default 4, 0 = off; a week since last used), so after
+  a small edit only the pieces it touched are made again. **Alone**: an export running alone (no other long job on its
+  worker) gets the whole machine's Chrome workers and ffmpeg slots (`renderShare`), one beside another its half.
+  **Measured** on this computer (4 cores; 30 s of 1080p, standard quality, the export job end to end; whole → parts):
+  {{TIMES}}. Every frame compared with the whole export: {{COMPARE}}. Each is in
+  `src/test/parts-export.real.test.ts` (REAL_RENDER=1), also run in Debian bookworm's image with its ffmpeg 5.1 by
+  `.github/workflows/exports-in-parts.yml`. WebM and GIF are made whole.
 - **Learn from results** (roadmap step 19, 14 Dec 2026; migration v35 `exports.facts`, `exports.results`,
   `publisher_links.results_at`/`results_error`). Publisher says how each sent video did; the website's Results page shows
   it beside the video. Rules in `core/results.ts` (pure), asking and keeping in `results.ts`, routes in

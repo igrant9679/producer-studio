@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { and, eq, inArray } from 'drizzle-orm'
-import { EXPORT_RESOLUTIONS, compileToHyperFrames, exportVideoTiming, isAudioFormat, loudnessLufs, projectDuration, projectForExport, languageCaptions, sidecarCaptions, timePieces, videoFacts, type ExportPreviewResult, type ExportRequest, type ExportResult, type Project } from '@producer/core'
+import { EXPORT_RESOLUTIONS, compileToHyperFrames, exportVideoTiming, isAudioFormat, loudnessLufs, projectDuration, projectForExport, languageCaptions, sidecarCaptions, timePieces, videoFacts, type CompileOptions, type ExportPreviewResult, type ExportRequest, type ExportResult, type Project } from '@producer/core'
 import { childEnv } from '../child-env'
 import { REPO_ROOT, SERVER_ROOT } from '../config'
 import { ctx } from '../context'
@@ -13,9 +13,9 @@ import { HttpError } from '../http'
 import { newId } from '../ids'
 import { scrubPaths } from '../jobs/errors'
 import { emitJob } from '../jobs/queue'
-import { CancelledError, type JobContext } from '../jobs/worker'
+import { CancelledError, type JobContext, QUICK_KINDS, workerState } from '../jobs/worker'
 import { log } from '../log'
-import { probe, renderMediaKey, sdrStillArgs } from '../media/process'
+import { type ProbeResult, probe, renderMediaKey, sdrStillArgs } from '../media/process'
 import { ffmpeg, run } from '../media/proc'
 import { type AssetRow, assetPrefix, createAssetFromFile, localSource, updateAsset } from '../services/assets'
 import { recordActivity } from '../services/activity'
@@ -25,6 +25,7 @@ import { brandFontFaces } from './brandFonts'
 import { pointAtPrepared, type PreparedSource, prepareVideoSource, probeSource, shownMatrix, usedWindows, worthTrimming } from './sources'
 import { buildFontFaces, fontsUsed } from './fonts'
 import { normalizeLoudness } from './loudness'
+import type { PassOptions, PassResult } from './passes'
 import { makePitchShiftCopies } from './pitch'
 
 const require = createRequire(import.meta.url)
@@ -127,6 +128,22 @@ export interface PreparedRender {
   files: string[]
   project: Project
   duration: number
+  /** The project as the page plays it (its clips pointed at the files prepared for it), and where those files are. */
+  compiled: Project
+  assetPath: (assetId: string) => string
+  /** What each video file is, and the colours it was shown in. */
+  read: Map<string, { info: ProbeResult; matrix: string }>
+}
+
+/** A page that isn't the whole video (render/passes.ts): what it is made of, and what it can do without. */
+export interface RenderPart {
+  page: (compiled: Project, opts: CompileOptions) => string
+  /** The fonts to bring, when the page draws text its project doesn't hold. */
+  fontsOf?: Project
+  /** Only the sound and the untouched files: no stills, no reversed copies, colours left as they are. */
+  soundOnly?: boolean
+  /** A source's file on this machine (so the parts of one export download it once). */
+  fetch?: (row: AssetRow, key: string) => Promise<string>
 }
 
 /**
@@ -137,8 +154,9 @@ export async function prepareRenderDir(
   project: Project,
   workspaceId: string,
   dir: string,
-  opts: { useProxy?: boolean; quality?: ExportRequest['quality']; signal?: AbortSignal; progress?: (f: number, m: string) => void; output?: { w: number; h: number }; fps?: number } = {},
+  opts: { useProxy?: boolean; quality?: ExportRequest['quality']; signal?: AbortSignal; progress?: (f: number, m: string) => void; output?: { w: number; h: number }; fps?: number; part?: RenderPart } = {},
 ): Promise<PreparedRender> {
+  const part = opts.part
   fs.mkdirSync(path.join(dir, 'assets'), { recursive: true })
   const files: string[] = []
   const ids = assetIdsUsed(project)
@@ -164,7 +182,7 @@ export async function prepareRenderDir(
       inPlace.add(r.id)
       continue
     }
-    const src = await localSource(r, path.join(dir, '.dl'), key)
+    const src = await (part?.fetch ? part.fetch(r, key) : localSource(r, path.join(dir, '.dl'), key))
     if (src !== dest) {
       try {
         fs.linkSync(src, dest)
@@ -184,7 +202,7 @@ export async function prepareRenderDir(
   for (let ti = 0; ti < project.tracks.length; ti++)
     for (let ii = 0; ii < project.tracks[ti].items.length; ii++) {
       const it = project.tracks[ti].items[ii]
-      if (it.type !== 'video') continue
+      if (it.type !== 'video' || part?.soundOnly) continue
       const src = localFiles.get(it.assetId)
       if (!src) continue
       const timing = exportVideoTiming(project, ti, ii)
@@ -214,10 +232,11 @@ export async function prepareRenderDir(
       }
     }
   // sound whose pitch follows its speed (E-17)
-  const pitch = await makePitchShiftCopies(project, localFiles, dir, opts.signal)
+  const pitch = part && !part.soundOnly ? new Map<string, string>() : await makePitchShiftCopies(project, localFiles, dir, opts.signal)
   files.push(...pitch.values())
   // the video files the render reads: in the colours the editor showed, cut to what the edit uses (render/sources.ts)
   const prepared = new Map<string, PreparedSource[]>()
+  const read: PreparedRender['read'] = new Map()
   const videos = rows.filter((r) => r.kind === 'video')
   for (let i = 0; i < videos.length; i++) {
     const r = videos[i]
@@ -227,8 +246,10 @@ export async function prepareRenderDir(
     const info = await probeSource(src, opts.signal)
     const key = renderMediaKey(r, opts.useProxy)
     if (info) {
+      const matrix = shownMatrix(info, { proxy, recorded: r.meta?.colorMatrix })
+      read.set(r.id, { info, matrix })
       opts.progress?.(0.9 + (i / videos.length) * 0.1, `Preparing video (${i + 1}/${videos.length})`)
-      const ps = await prepareVideoSource(src, r.id, windows.get(r.id), dir, { info, matrix: shownMatrix(info, { proxy, recorded: r.meta?.colorMatrix }), ext: path.extname(key) || '.mp4', quality: opts.quality ?? (opts.useProxy ? 'draft' : 'standard'), signal: opts.signal })
+      const ps = await prepareVideoSource(src, r.id, windows.get(r.id), dir, { info, matrix, ext: path.extname(key) || '.mp4', keepColours: part?.soundOnly, quality: opts.quality ?? (opts.useProxy ? 'draft' : 'standard'), signal: opts.signal })
       if (ps) {
         prepared.set(r.id, ps)
         const whole = rel.get(r.id)
@@ -259,13 +280,15 @@ export async function prepareRenderDir(
   fs.writeFileSync(path.join(dir, 'runtime.js'), await runtimeBundle())
   fs.copyFileSync(gsapPath(), path.join(dir, 'gsap.min.js'))
   files.push('runtime.js', 'gsap.min.js')
-  const fonts = buildFontFaces(fontsUsed(project), dir)
+  const fontsIn = part?.fontsOf ?? project
+  const fonts = buildFontFaces(fontsUsed(fontsIn), dir)
   files.push(...fonts.files)
   // fonts uploaded to the space for a brand kit (A-21)
-  const brand = await brandFontFaces(workspaceId, fontsUsed(project), dir)
+  const brand = await brandFontFaces(workspaceId, fontsUsed(fontsIn), dir)
   files.push(...brand.files)
-  const html = compileToHyperFrames(compiled, {
-    assetPath: (id) => rel.get(id) ?? '',
+  const assetPath = (id: string) => rel.get(id) ?? ''
+  const html = (part?.page ?? compileToHyperFrames)(compiled, {
+    assetPath,
     freezeFramePath: (id) => freeze.get(id),
     reversedPath: (id) => reversed.get(id),
     holdFramePath: (id) => holds.get(id),
@@ -280,7 +303,7 @@ export async function prepareRenderDir(
   const index = path.join(dir, 'index.html')
   fs.writeFileSync(index, html)
   files.push('index.html')
-  return { dir, index, files, project, duration: projectDuration(project) }
+  return { dir, index, files, project, duration: projectDuration(project), compiled, assetPath, read }
 }
 
 /** The environment HyperFrames runs in: no telemetry or colour codes, the system CA on Windows, its frame cache on the data volume. */
@@ -374,7 +397,7 @@ export function ffmpegGate(dir: string): NodeJS.ProcessEnv {
   const shim = path.join(dir, '.ffmpeg')
   const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
   fs.writeFileSync(shim, `#!/bin/sh\n${process.versions.electron ? 'ELECTRON_RUN_AS_NODE=1 ' : ''}exec ${q(process.execPath)} ${q(script)} "$@"\n`, { mode: 0o755 })
-  const { slots, threads } = extractionSlots({ cpus: systemCpus(), memoryMb: systemMemoryMb(), concurrency: ctx().config.workerConcurrency })
+  const { slots, threads } = extractionSlots({ cpus: systemCpus(), memoryMb: systemMemoryMb(), concurrency: renderShare() })
   return {
     HYPERFRAMES_FFMPEG_PATH: shim,
     PS_FFMPEG_REAL: ctx().config.ffmpegPath,
@@ -383,6 +406,25 @@ export function ffmpegGate(dir: string): NodeJS.ProcessEnv {
     PS_FFMPEG_LOCKS: path.join(dir, '.ffmpeg-slots'),
     PS_FFMPEG_LOG: path.join(dir, '.ffmpeg-failures.jsonl'),
   }
+}
+
+/**
+ * The ffmpeg HyperFrames itself runs: the real one behind the gate; else the one it is pointed at; else the first on
+ * the PATH, as it looks for it. A piece of an export made in parts must come from the same one (render/pieces.ts):
+ * two builds of ffmpeg turn a JPEG into video a level apart.
+ */
+export function engineFfmpeg(): string {
+  if (process.platform !== 'win32' && fs.existsSync(path.join(SERVER_ROOT, 'scripts', 'hf-ffmpeg.mjs'))) return ctx().config.ffmpegPath
+  const env = hfEnv()
+  const set = env.HYPERFRAMES_FFMPEG_PATH?.trim()
+  if (set) return set
+  for (const dir of (env.PATH ?? env.Path ?? '').split(path.delimiter)) {
+    for (const name of process.platform === 'win32' ? ['ffmpeg.exe', 'ffmpeg'] : ['ffmpeg']) {
+      const f = path.join(dir.replace(/^"|"$/g, ''), name)
+      if (dir && fs.existsSync(f)) return f
+    }
+  }
+  return ctx().config.ffmpegPath
 }
 
 /** Bytes a still of `pixels` takes as HyperFrames extracts it (JPEG at its quality 80; camera footage is busier than test patterns). */
@@ -513,16 +555,17 @@ export function renderWorkers(o: { memoryMb: number; cpus: number; concurrency: 
   return Math.max(1, Math.min(byMemory, byCpu, Math.floor(o.frames / 30), 24))
 }
 
-export function renderArgs(dir: string, out: string, opts: { fps: number; quality: ExportRequest['quality']; format: RenderFormat; workers?: number }): string[] {
+export function renderArgs(dir: string, out: string, opts: { fps: number; quality: ExportRequest['quality']; format: RenderFormat | 'png-sequence'; workers?: number; crf?: number }): string[] {
   const args = [hyperframesCli(), 'render', dir, '-o', out, '-q', QUALITY[opts.quality], '--fps', String(opts.fps)]
   if (opts.format !== 'mp4') args.push('--format', opts.format)
+  if (opts.crf !== undefined) args.push('--crf', String(opts.crf))
   if (opts.workers) args.push('--workers', String(opts.workers))
   const pt = ctx().config.hyperframesProtocolTimeout
   if (pt) args.push('--protocol-timeout', pt)
   return args
 }
 
-export async function renderComposition(dir: string, out: string, opts: { fps: number; quality: ExportRequest['quality']; format: RenderFormat; workers?: number; signal?: AbortSignal; progress?: (f: number) => void; project?: Project }) {
+export async function renderComposition(dir: string, out: string, opts: { fps: number; quality: ExportRequest['quality']; format: RenderFormat | 'png-sequence'; workers?: number; crf?: number; signal?: AbortSignal; progress?: (f: number) => void; project?: Project }) {
   const args = renderArgs(dir, out, opts)
   let buf = ''
   const gate = ffmpegGate(dir)
@@ -538,7 +581,8 @@ export async function renderComposition(dir: string, out: string, opts: { fps: n
   })
   const tried = gate.PS_FFMPEG_LOG ? gateFailures(gate.PS_FFMPEG_LOG) : []
   if (r.code !== 0 || !fs.existsSync(out)) {
-    const tail = stripAnsi(`${r.stderr}\n${r.stdout}`).trim().split(/\r?\n/).filter(Boolean).slice(-8).join(' | ')
+    // the spinner's frames (one line each, joined by carriage returns) would push out what went wrong
+    const tail = stripAnsi(`${r.stderr}\n${r.stdout}`).trim().split(/\r?\n|\r/).filter((l) => l.trim() && !/[◐◓◑◒]/.test(l)).slice(-8).join(' | ')
     const read = gate.PS_FFMPEG_LOG && opts.project ? extractionFailure(gate.PS_FFMPEG_LOG, opts.project) : undefined
     // the sentence is for the person; what ffmpeg and the renderer said goes on the job for an operator (error_detail)
     if (read) throw new HttpError(422, 'invalid', read, { ffmpeg: tried.filter((l) => !l.ok), renderer: tail.slice(-1500) })
@@ -591,9 +635,61 @@ function factsOf(project: Project) {
 export interface RenderSteps {
   lint: typeof lintComposition
   render: typeof renderComposition
+  /** Make an MP4 in parts (render/passes.ts), or say null to make it whole; absent = always whole. */
+  parts?: (project: Project, workspaceId: string, dir: string, o: PassOptions) => Promise<PassResult | null>
 }
 
-export async function exportRender(jc: JobContext, steps: RenderSteps = { lint: lintComposition, render: renderComposition }): Promise<ExportResult | ExportPreviewResult> {
+const STEPS: RenderSteps = {
+  lint: lintComposition,
+  render: renderComposition,
+  parts: async (...a) => (await import('./passes')).renderInPasses(...a),
+}
+
+/**
+ * How many long jobs share this machine now, this one included: an export running alone gets all of it (roadmap
+ * step 21), one running beside another its half. A job that starts later sees both, so together they never take more
+ * than the machine has.
+ */
+export function renderShare(): number {
+  const configured = Math.max(1, ctx().config.workerConcurrency)
+  const w = workerState()
+  if (!w) return configured
+  const long = w.running.filter((r) => !(QUICK_KINDS as readonly string[]).includes(r.kind)).length
+  return Math.max(1, Math.min(configured, long))
+}
+
+/** Pieces of an export made in parts at once, and the threads each uses: two a piece, on this job's share of the cores. */
+export function pieceSlots(o: { cpus: number; share: number }): { slots: number; threads: number } {
+  const threads = 2
+  return { slots: Math.max(1, Math.min(8, Math.floor(o.cpus / Math.max(1, o.share) / threads))), threads }
+}
+
+/** The export the way it always was: every frame drawn by the browser. */
+async function renderWhole(jc: JobContext, steps: RenderSteps, project: Project, workspaceId: string, dir: string, plan: ReturnType<typeof renderPlan>, share: number): Promise<{ raw: string; duration: number }> {
+  const tgt = plan.size
+  const prep = await prepareRenderDir(project, workspaceId, dir, { useProxy: plan.quality === 'draft', quality: plan.quality, signal: jc.signal, progress: (f, m) => jc.progress(f * 0.08, m), output: tgt, fps: plan.fps })
+  jc.check()
+  jc.progress(0.09, 'Checking composition')
+  const lint = await steps.lint(dir, jc.signal)
+  if (lint.errors.length) throw new Error(`Composition lint failed: ${lint.errors.slice(0, 5).join('; ')}`)
+  jc.check()
+  const raw = path.join(dir, `render.${plan.format}`)
+  jc.progress(0.1, 'Rendering')
+  // HyperFrames writes every frame of the video it uses before drawing one: said now, not as a failure at 18%
+  const need = extractionBytes(project, { fps: plan.fps, size: tgt })
+  const free = need > 2 ** 30 ? await freeBytes(ctx().config.renderCacheDir) : undefined
+  if (free !== undefined && free < need * 1.15 + 2 ** 30)
+    throw new HttpError(
+      507,
+      'invalid',
+      `This export needs about ${gb(need * 1.15 + 2 ** 30)} GB of working space on the server for its video frames, and only ${gb(free)} GB is free. Export at 720p, or a part at a time (In to out), or free some space.`,
+    )
+  const workers = renderWorkers({ memoryMb: systemMemoryMb(), cpus: systemCpus(), concurrency: share, frames: Math.ceil(prep.duration * plan.fps) })
+  await steps.render(dir, raw, { fps: plan.fps, quality: plan.quality, format: plan.format, workers, signal: jc.signal, progress: (f) => jc.progress(0.1 + f * 0.8, 'Rendering'), project: prep.project })
+  return { raw, duration: prep.duration }
+}
+
+export async function exportRender(jc: JobContext, steps: RenderSteps = STEPS): Promise<ExportResult | ExportPreviewResult> {
   const input = jc.job.input as unknown as ExportRequest & { projectId: string }
   const row = await loadProjectRow(input.projectId)
   const whole = await hydrateAssets(row.doc, row.workspaceId)
@@ -608,31 +704,43 @@ export async function exportRender(jc: JobContext, steps: RenderSteps = { lint: 
     // Render natively at the requested size: the stage is scaled inside the composition so text, shapes and
     // captions are drawn at full resolution and source footage keeps its detail (no post-render upscale).
     const tgt = plan.size
-    const prep = await prepareRenderDir(project, row.workspaceId, dir, { useProxy: plan.quality === 'draft', quality: plan.quality, signal: jc.signal, progress: (f, m) => jc.progress(f * 0.08, m), output: tgt, fps: plan.fps })
-    jc.check()
-    jc.progress(0.09, 'Checking composition')
-    const lint = await steps.lint(dir, jc.signal)
-    if (lint.errors.length) throw new Error(`Composition lint failed: ${lint.errors.slice(0, 5).join('; ')}`)
-    jc.check()
-    const raw = path.join(dir, `render.${plan.format}`)
-    jc.progress(0.1, 'Rendering')
-    // HyperFrames writes every frame of the video it uses before drawing one: said now, not as a failure at 18%
-    const need = extractionBytes(project, { fps: plan.fps, size: tgt })
-    const free = need > 2 ** 30 ? await freeBytes(ctx().config.renderCacheDir) : undefined
-    if (free !== undefined && free < need * 1.15 + 2 ** 30)
-      throw new HttpError(
-        507,
-        'invalid',
-        `This export needs about ${gb(need * 1.15 + 2 ** 30)} GB of working space on the server for its video frames, and only ${gb(free)} GB is free. Export at 720p, or a part at a time (In to out), or free some space.`,
-      )
-    const workers = renderWorkers({ memoryMb: systemMemoryMb(), cpus: systemCpus(), concurrency: ctx().config.workerConcurrency, frames: Math.ceil(prep.duration * plan.fps) })
-    await steps.render(dir, raw, { fps: plan.fps, quality: plan.quality, format: plan.format, workers, signal: jc.signal, progress: (f) => jc.progress(0.1 + f * 0.8, 'Rendering'), project: prep.project })
+    const share = renderShare()
+    const cpus = systemCpus()
+    // an MP4 is made in parts when that is quicker (roadmap step 21): footage nothing is drawn over straight from the
+    // recording, what is drawn over it once, only the rest by the browser. Anything going wrong there makes it whole.
+    let made: { raw: string; duration: number; project?: Project } | undefined
+    if (plan.format === 'mp4' && steps.parts) {
+      const at = path.join(dir, 'parts')
+      try {
+        const r = await steps.parts(project, row.workspaceId, at, {
+          fps: plan.fps,
+          quality: plan.quality,
+          size: tgt,
+          useProxy: plan.quality === 'draft',
+          workers: renderWorkers({ memoryMb: systemMemoryMb(), cpus, concurrency: share, frames: Math.ceil(projectDuration(project) * plan.fps) }),
+          pieces: pieceSlots({ cpus, share }),
+          signal: jc.signal,
+          progress: (f, m) => jc.progress(f * 0.9, m),
+        })
+        if (r) {
+          made = { raw: r.file, duration: r.duration }
+          log.info('export made in parts', { jobId: jc.job.id, frames: r.frames, browserFrames: r.browserFrames, pictures: r.pictures, pieces: r.pieces, kept: r.kept, seconds: r.seconds })
+        }
+      } catch (err) {
+        if (jc.signal.aborted || err instanceof CancelledError) throw err
+        log.warn('export in parts failed; it is made whole', { jobId: jc.job.id, err })
+      }
+      if (!made) fs.rmSync(at, { recursive: true, force: true, maxRetries: 3 })
+    }
+    made ??= await renderWhole(jc, steps, project, row.workspaceId, dir, plan, share)
+    const raw = made.raw
     jc.check()
     // a draft preview is for looking at the edit: it skips loudness, which needs two more passes over the sound
     const lufs = input.format === 'gif' || input.preview ? undefined : loudnessLufs(input.loudness)
     if (lufs !== undefined) jc.progress(0.92, 'Normalising loudness')
     const final = lufs !== undefined ? await normalizeLoudness(raw, path.join(dir, `loud.${plan.format}`), lufs, { format: plan.format, signal: jc.signal }) : raw
     jc.check()
+    const prep = { duration: made.duration }
     if (input.preview) return await savePreview(jc, row, final, prep.duration)
     const out = await deliverable(final, input.format, dir, prep.duration, jc.signal)
     const ext = input.format

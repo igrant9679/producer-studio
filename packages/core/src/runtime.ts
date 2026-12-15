@@ -177,10 +177,33 @@ export class StageRenderer {
     }
   }
 
+  /**
+   * Export in parts (passes.ts): draw these layers and nothing else, on nothing, or on the canvas colour when
+   * `opaque`. They were worked out by evaluate() already.
+   */
+  renderLayers(layers: FrameLayer[], opaque: boolean) {
+    this.root.style.background = opaque ? safeColor(this.project.background, '#000000') : 'transparent'
+    this.rendering = true
+    try {
+      this.drawLayers(layers, 0)
+    } finally {
+      this.rendering = false
+    }
+  }
+
   private draw(t: number) {
     const frame = evaluate(this.project, t)
+    this.drawLayers(frame.layers, t)
+    if (this.opts.mode === 'preview') {
+      this.syncAudio(frame.audio, t)
+      this.releaseFar(t)
+      this.preloadAhead(t)
+    }
+  }
+
+  private drawLayers(layers: FrameLayer[], t: number) {
     const seen = new Set<string>()
-    for (const layer of frame.layers) {
+    for (const layer of layers) {
       seen.add(layer.itemId)
       this.drawLayer(layer, t)
     }
@@ -194,11 +217,6 @@ export class StageRenderer {
           this.setWaiting(id, false)
         }
       }
-    }
-    if (this.opts.mode === 'preview') {
-      this.syncAudio(frame.audio, t)
-      this.releaseFar(t)
-      this.preloadAhead(t)
     }
   }
 

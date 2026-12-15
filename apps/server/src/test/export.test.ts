@@ -3,13 +3,13 @@ import os from 'node:os'
 import path from 'node:path'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { addAsset, addItem, createAudioItem, createProject, createTextItem, createVideoItem, exportVideoTiming, generateCaptions, mainTrack, type Project } from '@producer/core'
+import { addAsset, addItem, createAudioItem, createProject, createTextItem, createVideoItem, exportVideoTiming, generateCaptions, mainTrack, type ExportResult, type Project } from '@producer/core'
 import { buildProducerTimeline, syntheticTranscript } from '../ai/produce'
 import { ctx } from '../context'
 import { assets, exportsTable, jobs } from '../db/schema'
 import { assetDoc } from '../dto'
 import { cancelJob, enqueue, getJob, onCancel } from '../jobs/queue'
-import { inlineContext } from '../jobs/worker'
+import { CancelledError, inlineContext } from '../jobs/worker'
 import { ffmpeg } from '../media/proc'
 import { probe, processAsset } from '../media/process'
 import { type RenderSteps, exportRender, lintComposition, parseRenderProgress, prepareRenderDir, renderArgs, renderWorkers, targetSize } from '../render/export'
@@ -235,6 +235,46 @@ describe('saving an export (PIP-28, PIP-2)', () => {
     const [video] = await ctx().db.select().from(assets).where(eq(assets.id, (await exportsOf(id))[0].assetId))
     expect(video.meta).toMatchObject({ jobId: id })
     expect(await getJob(id)).toMatchObject({ status: 'done', result: r })
+  })
+
+  it('an export made in parts is saved as it is; one whose parts fail is made whole (step 21)', async () => {
+    // the parts' video is the clip itself
+    let rendered = 0
+    const inParts: RenderSteps = {
+      ...steps(async () => void rendered++),
+      parts: async (_p, _w, dir) => {
+        fs.mkdirSync(dir, { recursive: true })
+        const file = path.join(dir, 'render.mp4')
+        fs.copyFileSync(clipFile, file)
+        return { file, duration: 2, frames: 60, browserFrames: 0, pictures: 0, pieces: 1, kept: 0, seconds: {} }
+      },
+    }
+    const a = await start()
+    const made = (await exportRender(a.jc, inParts)) as ExportResult
+    a.off()
+    expect(rendered).toBe(0)
+    expect(made.duration).toBeGreaterThan(1.5)
+    expect(await exportsOf(a.id)).toHaveLength(1)
+    // a part that fails: the browser makes it all, as it always did
+    const b = await start()
+    await exportRender(b.jc, { ...inParts, parts: async () => Promise.reject(new Error('ffmpeg went wrong')) })
+    b.off()
+    expect(rendered).toBe(1)
+    expect(await exportsOf(b.id)).toHaveLength(1)
+    // a cancel while the parts are made is a cancel, not a reason to start again the slow way
+    const c = await start()
+    await expect(
+      exportRender(c.jc, {
+        ...inParts,
+        parts: async () => {
+          await cancelJob(c.id)
+          await vi.waitFor(() => expect(c.jc.signal.aborted).toBe(true))
+          throw new CancelledError()
+        },
+      }),
+    ).rejects.toThrow(/Cancelled/)
+    c.off()
+    expect(rendered).toBe(1)
   })
 
   it('a cancel after the render finishes leaves no export and no video', async () => {

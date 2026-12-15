@@ -1,0 +1,71 @@
+# Exports made in parts (roadmap step 21) checked in the image production runs: Debian bookworm's ffmpeg (5.1) and
+# the headless Chrome the Dockerfile installs. A developer's ffmpeg is newer, and a piece is ffmpeg's work, so the
+# same export is made both ways here and every frame compared (src/test/parts-export.real.test.ts), with the tests of
+# the pieces themselves and the real-render tests that now go through the parts.
+# Runs on a push that changes how an export is made, and by hand.
+name: Exports in parts
+
+on:
+  push:
+    paths:
+      - 'apps/server/src/render/**'
+      - 'packages/core/src/passes.ts'
+      - 'packages/core/src/compile.ts'
+      - 'packages/core/src/runtime.ts'
+      - 'apps/server/src/test/pieces.test.ts'
+      - 'apps/server/src/test/parts-export.real.test.ts'
+      - '.github/workflows/exports-in-parts.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: exports-in-parts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bookworm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container: node:22-bookworm-slim
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+      HYPERFRAMES_NO_TELEMETRY: '1'
+      FFMPEG_PATH: /usr/bin/ffmpeg
+      FFPROBE_PATH: /usr/bin/ffprobe
+      CHROME_VERSION: 152.0.7977.30
+    steps:
+      - name: The image's tools (as the Dockerfile's runtime stage)
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates python3 make g++ \
+            ffmpeg tini unzip fontconfig fonts-liberation fonts-noto-color-emoji fonts-noto-cjk libnss3 \
+            libatk-bridge2.0-0 libatk1.0-0 libgbm1 libasound2 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 \
+            libxfixes3 libxext6 libx11-6 libxcb1 libpango-1.0-0 libcairo2 libcups2 libdrm2 libdbus-1-3 libexpat1 \
+            libglib2.0-0 libgomp1
+          ffmpeg -hide_banner -version | head -1
+      - uses: actions/checkout@v4
+      - run: npm ci --no-audit --no-fund
+      - name: Headless Chrome, as the Dockerfile installs it
+        run: |
+          timeout 900 node node_modules/@puppeteer/browsers/lib/main-cli.js install chrome-headless-shell@${CHROME_VERSION} --path /opt/chrome
+          echo "PRODUCER_HEADLESS_SHELL_PATH=/opt/chrome/chrome-headless-shell/linux-${CHROME_VERSION}/chrome-headless-shell-linux64/chrome-headless-shell" >> "$GITHUB_ENV"
+          echo "CHROME_PATH=/opt/chrome/chrome-headless-shell/linux-${CHROME_VERSION}/chrome-headless-shell-linux64/chrome-headless-shell" >> "$GITHUB_ENV"
+      - name: Sorting frames (core)
+        run: npx vitest run src/passes.test.ts
+        working-directory: packages/core
+      - name: Pieces, the check of this ffmpeg, and the export job's fallback
+        run: npx vitest run src/test/pieces.test.ts src/test/export.test.ts
+        working-directory: apps/server
+      - name: One export made both ways, every frame and the sound compared
+        run: npx vitest run src/test/parts-export.real.test.ts
+        working-directory: apps/server
+        env:
+          REAL_RENDER: '1'
+      - name: The real-render tests, now through the parts
+        run: npx vitest run src/test/colour-export.real.test.ts src/test/adjust-text.real.test.ts src/test/speed-export.real.test.ts src/test/brand-font.real.test.ts
+        working-directory: apps/server
+        env:
+          REAL_RENDER: '1'

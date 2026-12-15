@@ -132,10 +132,10 @@ export async function prepareVideoSource(
   assetId: string,
   windows: Window[] | undefined,
   dir: string,
-  opts: { info: ProbeResult; matrix: string; ext: string; quality: 'draft' | 'standard' | 'high'; signal?: AbortSignal },
+  opts: { info: ProbeResult; matrix: string; ext: string; quality: 'draft' | 'standard' | 'high'; signal?: AbortSignal; /** Leave the colours as they are (the reader converts them itself). */ keepColours?: boolean },
 ): Promise<PreparedSource[] | undefined> {
   const { info, matrix } = opts
-  const convert = needsColourConversion(info, matrix)
+  const convert = !opts.keepColours && needsColourConversion(info, matrix)
   const trim = !!windows && worthTrimming(windows, info.duration)
   if (!convert && !trim) return undefined
   const list = trim ? windows! : [{ from: 0, to: info.duration ?? 0 }]
