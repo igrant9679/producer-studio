@@ -1,6 +1,6 @@
 # The next roadmap, steps 20 to 24: prove it, speed it up, finish what's started
 
-*Written 14 December 2026, the day step 19 went live. Status: **approved the same day, with every recommendation. 20b is live (14 December); 20a is ready and waits for an AI key; step 21 is live (14 December, 61127c1); step 22 is live (16 December, 0e69d82).**
+*Written 14 December 2026, the day step 19 went live. Status: **approved the same day, with every recommendation. 20b is live (14 December); 20a is ready and waits for an AI key; step 21 is live (14 December, 61127c1); step 22 is live (16 December, 0e69d82); step 23 is live (16 December, 0e3b81b).**
 Steps 14 to 19 are in [roadmap-steps-14-19.md](roadmap-steps-14-19.md).*
 
 ## The short version
@@ -143,6 +143,11 @@ Each gets its own detailed plan when its turn comes.
 - Around fifteen short pages, one per job, written from what the screens really say, with a search box.
 - The page you are on offers its own help first. There is no floating help button.
 - A test fails when a page names a button that no longer exists, so the guide can't quietly go out of date.
+- *Done 16 December (0e3b81b).* Help (and the editor's Help) opens on Guides: 21 short guides, one per job, the page's
+  own first, with a search box that takes everyday words ("how do I get subtitles"); Ctrl K finds them too. Every
+  button a guide names is checked against the screen's own code: renaming 16 of them one at a time made the test fail
+  each time. Not done: the guides aren't given to agents or the space's AI, and the test can't tell a button that
+  moved to another screen in the same file.
 
 **24. Pictures to post.**
 - Pick a frame or a line from your video and get a thumbnail, a quote card or a carousel, in your brand's colours and fonts and

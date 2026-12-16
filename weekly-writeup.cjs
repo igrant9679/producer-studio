@@ -89,6 +89,7 @@ const AT_A_GLANCE = [
   ['14 Dec', 'Step 20, part 20b: Producer tells its own server when a page breaks; and Clean up this recording keeps the take you finished', 'Live 14 Dec'],
   ['14 Dec', 'Step 21, Faster exports: most MP4 exports in half the time or less, and an export after a small change quicker still', 'Live 14 Dec'],
   ['16 Dec', 'Step 22, Names spelled right: a list of your names for each space, found in transcripts and fixed in transcripts and captions when you choose', 'Live 16 Dec'],
+  ['16 Dec', 'Step 23, Help that answers: short guides for each job, this page’s first, searchable in your own words', 'Live 16 Dec'],
 ]
 
 const SECTIONS = [
@@ -563,6 +564,20 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Help that answers, roadmap step 23 (live)',
+    intro: 'Deployed at 2:14 PM on 16 December (0e3b81b) while no jobs were running; live at 2:17 PM. Help now explains how to do each job, not only the keyboard shortcuts.',
+    bullets: [
+      ['Where: ', 'press ? or Help on any page, or Help in the editor. It opens on Guides.'],
+      ['What is in it: ', '21 short guides, one per job: Producer AI, editing a recording of yourself, recording, conversations, shorts, cleaning up footage, voiceovers, cutting by words, captions, graphics, music, exporting, ready to post, sharing for approval, other languages, recipes, results, brand and rules, inviting people, agents, and usage. Each is three to five steps with the buttons named as they appear, what is good to know, and sometimes a button that takes you there.'],
+      ['This page first: ', 'the guides for the page you are on come first. In the editor that is captions, transcript, graphics, export and so on.'],
+      ['Search: ', 'type the job in your own words (“how do I get subtitles”, “invite my team”, “podcast”) and the right guide comes up. The search at the top of every page (Ctrl K) finds them too.'],
+      ['It can’t quietly go out of date: ', 'every button a guide names is checked against the screen’s own code by a test. If someone renames the button, the test fails until the guide is fixed. I proved it by renaming 16 of them, one at a time: the test failed every time.'],
+      ['Found while checking it: ', 'picking a guide from Ctrl K opened Help on the list instead of the guide, and Help could reopen by itself after coming back from the editor. Both fixed before release.'],
+      ['Tested: ', 'every automatic test passes in Producer; the one voice test that checks speed failed while the machine was busy and passed on its own. Looked at on a local copy: Help, search, a guide, Ctrl K and the editor’s Help.'],
+      ['Not yet: ', 'Claude or ChatGPT, when connected, can’t read the guides, and neither can your space’s AI. No floating help button, as you asked.'],
+    ],
+  },
+  {
     title: 'Names spelled right, roadmap step 22 (live)',
     intro: 'Deployed at 3:13 AM on 16 December (0e69d82) while no jobs were running; live at 3:15 AM. Each space keeps a list of its names, products and words, and Producer finds where a transcript has them wrong.',
     bullets: [
@@ -596,7 +611,7 @@ const SECTIONS = [
       ['20. Proof: ', 'I run the AI parts on real recordings, score them, and fix what scores badly. Producer also tells us when a page crashes for somebody, which nobody heard about before. Your list gets shorter. Under way.'],
       ['21. Faster exports: ', 'most MP4 exports in half the time or less, and quicker still after a small change. Live 14 December.'],
       ['22. Names spelled right: ', 'a list of your names, products and jargon for each space, found in transcripts and fixed in transcripts and captions when you choose. Live 16 December.'],
-      ['23. Help that answers: ', 'a searchable guide inside Producer. Today’s Help is keyboard shortcuts and About.'],
+      ['23. Help that answers: ', 'short guides for each job inside Help, the page’s own first, searchable in your own words. Live 16 December.'],
       ['24. Pictures to post: ', 'thumbnails, quote cards and carousels from your video, in your brand, in place of the “coming soon” tab.'],
       ['Not in it: ', 'the Claude and ChatGPT directories (after step 23), a phone app, made-up video to smooth cuts, avatars, and more drawing styles.'],
     ],
@@ -1071,6 +1086,7 @@ const HISTORY = [
   ['14 Dec 2026', 'Roadmap steps 20 to 24 approved with every recommendation (“go with your recommendations, without needing intervention from me”). Part 20b, crash reports, deployed with a fix to which take is kept. The scoring is ready and waits for your AI key. Took one repeated item off the waiting list.'],
   ['14 Dec 2026', 'Step 21, Faster exports, measured, built, compared frame by frame and deployed (“go ahead with step 21 without needing intervention from me”). Next on the roadmap: 22, Names spelled right; 20a still waits for your AI key.'],
   ['16 Dec 2026', 'Step 22, Names spelled right, measured, built and deployed (“go ahead with step 22 without needing intervention from me”). Next on the roadmap: 23, Help that answers; 20a still waits for your AI key.'],
+  ['16 Dec 2026', 'Step 23, Help that answers, built, checked and deployed (“continue and finish Step 23”). Topaz-style enhancing discussed and held for later at your request. Next on the roadmap: 24, Pictures to post; 20a still waits for your AI key.'],
 ]
 
 // ---------------------------------------------------------------- layout
