@@ -50,6 +50,7 @@ Everything in `packages/core/src/api.ts` is implemented with those shapes. Statu
 | Rules for the AI ("Memory") | `GET /api/workspaces/:id/rules` (viewer) → `{rules, canAdd}`; `POST` `{text, where?, from?}` (editor); `PATCH /:ruleId {text?, where?, on?}` and `DELETE /:ruleId` (an owner, or whoever saved it); `POST /rules/word {text}` → `{text}` (editor; the writer AI, metered). 409 past 30 rules or 2,000 characters for the rules that are on. Part 4c: `POST /rules/corrections` `{kind:'note', text, where?, occasion?, from?}` or `{kind:'graphic-off', graphics, occasion?, from?}` → `{kept, suggestion?}` (editor); `GET /rules/suggestions` → `{suggestions}` (none for a viewer); `POST /rules/suggestions/dismiss {ids}` (editor); `POST /rules` takes `corrections` (ids put aside) | ✅🧪 |
 | Graphics library ("Memory") | `GET /api/workspaces/:id/graphics` (viewer) → `{graphics, canAdd}` (a picture with its `asset` while the file is there, `canRender` when its drawing was kept; never the code); `POST /graphics/keep {projectId?, projectName?, graphics: KeepGraphic[]}` → `{added, used, full}` (editor); `PATCH /:graphicId {name}` and `DELETE /:graphicId` (an owner, or whoever kept it). `POST /api/ai/recording/graphics-picture/render` also takes `savedId` in place of `stillJobId` | ✅🧪 |
 | A website as B-roll (part 6c) | `GET /api/website` → `{available, why?}`; `POST /api/website {projectId, url, confirmed: true, width, height, duration ≤ 60, words?, ai?}` (editor; the address checked before queueing) → job `media.website` → `{asset, title, url, holds}` | ✅🧪 |
+| Names (step 22) | `GET /api/workspaces/:id/names` (viewer) → `{names, canEdit}`; `POST {right, heardAs?}` (editor) → `{name, added}` (a name with the same letters gets the new heard-as added to it); `PATCH /:nameId {right?, heardAs?}`, `DELETE /:nameId` (any editor). 400 for under 2 letters, over 60 characters, over 12 heard-as or a heard-as that is the name; 409 past 400 names or for a spelling already listed | ✅🧪 |
 | Write it for me (step 10b) | `POST /api/record/script {workspaceId, topic (3–400), minutes 0.5–10, note?}` (editor) → job `ai.record.script` → `{script, words, rules?}` | ✅🧪 |
 | Publisher link (step 12b) | `GET/PUT/DELETE /api/publisher/spaces/:ws` (`PUT {url, token}`, owner; never answers the token) · `POST /api/publisher/spaces/:ws/check` (owner) → `{link: PublisherLinkView \| null}` | 🧪 |
 | Send to Publisher (step 12b) | `POST /api/publisher/exports/:id/send` (editor) → job `publisher.send` → `{exportId, published}` · `GET /api/publisher/exports/:id/file?exp&sig` (no sign-in: the signature) | 🧪 |
@@ -1234,6 +1235,36 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   noise; the limit is 2.5), no step at any join, the sound's correlation above 0.99; in Debian 0.82. Each is in
   `src/test/parts-export.real.test.ts` (REAL_RENDER=1), also run in Debian bookworm's image with its ffmpeg 5.1 by
   `.github/workflows/exports-in-parts.yml`. WebM and GIF are made whole.
+- **Names spelled right** (roadmap step 22, 16 Dec 2026; migration v37 `space_names`, not synced). A space keeps its
+  names, products and words: the right spelling and what each tends to be heard as (Settings → Names,
+  `shell/names/NamesSettings.tsx`; `routes/names.ts`; up to 400, 12 heard-as each; any editor changes any of them).
+  **Nothing is changed by itself and the speech model is told nothing** (hints changed a real word in step 14): after
+  a recording is transcribed, the transcript panel shows **Names (n)** (`editor/panels/TranscriptNames.tsx`): each find
+  with the words around it, a play button, a tick and *Not this* (kept on `transcript.notNames` by time and name, so it
+  isn't offered again; a recording re-timed for cutting can offer it once more). **Ticked** to begin with: only what
+  can only be the name; a sound-alike or an everyday word ("cloud" listed for Claude, "railway" for Railway) waits for a
+  listen. **Change** writes the ticked ones into the transcript (the media record, every project that uses it) and the
+  captions made from it (one undo step; a name split over two captions goes whole into the first). Captions, shorts,
+  posts and dubbing read that transcript; re-timing for cuts keeps its words. **Correct** (select up to 6 words next to
+  each other, or press C) writes them as they should be and offers to add the name, heard as what was written.
+  **Finding** (`core/names.ts` `findNames`, pure; spans of 1–4 words with no 0.7 s pause): *listed* (its letters are a
+  heard-as), *spelling* (the name's own letters written another way: "chat GPT", "NGIN-X"), *sound* (a consonant sound
+  key, `soundKey`, within 0–2 of the name's by length, spelled at least half alike, 0.7 when two sounds off, about the
+  name's length) but never a single everyday word, and a run of everyday words only with the same sound key. Everyday
+  words = the 24,569 whole words of Whisper's vocabulary (`core/commonWords.ts`, generated by
+  `packages/core/scripts/build-common-words.mjs` from a whisper.cpp model, MIT), loaded on its own when the panel opens
+  (87 KB compressed). **Measured** (16 Dec, Kokoro saying 50 names in two sentences, two voices, heard by whisper.cpp
+  small.en, the editions' engine): Whisper wrote 85 of the 200 names wrong; 73 of them are found
+  (38 spelled another way, 35 by sound) and 12 are not (everyday words: "coke roll" for Kokoro, "versatile" for
+  Vercel, "lama"; and far ones: "Sertia" for Saoirse, "HeiJin" for HeyGen, "HueAway"). Half the sentences were kept out of the tuning: on them, 24 of 36 were
+  found before two fixes they showed up (a sound said twice across a vowel, "Superbase"; small numbers as words, "11
+  labs"), 32 of 36 after. Correcting a name once (listing what it was heard as) finds 48 of the 53 later mishearings.
+  On 14 real recordings (5,875 words, about 45 minutes) with all 50 names listed: 2 false offers, both "describe it"
+  for Descript, both unticked; the recordings' own misheard names are found unlisted ("Kirshbaum", "Minnata" for
+  Minnesota). `producer-bench/names22.ts` re-runs it. **The AI that writes** (posts, titles, scripts, graphics, the finish check, the
+  assistant; not cutting) is given the spellings after the space's rules (`services/spaceRules.ts` `spaceRulesBlock`,
+  `core/names.ts` `namesLine`), never what they are heard as; `rulesFollowed` still counts rules only. Desktop keeps
+  its own list (not synced). Agents can't read or change the list yet.
 - **Learn from results** (roadmap step 19, 14 Dec 2026; migration v35 `exports.facts`, `exports.results`,
   `publisher_links.results_at`/`results_error`). Publisher says how each sent video did; the website's Results page shows
   it beside the video. Rules in `core/results.ts` (pure), asking and keeping in `results.ts`, routes in

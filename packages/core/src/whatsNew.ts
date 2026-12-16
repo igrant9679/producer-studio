@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'names-spelled-right',
+    at: '2026-12-16T02:35:39-05:00',
+    title: 'Names spelled right',
+    text: 'Keep a list of the names, products and words your space uses, spelled right. In a transcript, Names shows the words that may be one of them, written the way the speech model heard it ("chat GPT", "Mogbilly", "Superbase"), with the words around them: tick the ones to change and press Change, and the transcript and its captions are fixed. Select a word and press Correct to fix it yourself and add it to the list, so it is found next time. Nothing changes until you choose, and the AI that writes your posts and titles spells them this way too.',
+    where: 'Settings → Names, and Transcript → Names',
+  },
+  {
     id: 'faster-exports',
     at: '2026-12-14T21:25:15-05:00',
     title: 'Faster exports',

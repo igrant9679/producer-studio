@@ -90,13 +90,15 @@ export interface RulesOption {
 
 /** Every request through `p` carries the space's rules after its instructions (the writer's, through `rules`). */
 export function followRules(p: AiProvider, block: RulesBlock): AiProvider {
-  if (!block.count) return p
+  // the space's names come with the block (services/spaceRules.ts) even when it has no rules
+  if (!block.count && !block.text) return p
   return {
     get id() {
       return p.id
     },
     get rulesFollowed() {
-      return block.count
+      // names alone are no rule followed
+      return block.count || undefined
     },
     status: () => p.status(),
     write: (req, onDelta, signal) => p.write({ ...req, rules: block.text }, onDelta, signal),

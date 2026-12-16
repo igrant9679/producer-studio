@@ -7,7 +7,7 @@ import { audit } from '../services/audit'
 import { mailEnabled, sendMail } from '../mail'
 import { inviteMail } from '../mail/messages'
 import { ctx } from '../context'
-import { agentKeys, activity, brandKits, comments, exportsTable, invites, jobs, memberships, projects, shareLinks, users, workspaces, spaceCorrections, spaceGraphics, spaceRecipes, spaceRules, publisherLinks } from '../db/schema'
+import { agentKeys, activity, brandKits, comments, exportsTable, invites, jobs, memberships, projects, shareLinks, users, workspaces, spaceCorrections, spaceGraphics, spaceNames, spaceRecipes, spaceRules, publisherLinks } from '../db/schema'
 import { recordActivity } from '../services/activity'
 import { HttpError, body, memberRole, notFound, requireRole, roleAtLeast } from '../http'
 import { newId, randomToken } from '../ids'
@@ -88,6 +88,7 @@ export async function purgeWorkspace(id: string): Promise<void> {
     await tx.delete(activity).where(eq(activity.workspaceId, id))
     // no foreign key holds these to the space ("Memory", v23 and v24)
     await tx.delete(spaceRules).where(eq(spaceRules.workspaceId, id))
+    await tx.delete(spaceNames).where(eq(spaceNames.workspaceId, id))
     await tx.delete(spaceGraphics).where(eq(spaceGraphics.workspaceId, id))
     await tx.delete(spaceRecipes).where(eq(spaceRecipes.workspaceId, id))
     await tx.delete(spaceCorrections).where(eq(spaceCorrections.workspaceId, id))

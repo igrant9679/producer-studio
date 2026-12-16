@@ -1,0 +1,46 @@
+/* Names spelled right (roadmap step 22): Settings → Names, beside the rules' own styles (rules/rules.css). */
+.ps-name-right {
+  font-weight: 600;
+}
+.ps-name-heard {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.ps-name-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ps-surface-2, rgba(127, 127, 127, 0.14));
+  font-size: 12px;
+  line-height: 18px;
+}
+.ps-name-chip button {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  opacity: 0.6;
+  cursor: pointer;
+}
+.ps-name-chip button:hover {
+  opacity: 1;
+}
+.ps-name-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 10px;
+}
+@media (max-width: 560px) {
+  .ps-name-add {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ps-name-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+}

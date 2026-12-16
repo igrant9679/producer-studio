@@ -2,7 +2,7 @@
 // on every AI call that names an area (ai/provider.ts getProvider(scope, feature, { rules })), so one space's rules
 // never reach another's prompts.
 import { asc, eq, inArray } from 'drizzle-orm'
-import { type RuleArea, type RuleFrom, type RuleWhere, type RulesBlock, type SpaceRule, rulesBlock } from '@producer/core'
+import { type RuleArea, type RuleFrom, type RuleWhere, type RulesBlock, type SpaceRule, namesLine, rulesBlock } from '@producer/core'
 import { ctx } from '../context'
 import { spaceRules, users } from '../db/schema'
 
@@ -47,8 +47,16 @@ export async function deleteRule(id: string): Promise<void> {
   await ctx().db.delete(spaceRules).where(eq(spaceRules.id, id))
 }
 
-/** The block of the space's rules for one area's AI ('all': the assistant). Empty with no space or no rules. */
+/**
+ * The block of the space's rules for one area's AI ('all': the assistant), with the space's names after them (roadmap
+ * step 22) for every area that writes words (not cutting). Empty with no space, or no rules and no names. `count` is
+ * the rules alone.
+ */
 export async function spaceRulesBlock(workspaceId: string | undefined, area: RuleArea | 'all'): Promise<RulesBlock> {
   if (!workspaceId) return { text: '', count: 0 }
-  return rulesBlock(await listRules(workspaceId), area)
+  const block = rulesBlock(await listRules(workspaceId), area)
+  if (area === 'cutting') return block
+  const { listNames } = await import('./spaceNames')
+  const line = namesLine(await listNames(workspaceId))
+  return line ? { ...block, text: block.text ? `${block.text}\n\n${line}` : line } : block
 }

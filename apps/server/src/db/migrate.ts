@@ -1,5 +1,5 @@
 // Idempotent schema creation + a schema_version table for later migrations. Runs identically on PGlite and Postgres.
-export const SCHEMA_VERSION = 36
+export const SCHEMA_VERSION = 37
 
 export const DDL_V1 = `
 CREATE TABLE IF NOT EXISTS schema_version (id integer PRIMARY KEY, version integer NOT NULL, updated_at double precision NOT NULL);
@@ -1035,6 +1035,23 @@ CREATE TABLE IF NOT EXISTS crash_people (
 );
 `
 
+/**
+ * v37 (roadmap step 22, names spelled right): a space's names, products and words of its own, with what each tends to be
+ * heard as (core/names.ts). One row per right spelling. Not synced.
+ */
+export const DDL_V37 = `
+CREATE TABLE IF NOT EXISTS space_names (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL,
+  "right" text NOT NULL,
+  heard_as jsonb NOT NULL DEFAULT '[]'::jsonb,
+  created_by text NOT NULL,
+  created_at double precision NOT NULL,
+  updated_at double precision NOT NULL
+);
+CREATE INDEX IF NOT EXISTS space_names_workspace_idx ON space_names(workspace_id);
+`
+
 /** Ordered migrations after v1: [version, sql]. Append here; never edit a shipped entry. */
 export const MIGRATIONS: Array<[number, string]> = [
   [2, DDL_V2],
@@ -1072,4 +1089,5 @@ export const MIGRATIONS: Array<[number, string]> = [
   [34, DDL_V34],
   [35, DDL_V35],
   [36, DDL_V36],
+  [37, DDL_V37],
 ]

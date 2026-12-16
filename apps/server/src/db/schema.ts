@@ -592,6 +592,17 @@ export const spaceRules = pgTable('space_rules', {
   updatedAt: ms('updated_at').notNull(),
 })
 
+/** v37: the space's names, products and words, with what each is heard as (roadmap step 22, core/names.ts). Not synced. */
+export const spaceNames = pgTable('space_names', {
+  id: text('id').primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  right: text('right').notNull(),
+  heardAs: jsonb('heard_as').$type<string[]>().notNull(),
+  createdBy: text('created_by').notNull(),
+  createdAt: ms('created_at').notNull(),
+  updatedAt: ms('updated_at').notNull(),
+})
+
 /** v32: the space's recipes (roadmap step 15; core/recipes.ts). Their runs are 'recipe.run' jobs. Not synced. */
 export const spaceRecipes = pgTable('space_recipes', {
   id: text('id').primaryKey(),
@@ -802,4 +813,4 @@ export const crashPeople = pgTable(
   (t) => [primaryKey({ columns: [t.crashId, t.person] })],
 )
 
-export const schema = { crashGroups, crashPeople, users, sessions, workspaces, memberships, invites, projects, assets, jobs, exportsTable, shareLinks, shareDecisions, comments, activity, brandKits, voiceProfiles, tombstones, devices, workspaceAiSettings, aiKeys, aiKeyShares, userPreferences, projectVersions, idempotencyKeys, rateWindows, usageDaily, workspaceUsageSettings, extraBrandKits, brandFonts, spaceSettings, spaceRules, spaceGraphics, spaceCorrections, memberSettings, authTokens, syncHorizon, auditLog, presenceRows, uploadSessions }
+export const schema = { crashGroups, crashPeople, users, sessions, workspaces, memberships, invites, projects, assets, jobs, exportsTable, shareLinks, shareDecisions, comments, activity, brandKits, voiceProfiles, tombstones, devices, workspaceAiSettings, aiKeys, aiKeyShares, userPreferences, projectVersions, idempotencyKeys, rateWindows, usageDaily, workspaceUsageSettings, extraBrandKits, brandFonts, spaceSettings, spaceRules, spaceNames, spaceGraphics, spaceCorrections, memberSettings, authTokens, syncHorizon, auditLog, presenceRows, uploadSessions }

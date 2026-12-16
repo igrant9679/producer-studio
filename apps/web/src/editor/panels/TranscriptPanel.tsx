@@ -1,10 +1,10 @@
 // Transcript-based editing, Descript-style: words of the selected (or main-track) media; click or arrow to a word
 // to jump to it, select + Delete to cut it (it stays, struck through) and R to restore it; filler words from an
-// editable list; speaker labels; pauses; search.
+// editable list; speaker labels; pauses; search; Correct and the space's names (TranscriptNames.tsx, step 22).
 import type { Item, Project, StruckWord, Transcript as TranscriptT, TranscriptWord } from '@producer/core'
 import { assignSpeaker, cutNeighbour, cutSourceRanges, fillerKey, fillerList, findItem, isEditable, itemWords, mainTrack, matchFillers, removeSilences, renameSpeaker, restoreCut, setFillerWords, sourceRange, speakerAt, speakersOf, struckWords } from '@producer/core'
 import clsx from 'clsx'
-import { ChevronDown, Eraser, FileText, Loader2, Plus, RotateCcw, Scissors, Search, Timer, X } from 'lucide-react'
+import { ChevronDown, Eraser, FileText, Loader2, Plus, RotateCcw, Scissors, Search, SpellCheck, Timer, Type, X } from 'lucide-react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { api, waitForJob } from '../../lib/api'
 import { canEdit, useSession } from '../../lib/session'
@@ -13,6 +13,7 @@ import { viewOnlyTip } from '../../shell/ui'
 import { LOCKED_NOTE, captionsAtLeastOneFrame } from '../actions'
 import { Empty } from '../controls'
 import { TranscribeLanguage, transcribeLanguage } from './TranscribeLanguage'
+import { CorrectWords, NamesReview, correctable, saveTranscript as saveRecord, useNameFinds } from './TranscriptNames'
 import { useEditor } from '../store'
 import './captions.css'
 
@@ -244,6 +245,8 @@ export function TranscriptPanel() {
   const [busy, setBusy] = useState<string | null>(null)
   const [showFillers, setShowFillers] = useState(false)
   const [editingSpeaker, setEditingSpeaker] = useState<number | null>(null)
+  const [correcting, setCorrecting] = useState(false)
+  const [showNames, setShowNames] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
   const dragging = useRef<number | null>(null)
 
@@ -290,6 +293,13 @@ export function TranscriptPanel() {
   const missingIds = [...new Set(items.filter((i) => 'assetId' in i && !project.assets[i.assetId]?.transcript).map((i) => (i as { assetId: string }).assetId))]
   const selLive = words.filter((w) => sel.has(w.key) && !w.struck)
   const selStruck = words.filter((w) => sel.has(w.key) && w.struck)
+  const fix = gate.can && !demo ? correctable(project, selLive) : null
+  const assetIds = useMemo(() => [...new Set(items.filter(isMedia).map((i) => i.assetId))], [items])
+  const finds = useNameFinds(project, assetIds)
+  useEffect(() => {
+    if (!finds.length) setShowNames(false)
+  }, [finds.length])
+  useEffect(() => setCorrecting(false), [sel])
   const speakers = useMemo(() => [...new Set(items.flatMap((i) => (isMedia(i) && project.assets[i.assetId]?.transcript ? speakersOf(project.assets[i.assetId].transcript!) : [])))], [items, records]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Cut words (live ones; struck ones are already out) from their clips. */
@@ -366,10 +376,7 @@ export function TranscriptPanel() {
   }
 
   /** A changed transcript (speaker labels): on the clip for every project that uses it, outside undo. */
-  const saveTranscript = (assetId: string, tr: TranscriptT) => {
-    useEditor.getState().updateMedia({ id: assetId, transcript: tr })
-    if (!demo) api.setTranscript(assetId, tr).catch(toastError)
-  }
+  const saveTranscript = saveRecord
 
   const renameAt = (i: number, to: string | null) => {
     setEditingSpeaker(null)
@@ -429,6 +436,16 @@ export function TranscriptPanel() {
   const seekTo = (w: W) => {
     useEditor.getState().setPlaying(false)
     useEditor.getState().setPlayhead(w.start + (w.struck ? 0 : 0.001))
+  }
+
+  /** Play from a word of a recording, if it is in the clips shown (false when it was cut). */
+  const seekSource = (assetId: string, srcStart: number) => {
+    const w = words.find((x) => x.assetId === assetId && !x.struck && Math.abs(x.srcStart - srcStart) < 1e-6)
+    if (!w) return false
+    seekTo(w)
+    useEditor.getState().setPlaying(true)
+    window.setTimeout(() => useEditor.getState().setPlaying(false), Math.max(1200, (w.end - w.start) * 1000 + 1500))
+    return true
   }
 
   const onWordDown = useCallback((e: React.MouseEvent, i: number) => {
@@ -523,6 +540,10 @@ export function TranscriptPanel() {
         setSel(new Set([words[i].key]))
         seekTo(words[i])
       }
+    } else if (!mod && !e.altKey && e.key.toLowerCase() === 'c' && fix) {
+      e.preventDefault()
+      e.stopPropagation()
+      setCorrecting(true)
     } else if (mod && e.key.toLowerCase() === 'a') {
       e.preventDefault()
       e.stopPropagation()
@@ -575,7 +596,19 @@ export function TranscriptPanel() {
             <RotateCcw size={13} /> Restore {selStruck.length}
           </button>
         )}
+        {fix && (
+          <button className="btn sm" aria-expanded={correcting} onClick={() => setCorrecting((v) => !v)} data-tip="Write these words as they should be: in the transcript and its captions">
+            <Type size={13} /> Correct
+          </button>
+        )}
+        {finds.length > 0 && gate.can && (
+          <button className="btn sm" aria-expanded={showNames} onClick={() => setShowNames((v) => !v)} data-tip="Words that may be one of this space’s names, spelled wrong">
+            <SpellCheck size={13} /> Names ({finds.length})
+          </button>
+        )}
       </div>
+      {fix && correcting && <CorrectWords key={fix.starts.join('|')} picked={fix} onDone={() => (setCorrecting(false), boxRef.current?.focus())} />}
+      {showNames && finds.length > 0 && <NamesReview finds={finds} seek={seekSource} onClose={() => setShowNames(false)} />}
       {showFillers && <FillerList counts={counts} />}
       {sel.size > 0 && (
         <div className="row tr-assign">

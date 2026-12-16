@@ -77,6 +77,8 @@ export function settingsSections(desktop: boolean): Array<{ id: string; title: s
     { id: 'appearance', title: 'Appearance', keywords: 'theme dark light text size accent colour density motion' },
     { id: 'account', title: desktop ? 'Account & sync' : 'Account & devices', keywords: 'account sync cloud devices desktop link' },
     { id: 'ai', title: 'AI providers', keywords: 'ai model key claude anthropic openai gemini provider' },
+    { id: 'rules', title: 'Rules for the AI', keywords: 'rules memory ai follow style' },
+    { id: 'names', title: 'Names', keywords: 'names spelling spelled transcript captions words products people jargon heard' },
     ...(desktop
       ? [
           { id: 'dictation', title: 'Dictation', keywords: 'dictation voice typing microphone' },
