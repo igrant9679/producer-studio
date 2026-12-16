@@ -88,6 +88,7 @@ const AT_A_GLANCE = [
   ['14 Dec', 'The next roadmap (steps 20 to 24) written and added to the list of what I’m waiting on', 'Approved 14 Dec'],
   ['14 Dec', 'Step 20, part 20b: Producer tells its own server when a page breaks; and Clean up this recording keeps the take you finished', 'Live 14 Dec'],
   ['14 Dec', 'Step 21, Faster exports: most MP4 exports in half the time or less, and an export after a small change quicker still', 'Live 14 Dec'],
+  ['16 Dec', 'Step 22, Names spelled right: a list of your names for each space, found in transcripts and fixed in transcripts and captions when you choose', 'Live 16 Dec'],
 ]
 
 const SECTIONS = [
@@ -562,6 +563,20 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Names spelled right, roadmap step 22 (live)',
+    intro: 'Deployed at 3:13 AM on 16 December (0e69d82) while no jobs were running; live at 3:15 AM. Each space keeps a list of its names, products and words, and Producer finds where a transcript has them wrong.',
+    bullets: [
+      ['Where: ', 'Settings → Names for the list. In the editor, Transcript → Names (the number is how many it found) and Correct.'],
+      ['How it works: ', 'Names lists each word that may be one of yours, with the words around it, a play button and a tick. Nothing changes until you press Change; then the transcript and its captions are fixed, and shorts, posts and dubbing read the fixed transcript. Only finds that can only be the name start ticked. Everyday words (“cloud” for Claude) and sound-alikes wait for you to listen.'],
+      ['Correct: ', 'select a word, type how it should be written, and Producer offers to add it to the list, so the same mistake is found next time.'],
+      ['What it doesn’t do: ', 'tell the speech model the names. That changed a real word when I tried it in step 14. The AI that writes posts, titles and graphics is given the spellings.'],
+      ['Measured: ', 'I had Producer’s voice say 50 names (ChatGPT, Moghbeli, Supabase, Niamh and others) twice each in two voices, and Producer’s Whisper wrote 85 of the 200 wrong. 73 of those are found. I tuned on half of them; on the other half 24 of 36 were found at first, and 32 after two fixes that half showed up. Once you have corrected a name, 48 of its 53 later mishearings are found.'],
+      ['False alarms: ', 'on 14 real recordings, about 45 minutes, with all 50 names listed: 2, both “describe it” offered as Descript and left unticked. Names misheard in those recordings were found without being listed: “Kirshbaum” for Kirschbaum, “Minnata” for Minnesota.'],
+      ['Tested: ', 'every automatic test passes in Producer; one voice test that checks speed failed while the machine was busy and passed when run again on its own. Looked at on a local copy: two mistakes found and fixed (a name already right was offered again with the word after it, and a name split over two caption lines wasn’t fixed in the captions).'],
+      ['Not yet: ', 'agents (Claude, ChatGPT) can’t read or change the list, and the website and the desktop app keep separate lists. It has only met voices made by Producer, not yours.'],
+    ],
+  },
+  {
     title: 'Faster exports, roadmap step 21 (live)',
     intro: 'Deployed at 9:54 PM on 14 December (61127c1) while no jobs were running. Most MP4 exports now take half the time or less, and the joins don’t show.',
     bullets: [
@@ -580,7 +595,7 @@ const SECTIONS = [
       ['The short answer: ', 'nineteen steps are live and the parts that use AI have hardly been measured. Make what exists dependable, quick and easy to learn, and add only one new thing to make.'],
       ['20. Proof: ', 'I run the AI parts on real recordings, score them, and fix what scores badly. Producer also tells us when a page crashes for somebody, which nobody heard about before. Your list gets shorter. Under way.'],
       ['21. Faster exports: ', 'most MP4 exports in half the time or less, and quicker still after a small change. Live 14 December.'],
-      ['22. Names spelled right: ', 'a list of your names, products and jargon for each space, used in transcripts, captions and posts.'],
+      ['22. Names spelled right: ', 'a list of your names, products and jargon for each space, found in transcripts and fixed in transcripts and captions when you choose. Live 16 December.'],
       ['23. Help that answers: ', 'a searchable guide inside Producer. Today’s Help is keyboard shortcuts and About.'],
       ['24. Pictures to post: ', 'thumbnails, quote cards and carousels from your video, in your brand, in place of the “coming soon” tab.'],
       ['Not in it: ', 'the Claude and ChatGPT directories (after step 23), a phone app, made-up video to smooth cuts, avatars, and more drawing styles.'],
@@ -1055,6 +1070,7 @@ const HISTORY = [
   ['14 Dec 2026', 'Step 19, Learn from results, built, tested and deployed in Publisher and Producer (“go ahead with step 19 without needing intervention from me”). Roadmap steps 14 to 19 are done; nothing new is started.'],
   ['14 Dec 2026', 'Roadmap steps 20 to 24 approved with every recommendation (“go with your recommendations, without needing intervention from me”). Part 20b, crash reports, deployed with a fix to which take is kept. The scoring is ready and waits for your AI key. Took one repeated item off the waiting list.'],
   ['14 Dec 2026', 'Step 21, Faster exports, measured, built, compared frame by frame and deployed (“go ahead with step 21 without needing intervention from me”). Next on the roadmap: 22, Names spelled right; 20a still waits for your AI key.'],
+  ['16 Dec 2026', 'Step 22, Names spelled right, measured, built and deployed (“go ahead with step 22 without needing intervention from me”). Next on the roadmap: 23, Help that answers; 20a still waits for your AI key.'],
 ]
 
 // ---------------------------------------------------------------- layout

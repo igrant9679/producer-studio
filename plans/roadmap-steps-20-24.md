@@ -1,6 +1,6 @@
 # The next roadmap, steps 20 to 24: prove it, speed it up, finish what's started
 
-*Written 14 December 2026, the day step 19 went live. Status: **approved the same day, with every recommendation. 20b is live (14 December); 20a is ready and waits for an AI key; step 21 is live (14 December, 61127c1).**
+*Written 14 December 2026, the day step 19 went live. Status: **approved the same day, with every recommendation. 20b is live (14 December); 20a is ready and waits for an AI key; step 21 is live (14 December, 61127c1); step 22 is live (16 December, 0e69d82).**
 Steps 14 to 19 are in [roadmap-steps-14-19.md](roadmap-steps-14-19.md).*
 
 ## The short version
@@ -130,6 +130,14 @@ Each gets its own detailed plan when its turn comes.
 - Corrections are made after listening, by sound, and shown before they are applied. Giving the speech model hints changed a
   real word in step 14, so I won't rely on that.
 - Captions, shorts, posts and dubbing all read the corrected transcript.
+- *Done 16 December (0e69d82).* Settings → Names keeps the list; in a transcript, Names lists what may be one of them with
+  the words around it, a play button and a tick, and nothing changes until Change. Correct fixes a word and offers to add
+  it. The speech model is told nothing; the AI that writes is given the spellings. Measured with 50 names said twice in
+  two voices (Kokoro) and heard by Producer's own Whisper: it wrote 85 of 200 wrong, and 73 of those are found. On the
+  half kept out of tuning, 24 of 36 before two fixes it showed ("Superbase", "11 labs"), 32 after. Once a name has been
+  corrected, 48 of its 53 later mishearings are found. On 14 real recordings (about 45 minutes) with all 50 names
+  listed: 2 false offers, both left unticked. Not done: agents can't read the list yet; website and desktop keep
+  separate lists.
 
 **23. Help that answers.**
 - Around fifteen short pages, one per job, written from what the screens really say, with a search box.
