@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'help-that-answers',
+    at: '2026-12-16T13:26:57-05:00',
+    title: 'Help that answers',
+    text: 'Help now opens on short guides, one for each job: make shorts, edit a recording of yourself, add captions, fix misheard names, export and check, share for approval, invite people and more. The guides for the page you are on come first, and you can search them with your own words, like “how do I get subtitles”. The search at the top (Ctrl K) finds them too. Each step names the buttons exactly as they appear.',
+    where: 'Help (?) and the editor’s Help → Guides',
+  },
+  {
     id: 'names-spelled-right',
     at: '2026-12-16T02:35:39-05:00',
     title: 'Names spelled right',

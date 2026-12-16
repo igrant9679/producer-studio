@@ -114,7 +114,7 @@ describe('Help on the finish', () => {
   it('lists every finish and says what changing one costs', () => {
     useEditor.getState().load({ project: createProject({ id: 'p1', name: 'Film' }), version: 1, projectId: 'p1', demo: false, workspaceId: 'w1' })
     useEditor.getState().set({ shortcutsOpen: true })
-    render(<HelpDialog />)
+    render(<HelpDialog />, { wrapper: MemoryRouter })
     const dlg = screen.getByRole('dialog', { name: 'Help' })
     fireEvent.click(within(dlg).getByRole('tab', { name: 'Shots, finish and the beat' }))
     const text = within(dlg).getByRole('tabpanel', { name: 'Shots, finish and the beat' }).textContent ?? ''

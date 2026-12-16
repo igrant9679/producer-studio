@@ -101,7 +101,7 @@ export function TopBar() {
       <div className="row ed-top-r">
         <PresenceAvatars />
         <ThemeMenu />
-        <button className="ed-tbtn ed-top-wide" {...tipProps('Help', 'Every shortcut in the editor, and how to use the media library.', '?')} onClick={() => useEditor.setState({ shortcutsOpen: true })}>
+        <button className="ed-tbtn ed-top-wide" {...tipProps('Help', 'How to do each job step by step, every shortcut in the editor, and how to use the media library.', '?')} onClick={() => useEditor.setState({ shortcutsOpen: true })}>
           <CircleHelp size={16} />
         </button>
         <FinishCheckButton />

@@ -2,9 +2,11 @@
 // project, jump to a page or a Settings section, change the theme, and whatever the space holds that matches (words
 // said in a clip, a voiceover's text, a script's narration...). Keyboard first: type, arrows, Enter, Escape.
 import type { SearchHit } from '@producer/core'
-import { AudioLines, Clapperboard, Download, FileText, Film, FolderOpen, Home, Image as ImageIcon, LayoutTemplate, Mic, Monitor, Moon, Palette, Search, Send, Settings, Sparkles, Sun, Trash2, Upload, User, Users, Video, Activity, TrendingUp } from 'lucide-react'
+import { AudioLines, BookOpen, Clapperboard, Download, FileText, Film, FolderOpen, Home, Image as ImageIcon, LayoutTemplate, Mic, Monitor, Moon, Palette, Search, Send, Settings, Sparkles, Sun, Trash2, Upload, User, Users, Video, Activity, TrendingUp } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { guidesFor, searchGuides } from '../../help/guideSearch'
+import { openHelp } from '../../help/helpStore'
 import { api, HttpError } from '../../lib/api'
 import { useAppearance } from '../../lib/appearance'
 import { canEdit, useSession } from '../../lib/session'
@@ -145,8 +147,10 @@ export function CommandPalette({ onClose, onNewVideo }: { onClose: () => void; o
     )
     // step 17: the same words looked for in what the space's clips show
     const look: Row[] = term.length >= 2 && workspaceId ? [{ id: 'footage', group: 'Your footage', title: `Find “${term}” in your footage`, detail: 'What your clips show, and what is said in them', icon: <ImageIcon size={15} />, run: () => navigate(`/library?tab=assets&q=${encodeURIComponent(term)}`) }] : []
-    return term ? [...res, ...cmd, ...look] : cmd
-  }, [commands, term, hits, workspaceId, navigate])
+    // step 23: the guides for the job typed, opened in Help
+    const help: Row[] = term ? searchGuides(term, guidesFor(desktop)).slice(0, 3).map((g) => ({ id: `guide-${g.id}`, group: 'Help', title: g.title, detail: 'How to do it, step by step', icon: <BookOpen size={15} />, run: () => openHelp(g.id) })) : []
+    return term ? [...res, ...cmd, ...help, ...look] : cmd
+  }, [commands, term, hits, workspaceId, navigate, desktop])
 
   useEffect(() => setHi(0), [term, rows.length])
   useEffect(() => {

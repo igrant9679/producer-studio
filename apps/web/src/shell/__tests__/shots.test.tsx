@@ -110,7 +110,7 @@ describe('Help on shots', () => {
   it('lists every shot and says how to change one', () => {
     useEditor.getState().load({ project: createProject({ id: 'p1', name: 'Film' }), version: 1, projectId: 'p1', demo: false, workspaceId: 'w1' })
     useEditor.getState().set({ shortcutsOpen: true })
-    render(<HelpDialog />)
+    render(<HelpDialog />, { wrapper: MemoryRouter })
     const dlg = screen.getByRole('dialog', { name: 'Help' })
     fireEvent.click(within(dlg).getByRole('tab', { name: 'Shots, finish and the beat' }))
     const panel = within(dlg).getByRole('tabpanel', { name: 'Shots, finish and the beat' })

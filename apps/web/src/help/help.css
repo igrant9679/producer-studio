@@ -1,0 +1,24 @@
+/* Help's guides (roadmap step 23): shared by the shell's Help and the editor's, so only variables both define. */
+.help-browser { display: flex; flex-direction: column; gap: 14px; min-height: min(56vh, 460px); } /* the window doesn't jump as results change */
+.help-search { position: relative; }
+.help-search > svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--text-2); pointer-events: none; }
+.help-search input { width: 100%; padding-left: 32px; }
+.help-head { margin: 2px 0 6px; }
+.help-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 6px; }
+.help-row { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.help-row:hover, .help-row:focus-visible { border-color: var(--accent); background: var(--surface-2); }
+.help-row-icon { flex: none; margin-top: 2px; color: var(--accent); }
+.help-row-title { display: block; font-weight: 600; color: var(--text); }
+.help-row-summary { display: block; margin-top: 2px; font-size: 0.8125rem; line-height: 1.45; color: var(--text-2); }
+.help-none p { margin: 0 0 8px; }
+.help-guide { max-width: 64ch; line-height: 1.6; }
+.help-back { margin: 0 0 10px -6px; }
+.help-guide-title { margin: 0 0 4px; font-size: 1.0625rem; color: var(--text); }
+.help-guide-summary { margin: 0 0 12px; color: var(--text-2); }
+.help-steps { margin: 0 0 14px; padding-left: 22px; color: var(--text); }
+.help-steps li { margin: 0 0 8px; padding-left: 2px; }
+.help-notes-head { margin: 4px 0 6px; }
+.help-notes { margin: 0 0 14px; padding-left: 18px; color: var(--text-2); font-size: 0.875rem; }
+.help-notes li { margin: 0 0 6px; }
+.help-ui { font-weight: 600; color: var(--text); white-space: nowrap; }
+.help-go { margin-top: 2px; }

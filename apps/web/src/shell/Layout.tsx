@@ -57,6 +57,7 @@ import { EditConversationModal } from './EditConversation'
 import { EditRecordingModal } from './EditRecording'
 import { MakeShortsModal } from './MakeShorts'
 import { GlobalSearch } from './palette/CommandPalette'
+import { useHelp } from '../help/helpStore'
 import { QueueNote } from './components/QueueNote'
 import { Avatar, Logo, MenuList, Popover, Progress, SkipLink, Spinner, focusables, spaceColor, useClickOutside, useEditGate, useEscapeLayer, useFilePicker } from './ui'
 import { JOB_LABELS, formatDuration, relativeTime } from './util'
@@ -425,6 +426,16 @@ export function Layout({ children }: { children: ReactNode }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+
+  // Help asked for from elsewhere (a guide found with Ctrl K): only an ask made while this is on screen, not one from
+  // before (coming back from the editor must not open Help by itself)
+  const helpAsk = useHelp((s) => s.ask)
+  const seenAsk = useRef(helpAsk)
+  useEffect(() => {
+    if (helpAsk === seenAsk.current) return
+    seenAsk.current = helpAsk
+    setModal('help')
+  }, [helpAsk])
 
   const close = useCallback(() => setModal(undefined), [])
   const inviteTip = currentWs && !canInvite(currentWs) ? ONLY_OWNERS_INVITE : 'Invite members'

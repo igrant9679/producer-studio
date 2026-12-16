@@ -167,7 +167,7 @@ describe('the brief and the script', () => {
   it('Help explains it under “Shots, finish and the beat”', () => {
     S().load({ project: createProject({ id: 'p1', name: 'Film' }), version: 1, projectId: 'p1', demo: false, workspaceId: 'w1' })
     S().set({ shortcutsOpen: true })
-    render(<HelpDialog />)
+    render(<HelpDialog />, { wrapper: MemoryRouter })
     const dlg = screen.getByRole('dialog', { name: 'Help' })
     fireEvent.click(within(dlg).getByRole('tab', { name: 'Shots, finish and the beat' }))
     const text = within(dlg).getByRole('tabpanel', { name: 'Shots, finish and the beat' }).textContent ?? ''
@@ -179,7 +179,7 @@ describe('the brief and the script', () => {
   it('Help lists the four newer drawing styles there (part 5d)', () => {
     S().load({ project: createProject({ id: 'p1', name: 'Film' }), version: 1, projectId: 'p1', demo: false, workspaceId: 'w1' })
     S().set({ shortcutsOpen: true })
-    render(<HelpDialog />)
+    render(<HelpDialog />, { wrapper: MemoryRouter })
     const dlg = screen.getByRole('dialog', { name: 'Help' })
     fireEvent.click(within(dlg).getByRole('tab', { name: 'Shots, finish and the beat' }))
     const text = within(dlg).getByRole('tabpanel', { name: 'Shots, finish and the beat' }).textContent ?? ''

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, HttpError } from '../../lib/api'
 import { useAppearance } from '../../lib/appearance'
 import { useSession } from '../../lib/session'
+import { useHelp } from '../../help/helpStore'
 import { GlobalSearch } from '../palette/CommandPalette'
 import { commandScore, hitPath, rankCommands } from '../palette/paletteLogic'
 
@@ -131,6 +132,19 @@ describe('search everything (A-11)', () => {
     expect(await screen.findByText('Nothing matches “white board” in this space.')).toBeTruthy()
     fireEvent.click(screen.getByRole('option', { name: /Find “white board” in your footage/ }))
     expect(where()).toBe('/library?tab=assets&q=white%20board')
+  })
+
+  it('offers the guides for the job typed (step 23), and opens Help on the one chosen', async () => {
+    vi.spyOn(api, 'search').mockResolvedValue({ q: 'make shorts', hits: [] })
+    show()
+    const before = useHelp.getState().ask
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    fireEvent.change(box(), { target: { value: 'how do I make shorts' } })
+    const guide = await screen.findByRole('option', { name: /Make shorts from one recording/ })
+    expect(guide.textContent).toContain('How to do it, step by step')
+    fireEvent.click(guide)
+    expect(useHelp.getState()).toMatchObject({ ask: before + 1, guide: 'shorts' })
+    expect(screen.queryByRole('combobox')).toBeNull() // the palette closed
   })
 
   const results: SearchResults = {

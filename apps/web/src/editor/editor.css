@@ -639,6 +639,7 @@
 .ed-keyrow .keys { display: inline-flex; gap: 3px; align-items: center; white-space: nowrap; }
 /* the Help dialog: its tab row, and the music library's how-to */
 .ed-help-tabs { padding: 14px 22px 0; }
+.ed-help-guides { padding: 16px 22px 22px; font-size: 0.875rem; }
 .ed-help { padding: 16px 22px 22px; max-width: 64ch; font-size: 0.8125rem; line-height: 1.6; color: var(--text-2); }
 .ed-help p { margin: 0 0 10px; }
 .ed-help ol, .ed-help ul { margin: 0 0 14px; padding-left: 20px; }

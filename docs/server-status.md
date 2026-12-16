@@ -1235,6 +1235,19 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   noise; the limit is 2.5), no step at any join, the sound's correlation above 0.99; in Debian 0.82. Each is in
   `src/test/parts-export.real.test.ts` (REAL_RENDER=1), also run in Debian bookworm's image with its ffmpeg 5.1 by
   `.github/workflows/exports-in-parts.yml`. WebM and GIF are made whole.
+- **Help that answers** (roadmap step 23, 16 Dec 2026; web app only, no server change). Help (? or Help & shortcuts) and
+  the editor's Help open on **Guides**: 21 short guides, one per job (`apps/web/src/help/guides.ts`), each a title, a
+  line, 3–5 steps, what is good to know and, for some, a button to where the job starts. The page Help was opened on
+  lists its own guides first ("For this page", by path prefix; the editor is `/edit/`); a search box finds a guide by
+  the words people use (`help/guideSearch.ts`: "how do I" words dropped, the start of a word matches, the title counts
+  most; every word must match, or most of them when no guide has them all), and Ctrl K offers the top three ("Help",
+  opening Help on that guide through `help/helpStore.ts`). Web-only guides (Results, Agents) aren't shown in the
+  desktop app. **A guide can't go quietly out of date:** every on-screen name in a guide is written `**like this**` and
+  listed with the file that shows it; `help/__tests__/guide-names.test.ts` reads that file with TypeScript's parser
+  (JSX text, strings, the fixed parts of templates, not comments) and fails when the name is gone; a one-word name
+  must be a whole label there, not a word of a sentence. Checked by renaming 16 of the named buttons one at a time:
+  the test failed for each. It can't tell that a button moved to another screen while keeping its file. There is no
+  floating help button. Not done: the guides aren't given to agents (MCP) or to the space's AI.
 - **Names spelled right** (roadmap step 22, 16 Dec 2026; migration v37 `space_names`, not synced). A space keeps its
   names, products and words: the right spelling and what each tends to be heard as (Settings → Names,
   `shell/names/NamesSettings.tsx`; `routes/names.ts`; up to 400, 12 heard-as each; any editor changes any of them).

@@ -3,6 +3,7 @@
 // Media library tab beside the shortcuts, and the buttons, the Audio tab's tooltip and the app's Help point to it.
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { CLIP_LIBRARY, MUSIC_LIBRARY, createProject } from '@producer/core'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { HelpModal } from '../../shell/modals'
 import { useSystem } from '../../shell/system'
@@ -19,9 +20,14 @@ beforeEach(() => {
 afterEach(() => cleanup())
 
 describe('the editor’s Help', () => {
-  it('opens on the shortcuts, with the media library a tab away', () => {
-    render(<HelpDialog />)
+  it('opens on the guides, the editor’s first, with the shortcuts and the media library a tab away', () => {
+    render(<HelpDialog />, { wrapper: MemoryRouter })
     const dlg = screen.getByRole('dialog', { name: 'Help' })
+    const guides = within(dlg).getByRole('tab', { name: 'Guides' })
+    expect(guides.getAttribute('aria-selected')).toBe('true')
+    // step 23: the editor's own jobs first
+    expect(within(within(dlg).getByRole('region', { name: 'For this page' })).getByText('Cut by words and fix misheard names')).toBeTruthy()
+    fireEvent.keyDown(guides, { key: 'ArrowRight' })
     const keys = within(dlg).getByRole('tab', { name: 'Keyboard shortcuts' })
     expect(keys.getAttribute('aria-selected')).toBe('true')
     expect(within(dlg).getByText('Playback')).toBeTruthy()
@@ -45,14 +51,14 @@ describe('the editor’s Help', () => {
   })
 
   it('takes you to the music library, or to the clip library', () => {
-    const { unmount } = render(<HelpDialog />)
+    const { unmount } = render(<HelpDialog />, { wrapper: MemoryRouter })
     fireEvent.click(screen.getByRole('tab', { name: 'Media library' }))
     fireEvent.click(screen.getByRole('button', { name: /Open the music library/ }))
     expect(S()).toMatchObject({ activeLeftTab: 'audio', leftCollapsed: false, shortcutsOpen: false })
     unmount()
     S().set({ shortcutsOpen: true, leftCollapsed: true })
     const before = S().clipLibraryAsk
-    render(<HelpDialog />)
+    render(<HelpDialog />, { wrapper: MemoryRouter })
     fireEvent.click(screen.getByRole('tab', { name: 'Media library' }))
     fireEvent.click(screen.getByRole('button', { name: /Open the clip library/ }))
     expect(S()).toMatchObject({ activeLeftTab: 'media', leftCollapsed: false, shortcutsOpen: false, clipLibraryAsk: before + 1 })
@@ -72,7 +78,7 @@ describe('the editor’s Help', () => {
 describe('the app’s Help', () => {
   it('points to the libraries in the editor', () => {
     useSystem.setState({ info: undefined })
-    render(<HelpModal onClose={() => {}} />)
+    render(<HelpModal onClose={() => {}} />, { wrapper: MemoryRouter })
     fireEvent.click(screen.getByRole('tab', { name: 'About' }))
     expect(screen.getByRole('tabpanel').textContent).toMatch(new RegExp(`the Audio tab has a music library of ${MUSIC_LIBRARY.length} songs and Media → Clip library has ${CLIP_LIBRARY.length} animations and\\s+full-motion clips`))
   })

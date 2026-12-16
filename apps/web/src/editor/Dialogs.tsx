@@ -2,10 +2,13 @@
 import type { ExportPreviewResult, ExportRecord, ExportRequest, Job, Project } from '@producer/core'
 import { EXPORT_FPS, EXPORT_PRESETS, EXPORT_RESOLUTIONS, CLIP_LIBRARY, DRAWING_STYLES, MUSIC_LIBRARY, FINISHES, SHOTS, StageRenderer, aspectOf, filledCaptionTracks, isAudioFormat, presetCanvasSize, projectDuration, projectForExport, selectionRange } from '@producer/core'
 import clsx from 'clsx'
-import { AudioLines, BookmarkPlus, Camera, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, Image as ImageIcon, Package, Keyboard, ListChecks, Loader2, Megaphone, Music, Play, Plus, Replace, Scissors, TriangleAlert, UserRound, Wand2, X } from 'lucide-react'
+import { AudioLines, BookOpen, BookmarkPlus, Camera, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, Image as ImageIcon, Package, Keyboard, ListChecks, Loader2, Megaphone, Music, Play, Plus, Replace, Scissors, TriangleAlert, UserRound, Wand2, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { GuideBrowser } from '../help/GuideBrowser'
 import { api, waitForJob } from '../lib/api'
 import { toast, toastError } from '../lib/toast'
+import { useSystem } from '../shell/system'
 import { TabPanel, Tabs } from '../shell/ui'
 import { downloadUrl } from '../shell/util'
 import { LoudnessField, type Loudness } from './audio/LoudnessField'
@@ -602,11 +605,13 @@ const SHORTCUTS: Array<[string, Array<[string, string]>]> = [
   ['Panels and menus', [['Tab, Enter (first stops)', 'Skip to the canvas or the timeline'], ['← / → on a Properties tab', 'Previous / next tab'], ['Tab in a popover (transition, freeze, track sound)', 'Next control (Shift: back); Esc closes'], ['Tab in a menu', 'Close it without choosing']]],
 ]
 
-type HelpTab = 'keys' | 'library' | 'recording' | 'graphics' | 'check' | 'remembers' | 'shots' | 'cutout'
+type HelpTab = 'guides' | 'keys' | 'library' | 'recording' | 'graphics' | 'check' | 'remembers' | 'shots' | 'cutout'
 
-/** The editor's Help (? or the Help buttons): every shortcut, how to use the media library (music and clips), and how to edit a recording of yourself. */
+/** The editor's Help (? or the Help buttons): the guides (the editor's first), every shortcut, how to use the media library (music and clips), and how to edit a recording of yourself. */
 export function HelpDialog() {
-  const [tab, setTab] = useState<HelpTab>('keys')
+  const [tab, setTab] = useState<HelpTab>('guides')
+  const navigate = useNavigate()
+  const desktop = useSystem((s) => s.info?.mode === 'desktop')
   const close = () => useEditor.setState({ shortcutsOpen: false })
   const openMusic = () => useEditor.setState({ activeLeftTab: 'audio', leftCollapsed: false, shortcutsOpen: false })
   const openClips = () => useEditor.setState((s) => ({ activeLeftTab: 'media', leftCollapsed: false, shortcutsOpen: false, clipLibraryAsk: s.clipLibraryAsk + 1 }))
@@ -620,6 +625,7 @@ export function HelpDialog() {
           value={tab}
           onChange={setTab}
           tabs={[
+            { id: 'guides', label: 'Guides', icon: <BookOpen size={13} /> },
             { id: 'keys', label: 'Keyboard shortcuts', icon: <Keyboard size={13} /> },
             { id: 'library', label: 'Media library', icon: <Clapperboard size={13} /> },
             { id: 'recording', label: 'Edit a recording', icon: <Scissors size={13} /> },
@@ -632,7 +638,19 @@ export function HelpDialog() {
         />
       </div>
       <TabPanel tabs="ed-help" value={tab}>
-        {tab === 'keys' ? (
+        {tab === 'guides' ? (
+          <div className="ed-help-guides">
+            <GuideBrowser
+              page="/edit/"
+              desktop={desktop}
+              inputClass="ed-input"
+              onGo={(to) => {
+                close()
+                navigate(to)
+              }}
+            />
+          </div>
+        ) : tab === 'keys' ? (
           <div className="ed-keys">
             {SHORTCUTS.map(([group, list]) => (
               <div key={group}>

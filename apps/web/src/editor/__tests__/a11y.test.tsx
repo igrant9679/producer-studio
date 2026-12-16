@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createProject } from '@producer/core'
 import { useState } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import { Field, Menu, MenuItem, Section, Segmented, Slider, Toggle } from '../controls'
@@ -128,7 +129,7 @@ describe('dialogs manage focus', { timeout: 20_000 }, () => {
         </>
       )
     }
-    render(<Box />)
+    render(<MemoryRouter><Box /></MemoryRouter>)
     const opener = screen.getByRole('button', { name: 'Shortcuts' })
     act(() => opener.focus())
     fireEvent.click(opener)
@@ -136,8 +137,9 @@ describe('dialogs manage focus', { timeout: 20_000 }, () => {
     expect(dlg.getAttribute('aria-modal')).toBe('true')
     const close = screen.getByRole('button', { name: 'Close' })
     expect(document.activeElement).toBe(close)
-    // its controls: Close and the selected tab (a tab row is one stop); Tab and Shift+Tab go round them
+    // on the shortcuts its controls are Close and the selected tab (a tab row is one stop); Tab and Shift+Tab go round them
     const keys = screen.getByRole('tab', { name: 'Keyboard shortcuts' })
+    fireEvent.click(keys)
     fireEvent.keyDown(close, { key: 'Tab' })
     act(() => keys.focus())
     fireEvent.keyDown(keys, { key: 'Tab' })

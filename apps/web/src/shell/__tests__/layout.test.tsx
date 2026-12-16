@@ -1,10 +1,12 @@
 // APP-19: below 1000 px the sidebar is a drawer behind a menu button, search is an icon, and the top bar's extra
 // buttons are in the account menu. APP-17: every sidebar link has a name. The widths themselves need a browser;
 // these check the behaviour the CSS hangs on.
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { User, Workspace } from '@producer/core'
+import { StrictMode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { openHelp } from '../../help/helpStore'
 import { api } from '../../lib/api'
 import { useSession } from '../../lib/session'
 import { Layout } from '../Layout'
@@ -102,5 +104,50 @@ describe('the ? shortcut', () => {
     fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), { key: '?' })
     expect(screen.queryByRole('dialog', { name: 'Help' })).toBeNull()
     expect(screen.getByRole('dialog', { name: 'Create a space' })).toBeTruthy()
+  })
+})
+
+describe('Help (step 23)', () => {
+  it('opens on the guides with this page’s first, and on the guide asked for from the search', () => {
+    shell()
+    fireEvent.keyDown(window, { key: '?' })
+    const dlg = screen.getByRole('dialog', { name: 'Help' })
+    expect(within(dlg).getByRole('tab', { name: 'Guides' }).getAttribute('aria-selected')).toBe('true')
+    // on the Library: making shorts and recipes are about this page
+    const here = within(dlg).getByRole('region', { name: 'For this page' })
+    expect(within(here).getByText('Make shorts from one recording')).toBeTruthy()
+    expect(within(here).queryByText('See how your videos did')).toBeNull()
+    fireEvent.keyDown(dlg, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Help' })).toBeNull()
+    // a guide picked in Ctrl K opens Help on it
+    act(() => openHelp('review'))
+    expect(within(screen.getByRole('dialog', { name: 'Help' })).getByRole('heading', { name: 'Share it for review and approval' })).toBeTruthy()
+  })
+
+  it('opens on the guide asked for under StrictMode too (found in the pane: React reads state twice there)', () => {
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={['/']}>
+          <Layout>
+            <p>page</p>
+          </Layout>
+        </MemoryRouter>
+      </StrictMode>,
+    )
+    act(() => openHelp('team'))
+    expect(screen.getByRole('heading', { name: 'Invite people and choose what they can do' })).toBeTruthy()
+    // once open, the ask is forgotten: Help opened with ? starts on the list
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Help' }), { key: 'Escape' })
+    fireEvent.keyDown(window, { key: '?' })
+    expect(screen.getByRole('searchbox', { name: 'Search the guides' })).toBeTruthy()
+  })
+
+  it('goes where the job starts and closes; an ask from before doesn’t open Help by itself', () => {
+    act(() => openHelp('agents'))
+    shell()
+    expect(screen.queryByRole('dialog', { name: 'Help' })).toBeNull()
+    act(() => openHelp('recipes'))
+    fireEvent.click(screen.getByRole('button', { name: /Open Recipes/ }))
+    expect(screen.queryByRole('dialog', { name: 'Help' })).toBeNull()
   })
 })

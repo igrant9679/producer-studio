@@ -1,8 +1,11 @@
 // Modals opened from the shell chrome: aspect picker, create / rename / delete space, invite, help.
 import { ASPECT_RATIOS, CLIP_LIBRARY, MUSIC_LIBRARY } from '@producer/core'
 import type { Workspace } from '@producer/core'
-import { Check, Copy, Download, Keyboard, Link2, Mail, MonitorDown, Trash2 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { BookOpen, Check, Copy, Download, Keyboard, Link2, Mail, MonitorDown, Trash2 } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { GuideBrowser } from '../help/GuideBrowser'
+import { askedGuide, forgetAskedGuide } from '../help/helpStore'
 import { api, HttpError } from '../lib/api'
 import { useSession } from '../lib/session'
 import { toast, toastError } from '../lib/toast'
@@ -292,9 +295,15 @@ const SHORTCUTS: Array<[string, Array<[string, string]>]> = [
 ]
 
 export function HelpModal({ onClose }: { onClose: () => void }) {
-  const [tab, setTab] = useState<'keys' | 'about'>('keys')
+  const [tab, setTab] = useState<'guides' | 'keys' | 'about'>('guides')
+  // a guide asked for from the search (Ctrl K): read when Help opens (no side effect here: React may call this twice),
+  // forgotten once it is open
+  const [asked] = useState(askedGuide)
+  useEffect(forgetAskedGuide, [])
   const info = useSystem((s) => s.info)
   const desktop = info?.mode === 'desktop'
+  const loc = useLocation()
+  const navigate = useNavigate()
   return (
     <Modal title="Help" onClose={onClose} width={720}>
       <div className="row" style={{ marginBottom: 18, gap: 12, flexWrap: 'wrap' }}>
@@ -305,6 +314,7 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
           value={tab}
           onChange={setTab}
           tabs={[
+            { id: 'guides', label: 'Guides', icon: <BookOpen size={14} /> },
             { id: 'keys', label: 'Keyboard shortcuts', icon: <Keyboard size={14} /> },
             { id: 'about', label: 'About' },
           ]}
@@ -317,7 +327,17 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
         )}
       </div>
       <TabPanel tabs="help" value={tab}>
-        {tab === 'keys' ? (
+        {tab === 'guides' ? (
+          <GuideBrowser
+            page={loc.pathname}
+            desktop={desktop}
+            initial={asked}
+            onGo={(to) => {
+              onClose()
+              navigate(to)
+            }}
+          />
+        ) : tab === 'keys' ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: 22 }}>
             {SHORTCUTS.map(([group, rows]) => (
               <div key={group}>

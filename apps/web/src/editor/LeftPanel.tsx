@@ -87,7 +87,7 @@ export function LeftRail() {
         </button>
       ))}
       <div className="spacer" />
-      <button onClick={() => useEditor.setState({ shortcutsOpen: true })} {...tipProps('Help', 'Every shortcut in the editor, and how to use the media library.', '?', 'right')}>
+      <button onClick={() => useEditor.setState({ shortcutsOpen: true })} {...tipProps('Help', 'How to do each job step by step, every shortcut in the editor, and how to use the media library.', '?', 'right')}>
         <CircleHelp size={18} />
         <span>Help</span>
       </button>
