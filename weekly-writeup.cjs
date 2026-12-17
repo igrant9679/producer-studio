@@ -90,6 +90,7 @@ const AT_A_GLANCE = [
   ['14 Dec', 'Step 21, Faster exports: most MP4 exports in half the time or less, and an export after a small change quicker still', 'Live 14 Dec'],
   ['16 Dec', 'Step 22, Names spelled right: a list of your names for each space, found in transcripts and fixed in transcripts and captions when you choose', 'Live 16 Dec'],
   ['16 Dec', 'Step 23, Help that answers: short guides for each job, this page’s first, searchable in your own words', 'Live 16 Dec'],
+  ['16 Dec', 'Step 24, Pictures to post: quote cards and carousels from a line of your video, in your brand and each network’s size, sent to Publisher; Exports shows what Publisher really has queued', 'Live 16 Dec'],
 ]
 
 const SECTIONS = [
@@ -564,6 +565,22 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Pictures to post, roadmap step 24 (live)',
+    intro: 'Deployed at 7:52 PM on 16 December (a9a7cac) while no jobs were running; live at 7:55 PM. Publisher went first (fd5a2a2, live at 7:52 PM), because it could only take videos. Roadmap steps 20 to 24 are now done, apart from the scoring that waits for your AI key.',
+    bullets: [
+      ['Where: ', 'Exports → Pictures on a video, Ready to post → Pictures to post…, or Pictures to post in the export window when an export finishes.'],
+      ['What you get: ', 'a quote card (one line, big) or a carousel (a cover, a few points each quoting you, and an end slide), in your brand’s colours, fonts, logo and name. Behind the words: a frame of the video you pick, or your brand’s colours.'],
+      ['The lines: ', 'your space’s AI picks lines that stand alone; you can also search for any line you said, and shorten it. Without an AI it offers lines from the transcript spread through the video, and says so. A word you didn’t say in the video is refused.'],
+      ['Each network’s size: ', 'portrait 4:5 for Instagram, Facebook and Threads, square for LinkedIn, wide for X and Bluesky, 9:16 for stories. Every size downloads and goes in the post kit.'],
+      ['Checked before you see it: ', 'each picture is checked at the size it is seen in a phone’s feed: words big enough, standing out from what is behind them (the accessibility standard: 4.5 to 1, or 3 to 1 for large words) and clear of the edges. A picture that fails says which and why.'],
+      ['Send to Publisher: ', 'one post waiting for approval there, each network in its own size. A network that can’t take it (YouTube takes only videos; X and Bluesky take four pictures at most) is left out, and Producer shows which and why.'],
+      ['The made-up calendar is gone: ', 'Exports now shows Coming up in Publisher: what is really scheduled for the next 14 days, in your time zone, and what waits for approval, each with a link. A space not connected to Publisher is told where to connect it.'],
+      ['Found while checking it: ', 'the words on some pictures were measured in a different font from the one drawn, so clearly readable text failed the check. Fixed by drawing only in the font weights the drawing tool loads first.'],
+      ['Tested: ', 'every automatic test passes in Producer (3,413), and Publisher’s new checks (73) catch each fault I planted in them. Looked at on a local copy: a recording exported, lines found, a quote card made and passing the check, and Exports with the new section.'],
+      ['Not yet: ', 'the desktop app doesn’t show Publisher’s queue, and no AI looks at a picture before you do; the checks are measured.'],
+    ],
+  },
+  {
     title: 'Help that answers, roadmap step 23 (live)',
     intro: 'Deployed at 2:14 PM on 16 December (0e3b81b) while no jobs were running; live at 2:17 PM. Help now explains how to do each job, not only the keyboard shortcuts.',
     bullets: [
@@ -612,7 +629,7 @@ const SECTIONS = [
       ['21. Faster exports: ', 'most MP4 exports in half the time or less, and quicker still after a small change. Live 14 December.'],
       ['22. Names spelled right: ', 'a list of your names, products and jargon for each space, found in transcripts and fixed in transcripts and captions when you choose. Live 16 December.'],
       ['23. Help that answers: ', 'short guides for each job inside Help, the page’s own first, searchable in your own words. Live 16 December.'],
-      ['24. Pictures to post: ', 'thumbnails, quote cards and carousels from your video, in your brand, in place of the “coming soon” tab.'],
+      ['24. Pictures to post: ', 'quote cards and carousels from your video, in your brand and each network’s size, sent to Publisher; Exports shows what Publisher really has queued. Live 16 December.'],
       ['Not in it: ', 'the Claude and ChatGPT directories (after step 23), a phone app, made-up video to smooth cuts, avatars, and more drawing styles.'],
     ],
   },
@@ -1087,6 +1104,7 @@ const HISTORY = [
   ['14 Dec 2026', 'Step 21, Faster exports, measured, built, compared frame by frame and deployed (“go ahead with step 21 without needing intervention from me”). Next on the roadmap: 22, Names spelled right; 20a still waits for your AI key.'],
   ['16 Dec 2026', 'Step 22, Names spelled right, measured, built and deployed (“go ahead with step 22 without needing intervention from me”). Next on the roadmap: 23, Help that answers; 20a still waits for your AI key.'],
   ['16 Dec 2026', 'Step 23, Help that answers, built, checked and deployed (“continue and finish Step 23”). Topaz-style enhancing discussed and held for later at your request. Next on the roadmap: 24, Pictures to post; 20a still waits for your AI key.'],
+  ['16 Dec 2026', 'Step 24, Pictures to post, built, tested and deployed in Publisher and Producer (“go ahead with step 24 without needing intervention from me”). Roadmap steps 20 to 24 are done except 20a, which still waits for your AI key. Nothing new is started.'],
 ]
 
 // ---------------------------------------------------------------- layout

@@ -1,6 +1,6 @@
 # The next roadmap, steps 20 to 24: prove it, speed it up, finish what's started
 
-*Written 14 December 2026, the day step 19 went live. Status: **approved the same day, with every recommendation. 20b is live (14 December); 20a is ready and waits for an AI key; step 21 is live (14 December, 61127c1); step 22 is live (16 December, 0e69d82); step 23 is live (16 December, 0e3b81b).**
+*Written 14 December 2026, the day step 19 went live. Status: **approved the same day, with every recommendation. 20b is live (14 December); 20a is ready and waits for an AI key; step 21 is live (14 December, 61127c1); step 22 is live (16 December, 0e69d82); step 23 is live (16 December, 0e3b81b); step 24 is live (16 December, a9a7cac, with Publisher fd5a2a2).**
 Steps 14 to 19 are in [roadmap-steps-14-19.md](roadmap-steps-14-19.md).*
 
 ## The short version
@@ -154,6 +154,17 @@ Each gets its own detailed plan when its turn comes.
   in each network's size.
 - They go to Ready to post beside the video, and to Publisher if it can take them. I need to check that first.
 - The made-up scheduling calendar is replaced with what is really queued in Publisher, or removed.
+- **Done (16 December, a9a7cac; Publisher fd5a2a2).** Exports, Ready to post and the export window have Pictures to post: the
+  space's AI picks lines that stand alone (without an AI, lines from the transcript spread through the video, and it says so),
+  or any line you type; a quote card or a carousel (cover, points, end), behind the words a frame of the video or the brand's
+  colours, in the brand's colours, fonts, logo and name. Sizes: portrait 4:5 (Instagram, Facebook, Threads), square
+  (LinkedIn), wide 16:9 (X, Bluesky), story 9:16. Each picture is checked at the size it is seen in a feed: words big enough,
+  4.5:1 against what is behind them (3:1 for large words), clear of the edges. They download, go in the post kit, and Send to
+  Publisher makes one held post, each network its own size; Publisher names any network it left out and why. Publisher
+  checked first: it took only videos, so it now takes pictures and shares its queue (`GET /api/v1/social-posts/queue`). The
+  made-up calendar on Exports is gone; Coming up in Publisher shows the next 14 days that are really scheduled and what
+  waits for approval. Thumbnails already existed. Not done: the space's AI isn't used to judge a picture, and the desktop
+  app doesn't show Publisher's queue.
 
 ## Not in this roadmap
 
