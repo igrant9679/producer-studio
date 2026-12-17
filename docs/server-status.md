@@ -1259,6 +1259,11 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   → **Nightly rehearsal** (`GET /api/operator/rehearsal` → `RehearsalView`, `POST …/run` Run now, `POST …/stop`); a
   failed last night leads the Operator page; `/api/health` has `rehearsal: {day, result}`. `REHEARSAL=off` switches it
   off; desktop never rehearses. Core `rehearsal.ts` has the checks and the line.
+  Its first night on the live site (17 Dec, 3:09 AM ET, 32 minutes, $3.52 of AI on the server's Claude) passed every
+  step but graphics: the API refused Add graphics' answer schema, sixteen optional fields in one object, as "Schema is
+  too complex", so every member's Add graphics had been falling back to what code finds. The answer now asks for every
+  field (empty when the kind doesn't use it; `AnswerSchema` in `ai/graphics.ts`) and `tidyBeat` takes the empties out;
+  `test/graphics-answer.test.ts` keeps the schema free of optional fields.
 - **What happens on the live site** (roadmap step 25, 16 Dec 2026; no migration). Operator → **Live site** adds up what
   the server keeps anyway, a week at a time for four weeks (finished jobs are kept `JOB_RETENTION_DAYS`, 30): uploads
   (`assets.origin = 'upload'`, files, spaces, `meta.duration`), every job kind started / done / failed / stopped / going

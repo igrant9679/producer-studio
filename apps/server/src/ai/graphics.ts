@@ -34,7 +34,14 @@ export interface RecordingGraphicsInput {
 }
 
 const Side = z.object({ title: z.string().max(60), points: z.array(z.string().max(80)).max(3) })
-const BeatsSchema = z.object({
+
+/**
+ * The AI's answer: every field asked for, empty when the kind doesn't use it ("" or [] or a side with no title). With
+ * sixteen optional fields the API refused the schema as too complex to compile (found by the nightly rehearsal's first
+ * night on 17 Dec 2026, "Schema is too complex", so every Add graphics had fallen back to what code finds); a schema
+ * whose fields are all required is the simplest it compiles. tidyBeat takes the empties out again.
+ */
+export const AnswerSchema = z.object({
   beats: z
     .array(
       z.object({
@@ -42,33 +49,75 @@ const BeatsSchema = z.object({
         to: z.number().int().min(1).describe('The last line it belongs to (the same as from for one line)'),
         kind: z.enum(AI_BEAT_KINDS as [string, ...string[]]),
         why: z.string().max(120).describe('A few words a person can check, starting with the kind: "a number: 3× faster"'),
-        value: z.string().max(20).optional().describe('stat: the figure as shown ("40%", "3×", "$1,200")'),
-        label: z.string().max(80).optional().describe('stat: a few words saying what the figure is'),
-        title: z.string().max(60).optional().describe('list, bars, timeline: a short heading, or none'),
-        items: z.array(z.string().max(60)).max(5).optional().describe('list: 2 to 5 items of a few words each, in the order said'),
-        left: Side.optional().describe('compare: the first side'),
-        right: Side.optional().describe('compare: the second side'),
+        value: z.string().max(20).describe('stat: the figure as shown ("40%", "3×", "$1,200"); "" for other kinds'),
+        label: z.string().max(80).describe('stat: a few words saying what the figure is; "" for other kinds'),
+        title: z.string().max(60).describe('list, bars, timeline: a short heading, or ""'),
+        items: z.array(z.string().max(60)).max(5).describe('list: 2 to 5 items of a few words each, in the order said; [] for other kinds'),
+        left: Side.describe('compare: the first side; title "" and no points for other kinds'),
+        right: Side.describe('compare: the second side; title "" and no points for other kinds'),
         bars: z
           .array(z.object({ label: z.string().max(30), value: z.number() }))
           .max(6)
-          .optional()
-          .describe('bars: 2 to 6 values that were said'),
-        unit: z.string().max(10).optional().describe('bars: the unit ("%", "$", "hours")'),
+          .describe('bars: 2 to 6 values that were said; [] for other kinds'),
+        unit: z.string().max(10).describe('bars: the unit ("%", "$", "hours"); "" for other kinds'),
         events: z
-          .array(z.object({ label: z.string().max(30), detail: z.string().max(50).optional() }))
+          .array(z.object({ label: z.string().max(30), detail: z.string().max(50).describe('a few more words, or ""') }))
           .max(5)
-          .optional()
-          .describe('timeline: 2 to 5 dates or stages, in order'),
-        text: z.string().max(60).optional().describe('term: the term or name as written'),
-        sub: z.string().max(70).optional().describe('term: a short second line (what it means, or a role), or none'),
-        picture: z.string().max(300).optional().describe('picture: what to draw, in one or two sentences: the thing described, and what it does while it is spoken about'),
-        search: z.string().max(80).optional().describe('cutaway: what the footage shows, in two to six plain words a stock library would find ("harbour at dawn", "hands typing on a laptop")'),
-        saved: z.string().max(12).optional().describe('the id of one of the space’s saved graphics (G1, G2 …) when it fits this moment exactly; otherwise leave it out'),
-        whole_screen: z.boolean().optional().describe('true only for the biggest moment that needs the room (a list, bars, a comparison or a timeline with many parts); the footage steps aside for it'),
+          .describe('timeline: 2 to 5 dates or stages, in order; [] for other kinds'),
+        text: z.string().max(60).describe('term: the term or name as written; "" for other kinds'),
+        sub: z.string().max(70).describe('term: a short second line (what it means, or a role), or ""'),
+        picture: z.string().max(300).describe('picture: what to draw, in one or two sentences: the thing described, and what it does while it is spoken about; "" for other kinds'),
+        search: z.string().max(80).describe('cutaway: what the footage shows, in two to six plain words a stock library would find ("harbour at dawn", "hands typing on a laptop"); "" for other kinds'),
+        saved: z.string().max(12).describe('the id of one of the space’s saved graphics (G1, G2 …) when it fits this moment exactly; otherwise ""'),
+        whole_screen: z.boolean().describe('true only for the biggest moment that needs the room (a list, bars, a comparison or a timeline with many parts); the footage steps aside for it; otherwise false'),
       }),
     )
     .max(80),
 })
+type AnswerBeat = z.infer<typeof AnswerSchema>['beats'][number]
+
+/** One beat as the rest of this file reads it: the fields its kind uses, the empty ones left out. */
+export interface AiBeat {
+  from: number
+  to: number
+  kind: string
+  why: string
+  value?: string
+  label?: string
+  title?: string
+  items?: string[]
+  left?: { title: string; points: string[] }
+  right?: { title: string; points: string[] }
+  bars?: Array<{ label: string; value: number }>
+  unit?: string
+  events?: Array<{ label: string; detail?: string }>
+  text?: string
+  sub?: string
+  picture?: string
+  search?: string
+  saved?: string
+  whole_screen?: boolean
+}
+
+/** The answer's beat with what its kind doesn't use taken out: "" and [] and a side with nothing on it. */
+export function tidyBeat(b: AnswerBeat | AiBeat): AiBeat {
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(b)) {
+    if (typeof v === 'string' && !v.trim() && k !== 'why') continue
+    if (Array.isArray(v) && !v.length) continue
+    if ((k === 'left' || k === 'right') && v && typeof v === 'object') {
+      const side = v as { title?: string; points?: string[] }
+      if (!side.title?.trim() && !side.points?.some((x) => x.trim())) continue
+    }
+    if (k === 'events' && Array.isArray(v)) {
+      out[k] = (v as Array<{ label: string; detail?: string }>).map((e) => (e.detail?.trim() ? e : { label: e.label }))
+      continue
+    }
+    if (k === 'whole_screen' && v !== true) continue
+    out[k] = v
+  }
+  return out as unknown as AiBeat
+}
 
 export const GRAPHICS_SYSTEM = `You help edit a video of someone talking to camera. Pick the moments that deserve an on-screen graphic beside the speaker, and write each graphic's few words.
 
@@ -110,8 +159,6 @@ export function graphicsPrompt(lines: BeatLine[], offered: SavedGraphic[] = []):
 export function offeredGraphics(saved: SavedGraphic[]): SavedGraphic[] {
   return rankSaved(saved.filter(savedUsable)).slice(0, SAVED_OFFERED)
 }
-
-type AiBeat = z.infer<typeof BeatsSchema>['beats'][number]
 
 /**
  * The AI's beats as beats: line numbers to times, each graphic cleaned to what fits; unusable ones dropped. A saved
@@ -253,8 +300,8 @@ export async function recordingGraphicsPlan(jc: JobContext, i: RecordingGraphics
   }
   jc.progress(0.2, 'Your AI is picking the moments')
   try {
-    const out = await provider.structured({ system: GRAPHICS_SYSTEM, prompt: graphicsPrompt(lines, offered), images: [], schema: BeatsSchema, signal: jc.signal, onActivity: () => jc.progress(0.6, 'Your AI is picking the moments'), effort: 'low' })
-    const beats = spaceBeats(offerSaved(beatsFromAnswer(lines, out.beats, offered), saved), { from: i.from })
+    const out = await provider.structured({ system: GRAPHICS_SYSTEM, prompt: graphicsPrompt(lines, offered), images: [], schema: AnswerSchema, signal: jc.signal, onActivity: () => jc.progress(0.6, 'Your AI is picking the moments'), effort: 'low' })
+    const beats = spaceBeats(offerSaved(beatsFromAnswer(lines, out.beats.map(tidyBeat), offered), saved), { from: i.from })
     jc.progress(0.9, `${beats.filter((b) => b.on).length} graphics`)
     const rules = provider.rulesFollowed ? { rules: provider.rulesFollowed } : {}
     return beats.length ? { beats, ...rules } : { beats, ...rules, note: 'Your AI found nothing in this recording that a graphic would add to. You can still mark a moment yourself.' }

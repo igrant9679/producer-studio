@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'graphics-ai-picks-again',
+    at: '2026-12-17T04:19:36-05:00',
+    title: 'Add graphics: your AI picks the moments again',
+    text: 'For a while, Add graphics quietly offered only the numbers and lists a program could find, because the AI’s answer was refused. Your AI now picks the moments and writes the graphics again, with pictures and footage where they help.',
+    where: 'Right-click a recording → Add graphics…',
+  },
+  {
     id: 'live-site-counts',
     at: '2026-12-16T23:57:40-05:00',
     title: 'What the people who run Producer can see',
