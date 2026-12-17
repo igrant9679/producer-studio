@@ -268,7 +268,7 @@ function JobsIndicator() {
               <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.name}</span>
               <span className="muted" style={{ fontSize: '0.7188rem' }}>{u.status === 'uploading' ? `${Math.round(u.progress * 100)}%` : u.status}</span>
             </div>
-            <div className="ps-job-msg">{u.status === 'error' ? u.error : u.status === 'uploading' ? 'Uploading' : u.status === 'processing' ? 'Processing on the server' : 'Ready in your library'}</div>
+            <div className="ps-job-msg">{u.status === 'error' ? u.error : u.status === 'uploading' ? (u.waiting ? 'Waiting for a connection; it carries on by itself' : 'Uploading') : u.status === 'processing' ? 'Processing on the server' : 'Ready in your library'}</div>
             {(u.status === 'uploading' || u.status === 'processing') && <Progress value={u.status === 'processing' ? -1 : u.progress} />}
           </div>
         ))}

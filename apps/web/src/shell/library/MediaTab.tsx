@@ -346,7 +346,7 @@ export function MediaTab({ v, update }: { v: LibraryView; update: (p: Partial<Li
                 <div key={u.id} className="ps-acard">
                   <div className="ps-thumb" style={{ display: 'grid', placeItems: 'center' }}>
                     <div style={{ width: '70%' }}>
-                      <div className="muted" style={{ fontSize: '0.75rem', marginBottom: 8, textAlign: 'center' }}>Uploading {Math.round(u.progress * 100)}%</div>
+                      <div className="muted" style={{ fontSize: '0.75rem', marginBottom: 8, textAlign: 'center' }}>{u.waiting ? 'Waiting for a connection' : `Uploading ${Math.round(u.progress * 100)}%`}</div>
                       <Progress value={u.progress} />
                     </div>
                   </div>

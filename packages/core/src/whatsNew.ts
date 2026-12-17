@@ -18,6 +18,25 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'record-on-a-phone',
+    at: '2026-12-17T16:08:26-05:00',
+    title: 'Record yourself on a phone',
+    text: 'Open Producer in your phone’s browser and press Record yourself on Home: front or back camera, upright 9:16 or sideways, a teleprompter you tap to hold, and the screen kept on while you record. The editor opens on the recording.',
+    where: 'Home → Record yourself',
+  },
+  {
+    id: 'uploads-weak-connection',
+    at: '2026-12-17T16:08:26-05:00',
+    title: 'Uploads that survive a weak connection',
+    text: 'Files from 8 MB now go up in small pieces. When the connection drops, the upload waits for it and carries on by itself; a recording whose upload stopped stays on the device and carries on from where it stopped.',
+  },
+  {
+    id: 'phone-screens',
+    at: '2026-12-17T16:08:26-05:00',
+    title: 'Approve, post and check results from a phone',
+    text: 'A review link’s Approve and Ask for changes, Ready to post with Send to Publisher, and Results now fit a phone’s screen, with the buttons in reach.',
+  },
+  {
     id: 'image-templates',
     at: '2026-12-17T13:24:40-05:00',
     title: 'Image templates in your brand',

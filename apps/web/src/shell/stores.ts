@@ -86,6 +86,8 @@ export interface UploadItem {
   size: number
   progress: number
   status: 'uploading' | 'processing' | 'ready' | 'error'
+  /** The connection was lost: it carries on by itself when it is back (step 28). */
+  waiting?: boolean
   assetId?: string
   error?: string
 }
@@ -109,7 +111,7 @@ export const useUploads = create<UploadsState>((set) => ({
 
 let upN = 0
 /** Upload files into the workspace library, tracked in the uploads store (and shown in the jobs popover). */
-export async function uploadFiles(workspaceId: string, files: File[]): Promise<AssetRecord[]> {
+export async function uploadFiles(workspaceId: string, files: File[], each: { onProgress?: (f: number) => void; onWaiting?: (waiting: boolean) => void } = {}): Promise<AssetRecord[]> {
   const { patch } = useUploads.getState()
   const out: AssetRecord[] = []
   await Promise.all(
@@ -117,7 +119,21 @@ export async function uploadFiles(workspaceId: string, files: File[]): Promise<A
       const id = `up${++upN}`
       patch(id, { workspaceId, name: file.name, size: file.size, progress: 0, status: 'uploading' })
       try {
-        const rec = await api.upload(workspaceId, file, (f) => patch(id, { progress: f }))
+        const rec = await api.upload(
+          workspaceId,
+          file,
+          (f) => {
+            patch(id, { progress: f })
+            each.onProgress?.(f)
+          },
+          undefined,
+          {
+            onWaiting: (w) => {
+              patch(id, { waiting: w })
+              each.onWaiting?.(w)
+            },
+          },
+        )
         patch(id, { progress: 1, status: rec.status === 'ready' ? 'ready' : 'processing', assetId: rec.asset.id })
         liveBus.emitAsset(rec)
         out.push(rec)

@@ -28,10 +28,11 @@ export const nameOf = (file: string) => file.replace(/\.[a-z0-9]{2,5}$/i, '').tr
 
 type Stage = { step: 'pick' } | { step: 'library' } | { step: 'record' } | { step: 'working'; message: string; progress?: number }
 
-export function EditRecordingModal({ onClose }: { onClose: () => void }) {
+/** `start: 'record'` opens straight on the recorder (Home's Record yourself, step 28: the way in on a phone). */
+export function EditRecordingModal({ onClose, start }: { onClose: () => void; start?: 'record' }) {
   const navigate = useNavigate()
   const workspaceId = useSession((s) => s.workspaceId)
-  const [stage, setStage] = useState<Stage>({ step: 'pick' })
+  const [stage, setStage] = useState<Stage>(start === 'record' ? { step: 'record' } : { step: 'pick' })
   const [over, setOver] = useState(false)
   const open = async (rec: AssetRecord) => {
     if (!workspaceId) return
@@ -51,12 +52,20 @@ export function EditRecordingModal({ onClose }: { onClose: () => void }) {
       setStage({ step: 'pick' })
     }
   }
-  const upload = async (file: File, extra?: { zoom?: WaitingZoom }) => {
+  const upload = async (file: File, extra?: { zoom?: WaitingZoom }, recorded = false) => {
     if (!workspaceId) return false
-    setStage({ step: 'working', message: 'Uploading your recording' })
-    const [rec] = await uploadFiles(workspaceId, [file])
+    setStage({ step: 'working', message: 'Uploading your recording', progress: 0 })
+    // step 28: its progress, and a lost connection said plainly (it carries on by itself)
+    const [rec] = await uploadFiles(workspaceId, [file], {
+      onProgress: (f) => setStage((s) => (s.step === 'working' && s.message.startsWith('Uploading') ? { ...s, progress: f } : s)),
+      onWaiting: (w) =>
+        setStage((s) => (s.step === 'working' && (s.message.startsWith('Uploading') || s.message.startsWith('Waiting')) ? { ...s, message: w ? 'Waiting for a connection. The upload carries on by itself when you’re back online' : 'Uploading your recording' } : s)),
+    })
     if (!rec) {
-      setStage({ step: 'pick' })
+      // a recording stays on this device until it is up: back to the recorder, where Use this recording carries on
+      // with the parts already sent (step 28)
+      if (recorded) toastError(new Error('The upload stopped. Your recording is kept on this device: use it again to carry on from where it stopped.'))
+      setStage(recorded ? { step: 'record' } : { step: 'pick' })
       return false
     }
     if (extra?.zoom) keepZoomsFor(rec.asset.id, extra.zoom)
@@ -64,7 +73,7 @@ export function EditRecordingModal({ onClose }: { onClose: () => void }) {
     return true
   }
   const pick = useFilePicker('video/*', false, (files) => files[0] && void upload(files[0]))
-  if (stage.step === 'record' && workspaceId) return <RecordNow workspaceId={workspaceId} onBack={() => setStage({ step: 'pick' })} onUse={upload} />
+  if (stage.step === 'record' && workspaceId) return <RecordNow workspaceId={workspaceId} onBack={() => setStage({ step: 'pick' })} onUse={(f, x) => upload(f, x, true)} />
   if (stage.step === 'library' && workspaceId) return <PickRecording workspaceId={workspaceId} onClose={() => setStage({ step: 'pick' })} onPick={(rec) => void open(rec)} />
   return (
     <Modal

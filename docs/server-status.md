@@ -1235,6 +1235,25 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   noise; the limit is 2.5), no step at any join, the sound's correlation above 0.99; in Debian 0.82. Each is in
   `src/test/parts-export.real.test.ts` (REAL_RENDER=1), also run in Debian bookworm's image with its ffmpeg 5.1 by
   `.github/workflows/exports-in-parts.yml`. WebM and GIF are made whole.
+- **Producer on a phone** (roadmap step 28, 17 Dec 2026; no migration). Recording, uploading and the away-from-a-desk
+  screens in a phone's browser. Editing on a phone and an app-store app are not part of it.
+  - *Record now on a phone* (`lib/recorder.ts` `cameraConstraints`, `shell/RecordNow.tsx`): a handheld device
+    (`(pointer: coarse)` and no fine pointer) asks for `facingMode` (front by default, **Back camera** to switch) and
+    1080×1920 upright or 1920×1080 sideways (**Upright 9:16** / **Sideways 16:9**). The window fills the screen under
+    640 px; a tap on the teleprompter holds it; the Screen Wake Lock keeps the screen on while counting down and recording
+    (asked again when the tab comes back). A phone can't share its screen, so the choice of what to record is hidden.
+    Home has **Record yourself**, which opens Edit my recording on the recorder.
+  - *Uploads that survive a weak connection*: POST /api/uploads takes `partMb` (5–64, default 16;
+    `services/uploads.ts` `partPlan(size, partMb)`); the browser sends files from 8 MB in 8 MB parts
+    (`lib/multipartUpload.ts`). A part that fails with no answer waits for the `online` event when the device says it is
+    offline (however long; `onWaiting` shows "Waiting for a connection" in the uploads list and in Edit my recording), and
+    is tried with waits growing to 30 s for up to 10 minutes of waiting when it is online but nothing gets through; a
+    storage refusal is still tried 6 times. A recording's file is dated when it was started, so a stopped upload carries
+    on from its parts; Edit my recording goes back to the recorder, where the recording is offered again (**Use it**).
+  - *Phone width* (checked at 375 px with long names and links): the share page's name wraps (it widened the page to
+    531 px), Approve / Ask for changes are full-size; a window's buttons stay in reach (sticky, wrapping, under 640 px,
+    `shell/shell.css`); Ready to post's titles get the whole row; Results rows give the words the room.
+  - Not checked here: a real phone. The owner's own check (decision 4) is the one that counts.
 - **Finish the edges** (roadmap step 27, 17 Dec 2026; no migration). Six loose ends from earlier steps.
   **One names list**: a desktop linked to the website uses the space's names list (`desktop/names.ts`): while online
   it reads, adds, changes and removes them in the cloud and mirrors the list into its own table (same ids), so its AI

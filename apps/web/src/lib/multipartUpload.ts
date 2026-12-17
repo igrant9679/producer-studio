@@ -1,11 +1,19 @@
 // Resumable uploads in parts (P-5), the browser's side. A big file goes up a part at a time (three at once), each part
 // tried again after a passing failure; the asset id is kept in this browser (by the file's name, size and date), so
-// choosing the same file again after a drop or a reload carries on with only the parts still missing.
+// choosing the same file again after a drop or a reload carries on with only the parts still missing. Step 28: files
+// from 8 MB go in 8 MB parts (a phone on a weak connection loses at most one part when it drops), and an upload that
+// loses the connection waits for it to come back and carries on by itself, instead of giving up after a minute.
 // The server's side and the protocol: apps/server/src/services/uploads.ts, packages/core/src/api.ts.
 import type { MultipartPlan, UploadPartUrl, UploadTicket } from '@producer/core'
 
 /** Files at least this big go up in parts (smaller ones in one PUT, as before). */
-export const MULTIPART_FROM_BYTES = 32 * 1024 * 1024
+export const MULTIPART_FROM_BYTES = 8 * 1024 * 1024
+/** The size of each part the browser asks for (MB). */
+export const PART_MB = 8
+/** How long a weak connection (the browser thinks it is online, but nothing gets through) is tried for, in waits. */
+export const WEAK_PATIENCE_MS = 10 * 60_000
+/** The longest wait between two tries over a weak connection. */
+export const WEAK_MAX_WAIT_MS = 30_000
 
 export interface PartTransport {
   /** PUT one part; resolves with the HTTP status (0: the network failed). `onProgress` gets bytes of this part sent. */
@@ -13,6 +21,10 @@ export interface PartTransport {
   /** A JSON call to the API. */
   json<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T>
   wait(ms: number): Promise<void>
+  /** Whether the device says it is connected (no answer: assumed online). */
+  online?(): boolean
+  /** Resolves when the device is connected again. */
+  whenOnline?(signal?: AbortSignal): Promise<void>
 }
 
 const RESUME_PREFIX = 'ps.upload.'
@@ -60,7 +72,12 @@ export class UploadPausedError extends Error {
 }
 
 /** Send the parts of `file` the ticket doesn't list as done. `onProgress` gets 0..1 of the whole file. */
-export async function sendParts(file: Blob, ticket: UploadTicket & { multipart: MultipartPlan }, t: PartTransport, opts: { onProgress?: (f: number) => void; concurrency?: number; attempts?: number; signal?: AbortSignal } = {}): Promise<void> {
+export async function sendParts(
+  file: Blob,
+  ticket: UploadTicket & { multipart: MultipartPlan },
+  t: PartTransport,
+  opts: { onProgress?: (f: number) => void; concurrency?: number; attempts?: number; signal?: AbortSignal; onWaiting?: (waiting: boolean) => void } = {},
+): Promise<void> {
   const plan = ticket.multipart
   const base = `/uploads/${encodeURIComponent(ticket.assetId)}/parts`
   const done = new Set(plan.done)
@@ -79,32 +96,68 @@ export async function sendParts(file: Blob, ticket: UploadTicket & { multipart: 
   }
   const attempts = opts.attempts ?? 6
   let stop: Error | undefined
+  // parts waiting for the connection to come back (several workers can be); said once while any is
+  let waiting = 0
+  const waitOnline = async () => {
+    if (!t.whenOnline) return
+    if (waiting++ === 0) opts.onWaiting?.(true)
+    try {
+      await t.whenOnline(opts.signal)
+    } finally {
+      if (--waiting === 0) opts.onWaiting?.(false)
+    }
+  }
+  const offline = () => t.online?.() === false
   const sendPart = async (n: number) => {
     let last = ''
-    for (let attempt = 1; attempt <= attempts; attempt++) {
+    // refusals by storage are tried `attempts` times; a dropped network for up to WEAK_PATIENCE_MS of waiting, and for
+    // as long as it takes while the device says it is offline
+    let refused = 0
+    let weak = 0
+    let weakWaited = 0
+    let fresh = false
+    for (;;) {
       if (opts.signal?.aborted) throw new Error('the upload was cancelled')
-      let p: UploadPartUrl
+      let p: UploadPartUrl | undefined
+      let status = 0
       try {
         // a URL can expire during a long upload: a part refused once gets a fresh one
-        p = await urlFor(n, attempt > 1)
+        p = await urlFor(n, fresh)
       } catch (e) {
         last = e instanceof Error ? e.message : String(e)
-        await t.wait(1000 * 2 ** (attempt - 1))
+      }
+      if (p) {
+        const start = (n - 1) * plan.partSize
+        status = await t.put(p.url, p.headers, file.slice(start, start + p.size), (s) => (inFlight.set(n, s), report()), opts.signal)
+        inFlight.delete(n)
+        if (status >= 200 && status < 300) {
+          stored += p.size
+          report()
+          return
+        }
+        // the upload itself is gone, or this part can never fit: trying again won't help
+        if (status === 404 || status === 409 || status === 413) throw new Error(`storage refused part ${n} (${status})`)
+        last = status ? `storage answered ${status}` : 'the network dropped'
+        report()
+      }
+      if (opts.signal?.aborted) throw new Error('the upload was cancelled')
+      fresh = true
+      if (!status && offline()) {
+        // no connection at all: wait for it, however long, and carry on
+        await waitOnline()
+        weak = 0
         continue
       }
-      const start = (n - 1) * plan.partSize
-      const status = await t.put(p.url, p.headers, file.slice(start, start + p.size), (s) => (inFlight.set(n, s), report()), opts.signal)
-      inFlight.delete(n)
-      if (status >= 200 && status < 300) {
-        stored += p.size
-        report()
-        return
+      if (!status) {
+        // a weak connection: keep trying, waiting longer each time
+        const ms = Math.min(WEAK_MAX_WAIT_MS, 1000 * 2 ** weak++)
+        if (weakWaited + ms > WEAK_PATIENCE_MS) break
+        weakWaited += ms
+        await t.wait(ms)
+        continue
       }
-      // the upload itself is gone, or this part can never fit: trying again won't help
-      if (status === 404 || status === 409 || status === 413) throw new Error(`storage refused part ${n} (${status})`)
-      last = status ? `storage answered ${status}` : 'the network dropped'
-      report()
-      await t.wait(1000 * 2 ** (attempt - 1))
+      if (++refused >= attempts) break
+      await t.wait(1000 * 2 ** (refused - 1))
     }
     throw new UploadPausedError(stored, plan.size, last)
   }
@@ -129,6 +182,20 @@ export function xhrTransport(json: PartTransport['json']): PartTransport {
   return {
     json,
     wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+    online: () => typeof navigator === 'undefined' || navigator.onLine !== false,
+    // the 'online' event, and a look every 15 s in case it never comes
+    whenOnline: (signal) =>
+      new Promise<void>((resolve) => {
+        const done = () => {
+          window.removeEventListener('online', done)
+          clearInterval(id)
+          resolve()
+        }
+        const id = setInterval(() => (navigator.onLine !== false || signal?.aborted) && done(), 15_000)
+        window.addEventListener('online', done)
+        signal?.addEventListener('abort', done, { once: true })
+        if (navigator.onLine !== false) done()
+      }),
     put: (url, headers, body, onProgress, signal) =>
       new Promise((resolve) => {
         const xhr = new XMLHttpRequest()

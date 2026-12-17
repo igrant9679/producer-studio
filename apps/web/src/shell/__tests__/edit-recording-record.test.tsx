@@ -6,13 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import { type MiniRecorder, memoryStore, recorderDeps } from '../../lib/recorder'
 import { useSession } from '../../lib/session'
+import { useToasts } from '../../lib/toast'
 import { EditRecordingModal } from '../EditRecording'
 
 const uploaded: File[] = []
+let fails = false
 vi.mock('../stores', async (orig) => ({
   ...((await orig()) as object),
   uploadFiles: async (_ws: string, files: File[]) => {
     uploaded.push(...files)
+    if (fails) return []
     return [{ asset: { id: 'a_rec', kind: 'video', name: files[0].name, width: 1280, height: 720, duration: 4 }, status: 'ready' }]
   },
 }))
@@ -30,6 +33,7 @@ function Where() {
 
 beforeEach(() => {
   uploaded.length = 0
+  fails = false
   useSession.setState({ status: 'ready', workspaceId: 'w1' } as never)
   URL.createObjectURL = vi.fn(() => 'blob:rec')
   URL.revokeObjectURL = vi.fn()
@@ -67,15 +71,47 @@ afterEach(() => {
   Object.assign(recorderDeps, real)
 })
 
-const show = () =>
+const show = (start?: 'record') =>
   render(
     <MemoryRouter initialEntries={['/']}>
       <Routes>
-        <Route path="/" element={<EditRecordingModal onClose={() => undefined} />} />
+        <Route path="/" element={<EditRecordingModal onClose={() => undefined} start={start} />} />
         <Route path="/edit/:id" element={<Where />} />
       </Routes>
     </MemoryRouter>,
   )
+
+describe('a recording on a phone (step 28)', () => {
+  it('opened from Home it starts on the recorder; an upload that stops goes back there, says so, and the same recording carries on', async () => {
+    vi.useFakeTimers()
+    fails = true
+    show('record')
+    expect(screen.getByRole('dialog', { name: /Record now/ })).toBeTruthy()
+    const tick = async (ms: number) => {
+      for (let i = 0; i < ms / 250; i++)
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(250)
+        })
+    }
+    await tick(5000)
+    fireEvent.click(screen.getByRole('button', { name: /^Record$/ }))
+    await tick(4000)
+    fireEvent.click(screen.getByRole('button', { name: /Stop/ }))
+    await tick(250)
+    fireEvent.click(screen.getByRole('button', { name: /Use this recording/ }))
+    await tick(500)
+    // back on the recorder, with the recording offered again, and the reason said
+    expect(screen.getByRole('dialog', { name: /Record now/ })).toBeTruthy()
+    expect(useToasts.getState().toasts.map((t) => t.text).join(' ')).toMatch(/kept on this device/)
+    fails = false
+    vi.spyOn(api, 'createProject').mockResolvedValue({ summary: { id: 'p_new' } } as never)
+    fireEvent.click(screen.getByRole('button', { name: 'Use it' }))
+    await tick(500)
+    expect(uploaded).toHaveLength(2)
+    expect(uploaded[1].name).toBe(uploaded[0].name)
+    expect(uploaded[1].lastModified).toBe(uploaded[0].lastModified)
+  })
+})
 
 describe('Record now in Edit my recording (step 10a)', () => {
   it('records, then the recording goes up like a file and the editor opens on it', async () => {

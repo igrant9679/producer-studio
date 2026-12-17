@@ -368,3 +368,10 @@
 @media (prefers-reduced-motion: reduce) {
   .ps-nav { transition: none; }
 }
+
+/* a phone (step 28): a long window keeps its buttons in reach, and they wrap instead of running off the side */
+@media (max-width: 640px) {
+  .ps-modal-head { padding: 16px 16px 0; }
+  .ps-modal-body { padding: 14px 16px; }
+  .ps-modal-foot { position: sticky; bottom: 0; z-index: 2; flex-wrap: wrap; gap: 8px; padding: 10px 16px 14px; background: var(--surface); border-top: 1px solid var(--border); }
+}

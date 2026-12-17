@@ -4,7 +4,7 @@
 import type { UploadPartUrl, UploadTicket } from '@producer/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from './api'
-import { MULTIPART_FROM_BYTES, type PartTransport, resumeKey, savedUpload, sendParts, UploadPausedError } from './multipartUpload'
+import { MULTIPART_FROM_BYTES, type PartTransport, resumeKey, savedUpload, sendParts, UploadPausedError, WEAK_MAX_WAIT_MS, WEAK_PATIENCE_MS } from './multipartUpload'
 
 const MB = 1024 * 1024
 const plan = (size: number, done: number[] = []) => ({ size, partSize: 4 * MB, partCount: Math.ceil(size / (4 * MB)), done })
@@ -75,6 +75,58 @@ describe('sending a file in parts (P-5)', () => {
     const err = await sendParts(file(10 * MB), ticket(10 * MB), f.t).catch((e) => e)
     expect(err).not.toBeInstanceOf(UploadPausedError)
     expect(f.tries.get(1)).toBe(1)
+  })
+})
+
+describe('a phone losing its connection (step 28)', () => {
+  it('offline, it waits for the connection however long, says so once, and carries on where it stopped', async () => {
+    let online = true
+    let back: () => void = () => undefined
+    // part 2's first try drops and the phone says it is offline
+    const f = transport((n, attempt) => (n === 2 && attempt === 1 ? ((online = false), 0) : 200))
+    const waits: number[] = []
+    f.t.wait = async (ms) => void waits.push(ms)
+    f.t.online = () => online
+    f.t.whenOnline = () => new Promise<void>((r) => (back = r))
+    const said: boolean[] = []
+    const going = sendParts(file(10 * MB), ticket(10 * MB), f.t, { onWaiting: (w) => said.push(w) })
+    await vi.waitFor(() => expect(said).toEqual([true]))
+    // nothing more is tried while offline, and no wait is counted against it
+    expect(f.tries.get(2)).toBe(1)
+    expect(waits).toEqual([])
+    online = true
+    back()
+    await going
+    expect(said).toEqual([true, false])
+    expect(f.puts.map((p) => p.n).sort()).toEqual([1, 2, 3])
+    expect(f.tries.get(2)).toBe(2)
+  })
+
+  it('a weak connection is tried again for up to ten minutes of waiting, each wait longer, then stops with its parts kept', async () => {
+    const f = transport((n) => (n === 2 ? 0 : 200))
+    const waits: number[] = []
+    f.t.wait = async (ms) => void waits.push(ms)
+    f.t.online = () => true
+    const err = await sendParts(file(10 * MB), ticket(10 * MB), f.t).catch((e) => e)
+    expect(err).toBeInstanceOf(UploadPausedError)
+    expect(err.message).toMatch(/stopped at 60%.*network dropped/)
+    expect(waits.slice(0, 6)).toEqual([1000, 2000, 4000, 8000, 16000, WEAK_MAX_WAIT_MS])
+    expect(Math.max(...waits)).toBe(WEAK_MAX_WAIT_MS)
+    const total = waits.reduce((a, b) => a + b, 0)
+    expect(total).toBeLessThanOrEqual(WEAK_PATIENCE_MS)
+    expect(total).toBeGreaterThan(WEAK_PATIENCE_MS - WEAK_MAX_WAIT_MS)
+  })
+
+  it('a refusal by storage is still tried only a few times', async () => {
+    const f = transport((n) => (n === 2 ? 503 : 200))
+    f.t.online = () => true
+    const err = await sendParts(file(10 * MB), ticket(10 * MB), f.t, { attempts: 4 }).catch((e) => e)
+    expect(err).toBeInstanceOf(UploadPausedError)
+    expect(f.tries.get(2)).toBe(4)
+  })
+
+  it('files from 8 MB go in parts', () => {
+    expect(MULTIPART_FROM_BYTES).toBe(8 * MB)
   })
 })
 

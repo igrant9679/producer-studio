@@ -1,5 +1,5 @@
 import type { ProjectSummary } from '@producer/core'
-import { ArrowRight, ArrowUpRight, AudioLines, Captions, Clapperboard, FileText, FolderOpen, ImageIcon, LayoutTemplate, Lightbulb, Paperclip, Plus, Sparkles, Video, X } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, AudioLines, Camera, Captions, Clapperboard, FileText, FolderOpen, ImageIcon, LayoutTemplate, Lightbulb, Paperclip, Plus, Sparkles, Video, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../../lib/api'
@@ -10,6 +10,7 @@ import { ProjectCard } from '../components/ProjectCard'
 import { AspectPickerModal } from '../modals'
 import { liveBus } from '../stores'
 import { setProducerHandoff } from '../producer/handoff'
+import { EditRecordingModal } from '../EditRecording'
 import { CardSkeletons, EmptyState, useAsync, useEditGate, useFilePicker, usePageTitle } from '../ui'
 import { formatBytes } from '../util'
 
@@ -55,6 +56,7 @@ export default function HomePage() {
   const [aspect, setAspect] = useState<(typeof ASPECTS)[number]>('16:9')
   const [files, setFiles] = useState<File[]>([])
   const [aspectModal, setAspectModal] = useState(false)
+  const [recording, setRecording] = useState(false)
   const [create, creating] = useCreateAndOpen()
   const gate = useEditGate()
   const recent = useRecentProjects(8)
@@ -155,6 +157,7 @@ export default function HomePage() {
           <Link to="/tools" className="btn ghost sm">All tools <ArrowUpRight size={14} /></Link>
         </div>
         <div className="ps-grid ps-quick">
+          <QuickCard icon={<Camera size={20} />} title="Record yourself" body="Camera and teleprompter in the browser, on a computer or a phone; the editor opens on the recording." onClick={() => setRecording(true)} lockedTip={gate.tip} />
           <QuickCard icon={<Clapperboard size={20} />} title="Video Editor" body="Start a blank multi-track timeline in any aspect ratio." onClick={() => setAspectModal(true)} lockedTip={gate.tip} />
           <QuickCard icon={<Lightbulb size={20} />} title="Animated video from an idea" body="Describe it or paste a script; add your own clips and photos if you like. No recording needed." onClick={startFrom('idea')} lockedTip={gate.tip} {...VIOLET} />
           <QuickCard icon={<Sparkles size={20} />} title="Producer AI from a recording" body="Upload a capture; get a scripted, narrated, branded cut." onClick={startFrom('recordings')} lockedTip={gate.tip} {...VIOLET} />
@@ -199,6 +202,7 @@ export default function HomePage() {
         )}
       </section>
 
+      {recording && <EditRecordingModal start="record" onClose={() => setRecording(false)} />}
       {aspectModal && <AspectPickerModal onClose={() => setAspectModal(false)} busy={creating} onPick={(a) => void create({ width: a.width, height: a.height, name: a.name })} />}
     </div>
   )

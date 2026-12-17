@@ -44,6 +44,8 @@ uploadRoutes.post('/', async (c) => {
       tts: z.object({ text: z.string().max(10000), voice: z.string().max(80), speed: z.number().min(0.5).max(2) }).optional(),
       /** Send it in parts that can be resumed (P-5). */
       multipart: z.boolean().optional(),
+      /** The size of each part in MB, 5 to 64 (step 28: smaller parts lose less on a weak connection); default 16. */
+      partMb: z.number().int().min(5).max(64).optional(),
     }),
   )
   await requireRole(u.id, b.workspaceId, 'editor')
@@ -76,7 +78,7 @@ uploadRoutes.post('/', async (c) => {
       .where(eq(assets.id, retry.id))
       .returning()
     emitAsset(row)
-    return c.json(await uploadTicket(row, b.size, b.multipart))
+    return c.json(await uploadTicket(row, b.size, b.multipart, b.partMb))
   }
   const ext = extFor(b.filename, mime)
   const id = b.assetId ?? newId('as')
@@ -103,15 +105,15 @@ uploadRoutes.post('/', async (c) => {
     })
     .returning()
   emitAsset(row)
-  return c.json(await uploadTicket(row, b.size, b.multipart))
+  return c.json(await uploadTicket(row, b.size, b.multipart, b.partMb))
 })
 
 /** Where the file goes: one signed PUT, or (`multipart`, P-5) a resumable upload in parts. */
-async function uploadTicket(row: AssetRow, size: number, multipart?: boolean): Promise<UploadTicket> {
+async function uploadTicket(row: AssetRow, size: number, multipart?: boolean, partMb?: number): Promise<UploadTicket> {
   const storage = ctx().storage
   const { id, sourceKey: key, mime } = row
   if (multipart) {
-    const { session, done } = await openSession(row, size)
+    const { session, done } = await openSession(row, size, partMb)
     return { assetId: id, url: `/api/uploads/${id}/parts`, method: 'PUT', headers: {}, multipart: planOf(session, done) }
   }
   // sent in one piece this time: parts of an earlier try are no longer needed

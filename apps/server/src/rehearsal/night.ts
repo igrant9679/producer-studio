@@ -492,7 +492,7 @@ export class Night {
       checks.push(await this.plays(ex, names[key]))
     }
     // the other formats people pick (step 27): the first seconds of the video from an idea (or, without it, the cleaned
-    // recording) as a WebM and as a GIF. Short: a WebM is encoded whole, one VP9 encoder, about 8× an MP4's time
+    // recording) as a WebM and as a GIF. Short: a WebM is encoded whole, one VP9 encoder, about 24× an MP4's time
     const other = this.made.projects.idea ?? this.made.projects.cleanup
     if (other) {
       for (const f of [

@@ -1,10 +1,28 @@
 // Recording in Producer (roadmap step 10; plans/next-roadmap.md on the reports branch): the parts of the recorder that
 // aren't the window. Which format the browser records in, the file's name, the clock, the camera bubble's place in a
 // screen recording, the teleprompter's pace, and where the pieces of a recording are kept while it is made (the
-// browser's own storage, so a closed tab or a crash doesn't lose it).
+// browser's own storage, so a closed tab or a crash doesn't lose it). Step 28: on a phone or tablet, the front or back
+// camera, upright 9:16 or sideways 16:9, and the screen kept awake while recording.
 
 /** What is recorded: the camera, the screen, or the screen with the camera in a corner bubble. */
 export type RecordKind = 'camera' | 'screen' | 'both'
+
+/** Which camera on a phone or tablet: the one facing you, or the one on the back. */
+export type Facing = 'user' | 'environment'
+/** The picture's shape on a phone or tablet: upright 9:16 or sideways 16:9. */
+export type Shape = 'upright' | 'sideways'
+
+/**
+ * What to ask the camera for. A chosen camera (by id) wins; on a phone or tablet the facing and the shape are asked for
+ * as ideals (a phone held upright gives an upright picture by itself; the shape makes it so when it is held sideways
+ * too, as far as the camera allows). On a computer, the camera's own 16:9.
+ */
+export function cameraConstraints(o: { camId?: string; handheld: boolean; facing: Facing; shape: Shape }): MediaTrackConstraints {
+  if (o.camId) return { deviceId: { exact: o.camId }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+  if (!o.handheld) return { width: { ideal: 1920 }, height: { ideal: 1080 } }
+  const upright = o.shape === 'upright'
+  return { facingMode: { ideal: o.facing }, width: { ideal: upright ? 1080 : 1920 }, height: { ideal: upright ? 1920 : 1080 }, aspectRatio: { ideal: upright ? 9 / 16 : 16 / 9 } }
+}
 
 /** The longest recording (minutes). */
 export const MAX_RECORD_MINUTES = 60
@@ -246,6 +264,10 @@ export interface RecorderDeps {
   compose(screen: MediaStream, camera: MediaStream): { stream: MediaStream; stop: () => void } | null
   /** One stream of a picture and a sound. */
   combine(picture: MediaStream, sound: MediaStream): MediaStream
+  /** A phone or tablet: touch only, no mouse (front/back camera and the picture's shape are offered). */
+  handheld(): boolean
+  /** Keep the screen on (a phone dims and locks while you talk); resolves with the release, null when it can't. */
+  keepAwake(): Promise<(() => void) | null>
 }
 
 let shared: ChunkStore | undefined
@@ -315,5 +337,23 @@ export const recorderDeps: RecorderDeps = {
   store: () => (shared ??= browserStore()),
   compose: composeStreams,
   combine: (picture, sound) => new MediaStream([...picture.getVideoTracks(), ...sound.getAudioTracks()]),
+  handheld: () => {
+    try {
+      return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches
+    } catch {
+      return false
+    }
+  },
+  keepAwake: async () => {
+    const wl = (navigator as Navigator & { wakeLock?: { request(type: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock
+    if (!wl) return null
+    try {
+      const lock = await wl.request('screen')
+      return () => void lock.release().catch(() => undefined)
+    } catch {
+      // the page isn't visible, or the battery saver said no
+      return null
+    }
+  },
 }
 

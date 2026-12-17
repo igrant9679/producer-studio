@@ -2,10 +2,12 @@
 // Edit my recording → Record now: the camera, the screen, or the screen with the camera in a corner bubble, with a
 // teleprompter at the top of the picture, under the camera. Stop, watch it back, Record again or Use this recording
 // (an ordinary upload, then Edit my recording). The pieces are kept in the browser's storage as they are made
-// (lib/recorder.ts), so a closed tab or a crash offers what was left the next time.
+// (lib/recorder.ts), so a closed tab or a crash offers what was left the next time. Step 28: on a phone or tablet the
+// window fills the screen, the front or back camera and an upright or sideways picture are offered, the screen stays on
+// while recording, and a tap on the teleprompter holds it.
 import { type CursorSample, PROMPTER_SCRIPT, focusSpans, scriptPrice } from '@producer/core'
 import clsx from 'clsx'
-import { Camera, Circle, FlipHorizontal, Mic, Monitor, MonitorPlay, Pause, Play, RotateCcw, Sparkles, Square, Upload } from 'lucide-react'
+import { Camera, Circle, FlipHorizontal, Mic, Monitor, MonitorPlay, Pause, Play, RectangleHorizontal, RectangleVertical, RotateCcw, Sparkles, Square, SwitchCamera, Upload } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usableScriptAi } from '../editor/FinishCheck'
 import type { WaitingZoom } from '../editor/cursorZoomActions'
@@ -15,6 +17,9 @@ import {
   PROMPTER_WPM,
   type CaptureSource,
   type ChunkStore,
+  type Facing,
+  type Shape,
+  cameraConstraints,
   type MiniRecorder,
   type RecordKind,
   clock,
@@ -40,7 +45,7 @@ const KINDS: Array<{ id: RecordKind; label: string; icon: typeof Camera }> = [
 const SCRIPT_KEY = 'producer.prompter.script'
 const SIZES = [28, 36, 46, 58]
 
-type Phase = { at: 'setup' } | { at: 'count'; n: number } | { at: 'rec' } | { at: 'review'; blob: Blob; url: string; mime: string; session: string; seconds: number; zoom?: WaitingZoom }
+type Phase = { at: 'setup' } | { at: 'count'; n: number } | { at: 'rec' } | { at: 'review'; blob: Blob; url: string; mime: string; session: string; seconds: number; startedAt: number; zoom?: WaitingZoom }
 type Left = { session: string; startedAt: number; mime: string; bytes: number }
 
 const sizeWords = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`)
@@ -57,6 +62,9 @@ export function scriptPriceWords(ai: { provider: string; model?: string }, minut
 export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string; onUse: (file: File, extra?: { zoom?: WaitingZoom }) => Promise<boolean>; onBack: () => void }) {
   const deps = recorderDeps
   const desktop = deps.desktop()
+  const handheld = useMemo(() => deps.handheld(), [deps])
+  const [facing, setFacing] = useState<Facing>('user')
+  const [shape, setShape] = useState<Shape>('upright')
   // the desktop app: its own chooser, and (for a whole screen) where the mouse settles, for the zooms
   const [choosing, setChoosing] = useState(false)
   const follow = useRef(false)
@@ -85,7 +93,7 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
   })
   const [wpm, setWpm] = useState(PROMPTER_WPM.start)
   const [mirror, setMirror] = useState(false)
-  const [size, setSize] = useState(1)
+  const [size, setSize] = useState(handheld ? 0 : 1)
   const [prompt, setPrompt] = useState({ word: 0, held: false })
   const parts = useRef<{ screen?: MediaStream; camera?: MediaStream; composed?: { stop: () => void } }>({})
   const rec = useRef<{ r: MiniRecorder; session: string; chunks: Blob[]; puts: Promise<void>[]; mime: string; ms: number; last: number; stop: () => void } | null>(null)
@@ -124,12 +132,12 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
 
   /** Ask for what this kind records, and show it. */
   const turnOn = useCallback(
-    async (k: RecordKind, camId = cam, micId = mic) => {
+    async (k: RecordKind, camId = cam, micId = mic, look: { facing: Facing; shape: Shape } = { facing, shape }) => {
       stopPreview()
       setProblem(null)
       try {
         const audio: MediaTrackConstraints | boolean = micId ? { deviceId: { exact: micId }, echoCancellation: true, noiseSuppression: true } : { echoCancellation: true, noiseSuppression: true }
-        const video: MediaTrackConstraints = { ...(camId ? { deviceId: { exact: camId } } : {}), width: { ideal: 1920 }, height: { ideal: 1080 } }
+        const video = cameraConstraints({ camId: camId || undefined, handheld: handheld && k === 'camera', ...look })
         let out: MediaStream
         if (k === 'camera') {
           const c = await deps.userMedia({ video, audio })
@@ -170,8 +178,16 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
         )
       }
     },
-    [cam, deps, mic, stopPreview],
+    [cam, deps, mic, stopPreview, facing, shape, handheld],
   )
+
+  /** The other camera, or the other shape (phone and tablet). */
+  const changeLook = (next: { facing?: Facing; shape?: Shape }) => {
+    const look = { facing: next.facing ?? facing, shape: next.shape ?? shape }
+    setFacing(look.facing)
+    setShape(look.shape)
+    void turnOn('camera', '', mic, look)
+  }
 
   // the camera turns on by itself; sharing the screen needs a click (browsers ask for one)
   useEffect(() => {
@@ -205,8 +221,9 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
     if (!preview) return
     const mime = deps.mime()
     if (!mime) return setProblem('This browser can’t record video. Use Chrome, Edge or Safari, or upload a recording.')
-    const session = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
-    await store.current.begin(session, mime, Date.now()).catch(() => undefined)
+    const startedAt = Date.now()
+    const session = `r${startedAt.toString(36)}${Math.random().toString(36).slice(2, 6)}`
+    await store.current.begin(session, mime, startedAt).catch(() => undefined)
     const r = deps.recorder(preview, mime)
     const state = { r, session, chunks: [] as Blob[], puts: [] as Promise<void>[], mime, ms: 0, last: Date.now(), stop: () => undefined as void }
     let i = 0
@@ -246,7 +263,7 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
         stopPreview()
         const seconds = state.ms / 1000
         const zoom = cap && focusSpans(cursor, seconds).length ? { samples: cursor, duration: seconds } : undefined
-        setPhase({ at: 'review', blob, url: URL.createObjectURL(blob), mime, session, seconds, ...(zoom ? { zoom } : {}) })
+        setPhase({ at: 'review', blob, url: URL.createObjectURL(blob), mime, session, seconds, startedAt, ...(zoom ? { zoom } : {}) })
       })
     }
     state.stop = () => {
@@ -265,6 +282,31 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
     r.start(1000)
     setPhase({ at: 'rec' })
   }, [deps, desktop, kind, preview, stopPreview])
+
+  // the screen stays on while counting down and recording (a phone dims and locks while you talk); it is asked again when
+  // the page comes back into view, as the browser lets it go when it is hidden
+  const awake = phase.at === 'count' || phase.at === 'rec'
+  useEffect(() => {
+    if (!awake) return
+    let release: (() => void) | null = null
+    let gone = false
+    const ask = () =>
+      void deps.keepAwake().then((r) => {
+        if (gone) r?.()
+        else {
+          release?.()
+          release = r
+        }
+      })
+    ask()
+    const back = () => document.visibilityState === 'visible' && ask()
+    document.addEventListener('visibilitychange', back)
+    return () => {
+      gone = true
+      document.removeEventListener('visibilitychange', back)
+      release?.()
+    }
+  }, [awake, deps])
 
   // 3, 2, 1
   useEffect(() => {
@@ -341,7 +383,9 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
 
   const use = async (blob: Blob, mime: string, at: Date, session: string, zoom?: WaitingZoom) => {
     setUsing(true)
-    const ok = await onUse(new File([blob], recordingName(at, mime), { type: mime.split(';')[0] }), zoom ? { zoom } : undefined).catch((e) => {
+    // the file's date is when it was started, so the same recording tried again is the same file: its upload carries on
+    // from the parts already sent (step 28)
+    const ok = await onUse(new File([blob], recordingName(at, mime), { type: mime.split(';')[0], lastModified: at.getTime() }), zoom ? { zoom } : undefined).catch((e) => {
       toastError(e)
       return false
     })
@@ -366,7 +410,7 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
         <button className="btn ghost" onClick={() => void again()} disabled={using}>
           <RotateCcw size={15} /> Record again
         </button>
-        <button className="btn primary" onClick={() => void use(phase.blob, phase.mime, new Date(), phase.session, zoomOn ? phase.zoom : undefined)} disabled={using}>
+        <button className="btn primary" onClick={() => void use(phase.blob, phase.mime, new Date(phase.startedAt), phase.session, zoomOn ? phase.zoom : undefined)} disabled={using}>
           {using ? <Spinner /> : <Upload size={15} />} Use this recording
         </button>
       </>
@@ -377,7 +421,7 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
     )
 
   return (
-    <Modal title="Record now" subtitle="Your camera, your screen, or both, with your script on a teleprompter under the camera. When you stop, watch it back, then Producer edits it with you." onClose={onBack} width={860} className="ps-rec" footer={footer}>
+    <Modal title="Record now" subtitle={handheld ? 'Your camera, with your script on a teleprompter. When you stop, watch it back, then Producer edits it with you.' : 'Your camera, your screen, or both, with your script on a teleprompter under the camera. When you stop, watch it back, then Producer edits it with you.'} onClose={onBack} width={860} className={clsx('ps-rec', handheld && 'handheld')} footer={footer}>
       {!supported ? (
         <p className="ps-rec-problem" role="alert">
           This browser can’t record video here. Use Chrome, Edge or Safari, or go Back and upload a recording.
@@ -421,8 +465,9 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
             </div>
           ) : (
             <>
-              <div className="ps-rec-kinds" role="radiogroup" aria-label="What to record">
-                {KINDS.filter((k) => k.id === 'camera' || deps.canShareScreen()).map((k) => (
+              {/* a phone can't share its screen: with the camera the only choice, there is nothing to pick */}
+              {deps.canShareScreen() && <div className="ps-rec-kinds" role="radiogroup" aria-label="What to record">
+                {KINDS.map((k) => (
                   <button
                     key={k.id}
                     role="radio"
@@ -438,7 +483,7 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
                     <k.icon size={16} /> {k.label}
                   </button>
                 ))}
-              </div>
+              </div>}
               <div className="ps-rec-stage">
                 {choosing && desktop && (
                   <ScreenChooser
@@ -455,9 +500,11 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
                     }}
                   />
                 )}
-                <div className="ps-rec-picture" hidden={choosing}>
-                  {preview ? <Preview stream={preview} mirror={kind === 'camera'} /> : <div className="ps-rec-empty">{kind === 'camera' && !problem ? <Spinner /> : null}</div>}
-                  {words.length > 0 && (phase.at !== 'setup' || preview) && <Prompter words={words} at={prompt.word} size={SIZES[size]} mirror={mirror} held={prompt.held && recording} />}
+                <div className={clsx('ps-rec-picture', handheld && kind === 'camera' && shape === 'upright' && 'upright')} hidden={choosing}>
+                  {preview ? <Preview stream={preview} mirror={kind === 'camera' && (!handheld || facing === 'user')} /> : <div className="ps-rec-empty">{kind === 'camera' && !problem ? <Spinner /> : null}</div>}
+                  {words.length > 0 && (phase.at !== 'setup' || preview) && (
+                    <Prompter words={words} at={prompt.word} size={SIZES[size]} mirror={mirror} held={prompt.held && recording} tapHint={handheld} onTap={recording ? () => setPrompt((p) => ({ ...p, held: !p.held })) : undefined} />
+                  )}
                   {phase.at === 'count' && <div className="ps-rec-count" aria-live="assertive">{phase.n}</div>}
                   {recording && (
                     <div className={clsx('ps-rec-clock', paused && 'paused')} aria-live="off">
@@ -500,9 +547,24 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
                       </span>
                     </span>
                   )}
+                  {phase.at === 'setup' && handheld && kind === 'camera' && (
+                    <span className="ps-rec-look">
+                      <button type="button" className="btn" onClick={() => changeLook({ facing: facing === 'user' ? 'environment' : 'user' })} aria-label={facing === 'user' ? 'Use the back camera' : 'Use the front camera'}>
+                        <SwitchCamera size={15} /> {facing === 'user' ? 'Back camera' : 'Front camera'}
+                      </button>
+                      <span className="ps-seg" role="radiogroup" aria-label="Shape of the picture">
+                        <button type="button" role="radio" aria-checked={shape === 'upright'} className={clsx(shape === 'upright' && 'on')} onClick={() => shape !== 'upright' && changeLook({ shape: 'upright' })}>
+                          <RectangleVertical size={14} /> Upright 9:16
+                        </button>
+                        <button type="button" role="radio" aria-checked={shape === 'sideways'} className={clsx(shape === 'sideways' && 'on')} onClick={() => shape !== 'sideways' && changeLook({ shape: 'sideways' })}>
+                          <RectangleHorizontal size={14} /> Sideways 16:9
+                        </button>
+                      </span>
+                    </span>
+                  )}
                   {phase.at === 'setup' && preview && (
                     <span className="ps-rec-devices">
-                      {kind !== 'screen' && cams.length > 1 && (
+                      {kind !== 'screen' && !handheld && cams.length > 1 && (
                         <select
                           aria-label="Camera"
                           value={cam}
@@ -549,6 +611,7 @@ export function RecordNow({ workspaceId, onUse, onBack }: { workspaceId: string;
                 setSize={setSize}
                 recording={recording}
                 held={prompt.held}
+                handheld={handheld}
               />
             </>
           )}
@@ -570,7 +633,7 @@ function Preview({ stream, mirror }: { stream: MediaStream; mirror: boolean }) {
 }
 
 /** The teleprompter: the script in large type at the top of the picture, the line being read at the top. */
-function Prompter({ words, at, size, mirror, held }: { words: string[]; at: number; size: number; mirror: boolean; held: boolean }) {
+function Prompter({ words, at, size, mirror, held, onTap, tapHint }: { words: string[]; at: number; size: number; mirror: boolean; held: boolean; onTap?: () => void; tapHint?: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   const now = Math.floor(at)
   useEffect(() => {
@@ -578,13 +641,13 @@ function Prompter({ words, at, size, mirror, held }: { words: string[]; at: numb
     if (box.current && el) box.current.scrollTop = Math.max(0, el.offsetTop - size * 0.4)
   }, [now, size])
   return (
-    <div ref={box} className={clsx('ps-rec-prompter', mirror && 'mirror', held && 'held')} style={{ fontSize: size }} aria-label="Teleprompter" data-at={now}>
+    <div ref={box} className={clsx('ps-rec-prompter', mirror && 'mirror', held && 'held')} style={{ fontSize: size }} aria-label="Teleprompter" data-at={now} onClick={onTap}>
       {words.map((w, i) => (
         <span key={i} data-w={i} className={clsx(i < now && 'read', i === now && 'now')}>
           {w}{' '}
         </span>
       ))}
-      {held && <span className="ps-rec-held">Held · Space to go on</span>}
+      {held && <span className="ps-rec-held">{tapHint ? 'Held · tap to go on' : 'Held · Space to go on'}</span>}
     </div>
   )
 }
@@ -602,6 +665,7 @@ function ScriptPanel(p: {
   setSize: (n: number) => void
   recording: boolean
   held: boolean
+  handheld?: boolean
 }) {
   const [writing, setWriting] = useState(false)
   const secs = scriptSeconds(p.script, p.wpm)
@@ -634,7 +698,7 @@ function ScriptPanel(p: {
         <label>
           <input type="checkbox" checked={p.mirror} onChange={(e) => p.setMirror(e.target.checked)} /> <FlipHorizontal size={14} /> Mirror (for prompter glass)
         </label>
-        {p.recording && <span className="muted">{p.held ? 'Held. ' : ''}Space holds it; ↑ ↓ change the pace.</span>}
+        {p.recording && <span className="muted">{p.held ? 'Held. ' : ''}{p.handheld ? 'Tap the words to hold them; − and + change the pace.' : 'Space holds it; ↑ ↓ change the pace.'}</span>}
       </div>
     </section>
   )

@@ -61,6 +61,19 @@ describe('resumable uploads in parts (P-5)', () => {
     expect(huge.partSize % (1024 * 1024)).toBe(0)
   })
 
+  it('a client may ask for smaller parts, never under 5 MB (step 28: a phone on a weak connection)', async () => {
+    const MB = 1024 * 1024
+    expect(partPlan(SIZE, 8)).toEqual({ partSize: 8 * MB, partCount: Math.ceil(SIZE / (8 * MB)) })
+    expect(partPlan(SIZE, 1).partSize).toBe(5 * MB)
+    const r = await start(A.client, { partMb: 8 })
+    expect(r.status).toBe(200)
+    expect(r.body.multipart).toMatchObject({ partSize: 8 * MB, partCount: Math.ceil(SIZE / (8 * MB)) })
+    // carried on later, the upload keeps the parts it was cut into
+    const again = await start(A.client, { assetId: r.body.assetId })
+    expect(again.body.multipart.partSize).toBe(8 * MB)
+    expect((await start(A.client, { partMb: 2 })).status).toBe(400)
+  })
+
   it('carries on after a reload, sending only the missing parts, and the joined file is the one sent', async () => {
     const first = await start(A.client)
     expect(first.status).toBe(200)

@@ -62,7 +62,7 @@ import type {
   WriteRequest,
 } from '@producer/core'
 import type { PictureSize, PictureSpec, PostPictures, PublisherQueue, FootageAsk, FootageSearch, FootageSource, FootageStatus, ExportRoom, ExportThumbs, PostEdit, PostWords, ThumbDesign, FinishCheckResult, Conversation, ConversationInfo, ConversationResult, LineUpRequest, PersonSample, ShortsPlan, LibraryClip, LookResult, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
-import { MULTIPART_FROM_BYTES, rememberUpload, resumeKey, savedUpload, sendParts, UploadPausedError, xhrTransport } from './multipartUpload'
+import { MULTIPART_FROM_BYTES, PART_MB, rememberUpload, resumeKey, savedUpload, sendParts, UploadPausedError, xhrTransport } from './multipartUpload'
 
 /** The cut-out on one still: the person over transparency, and the frame as recorded (data: URLs, the still's size). */
 export interface CutOutStillResult {
@@ -363,9 +363,9 @@ export const api = {
     return req<AssetRecord>('POST', `/assets/${id}/replace/complete`)
   },
   /** Upload a File: ticket -> PUT bytes -> complete. onProgress 0..1. */
-  async upload(workspaceId: string, file: File, onProgress?: (f: number) => void, projectId?: string): Promise<AssetRecord> {
-    // big files go up in parts that survive a drop or a reload (P-5)
-    if (file.size >= MULTIPART_FROM_BYTES) return uploadResumable(workspaceId, file, onProgress, projectId)
+  async upload(workspaceId: string, file: File, onProgress?: (f: number) => void, projectId?: string, opts: { onWaiting?: (waiting: boolean) => void } = {}): Promise<AssetRecord> {
+    // big files go up in parts that survive a drop or a reload (P-5), and wait out a lost connection (step 28)
+    if (file.size >= MULTIPART_FROM_BYTES) return uploadResumable(workspaceId, file, onProgress, projectId, opts.onWaiting)
     const ticket = await req<{ assetId: string; url: string; method: 'PUT'; headers: Record<string, string> }>('POST', '/uploads', {
       workspaceId,
       ...(projectId ? { projectId } : {}),
@@ -645,10 +645,10 @@ export const LIVE_RETRY_MAX_MS = 60_000
  * A big file in parts (P-5). The same file chosen again after a drop or a reload (this browser remembers it) carries on
  * from the parts already in storage; an upload that stops part way keeps them and says so.
  */
-async function uploadResumable(workspaceId: string, file: File, onProgress?: (f: number) => void, projectId?: string): Promise<AssetRecord> {
+async function uploadResumable(workspaceId: string, file: File, onProgress?: (f: number) => void, projectId?: string, onWaiting?: (waiting: boolean) => void): Promise<AssetRecord> {
   const key = resumeKey(workspaceId, file)
   const ask = (assetId?: string) =>
-    req<UploadTicket>('POST', '/uploads', { workspaceId, filename: file.name, mime: file.type || 'application/octet-stream', size: file.size, multipart: true, ...(assetId ? { assetId } : {}), ...(projectId ? { projectId } : {}) })
+    req<UploadTicket>('POST', '/uploads', { workspaceId, filename: file.name, mime: file.type || 'application/octet-stream', size: file.size, multipart: true, partMb: PART_MB, ...(assetId ? { assetId } : {}), ...(projectId ? { projectId } : {}) })
   const saved = savedUpload(key)
   let ticket: UploadTicket
   try {
@@ -662,7 +662,7 @@ async function uploadResumable(workspaceId: string, file: File, onProgress?: (f:
   if (!ticket.multipart) throw new Error(`${file.name}: this server can't take uploads in parts`)
   rememberUpload(key, ticket.assetId)
   try {
-    await sendParts(file, ticket as UploadTicket & { multipart: MultipartPlan }, xhrTransport((m, p, b) => req(m, p, b)), { onProgress })
+    await sendParts(file, ticket as UploadTicket & { multipart: MultipartPlan }, xhrTransport((m, p, b) => req(m, p, b)), { onProgress, onWaiting })
   } catch (e) {
     if (!(e instanceof UploadPausedError)) {
       // refused for good: the parts go, and the clip says why

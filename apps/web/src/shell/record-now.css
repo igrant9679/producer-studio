@@ -43,3 +43,21 @@
 .ps-rec-source img { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #0b0d12; border-radius: 6px; }
 .ps-rec-source span { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; gap: 4px; align-items: center; }
 .ps-rec-source-check { position: absolute; top: 10px; right: 10px; color: #fff; background: var(--accent); border-radius: 50%; padding: 2px; }
+/* step 28: a phone or tablet. The window fills the screen; an upright picture is 9:16 and as tall as leaves the buttons
+   on screen; buttons are big enough for a thumb. */
+.ps-rec-picture.upright { aspect-ratio: 9 / 16; max-height: 62vh; max-height: 62dvh; margin: 0 auto; }
+.ps-rec-look { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ps-rec.handheld .ps-rec-bar .btn, .ps-rec.handheld .ps-rec-look .btn, .ps-rec.handheld .ps-modal-foot .btn { min-height: 44px; }
+.ps-rec.handheld .ps-rec-prompter { cursor: pointer; }
+@media (max-width: 640px) {
+  /* !important: the window sets its own max-width inline */
+  .modal.ps-rec { max-width: 100vw !important; width: 100vw; max-height: 100vh; max-height: 100dvh; height: 100dvh; border-radius: 0; border: 0; }
+  .ps-rec .ps-modal-head { padding: 14px 14px 0; }
+  .ps-rec .ps-modal-head p { display: none; }
+  .ps-rec .ps-modal-body { padding: 12px 14px; }
+  .ps-rec .ps-modal-foot { padding: 0 14px 14px; }
+  .ps-rec-devices { margin-left: 0; }
+  .ps-rec-devices select { max-width: 100%; min-width: 0; }
+  .ps-rec-prompter { padding: 8px 4%; }
+  .ps-rec-count { font-size: 88px; }
+}

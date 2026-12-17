@@ -29,3 +29,12 @@
 .ps-rtp-leaving { display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 12px; border-radius: 8px; background: var(--surface-2, rgba(127, 127, 127, 0.08)); }
 .ps-rtp .ps-rtp-error { margin: 0 0 12px; }
 .ps-rtp-foot { border-top: 1px solid var(--border); padding-top: 10px; }
+/* a phone (step 28): a title gets the whole row; its count and Copy go under it */
+@media (max-width: 640px) {
+  .ps-rtp-title .ps-rtp-row { flex-wrap: wrap; }
+  .ps-rtp-title .ps-rtp-row > .input { flex: 1 1 100%; }
+  .ps-rtp-title .ps-rtp-count { margin-left: auto; }
+  .ps-rtp-actions { flex-wrap: wrap; }
+  .ps-rtp-preview { max-height: 160px; }
+  .ps-rtp .ps-modal-foot .btn.ghost { padding-left: 10px; padding-right: 10px; }
+}

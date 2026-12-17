@@ -22,9 +22,16 @@ export const SINGLE_PUT_MAX = 5 * 1024 ** 3
 /** An upload nobody has added to for this long is given up on and its parts removed. */
 export const UPLOAD_SESSION_MAX_IDLE_MS = 7 * 24 * 3600_000
 
-/** How a file of `size` bytes is cut: whole megabytes, at least 16 MB, few enough for S3's 10,000 parts. */
-export function partPlan(size: number): { partSize: number; partCount: number } {
-  const partSize = Math.max(MULTIPART_MIN_PART, Math.ceil(size / MULTIPART_MAX_PARTS / MB) * MB)
+/** The smallest part a client may ask for (S3's own smallest but the last; step 28: a phone on a weak connection). */
+export const MULTIPART_SMALLEST_PART = 5 * MB
+
+/**
+ * How a file of `size` bytes is cut: whole megabytes, at least 16 MB (or the `partMb` a client asks for, at least 5),
+ * few enough for S3's 10,000 parts. A weak connection loses less with smaller parts when it drops.
+ */
+export function partPlan(size: number, partMb?: number): { partSize: number; partCount: number } {
+  const least = partMb ? Math.max(MULTIPART_SMALLEST_PART, Math.min(64, Math.round(partMb)) * MB) : MULTIPART_MIN_PART
+  const partSize = Math.max(least, Math.ceil(size / MULTIPART_MAX_PARTS / MB) * MB)
   return { partSize, partCount: Math.max(1, Math.ceil(size / partSize)) }
 }
 
@@ -43,7 +50,7 @@ export async function sessionOf(assetId: string): Promise<UploadSession | undefi
  * The session for an upload of `row` (`size` bytes): the one already there when it is for the same file and its
  * parts are still in storage (a resume), else a new one (any old one is aborted).
  */
-export async function openSession(row: Pick<AssetRow, 'id' | 'sourceKey' | 'mime'>, size: number): Promise<{ session: UploadSession; done: number[] }> {
+export async function openSession(row: Pick<AssetRow, 'id' | 'sourceKey' | 'mime'>, size: number, partMb?: number): Promise<{ session: UploadSession; done: number[] }> {
   const storage = ctx().storage
   const old = await sessionOf(row.id)
   if (old && old.size === size && old.key === row.sourceKey) {
@@ -54,7 +61,7 @@ export async function openSession(row: Pick<AssetRow, 'id' | 'sourceKey' | 'mime
     }
   }
   if (old) await dropSession(old)
-  const { partSize } = partPlan(size)
+  const { partSize } = partPlan(size, partMb)
   const uploadId = await storage.createMultipart(row.sourceKey, row.mime)
   const now = Date.now()
   const [session] = await ctx()
