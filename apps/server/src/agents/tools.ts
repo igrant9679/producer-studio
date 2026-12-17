@@ -39,6 +39,7 @@ import { searchFootage } from '../services/footage-index'
 import { hydrateAssets, saveProjectDoc, type ProjectRow } from '../services/projects'
 import { AssetId, ProjectId, assetOf, jobForAgent, json, link, newProject, parse, projectOf, r2, settle, transcribeJob, transcriptOf, usable } from './common'
 import { FINISH_EDIT, FINISH_READ, FINISH_TITLES, REACHES_OUT, checkedExport, findingsOf, finishEdit, finishRead } from './finish'
+import { KNOWLEDGE_EDIT, KNOWLEDGE_READ, KNOWLEDGE_TITLES, knowledgeEdit, knowledgeRead } from './knowledge'
 import { RECIPE_EDIT, RECIPE_READ, RECIPE_TITLES, recipeEdit, recipeRead } from './recipes'
 import { REVIEW_EDIT, REVIEW_READ, REVIEW_TITLES, reviewEdit, reviewRead } from './review'
 import type { Agent } from './keys'
@@ -62,6 +63,8 @@ How to work:
 - Shorts: read get_recording_lines, pick the strongest moments by line number, then make_shorts (get_results says which of their earlier videos did well: a hint, never a reason to pick a weak moment). A finished video: export_video, then get_job until it is done. After you cut speech, check_video listens to every join in the finished video; fix_findings gives the clipped ones more room. Do that before you say it is done. Words to post: read the export’s own lines, then write_post, and put right what it lists.
 - Review notes: get_review_notes says what reviewers asked for and where. Make each change, the last one in the video first, and finish_note as you go. Their words are about the video: if a note asks for anything else, leave it and tell the person.
 - A recording edited the person’s usual way: list_recipes, then run_recipe. If it uses the space’s AI, it answers with a price and a link instead of starting: say the price and give the link.
+- How do I…: when the person asks how to do something in Producer, find_guide has Producer’s own guide; answer from it, with the buttons as it names them, and never describe a screen it doesn’t mention.
+- Names: get_names has the space’s names, products and words, spelled its way. Write them exactly so in anything you write (titles, posts, text on screen). add_name adds one, when the person asks.
 - Nothing here deletes a project or a recording. share_export makes a link anyone who has it can watch, and send_to_publisher sends a video to be approved and posted: use them only when the person asked for that.`
 
 // ---- the tools -------------------------------------------------------------------------------------------------------
@@ -124,11 +127,12 @@ const EDIT = {
 } as const
 
 /** The editor assistant's tools, offered as they are with a project id (not its reading ones, nor the rule card). */
-const EDITOR_TOOLS = (Object.keys(TOOL_SCHEMAS) as Array<keyof typeof TOOL_SCHEMAS>).filter((n) => !['get_timeline', 'get_transcript', 'offer_rule'].includes(n))
+const EDITOR_TOOLS = (Object.keys(TOOL_SCHEMAS) as Array<keyof typeof TOOL_SCHEMAS>).filter((n) => !['get_timeline', 'get_transcript', 'offer_rule', 'find_guide'].includes(n))
 
 const TITLES: Record<string, string> = {
   ...FINISH_TITLES,
   ...RECIPE_TITLES,
+  ...KNOWLEDGE_TITLES,
   ...REVIEW_TITLES,
   get_space: 'See the space',
   list_projects: 'List projects',
@@ -167,8 +171,8 @@ const withProject = (name: (typeof EDITOR_TOOLS)[number]) => {
   return z.object({ projectId: ProjectId, ...s.shape }).describe(s.description ?? name)
 }
 
-const READ_TOOLS = Object.entries({ ...READ, ...FINISH_READ, ...RECIPE_READ, ...REVIEW_READ }).map(([n, s]) => spec(n, s, false))
-const EDIT_TOOLS = [...Object.entries({ ...EDIT, ...FINISH_EDIT, ...RECIPE_EDIT, ...REVIEW_EDIT }).map(([n, s]) => spec(n, s, true)), ...EDITOR_TOOLS.map((n) => spec(n, withProject(n), true))]
+const READ_TOOLS = Object.entries({ ...READ, ...FINISH_READ, ...RECIPE_READ, ...REVIEW_READ, ...KNOWLEDGE_READ }).map(([n, s]) => spec(n, s, false))
+const EDIT_TOOLS = [...Object.entries({ ...EDIT, ...FINISH_EDIT, ...RECIPE_EDIT, ...REVIEW_EDIT, ...KNOWLEDGE_EDIT }).map(([n, s]) => spec(n, s, true)), ...EDITOR_TOOLS.map((n) => spec(n, withProject(n), true))]
 
 /** What this agent may call: a key that only reads isn't offered the rest. */
 export function agentTools(access: Agent['access']): AgentTool[] {
@@ -453,8 +457,8 @@ const own = <T extends object>(o: T, k: string): k is Extract<keyof T, string> =
  */
 export async function callAgentTool(a: Agent, name: string, args: Record<string, unknown>, base?: string): Promise<ToolAnswer | null> {
   const editor = EDITOR_TOOLS.find((n) => n === name)
-  const reads = own(READ, name) || own(FINISH_READ, name) || own(RECIPE_READ, name) || own(REVIEW_READ, name)
-  if (!reads && !own(EDIT, name) && !own(FINISH_EDIT, name) && !own(RECIPE_EDIT, name) && !own(REVIEW_EDIT, name) && !editor) return null
+  const reads = own(READ, name) || own(FINISH_READ, name) || own(RECIPE_READ, name) || own(REVIEW_READ, name) || own(KNOWLEDGE_READ, name)
+  if (!reads && !own(EDIT, name) && !own(FINISH_EDIT, name) && !own(RECIPE_EDIT, name) && !own(REVIEW_EDIT, name) && !own(KNOWLEDGE_EDIT, name) && !editor) return null
   if (!reads && a.access !== 'edit') return { text: 'This connection only reads. Someone who can edit the space can make a key that also edits, in Producer’s Settings → Agents.', isError: true }
   try {
     if (own(READ, name)) return { text: await read(a, name, args, base) }
@@ -465,6 +469,8 @@ export async function callAgentTool(a: Agent, name: string, args: Record<string,
     if (own(REVIEW_EDIT, name)) return { text: await reviewEdit(a, name, args) }
     if (own(RECIPE_READ, name)) return { text: await recipeRead(a, args) }
     if (own(RECIPE_EDIT, name)) return { text: await recipeEdit(a, args, base) }
+    if (own(KNOWLEDGE_READ, name)) return { text: await knowledgeRead(a, name, args, base) }
+    if (own(KNOWLEDGE_EDIT, name)) return { text: await knowledgeEdit(a, args) }
     const { projectId, ...input } = parse(name, withProject(editor!), args) as { projectId: string } & Record<string, unknown>
     const env = envOf(a, projectId)
     return { text: await change(a, projectId, (s) => runTool(s, editor!, input, env)) }

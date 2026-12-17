@@ -165,6 +165,11 @@ const DEVICE_ROUTES: Array<[string, RegExp]> = [
   ['GET', /^\/api\/workspaces\/[^/]+\/activity$/],
   // and a cloud space's settings and the person's own in it (desktop/settings-proxy.ts)
   ['GET|PUT', /^\/api\/workspaces\/[^/]+\/(voice-settings|voice-studio|onboarding)$/],
+  // and a cloud space's names list, one list for the website and every computer (desktop/names.ts, step 27)
+  ['GET|POST', /^\/api\/workspaces\/[^/]+\/names$/],
+  ['PATCH|DELETE', /^\/api\/workspaces\/[^/]+\/names\/[^/]+$/],
+  // and what is coming up in Publisher for a cloud space, to read (desktop/settings-proxy.ts, step 27)
+  ['GET', /^\/api\/publisher\/spaces\/[^/]+\/queue$/],
   // and the media library, read-only and the same for everyone (services/media-library.ts, the library on a desktop)
   ['GET', /^\/api\/(music|clips)$/],
   ['GET', /^\/api\/music\/[a-z0-9-]+\/preview$/],

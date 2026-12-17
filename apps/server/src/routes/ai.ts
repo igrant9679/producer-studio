@@ -453,6 +453,7 @@ aiRoutes.post('/assistant', async (c) => {
         const r = await synthesizeToAsset({ workspaceId: wsId, userId: u.id, projectId: row.id, text, voice, speed }, step)
         return { asset: r.asset.asset, duration: r.duration }
       },
+      desktop: ctx().config.mode === 'desktop',
     }
     try {
       const result = await runAssistant(

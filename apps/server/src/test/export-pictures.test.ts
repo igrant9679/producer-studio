@@ -219,6 +219,31 @@ describe('drawing a set', () => {
     expect((await client.json('POST', `/api/exports/${id}/pictures/draw`, { spec: { ...spec, sizes: ['landscape'] } })).status).toBe(400)
   })
 
+  it('the space’s AI looks at a set’s pictures when asked (step 27): told the words meant to be there, kept on the set', async () => {
+    fakeAi(ANSWER)
+    const id = await addExport()
+    const { pictures: p } = await suggest(id)
+    const { set } = await draw(id, { spec: { kind: 'carousel', plan: p.plan, by: '', frameAt: null, sizes: ['square', 'portrait'] } })
+    const asked = fakeAi({ seen: [{ picture: 2, what: 'The heading is cut off at the right edge', sure: true }, { picture: 9, what: 'not a picture', sure: false }, { picture: 1, what: '  ', sure: false }] })
+    const r = await client.json<{ id: string }>('POST', `/api/exports/${id}/pictures/look`, { setId: set.id }).then((x) => run<{ pictures: PostPictures; set: PostPictures['sets'][number] }>(x))
+    // the portrait pictures, made small, with the words meant to be on each
+    const req = asked[0] as unknown as { system: string; prompt: string; images: Array<{ label: string; mediaType: string; data: string }> }
+    expect(req.system).toContain('You check pictures before they are posted')
+    expect(req.images.map((i) => i.label)).toEqual(['Picture 1', 'Picture 2', 'Picture 3', 'Picture 4'])
+    const m = await sharp(Buffer.from(req.images[0].data, 'base64')).metadata()
+    expect(Math.max(m.width!, m.height!)).toBeLessThanOrEqual(768)
+    expect(req.prompt).toContain(`1. Cover: ${p.plan!.cover}`)
+    expect(req.prompt).toMatch(/2\. Point 1: /)
+    // only what is on a picture it was shown, and kept with the set
+    expect(r.set.look).toMatchObject({ size: 'portrait', seen: [{ picture: 2, what: 'The heading is cut off at the right edge', sure: true }] })
+    expect(r.pictures.sets[0].look?.seen).toHaveLength(1)
+    // drawn again, the look goes with the old pictures
+    const again = await draw(id, { setId: set.id, spec: { kind: 'carousel', plan: p.plan, by: '', frameAt: null, sizes: ['square'] } })
+    expect(again.set.look).toBeUndefined()
+    // no such set; and a viewer can't ask
+    expect((await client.json('POST', `/api/exports/${id}/pictures/look`, { setId: 'pic_none' })).status).toBe(404)
+  })
+
   it('the words to post are kept; a set is removed with its pictures; the kit has them', async () => {
     fakeAi(ANSWER)
     const id = await addExport()

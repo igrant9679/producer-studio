@@ -34,6 +34,7 @@ import { CloudClient, CloudError, normalizeCloudUrl } from './cloud'
 import { type FailureKind, addNotice, clearFailure, clearFailures, clearSync, deleteSync, failureKey, failureMap, kvGet, kvSet, listNotices, putSync, rawQuery, recordFailure, removeNotice, setFailure, syncRow, syncRows, type SyncRow } from './db'
 import { adoptCloudIdentity, localUserId } from './identity'
 import { applyFont, applyFontDelete, applyKit, applyKitDelete, dropUnseenBrand, pushBrandDelete, pushBrandExtras } from './brand-sync'
+import { refreshNames } from './names'
 import { clearLink, cloud, linkInfo, loadLink, saveLink } from './link'
 import { SyncLock } from './lock'
 import { MULTIPART_FROM_BYTES, UploadBoard, inLanes, sendFile } from './uploads'
@@ -790,6 +791,8 @@ export class SyncEngine {
       await this.pull(c)
       step()
       await pushBrandExtras(c, new Set((await kvGet<string[]>('cloudWorkspaces')) ?? []), (kind, id, name, fn) => this.item(kind, id, name, fn), (kind, id) => this.resolved(kind, id))
+      // each cloud space's names list, kept here for the transcript and the AI when offline (step 27)
+      await refreshNames(c, (await kvGet<string[]>('cloudWorkspaces')) ?? [])
       // small clips first, then projects, so one big file never holds up the rest; big files go up after, in the
       // background, a few at a time (the cloud already lists them as uploading)
       const big = await this.pushAssets(c)

@@ -16,6 +16,7 @@ import { ensureDesktopTables } from './db'
 import { createLocalSession, ensureLocalUser, secretMatches } from './identity'
 import { fetchMissingMedia } from './media'
 import { desktopCollabRoutes } from './collab'
+import { desktopNameRoutes } from './names'
 import { desktopSettingsRoutes } from './settings-proxy'
 import { offlineInfo, setOffline } from './offline'
 import { SettingsPatch, getSettings, saveSettings } from './settings'
@@ -130,6 +131,8 @@ desktopRoutes.route('/voicestudio', voiceStudioRoutes)
 desktopRoutes.route('/', desktopCollabRoutes)
 // and a cloud space's settings and its members' are the cloud's
 desktopRoutes.route('/', desktopSettingsRoutes)
+// and so is a cloud space's names list, with a copy kept here (step 27)
+desktopRoutes.route('/', desktopNameRoutes)
 
 // one local user: no sign-ups on the desktop
 desktopRoutes.post('/auth/signup', () => {

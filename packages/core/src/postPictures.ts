@@ -8,6 +8,7 @@
 // pixels at the real size.
 import { inkRows, wordsContrast } from "./thumbnails";
 import { numbersNotSaid } from "./postWords";
+import { estimateCost } from "./usage";
 import type { ThumbFrame } from "./thumbnails";
 
 export type PictureKind = "quote" | "carousel";
@@ -146,6 +147,34 @@ export interface PictureSet {
   madeAt: number;
   /** The post it became in Publisher. */
   sent?: { postId: string; url: string; at: number; existing?: boolean; leftOut?: Array<{ network: string; why: string }> };
+  /** The space's AI's look at these pictures (step 27), asked for by the person, priced first. */
+  look?: PictureLook;
+}
+
+/** What the AI saw on a set's pictures: each thing on its picture (1 = the first), and whether it is plainly wrong. */
+export interface PictureLook {
+  at: number;
+  /** The size it looked at. */
+  size: PictureSize;
+  seen: Array<{ picture: number; what: string; sure: boolean }>;
+  /** How many of the space's rules the AI was given. */
+  rules?: number;
+}
+
+/** The pictures go to the AI no longer than this on their long side. */
+export const PICTURE_LOOK_SIDE = 768;
+
+/** Roughly how many tokens the AI's look at a set of `pictures` takes. */
+export function pictureLookTokens(pictures: number): { input: number; output: number } {
+  const each = Math.ceil((PICTURE_LOOK_SIDE * PICTURE_LOOK_SIDE * 0.8) / 750) + 40;
+  return { input: 900 + pictures * (each + 80), output: 900 };
+}
+
+/** Roughly what the AI's look at a set costs in US dollars (0: no price known, or the person's own plan). */
+export function pictureLookPrice(provider: string, model: string | undefined, pictures: number): number {
+  if (!model) return 0;
+  const t = pictureLookTokens(pictures);
+  return estimateCost(provider, model, t.input, t.output);
 }
 
 /** What is kept on an export: the lines and frames to make pictures from, what the AI suggested, and the sets made. */

@@ -45,26 +45,35 @@ nameRoutes.get('/:id/names', async (c) => {
   return c.json({ names: await listNames(id, { people: true }), canEdit: roleAtLeast(role, 'editor') } satisfies SpaceNamesList)
 })
 
-nameRoutes.post('/:id/names', async (c) => {
-  const u = requireUser(c)
-  const id = c.req.param('id')
-  await requireRole(u.id, id, 'editor')
-  const b = await body(c, z.object({ right: Spelling, heardAs: z.array(z.string().trim().max(SPACE_NAME_MAX)).max(HEARD_MAX).default([]) }))
+export const NewName = z.object({ right: Spelling, heardAs: z.array(z.string().trim().max(SPACE_NAME_MAX)).max(HEARD_MAX).default([]) })
+
+/**
+ * Add a name to the space's list, or, when one with the same letters is there, add what it is heard as to that one
+ * (keeping the spelling given now). Also what an agent's add_name does (step 27). The caller has checked the role.
+ */
+export async function addName(workspaceId: string, by: { id: string; name: string }, b: z.infer<typeof NewName>): Promise<{ name: SpaceName; added: boolean }> {
   const right = tidy(b.right)
   const now = Date.now()
-  const same = await nameBySpelling(id, right)
+  const same = await nameBySpelling(workspaceId, right)
   if (same) {
     // the same name: what it is heard as is added to it, and the spelling given now is kept
     const next: SpaceName = { ...same, right, heardAs: heardList(right, [...same.heardAs, ...b.heardAs]).slice(-HEARD_MAX), updatedAt: now }
     check(next.right, next.heardAs)
     await saveName(next)
-    return c.json({ name: next, added: false })
+    return { name: next, added: false }
   }
-  if ((await listNames(id)).length >= NAMES_MAX) throw new HttpError(409, 'conflict', `A space can keep ${NAMES_MAX} names. Delete one you no longer need first.`)
-  const name: SpaceName = { id: newId('nm'), right, heardAs: heardList(right, b.heardAs), createdBy: u.id, createdAt: now, updatedAt: now }
+  if ((await listNames(workspaceId)).length >= NAMES_MAX) throw new HttpError(409, 'conflict', `A space can keep ${NAMES_MAX} names. Delete one you no longer need first.`)
+  const name: SpaceName = { id: newId('nm'), right, heardAs: heardList(right, b.heardAs), createdBy: by.id, createdAt: now, updatedAt: now }
   check(name.right, name.heardAs)
-  await insertName(id, name)
-  return c.json({ name: { ...name, createdByName: u.name }, added: true })
+  await insertName(workspaceId, name)
+  return { name: { ...name, createdByName: by.name }, added: true }
+}
+
+nameRoutes.post('/:id/names', async (c) => {
+  const u = requireUser(c)
+  const id = c.req.param('id')
+  await requireRole(u.id, id, 'editor')
+  return c.json(await addName(id, u, await body(c, NewName)))
 })
 
 nameRoutes.patch('/:id/names/:nameId', async (c) => {

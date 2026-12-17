@@ -491,23 +491,44 @@ export class Night {
       checks.push({ what: `${names[key]} is as long as its project`, ok: Math.abs(ex.duration - want) <= Math.max(0.5, want * 0.02), detail: `${ex.duration.toFixed(2)} s (project ${want.toFixed(2)} s)` })
       checks.push(await this.plays(ex, names[key]))
     }
+    // the other formats people pick (step 27): the first seconds of the video from an idea (or, without it, the cleaned
+    // recording) as a WebM and as a GIF. Short: a WebM is encoded whole, one VP9 encoder, about 8× an MP4's time
+    const other = this.made.projects.idea ?? this.made.projects.cleanup
+    if (other) {
+      for (const f of [
+        { format: 'webm', what: 'A WebM of the first 20 seconds', body: { resolution: '720p', quality: 'standard', format: 'webm', range: { from: 0, to: 20 } } },
+        { format: 'gif', what: 'A GIF of the first 5 seconds', body: { resolution: '720p', fps: 24, quality: 'draft', format: 'gif', range: { from: 0, to: 5 } } },
+      ] as const) {
+        let ex: ExportResult
+        try {
+          ex = await this.job<ExportResult>(() => this.call.json('POST', `/api/projects/${other}/export`, f.body), 'export.render')
+        } catch (e) {
+          if (e instanceof Pause || e instanceof Stop) throw e
+          checks.push({ what: `${f.what} exported`, ok: false, detail: e instanceof Error ? e.message : String(e) })
+          continue
+        }
+        checks.push({ what: `${f.what} exported`, ok: ex.format === f.format, detail: `${ex.duration.toFixed(1)} s, ${(ex.sizeBytes / 1e6).toFixed(1)} MB in ${Math.round((this.runs[this.runs.length - 1]?.ms ?? 0) / 1000)} s` })
+        checks.push(await this.plays(ex, f.what, { sound: f.format !== 'gif' }))
+      }
+    }
     return checks
   }
 
-  /** The file decoded from start to end with no error, and as long as it says. */
-  private async plays(ex: ExportResult, name: string): Promise<RehearsalCheck> {
+  /** The file decoded from start to end with no error, and as long as it says (a GIF: by its frames, and no sound). */
+  private async plays(ex: ExportResult, name: string, o: { sound: boolean } = { sound: true }): Promise<RehearsalCheck> {
     const assetId = /\/api\/media\/([^/]+)\//.exec(ex.url)?.[1]
     if (!assetId) return { what: `${name} plays from start to end`, ok: false, detail: 'its file wasn’t found' }
     const row = await loadAsset(assetId)
     const dir = tmpDir('rehearsal')
     try {
-      const file = path.join(dir, 'export.mp4')
+      const file = path.join(dir, `export.${ex.format ?? 'mp4'}`)
       await ctx().storage.download(row.sourceKey, file)
       const r = await runOk(ctx().config.ffmpegPath, ['-v', 'error', '-i', file, '-f', 'null', '-'], {}, 'ffmpeg').catch((e: Error) => ({ stderr: e.message }))
       const info = await probe(file)
       const errors = r.stderr.trim()
-      const ok = !errors && Math.abs((info.duration ?? 0) - ex.duration) <= 0.5 && info.hasAudio
-      return { what: `${name} plays from start to end`, ok, detail: errors ? errors.split('\n')[0].slice(0, 200) : `${(info.duration ?? 0).toFixed(1)} s, ${info.width}×${info.height}${info.hasAudio ? ' with sound' : ', no sound'}` }
+      const plays = ex.format === 'gif' ? await gifSeconds(file) : (info.duration ?? 0)
+      const ok = !errors && Math.abs(plays - ex.duration) <= 0.5 && info.hasAudio === o.sound
+      return { what: `${name} plays from start to end`, ok, detail: errors ? errors.split('\n')[0].slice(0, 200) : `${plays.toFixed(1)} s, ${info.width}×${info.height}${info.hasAudio ? ' with sound' : ', no sound'}` }
     } finally {
       await fsp.rm(dir, { recursive: true, force: true }).catch(() => undefined)
     }
@@ -560,3 +581,11 @@ export class Night {
 }
 
 export { RouteError }
+
+/** How long a GIF plays: it has no container length, so its frames at their rate. */
+async function gifSeconds(file: string): Promise<number> {
+  const r = await runOk(ctx().config.ffprobePath, ['-v', 'error', '-count_frames', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_frames,avg_frame_rate', '-of', 'json', file], {}, 'ffprobe')
+  const st = (JSON.parse(r.stdout) as { streams?: Array<{ nb_read_frames?: string; avg_frame_rate?: string }> }).streams?.[0]
+  const [num, den] = (st?.avg_frame_rate ?? '0/1').split('/').map(Number)
+  return num && den ? Number(st?.nb_read_frames ?? 0) / (num / den) : 0
+}

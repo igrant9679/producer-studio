@@ -44,6 +44,22 @@ const env: ToolEnv = {
 }
 
 describe('assistant tools', () => {
+  it('find_guide answers “how do I…” from Producer’s own guides, this edition’s only (step 27)', async () => {
+    const s = makeState()
+    const r = await runTool(s, 'find_guide', { query: 'how do I send it to Publisher' }, env)
+    const j = JSON.parse(r.result)
+    expect(j.guides[0].title).toBe('Get it ready to post and send it to Publisher')
+    expect(j.guides[0].steps.length).toBeGreaterThan(2)
+    expect(r.summary).toMatch(/Looked up the guide/)
+    expect(s.changes).toHaveLength(0)
+    // the website-only guides aren't offered in the desktop app
+    expect(JSON.parse((await runTool(s, 'find_guide', { query: 'see how your videos did' }, env)).result).guides[0].title).toBe('See how your videos did')
+    const desk = JSON.parse((await runTool(s, 'find_guide', { query: 'see how your videos did' }, { ...env, desktop: true })).result)
+    expect((desk.guides ?? []).map((g: { title: string }) => g.title)).not.toContain('See how your videos did')
+    expect(JSON.parse((await runTool(s, 'find_guide', { query: 'zebra spaceship' }, env)).result)).toMatchObject({ none: true })
+    expect(ASSISTANT_SYSTEM).toMatch(/find_guide/)
+  })
+
   it('get_timeline returns a compact summary', async () => {
     const s = makeState()
     const r = await runTool(s, 'get_timeline', {}, env)

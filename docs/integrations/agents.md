@@ -93,6 +93,10 @@ One POST address for both eras, plain JSON answers, no sessions and no streams (
   made) and `run_recipe`. A recipe that asks no AI starts (`startRecipe`, a job per recording). One that asks the space's
   AI never starts here: the answer is the price and a link (`/recipes?run=…&on=…`) where the person presses Run. No tool
   saves, changes or deletes a recipe.
+- **Guides and names** (`agents/knowledge.ts`, step 27): `find_guide` (reading: the website's Help guides that answer
+  "how do I…", top three, each with its steps and the address where the job starts; with none, the guides' titles) and
+  `get_names` (reading: the space's names list, the right spellings and what each tends to be heard as); `add_name`
+  (editing: a spelling and what it was heard as; the same letters merge their heard-as, as Settings → Names does).
 - Each change is one saved version noted `Agent “<key>”: <change>`; the version before the first of a run is kept as
   "Before AI". Someone else's save in between (409): the project is read again and the change made on it, up to four times.
 - A transcript or a voiceover is a job. A call waits 25 seconds for it, then answers with the job's id for `get_job`.

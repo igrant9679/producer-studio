@@ -1235,6 +1235,33 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   noise; the limit is 2.5), no step at any join, the sound's correlation above 0.99; in Debian 0.82. Each is in
   `src/test/parts-export.real.test.ts` (REAL_RENDER=1), also run in Debian bookworm's image with its ffmpeg 5.1 by
   `.github/workflows/exports-in-parts.yml`. WebM and GIF are made whole.
+- **Finish the edges** (roadmap step 27, 17 Dec 2026; no migration). Six loose ends from earlier steps.
+  **One names list**: a desktop linked to the website uses the space's names list (`desktop/names.ts`): while online
+  it reads, adds, changes and removes them in the cloud and mirrors the list into its own table (same ids), so its AI
+  and the transcript panel have it offline; changes made offline are kept (`namesPending:<ws>`) and sent at the next
+  sync, a change sent as a PATCH (a name gone from the cloud is added again), a removal as a DELETE. The sync cycle
+  refreshes each space's list at most every 5 minutes. The device token may reach `/api/workspaces/:id/names[/:id]`.
+  **Coming up in Publisher** shows on a linked desktop: `GET /api/publisher/spaces/:ws/queue` is passed to the cloud
+  (`desktop/settings-proxy.ts`, `?fresh=1` kept); offline it answers `{connected:false}`.
+  **The guides answer**: step 23's guides moved to `packages/core/src/guides.ts` and `guideSearch.ts` (the web app
+  re-exports them) and `guidesAnswer(q, desktop)` gives the top three as `{guides}` or `{none, titles}`. The editor's
+  assistant has a `find_guide` tool (the edition's guides only) and is told to answer "how do I…" from it, never to
+  describe a button the guide doesn't name. Agents (MCP) get `find_guide` and `get_names` (reading) and `add_name`
+  (editing; same letters merge their heard-as; `agents/knowledge.ts`, `routes/names.ts` `addName`).
+  **Templates → Images** shows the quote card and carousel layouts drawn in the space's brand by the step-24 code
+  (`routes/pictureTemplates.ts`, `GET /api/workspaces/:id/picture-templates?size=`, viewer): drawn once per look
+  (a hash of the colours, fonts, name and logo, `LAYOUTS_VERSION`) and kept in storage, one drawing per look at a
+  time; a carousel asked for wide is shown portrait. The "coming soon" and "Community gallery soon" are gone.
+  **WebM and GIF** are exported end to end by `src/test/webm-gif-export.real.test.ts` (REAL_RENDER=1; a WebM is VP9 or
+  VP8 with Opus sound, a GIF has no sound and plays its length by its frames, every frame decodes), and every night the
+  rehearsal exports 20 seconds as a WebM and 5 as a GIF and checks that both play (a WebM is encoded whole by one
+  VP9 encoder: 849 s for a 101 s video on the dev machine, against 35 s for its MP4).
+  **The AI's look at pictures** (`POST /api/exports/:id/pictures/look {setId}`, editor, job `ai.export.pictures`
+  action `look`): the space's script AI is shown one size of a set (portrait when drawn), each picture at most 768 px,
+  with the words meant to be on each, and says only what is wrong (a word misspelt or cut off, words lost in the
+  picture behind, a broken logo or picture; `PICTURE_LOOK_SYSTEM`). Kept on the set as `look` until it is drawn again.
+  The window says its price first (core `pictureLookPrice`; about two cents for a carousel on Sonnet); `GET …/pictures`
+  returns `ai` (the space's AI, or null when it has none or it is OpenRouter, which is text only here).
 - **The nightly rehearsal** (roadmap step 26, 17 Dec 2026; migration v39 `rehearsal_nights`). Once a UTC day from
   `REHEARSAL_HOUR_UTC` (8, 3 AM ET; up to 4 hours later), only while no member's job is running or queued
   (`voice.relay` aside), the worker (`rehearsalTick`, every 5 minutes and a minute after start) runs a night in its own
@@ -1309,7 +1336,7 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   (JSX text, strings, the fixed parts of templates, not comments) and fails when the name is gone; a one-word name
   must be a whole label there, not a word of a sentence. Checked by renaming 16 of the named buttons one at a time:
   the test failed for each. It can't tell that a button moved to another screen while keeping its file. There is no
-  floating help button. Not done: the guides aren't given to agents (MCP) or to the space's AI.
+  floating help button. Since step 27 the guides are in core and the space's AI and agents answer from them.
 - **Names spelled right** (roadmap step 22, 16 Dec 2026; migration v37 `space_names`, not synced). A space keeps its
   names, products and words: the right spelling and what each tends to be heard as (Settings → Names,
   `shell/names/NamesSettings.tsx`; `routes/names.ts`; up to 400, 12 heard-as each; any editor changes any of them).
@@ -1338,8 +1365,8 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   for Descript, both unticked; the recordings' own misheard names are found unlisted ("Kirshbaum", "Minnata" for
   Minnesota). `producer-bench/names22.ts` re-runs it. **The AI that writes** (posts, titles, scripts, graphics, the finish check, the
   assistant; not cutting) is given the spellings after the space's rules (`services/spaceRules.ts` `spaceRulesBlock`,
-  `core/names.ts` `namesLine`), never what they are heard as; `rulesFollowed` still counts rules only. Desktop keeps
-  its own list (not synced). Agents can't read or change the list yet.
+  `core/names.ts` `namesLine`), never what they are heard as; `rulesFollowed` still counts rules only. Since step 27 a
+  linked desktop uses the space's list and agents read and add names (see "Finish the edges").
 - **Learn from results** (roadmap step 19, 14 Dec 2026; migration v35 `exports.facts`, `exports.results`,
   `publisher_links.results_at`/`results_error`). Publisher says how each sent video did; the website's Results page shows
   it beside the video. Rules in `core/results.ts` (pure), asking and keeping in `results.ts`, routes in

@@ -502,3 +502,91 @@ describe('the first-link preview (D-5)', () => {
 })
 
 export type { Project }
+
+/** Linked to Rae again (the first-link preview leaves this computer linked to Bo). */
+async function linkedToRae() {
+  if ((await desk.json<SyncStatus>('GET', '/api/sync/status')).body.account === A.email) return
+  expect((await desk.json('POST', '/api/sync/unlink')).status).toBe(200)
+  expect((await desk.json('POST', '/api/sync/link', { cloudUrl: proxy.url, email: A.email, password: PASSWORD })).status).toBe(200)
+  await sync()
+}
+
+describe('one names list for the website and the desktop (step 27)', () => {
+  beforeAll(linkedToRae, 60_000)
+  const url = () => `/api/workspaces/${A.workspaceId}/names`
+  const rights = (b: { names: Array<{ right: string }> }) => b.names.map((n) => n.right)
+  const here = async () => (await import('../services/spaceNames')).listNames(A.workspaceId)
+
+  it('a name added, changed or deleted in either place is the same in both, and a copy is kept here', async () => {
+    const add = await desk.json('POST', url(), { right: 'Kokoro', heardAs: ['coke roll'] })
+    expect(add.status).toBe(200)
+    expect(rights((await A.http.json('GET', url())).body)).toEqual(['Kokoro'])
+    // one added on the website is on this computer the next time the list is read
+    expect((await A.http.json('POST', url(), { right: 'Saoirse', heardAs: ['Sertia'] })).status).toBe(200)
+    const list = await desk.json('GET', url())
+    expect(list.status).toBe(200)
+    expect(rights(list.body)).toEqual(['Kokoro', 'Saoirse'])
+    expect(list.body.names.find((n: { right: string }) => n.right === 'Saoirse').createdByName).toBe('Rae')
+    // the copy here is the cloud's, ids and all (the transcript's Names panel and the AI read it offline)
+    expect((await here()).map((n) => [n.id, n.right])).toEqual(list.body.names.map((n: { id: string; right: string }) => [n.id, n.right]))
+    const saoirse = list.body.names.find((n: { right: string }) => n.right === 'Saoirse').id
+    const kokoro = list.body.names.find((n: { right: string }) => n.right === 'Kokoro').id
+    expect((await desk.json('PATCH', `${url()}/${saoirse}`, { heardAs: ['Sertia', 'Seersha'] })).status).toBe(200)
+    expect((await A.http.json('GET', url())).body.names.find((n: { id: string }) => n.id === saoirse).heardAs).toEqual(['Sertia', 'Seersha'])
+    expect((await desk.json('DELETE', `${url()}/${kokoro}`)).status).toBe(200)
+    expect(rights((await A.http.json('GET', url())).body)).toEqual(['Saoirse'])
+    expect((await here()).map((n) => n.right)).toEqual(['Saoirse'])
+    // the cloud's refusal comes back as it is
+    expect((await desk.json('POST', url(), { right: 'x' })).status).toBe(400)
+  })
+
+  it('offline, this computer’s copy answers and takes changes, which go up when the cloud answers again', async () => {
+    // a name added on the website comes down with a sync, without the list being opened
+    expect((await A.http.json('POST', url(), { right: 'Descript' })).status).toBe(200)
+    const { kvSet } = await import('../desktop/db')
+    await kvSet(`namesMirroredAt:${A.workspaceId}`, 0)
+    await sync()
+    expect((await here()).map((n) => n.right)).toEqual(['Descript', 'Saoirse'])
+    proxy.down = true
+    try {
+      const list = await desk.json('GET', url())
+      expect(list.status).toBe(200)
+      expect(rights(list.body)).toEqual(['Descript', 'Saoirse'])
+      expect((await desk.json('POST', url(), { right: 'Vercel', heardAs: ['versatile'] })).status).toBe(200)
+      const descript = list.body.names.find((n: { right: string }) => n.right === 'Descript').id
+      const saoirse = list.body.names.find((n: { right: string }) => n.right === 'Saoirse').id
+      expect((await desk.json('DELETE', `${url()}/${descript}`)).status).toBe(200)
+      expect((await desk.json('PATCH', `${url()}/${saoirse}`, { right: 'Saoirse Ronan' })).status).toBe(200)
+      expect(rights((await desk.json('GET', url())).body)).toEqual(['Saoirse Ronan', 'Vercel'])
+      // the website doesn't have them yet
+      expect(rights((await A.http.json('GET', url())).body)).toEqual(['Descript', 'Saoirse'])
+    } finally {
+      proxy.down = false
+    }
+    const back = await desk.json('GET', url())
+    expect(rights(back.body)).toEqual(['Saoirse Ronan', 'Vercel'])
+    expect(rights((await A.http.json('GET', url())).body)).toEqual(['Saoirse Ronan', 'Vercel'])
+    expect(back.body.names.find((n: { right: string }) => n.right === 'Vercel').heardAs).toEqual(['versatile'])
+    expect((await here()).map((n) => n.right)).toEqual(['Saoirse Ronan', 'Vercel'])
+  })
+})
+
+describe('what is coming up in Publisher, on a linked desktop (step 27)', () => {
+  beforeAll(linkedToRae, 60_000)
+  it('is the cloud’s answer for a cloud space, and this computer’s when offline', async () => {
+    const url = `/api/publisher/spaces/${A.workspaceId}/queue`
+    const asked = proxy.log.length
+    const r = await desk.json('GET', `${url}?fresh=1`)
+    expect(r.status).toBe(200)
+    expect(r.body).toEqual((await A.http.json('GET', url)).body)
+    expect(proxy.log.slice(asked)).toContain(`GET ${url}?fresh=1`)
+    proxy.down = true
+    try {
+      const off = await desk.json('GET', url)
+      expect(off.status).toBe(200)
+      expect(off.body).toMatchObject({ connected: false })
+    } finally {
+      proxy.down = false
+    }
+  })
+})

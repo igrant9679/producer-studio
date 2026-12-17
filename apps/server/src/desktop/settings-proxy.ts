@@ -2,7 +2,8 @@
 // onboarding) on a linked desktop (phase 5 carry-over). They live in the cloud and don't sync: for a space that is in
 // the cloud, the desktop reads and writes them there, so they are the same on the web and on every computer. Offline,
 // or for a space that isn't in the cloud, this computer's own copy answers, as before linking (a change made offline
-// stays on this computer).
+// stays on this computer). Since step 27 also what is coming up in Publisher (step 24c): Publisher is connected to the
+// cloud space, so a linked desktop shows the cloud's answer; offline, or unlinked, there is nothing to show.
 import { Hono, type Context } from 'hono'
 import { type AppEnv, requireUser } from '../auth'
 import { log } from '../log'
@@ -27,6 +28,14 @@ async function fromCloud(c: Context<AppEnv>, path: string): Promise<Response | u
     return undefined
   }
 }
+
+desktopSettingsRoutes.get('/publisher/spaces/:ws/queue', async (c, next) => {
+  requireUser(c)
+  const ws = c.req.param('ws')
+  if (!cloud() || !((await kvGet<string[]>('cloudWorkspaces')) ?? []).includes(ws)) return next()
+  const fresh = c.req.query('fresh') === '1' ? '?fresh=1' : ''
+  return (await fromCloud(c, `/api/publisher/spaces/${encodeURIComponent(ws)}/queue${fresh}`)) ?? next()
+})
 
 for (const name of ['voice-settings', 'voice-studio', 'onboarding'] as const) {
   for (const method of ['get', 'put'] as const) {

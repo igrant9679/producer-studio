@@ -10,7 +10,8 @@ import { useSession } from '../../lib/session'
 import { toast, toastError } from '../../lib/toast'
 import { useCreateAndOpen } from '../actions'
 import { LookPreview, prefersReducedMotion } from '../components/LookPreview'
-import { CardSkeletons, EmptyState, Modal, Soon, Spinner, Thumb, useAsync, useEditGate, usePageTitle } from '../ui'
+import { CardSkeletons, EmptyState, Modal, Spinner, Thumb, useAsync, useEditGate, usePageTitle } from '../ui'
+import { ImageTemplates } from './ImageTemplates'
 import { formatDuration } from '../util'
 
 function aspectNum(a: string): number {
@@ -262,7 +263,7 @@ export default function TemplatesPage() {
       </section>
 
       {type === 'image' ? (
-        <EmptyState icon={<ImageIcon size={24} />} title="Image templates are coming soon" body="Thumbnails, covers, carousels and social posts designed from your brand kit. For now, switch back to video templates." action={<button className="btn" onClick={() => setType('video')}>Browse video templates</button>} />
+        workspaceId ? <ImageTemplates workspaceId={workspaceId} query={q} /> : null
       ) : (
         <>
           <div className="row ps-chips-row" style={{ flexWrap: 'wrap', gap: 10 }}>
@@ -299,8 +300,6 @@ export default function TemplatesPage() {
             <div className="ps-section-head">
               <Users size={17} style={{ color: 'var(--cyan)' }} />
               <h2 className="ps-h2">Your team’s templates</h2>
-              <span className="spacer" />
-              <Soon label="Community gallery soon" />
             </div>
             {error ? (
               <div className="ps-alert">Couldn’t load your team’s templates. <button className="btn sm" onClick={reload}>Retry</button></div>

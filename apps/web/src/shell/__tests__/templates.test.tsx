@@ -26,6 +26,7 @@ const at = (path: string) =>
       <Routes>
         <Route path="/templates" element={<><TemplatesPage /><Where /></>} />
         <Route path="/edit/:id" element={<Where />} />
+        <Route path="/exports" element={<Where />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -106,5 +107,42 @@ describe('<TemplatesPage>', () => {
     const v = await screen.findByRole('dialog', { name: 'Studio Dark' })
     expect((within(v).getByRole('button', { name: /Use this template/ }) as HTMLButtonElement).disabled).toBe(true)
     expect((within(v).getByRole('button', { name: /Save as a team template/ }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('Templates → Image (step 27)', () => {
+  const PT = (size: string) => ({
+    size,
+    brand: { name: 'Agency', colors: ['#0b1830', '#ff5a5f'], fonts: { headline: 'Inter', body: 'Inter' }, logo: false },
+    templates: [
+      { id: 'quote', name: 'Quote card', about: 'One line from your video, big.', sizes: ['portrait', 'square', 'landscape', 'story'], size, width: 1080, height: 1350, pictures: [`/q-${size}.jpg`] },
+      { id: 'carousel', name: 'Carousel', about: 'A cover, a slide for each point.', sizes: ['portrait', 'square'], size: size === 'landscape' || size === 'story' ? 'portrait' : size, width: 1080, height: 1350, pictures: ['/c1.jpg', '/c2.jpg', '/c3.jpg'] },
+    ],
+  })
+
+  it('shows the quote card and carousel in the space’s brand, by size, and leads to where pictures are made', async () => {
+    const asked = vi.spyOn(api, 'pictureTemplates').mockImplementation(async (_ws, size) => PT(size) as never)
+    at('/templates')
+    fireEvent.click(await screen.findByRole('button', { name: /Image/ }))
+    const card = await screen.findByRole('article', { name: 'Quote card' })
+    expect(within(card).getByRole('img', { name: 'Quote card' }).getAttribute('src')).toBe('/q-portrait.jpg')
+    expect(within(screen.getByRole('article', { name: 'Carousel' })).getAllByRole('img')).toHaveLength(3)
+    expect(screen.getByText(/with your brand kit \(Agency\)/)).toBeTruthy()
+    expect(screen.queryByText(/coming soon/i)).toBeNull()
+    expect(asked).toHaveBeenCalledWith('ws_team', 'portrait')
+    fireEvent.click(screen.getByRole('button', { name: 'Wide 16:9' }))
+    await waitFor(() => expect(within(screen.getByRole('article', { name: 'Quote card' })).getByRole('img').getAttribute('src')).toBe('/q-landscape.jpg'))
+    expect(within(screen.getByRole('article', { name: 'Carousel' })).getByText(/shown portrait 4:5: it isn’t made wide 16:9/)).toBeTruthy()
+    // the search box finds a layout
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search templates' }), { target: { value: 'carousel' } })
+    expect(screen.queryByRole('article', { name: 'Quote card' })).toBeNull()
+    fireEvent.click(within(screen.getByRole('article', { name: 'Carousel' })).getByRole('button', { name: /Make one from a video/ }))
+    expect(where()).toBe('/exports')
+  })
+
+  it('no gallery that isn’t there', async () => {
+    at('/templates')
+    await screen.findByText('Your team’s templates')
+    expect(screen.queryByText(/Community gallery/)).toBeNull()
   })
 })

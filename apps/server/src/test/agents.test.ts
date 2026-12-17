@@ -370,7 +370,7 @@ describe('the tools', () => {
     const all = agentTools('edit')
     const read = agentTools('read')
     expect(read.every((t) => t.annotations.readOnlyHint)).toBe(true)
-    expect(read.map((t) => t.name)).toEqual(['get_space', 'list_projects', 'get_timeline', 'get_transcript', 'list_recordings', 'search_footage', 'get_recording_lines', 'get_job', 'list_exports', 'get_post', 'get_results', 'list_recipes', 'get_review_notes'])
+    expect(read.map((t) => t.name)).toEqual(['get_space', 'list_projects', 'get_timeline', 'get_transcript', 'list_recordings', 'search_footage', 'get_recording_lines', 'get_job', 'list_exports', 'get_post', 'get_results', 'list_recipes', 'get_review_notes', 'find_guide', 'get_names'])
     for (const name of Object.keys(TOOL_SCHEMAS)) expect(all.some((t) => t.name === name)).toBe(name !== 'offer_rule')
     for (const t of all) {
       expect(t.inputSchema.type).toBe('object')
@@ -382,10 +382,36 @@ describe('the tools', () => {
     // nothing that deletes a project or media, invites, pays or changes settings
     expect(all.filter((t) => /project|media|recording|space/.test(t.name)).map((t) => t.name)).toEqual(['get_space', 'list_projects', 'list_recordings', 'get_recording_lines', 'create_project', 'add_media', 'transcribe_recording'])
     const listed = await old('tools/list', undefined, { key: readKey })
-    expect(listed.body.result.tools).toHaveLength(13)
+    expect(listed.body.result.tools).toHaveLength(15)
     const refused = await tool('split_at', { projectId: 'x', time: 1 }, readKey)
     expect(refused).toMatchObject({ isError: true })
     expect(refused.text).toMatch(/only reads/)
+  })
+
+  it('answers “how do I…” from Producer’s own guides, and reads and adds to the space’s names (step 27)', async () => {
+    const g = await tool('find_guide', { query: 'how do I add captions' }, readKey)
+    expect(g.isError).toBeFalsy()
+    expect(g.data.guides.length).toBeGreaterThan(0)
+    expect(g.data.guides[0].title).toMatch(/caption/i)
+    expect(g.data.guides[0].steps.join(' ')).toMatch(/\*\*.+\*\*/)
+    // the website's guides only: a desktop-only one isn't offered
+    const { GUIDES } = await import('@producer/core')
+    const desk = GUIDES.find((x) => x.edition === 'desktop')
+    if (desk) expect((await tool('find_guide', { query: desk.title }, readKey)).data.guides?.map((x: { id: string }) => x.id) ?? []).not.toContain(desk.id)
+    // no guide for it: it says so, with what the guides cover
+    const none = await tool('find_guide', { query: 'zebra spaceship' }, readKey)
+    expect(none.data).toMatchObject({ none: true, titles: expect.arrayContaining([GUIDES[0].title]) })
+    expect((await tool('get_names', {}, readKey)).data).toMatchObject({ names: [], note: expect.stringMatching(/Settings → Names/) })
+    // adding takes a key that edits
+    expect((await tool('add_name', { right: 'Kokoro' }, readKey)).text).toMatch(/only reads/)
+    const added = await tool('add_name', { right: 'Kokoro', heardAs: ['coke roll'] })
+    expect(added.data).toMatchObject({ ok: true, added: true, name: 'Kokoro', heardAs: ['coke roll'] })
+    expect((await tool('add_name', { right: 'kokoro', heardAs: ['cocoa row'] })).data).toMatchObject({ added: false, heardAs: ['coke roll', 'cocoa row'] })
+    expect((await tool('get_names', {}, readKey)).data.names).toEqual([{ name: 'kokoro', heardAs: ['coke roll', 'cocoa row'] }])
+    // the same list the website shows, added by the person who made the key
+    const site = await owner.json('GET', `/api/workspaces/${ws}/names`)
+    expect(site.body.names[0]).toMatchObject({ right: 'kokoro', createdBy: ownerId })
+    expect((await tool('add_name', { right: 'K' })).isError).toBe(true)
   })
 
   it('finds a moment by what is said, with the time add_media takes, and never another space’s', async () => {

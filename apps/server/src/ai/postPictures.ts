@@ -5,6 +5,9 @@
 //    the line as it was said. Without an AI, code offers lines that could stand alone and no carousel.
 //  - 'draw': one set (a quote card or a carousel) drawn in each size asked for, in the brand's colours and fonts, by
 //    fixed code (render/postPictures.ts), each picture checked at the width a post has in a phone's feed.
+//  - 'look' (step 27): the space's AI looks at one size of a set, asked for by the person with its price shown first
+//    (core pictureLookPrice), for what the code's check can't judge: a word misspelt or cut off, words lost in the
+//    picture behind them, a logo or picture that looks broken. It is told the words meant to be on each picture.
 // Kept on the export (exports.pictures, migration v38); the pictures are under the export's asset in storage.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -14,7 +17,9 @@ import {
   KIND_SIZES,
   PICTURE_SETS_MAX,
   QUOTES_OFFERED,
+  PICTURE_LOOK_SIDE,
   type PictureLine,
+  type PictureLook,
   type PictureSet,
   type PictureSize,
   type PictureSpec,
@@ -37,7 +42,7 @@ import { ffmpeg } from '../media/proc'
 import { probe } from '../media/process'
 import { drawPictures, slidesOf } from '../render/postPictures'
 import { assetPrefix, loadAsset, localSource, tmpDir } from '../services/assets'
-import { getProvider } from './provider'
+import { getProvider, requireProvider, type ScriptImage } from './provider'
 import { ensureTranscript } from './speech'
 import { spokenLanguageNote } from './spokenLanguage'
 import { brandLook } from './thumbnails'
@@ -45,6 +50,7 @@ import { brandLook } from './thumbnails'
 export type PicturesInput =
   | { workspaceId: string; exportId: string; action: 'suggest' }
   | { workspaceId: string; exportId: string; action: 'draw'; spec: PictureSpec; setId: string }
+  | { workspaceId: string; exportId: string; action: 'look'; setId: string }
 
 /** Storage keys: the frames offered (per suggestion run), and each set's pictures (per drawing). */
 export const pictureKeys = (workspaceId: string, assetId: string) => {
@@ -274,9 +280,84 @@ export async function drawPictureSet(jc: JobContext, i: { workspaceId: string; e
   }
 }
 
+const LookAnswer = z.object({
+  seen: z
+    .array(
+      z.object({
+        picture: z.number().int().min(1).describe('Which picture (1 for the first)'),
+        what: z.string().max(200).describe('What is wrong, in a few plain words a person can check'),
+        sure: z.boolean().describe('true when it is plainly wrong; false when it is only worth a look'),
+      }),
+    )
+    .max(12),
+})
+
+export const PICTURE_LOOK_SYSTEM = `You check pictures before they are posted on social networks: quote cards and carousel slides with words over a colour or a still from a video. You are told the words meant to be on each picture. Say only what is wrong, the way a careful editor would before posting:
+- a word misspelt, missing or different from the words meant to be there
+- words cut off at an edge, or so close to it that a phone's crop could take them
+- words hard to read over what is behind them
+- a logo or picture that looks broken, stretched, blurred or cut oddly (a face cut through, half a head)
+- anything else that would embarrass the person who posts it
+Never comment on taste, the wording itself or the colours chosen. Nothing wrong: answer with an empty list.`
+
+/** The words meant to be on each picture of a set, for the AI to read them against. */
+export function lookPromptFor(set: PictureSet): string {
+  const said = slidesOf(set.spec).map((s, n) => {
+    const words = s.kind === 'quote' ? `“${s.text}” (${s.by})` : s.kind === 'point' ? `${s.heading}: “${s.quote}”` : s.text
+    return `${n + 1}. ${s.kind === 'quote' ? 'Quote card' : s.kind === 'cover' ? 'Cover' : s.kind === 'end' ? 'Last slide' : `Point ${s.n}`}: ${words}`
+  })
+  return `${said.length === 1 ? 'One picture' : `${said.length} pictures, in order`}. The words meant to be on each (the brand's name or logo is on them too):\n${said.join('\n')}\n\nWhat is wrong with them?`
+}
+
+/** The AI's look at one size of a set (portrait when it was drawn, else its first size); kept on the set. */
+export async function lookAtPictureSet(jc: JobContext, i: { workspaceId: string; exportId: string; setId: string }): Promise<{ pictures: PostPictures; set: PictureSet }> {
+  const ex = await exportRow(i.exportId)
+  const set = ex.pictures?.sets.find((s) => s.id === i.setId)
+  if (!set) throw new HttpError(404, 'not_found', 'Those pictures aren’t there any more')
+  const drawn = set.sizes.find((s) => s.size === 'portrait') ?? set.sizes[0]
+  if (!drawn) throw new HttpError(409, 'conflict', 'Those pictures haven’t been drawn')
+  const provider = await requireProvider(i.workspaceId, 'script', { rules: 'check' })
+  const keys = pictureKeys(ex.workspaceId, ex.assetId)
+  const sharp = (await import('sharp')).default
+  jc.progress(0.1, 'Getting the pictures ready')
+  const images: ScriptImage[] = []
+  for (let n = 0; n < drawn.slides.length; n++) {
+    const chunks: Buffer[] = []
+    for await (const c of await ctx().storage.getStream(keys.picture(set.id, set.madeAt, drawn.size, n))) chunks.push(c as Buffer)
+    const small = await sharp(Buffer.concat(chunks)).resize(PICTURE_LOOK_SIDE, PICTURE_LOOK_SIDE, { fit: 'inside' }).jpeg({ quality: 85 }).toBuffer()
+    images.push({ label: `Picture ${n + 1}`, mediaType: 'image/jpeg', data: small.toString('base64') })
+  }
+  jc.check()
+  jc.progress(0.3, `The AI is looking at ${images.length === 1 ? 'the picture' : `${images.length} pictures`}`)
+  let tick = 0
+  const answer = await provider.structured({
+    system: PICTURE_LOOK_SYSTEM,
+    prompt: lookPromptFor(set),
+    images,
+    schema: LookAnswer,
+    signal: jc.signal,
+    effort: 'low',
+    onActivity: () => jc.progress(Math.min(0.95, 0.3 + 0.6 * (1 - 1 / (1 + ++tick / 200))), 'The AI is looking'),
+  })
+  jc.check()
+  const seen = LookAnswer.parse(answer)
+    .seen.filter((s) => s.picture <= images.length && s.what.trim())
+    .map((s) => ({ picture: s.picture, what: s.what.trim(), sure: s.sure }))
+  const look: PictureLook = { at: Date.now(), size: drawn.size, seen, ...(provider.rulesFollowed ? { rules: provider.rulesFollowed } : {}) }
+  let kept: PictureSet | undefined
+  const pictures = await update(ex.id, (p) => {
+    const cur = p ?? ex.pictures!
+    return { ...cur, sets: cur.sets.map((s) => (s.id === set.id && s.madeAt === set.madeAt ? (kept = { ...s, look }) : s)) }
+  })
+  if (!kept) throw new HttpError(409, 'conflict', 'Those pictures were drawn again while the AI looked. Ask it to look again.')
+  jc.progress(1, seen.length ? `The AI saw ${seen.length} thing${seen.length === 1 ? '' : 's'}` : 'The AI saw nothing wrong')
+  return { pictures, set: kept }
+}
+
 /** The 'ai.export.pictures' job. */
 export async function picturesJob(jc: JobContext): Promise<{ pictures: PostPictures; set?: PictureSet }> {
   const i = jc.job.input as unknown as PicturesInput
   if (i.action === 'draw') return drawPictureSet(jc, i)
+  if (i.action === 'look') return lookAtPictureSet(jc, i)
   return { pictures: await suggestPictures(jc, i) }
 }

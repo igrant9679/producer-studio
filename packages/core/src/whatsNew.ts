@@ -18,6 +18,27 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'image-templates',
+    at: '2026-12-17T13:24:40-05:00',
+    title: 'Image templates in your brand',
+    text: 'Templates → Images now shows the quote card and carousel layouts drawn in your brand’s colours, fonts and logo, in each network’s size. Make one from a video with Pictures to post.',
+    where: 'Templates → Images',
+  },
+  {
+    id: 'pictures-ai-look',
+    at: '2026-12-17T13:24:40-05:00',
+    title: 'Have your AI look at pictures before you post them',
+    text: 'In Pictures to post, your AI can look at a quote card or carousel for a word misspelt or cut off, words lost in the picture behind them, or a logo that looks broken. The price is shown before you ask; it is usually a few cents.',
+    where: 'Ready to post → Pictures to post → Have the AI look at them',
+  },
+  {
+    id: 'help-answers-everywhere',
+    at: '2026-12-17T13:24:40-05:00',
+    title: 'Ask the assistant how to do something',
+    text: 'Ask the editor’s assistant “how do I…” and it answers from the Help guides, with the real names of the buttons, and offers to do it. In the desktop app, a computer linked to the website now uses your space’s names list and shows what is coming up in Publisher.',
+    where: 'The assistant in the editor; Settings → Names',
+  },
+  {
     id: 'graphics-ai-picks-again',
     at: '2026-12-17T04:19:36-05:00',
     title: 'Add graphics: your AI picks the moments again',

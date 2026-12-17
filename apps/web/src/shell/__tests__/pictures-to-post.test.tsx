@@ -101,6 +101,31 @@ describe('Pictures to post', () => {
     expect((await within(card).findByRole('link', { name: /Open in Publisher/ })).getAttribute('href')).toContain('post_1')
   })
 
+  it('the space’s AI looks at a set when asked, its price said first; what it saw is shown (step 27)', async () => {
+    state = { pictures: { ...PICTURES, sets: [SET] }, publisher: null, ai: { provider: 'anthropic-key', model: 'claude-sonnet-4-5' } } as never
+    server()
+    const look = vi.spyOn(api, 'lookAtPictures').mockImplementation(async () => ({ id: 'job_l', status: 'queued', progress: 0 }) as never)
+    const seen = { at: 3, size: 'portrait' as const, seen: [{ picture: 1, what: 'The last word is cut off at the right edge', sure: true }] }
+    vi.spyOn(api, 'job').mockImplementation(async (id: string) => ({ id, status: 'done', progress: 1, result: { pictures: { ...PICTURES, sets: [{ ...SET, look: seen }] } } }) as never)
+    open()
+    const card = await screen.findByRole('article', { name: 'Quote card 1' })
+    expect(within(card).getByText(/Roughly \$0\.0\d\. It looks for a word misspelt/)).toBeTruthy()
+    fireEvent.click(within(card).getByRole('button', { name: /Have the AI look at them/ }))
+    await waitFor(() => expect(look).toHaveBeenCalledWith('ex_1', 'set_1'))
+    const list = await within(card).findByRole('list', { name: 'What the AI saw on Quote card 1' })
+    expect(list.textContent).toContain('The last word is cut off at the right edge')
+    expect(within(card).queryByRole('button', { name: /Have the AI look/ })).toBeNull()
+  })
+
+  it('no AI that can see pictures: no look offered; nothing seen is said plainly', async () => {
+    state = { pictures: { ...PICTURES, sets: [SET, { ...SET, id: 'set_2', look: { at: 1, size: 'portrait', seen: [] } }] }, publisher: null, ai: null } as never
+    server()
+    open()
+    await screen.findByRole('article', { name: 'Quote card 1' })
+    expect(screen.queryByRole('button', { name: /Have the AI look/ })).toBeNull()
+    expect(screen.getByText(/The AI looked at the portrait 4:5 picture and saw nothing wrong/)).toBeTruthy()
+  })
+
   it('says why a set can’t be sent: not connected; the desktop edition shows no Send at all', async () => {
     state = { pictures: { ...PICTURES, sets: [SET] }, publisher: { connected: false } }
     server()

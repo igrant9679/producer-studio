@@ -253,6 +253,10 @@ fresh ticket for the same id and is sent again); cloud assets download on demand
   Voice Studio draft, onboarding) live in the cloud: while linked and online the desktop reads and writes them there
   (`desktop/settings-proxy.ts`), offline it uses its own copy. The media trash goes both ways: a clip put in the trash
   or restored on the desktop is the same in the cloud after the next sync, and the cloud's trash comes down.
+- **The names list and Coming up in Publisher** (step 27). While linked and online, the space's names list is read
+  and changed in the cloud and mirrored here (`desktop/names.ts`), so the AI and the transcript panel have it offline;
+  changes made offline go up at the next sync. What is coming up in Publisher is read from the cloud; offline it says
+  it isn't connected.
 - **Comments and activity** aren't copied to the desktop. For a project or space in the cloud, the desktop reads and
   writes them in the cloud and passes on the cloud's live `comment` updates while they're open; offline they say they
   need the connection (nothing is queued). Unlinked, comments stay on this computer as before.

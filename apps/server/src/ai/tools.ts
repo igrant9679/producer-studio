@@ -58,7 +58,7 @@ import {
   type Transcript,
   type VideoItem,
 } from '@producer/core'
-import { RULE_TEXT_MAX, type RuleWhere, sourceOffset, wordsNeedTiming } from '@producer/core'
+import { RULE_TEXT_MAX, type RuleWhere, guidesAnswer, sourceOffset, wordsNeedTiming } from '@producer/core'
 
 export interface ToolState {
   project: Project
@@ -73,6 +73,8 @@ export interface ToolState {
 export interface ToolEnv {
   transcribe(assetId: string): Promise<Transcript>
   tts(text: string, voice: string, speed: number): Promise<{ asset: Asset; duration: number }>
+  /** The desktop app (find_guide leaves out the website's own guides). */
+  desktop?: boolean
 }
 
 export class ToolError extends Error {}
@@ -179,6 +181,9 @@ export const TOOL_SCHEMAS = {
       where: z.enum(['everywhere', 'writing', 'graphics', 'cutting', 'drawings', 'check']).optional().describe('Where it applies: everywhere (default), writing, graphics, cutting (recordings), drawings or check (the finish check)'),
     })
     .describe('Offer to save a rule every AI in this space follows from now on. Use it when the person says "remember that", "always…" or "from now on…", or repeats a correction. It saves nothing: the person sees a card and saves it themselves.'),
+  find_guide: z
+    .object({ query: z.string().trim().min(1).max(200).describe('The job in the person’s words, e.g. "add captions" or "send to Publisher"') })
+    .describe('Producer’s own guides: how to do a job in Producer, step by step, with the buttons and menus named as they are on screen (in **bold**). Call it whenever the person asks how to do something in Producer, and answer from it. With no guide for it, it lists the guides there are.'),
 } as const
 
 export type ToolName = keyof typeof TOOL_SCHEMAS
@@ -494,6 +499,10 @@ export async function runTool(s: ToolState, name: string, rawInput: unknown, env
       if (i.atEnd) return done(set(s, freezeAtEnd(p, it.id, i.hold ?? 2), `Held the last frame of ${label(it)} for ${i.hold ?? 2}s`))
       if (i.time === undefined) throw new ToolError('freeze_frame needs a time, or atEnd: true')
       return done(set(s, freezeFrame(p, it.id, i.time, i.hold ?? 2), `Inserted a ${i.hold ?? 2}s freeze frame at ${r2(i.time)}s`))
+    }
+    case 'find_guide': {
+      const found = guidesAnswer(String(i.query), env.desktop === true)
+      return { result: JSON.stringify(found), summary: 'guides' in found ? `Looked up the guide “${found.guides[0].title}”` : 'Looked for a guide; there isn’t one for that' }
     }
     case 'offer_rule': {
       const offer = { text: String(i.text).replace(/\s+/g, ' '), where: (i.where ?? 'everywhere') as RuleWhere }

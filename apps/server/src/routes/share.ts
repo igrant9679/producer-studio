@@ -12,7 +12,7 @@ import { HttpError, body, invalid, notFound, requireRole } from '../http'
 import { newId, randomToken } from '../ids'
 import { enqueue } from '../jobs/queue'
 import { assertQueueRoom, hit, limitAi } from '../limits'
-import { requireProvider } from '../ai/provider'
+import { getProvider, requireProvider } from '../ai/provider'
 import { contentDisposition, serveObject } from '../media/serve'
 import { recordActivity } from '../services/activity'
 import { assetPrefix, loadAsset, updateAsset } from '../services/assets'
@@ -414,7 +414,15 @@ exportRoutes.get('/:id/pictures', async (c) => {
   const { ex } = await exportFor(c, 'viewer')
   // whether a set can go to Publisher from here (web only, and connected)
   const publisher = ctx().config.mode === 'desktop' ? null : { connected: !!(await loadPublisherLink(ex.workspaceId)) }
-  return c.json({ pictures: ex.pictures ?? null, publisher })
+  // the space's AI for the look at a set (step 27), so the window can say its price before it is asked
+  const ai = await getProvider(ex.workspaceId, 'script')
+    .then(async (p) => {
+      const st = await p.status()
+      // OpenRouter here is text only: it can't see pictures
+      return st.available && p.id !== 'none' && !p.id.startsWith('openrouter') ? { provider: p.id as string, ...(st.model ? { model: st.model } : {}) } : null
+    })
+    .catch(() => null)
+  return c.json({ pictures: ex.pictures ?? null, publisher, ai })
 })
 
 /** Find the lines: every line said, frames, and the AI's quotes and carousel (job ai.export.pictures, 'suggest'). */
@@ -440,6 +448,18 @@ exportRoutes.post('/:id/pictures/draw', async (c) => {
   await assertQueueRoom(ex.workspaceId)
   const setId = b.setId ?? newId('pic').replace(/[^A-Za-z0-9_-]/g, '')
   const j = await enqueue('ai.export.pictures', { workspaceId: ex.workspaceId, exportId: ex.id, action: 'draw', setId, spec }, { workspaceId: ex.workspaceId, userId: u.id, projectId: ex.projectId, message: `Drawing pictures for ${ex.name}` })
+  return c.json(jobDto(j))
+})
+
+/** The space's AI looks at a set's pictures (step 27; priced on the screen first). */
+exportRoutes.post('/:id/pictures/look', async (c) => {
+  const { u, ex } = await exportFor(c, 'editor')
+  pictureExport(ex)
+  const b = await body(c, z.object({ setId: z.string().regex(/^[A-Za-z0-9_-]{4,60}$/) }))
+  if (!ex.pictures?.sets.some((s) => s.id === b.setId)) throw notFound('Those pictures aren’t there any more')
+  await assertQueueRoom(ex.workspaceId)
+  await limitAi(u.id, ex.workspaceId)
+  const j = await enqueue('ai.export.pictures', { workspaceId: ex.workspaceId, exportId: ex.id, action: 'look', setId: b.setId }, { workspaceId: ex.workspaceId, userId: u.id, projectId: ex.projectId, message: `The AI is looking at the pictures for ${ex.name}` })
   return c.json(jobDto(j))
 })
 

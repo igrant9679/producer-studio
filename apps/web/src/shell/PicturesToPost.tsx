@@ -2,7 +2,8 @@
 // each network's size. Producer finds the lines (every line said, frames, and the space's AI's picks: quotes that stand
 // alone and a carousel, each quote a line as it was said), the person picks or changes them, and fixed code draws the
 // pictures (job 'ai.export.pictures'), each checked at the width a post has in a phone's feed. They are kept with the
-// export, in its post kit, and Send to Publisher makes them a post that waits for approval there.
+// export, in its post kit, and Send to Publisher makes them a post that waits for approval there. Step 27: the space's AI
+// can look at a set when asked (its price said first), for what the code's check can't judge.
 import {
   CAROUSEL,
   KIND_SIZES,
@@ -16,11 +17,12 @@ import {
   type PictureSpec,
   type PostPictures,
   cleanQuote,
+  pictureLookPrice,
   pictureFileName,
   setPasses,
   specProblems,
 } from '@producer/core'
-import { Check, Download, ExternalLink, Pencil, Plus, Send, Sparkles, Trash2, TriangleAlert } from 'lucide-react'
+import { Check, Download, ExternalLink, Eye, Pencil, Plus, Send, Sparkles, Trash2, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { api, waitForJob } from '../lib/api'
@@ -87,6 +89,7 @@ export function PicturesToPost({ target, onClose }: { target: PicturesTarget; on
   const gate = useEditGate()
   const [pictures, setPictures] = useState<PostPictures | null | undefined>(undefined)
   const [publisher, setPublisher] = useState<{ connected: boolean } | null>(null)
+  const [ai, setAi] = useState<{ provider: string; model?: string } | null>(null)
   const [working, setWorking] = useState<Working | null>(null)
   const [error, setError] = useState<string>()
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -106,6 +109,7 @@ export function PicturesToPost({ target, onClose }: { target: PicturesTarget; on
       (r) => {
         if (!alive.current) return
         setPublisher(r.publisher)
+        setAi(r.ai ?? null)
         show(r.pictures)
       },
       (e) => alive.current && (setPictures(null), setError(e instanceof Error ? e.message : String(e))),
@@ -222,6 +226,7 @@ export function PicturesToPost({ target, onClose }: { target: PicturesTarget; on
                   pictures={pictures}
                   exportId={target.exportId}
                   publisher={publisher}
+                  ai={ai}
                   canEdit={gate.canEdit}
                   tip={gate.tip}
                   onChange={setPictures}
@@ -251,13 +256,22 @@ export function PicturesToPost({ target, onClose }: { target: PicturesTarget; on
   )
 }
 
+/** The look's price in words ("Roughly $0.02", "On your own Claude plan"), '' when no price is known. */
+export function lookPriceText(ai: { provider: string; model?: string }, pictures: number): string {
+  if (ai.provider === 'claude-cli') return 'On your own Claude plan'
+  const usd = pictureLookPrice(ai.provider, ai.model, pictures)
+  if (!(usd > 0)) return ''
+  return usd < 0.01 ? 'Under a cent' : `Roughly $${usd.toFixed(2)}`
+}
+
 const pictureUrl = (exportId: string, set: PictureSet, size: PictureSize, slide: number) => `/api/exports/${encodeURIComponent(exportId)}/pictures/${encodeURIComponent(set.id)}/${size}/${slide}?v=${set.madeAt}`
 
-function SetCard({ set, pictures, exportId, publisher, canEdit, tip, onChange, onEdit, editing }: {
+function SetCard({ set, pictures, exportId, publisher, ai, canEdit, tip, onChange, onEdit, editing }: {
   set: PictureSet
   pictures: PostPictures
   exportId: string
   publisher: { connected: boolean } | null
+  ai: { provider: string; model?: string } | null
   canEdit: boolean
   tip?: string
   onChange: (p: PostPictures | null) => void
@@ -266,7 +280,8 @@ function SetCard({ set, pictures, exportId, publisher, canEdit, tip, onChange, o
 }) {
   const [size, setSize] = useState<PictureSize>(set.sizes[0]?.size ?? 'portrait')
   const [caption, setCaption] = useState(set.caption)
-  const [busy, setBusy] = useState<'save' | 'send' | 'remove' | null>(null)
+  const [busy, setBusy] = useState<'save' | 'send' | 'remove' | 'look' | null>(null)
+  const [looking, setLooking] = useState<string>()
   useEffect(() => setCaption(set.caption), [set.caption])
   const drawn = set.sizes.find((z) => z.size === size) ?? set.sizes[0]
   const number = pictures.sets.filter((s) => s.spec.kind === set.spec.kind).reverse().indexOf(set) + 1
@@ -311,6 +326,24 @@ function SetCard({ set, pictures, exportId, publisher, canEdit, tip, onChange, o
       setBusy(null)
     }
   }
+  async function look() {
+    setBusy('look')
+    setLooking('Starting')
+    try {
+      const job = await api.lookAtPictures(exportId, set.id)
+      claimJobNotice(job.id)
+      const done = await waitForJob<{ pictures: PostPictures }>(job.id, (j) => setLooking(j.message || 'The AI is looking'), 1000, { patienceMs: 180_000 })
+      if (done.status !== 'done' || !done.result) throw new Error(done.error || 'The AI couldn’t look. Try again in a minute.')
+      onChange(done.result.pictures)
+    } catch (e) {
+      toastError(e)
+    } finally {
+      setBusy(null)
+      setLooking(undefined)
+    }
+  }
+  const pictureCount = (set.sizes.find((z) => z.size === 'portrait') ?? set.sizes[0])?.slides.length ?? 1
+  const lookPrice = ai ? lookPriceText(ai, pictureCount) : ''
   const sendBlocked = !publisher ? null : !publisher.connected ? 'Connect this space to Publisher first: a space owner does it in Settings → Publisher.' : !canEdit ? 'Viewers can’t send pictures.' : !caption.trim() ? 'Write the words to post first.' : null
 
   return (
@@ -341,6 +374,26 @@ function SetCard({ set, pictures, exportId, publisher, canEdit, tip, onChange, o
         <ul className="ps-pp-flags">{failed.map((t) => <li key={t}><TriangleAlert size={12} /> {t}</li>)}</ul>
       )}
       {!!set.wordProblems.length && <ul className="ps-pp-flags">{set.wordProblems.map((t) => <li key={t}><TriangleAlert size={12} /> {t}</li>)}</ul>}
+      {set.look ? (
+        set.look.seen.length ? (
+          <ul className="ps-pp-flags" aria-label={`What the AI saw on ${title}`}>
+            {set.look.seen.map((s, i) => (
+              <li key={i}><Eye size={12} /> {pictureCount > 1 ? `Picture ${s.picture}: ` : ''}{s.what}{s.sure ? '' : ' (worth a look)'}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="ps-pp-pass"><Eye size={12} /> The AI looked at the {PICTURE_SIZES[set.look.size].name.toLowerCase()} {pictureCount > 1 ? 'pictures' : 'picture'} and saw nothing wrong.</p>
+        )
+      ) : (
+        ai && (
+          <p className="ps-pp-muted ps-pp-look">
+            <button type="button" className="btn sm ghost" onClick={() => void look()} disabled={!canEdit || busy !== null} data-tip={tip}>
+              {busy === 'look' ? <Spinner size={12} /> : <Eye size={13} />} {busy === 'look' ? looking : 'Have the AI look at them'}
+            </button>{' '}
+            {lookPrice ? `${lookPrice}. ` : ''}It looks for a word misspelt or cut off, words lost in the picture behind them, a logo or picture that looks broken.
+          </p>
+        )
+      )}
       <label className="ps-pp-label" htmlFor={`pp-cap-${set.id}`}>Words to post with it</label>
       <textarea id={`pp-cap-${set.id}`} className="input" rows={3} maxLength={5000} value={caption} disabled={!canEdit} onChange={(e) => setCaption(e.target.value)} />
       <div className="ps-pp-actions">

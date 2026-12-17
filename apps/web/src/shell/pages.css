@@ -404,3 +404,15 @@
 .ps-q-net, .ps-q-from { font-size: 0.72rem; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-2); }
 .ps-q-from { border-color: var(--accent); color: var(--text); }
 @media (max-width: 640px) { .ps-q-row { flex-wrap: wrap; } .ps-q-time { min-width: 0; } }
+
+/* Templates → Image (step 27) */
+.ps-itpl-intro { margin: 0 0 16px; max-width: 70ch; }
+.ps-itpl-wait { display: flex; align-items: center; gap: 8px; padding: 32px 0; color: var(--text-2); }
+.ps-itpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 22px; }
+.ps-itpl-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ps-itpl-card h3 { margin: 6px 0 0; font-size: 1rem; }
+.ps-itpl-card p { margin: 0; font-size: 0.8125rem; }
+.ps-itpl-pics { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+.ps-itpl-pics img { flex: 1 1 0; min-width: 0; max-height: 360px; aspect-ratio: var(--ar); object-fit: contain; border-radius: 8px; box-shadow: 0 0 0 1px var(--border); background: var(--surface-2, #0001); }
+.ps-itpl-sizes { font-size: 0.75rem !important; }
+.ps-itpl-how { margin: 18px 0 0; font-size: 0.8125rem; }
