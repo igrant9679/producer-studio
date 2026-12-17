@@ -7,8 +7,8 @@ const {
   Table, TableCell, TableRow, TextRun, WidthType,
 } = require('docx')
 
-const UPDATED = '16 December 2026';
-const PERIOD = '20 November to 16 December 2026'
+const UPDATED = '17 December 2026';
+const PERIOD = '20 November to 17 December 2026'
 
 // ---------------------------------------------------------------- content
 
@@ -91,7 +91,8 @@ const AT_A_GLANCE = [
   ['16 Dec', 'Step 22, Names spelled right: a list of your names for each space, found in transcripts and fixed in transcripts and captions when you choose', 'Live 16 Dec'],
   ['16 Dec', 'Step 23, Help that answers: short guides for each job, this page’s first, searchable in your own words', 'Live 16 Dec'],
   ['16 Dec', 'Step 24, Pictures to post: quote cards and carousels from a line of your video, in your brand and each network’s size, sent to Publisher; Exports shows what Publisher really has queued', 'Live 16 Dec'],
-  ['16 Dec', 'The next roadmap (steps 25 to 29) written and added to the list of what I’m waiting on', 'Waiting for your approval'],
+  ['16 Dec', 'The next roadmap (steps 25 to 29) written and added to the list of what I’m waiting on', 'Approved 16 Dec'],
+  ['17 Dec', 'Step 25, What happens on the live site: Operator → Live site adds up, a week at a time, what people did, what failed and why, how long exports take, and where new spaces stop', 'Live 17 Dec'],
 ]
 
 const SECTIONS = [
@@ -566,6 +567,23 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'What happens on the live site, roadmap step 25 (live)',
+    intro: 'Deployed at 12:33 AM on 17 December (7537c03) while no jobs were running; live at 12:36 AM. You can now see what people do on producerstudio.app, a week at a time, without anything new being recorded about them.',
+    bullets: [
+      ['Where: ', 'Operator → Live site, beside People. Only the people in the operator list see it; you are the one there.'],
+      ['What people did: ', 'for each of the last four weeks, uploads and their minutes of video, and every kind of job (cuts, voice, shorts, graphics, scripts, exports, the words and pictures to post, sending to Publisher): how many started, finished, failed or were stopped, and how many spaces that was. With few spaces, one person is the whole figure, so each number says how many spaces it comes from.'],
+      ['Why things failed: ', 'under each job, the sentence people saw when it failed, the same ones together with how often. Anything in quotes, like a title, is taken out.'],
+      ['How long things take: ', 'exports by the video’s length (under a minute, 1 to 5, 5 to 20, over 20): the middle time, the slowest, and the middle against the video’s own length. Also how long jobs waited before they started.'],
+      ['Where new spaces stop: ', 'of the spaces made in the four weeks, how many uploaded or recorded, started a video, exported, and shared it or sent it to Publisher. The sample project every space starts with doesn’t count as starting a video. Downloads aren’t recorded, so a video downloaded and posted by hand counts as exported, not shared.'],
+      ['AI apps: ', 'how many calls Claude, ChatGPT or another AI app made, by the tool’s name only, never what it asked. Counted from today, so earlier weeks show none.'],
+      ['One person’s spaces: ', 'a person’s page in Operator → People now says, for each of their spaces, how many jobs, failures and exports it had in the last seven days.'],
+      ['What it leaves out: ', 'names of spaces, projects and files, titles, words, pictures and email addresses. Spaces are counted, never listed. Settings → What the people who run Producer see tells everybody so, as crash reports do. It is added up from what the server keeps to do the work; finished jobs are kept 30 days, so four weeks are always there.'],
+      ['Found while checking it: ', 'every new space’s sample project made “Started a video” read 100%; it now counts only videos people start. A wait of no time read “0.0 s”; it now says none.'],
+      ['Tested: ', 'every automatic test passes in Producer (3,439). The server’s tests check the sums against made-up jobs and that no name, title, file name, input, id or email reaches the page; leaving out the sample-project rule makes one fail. Looked at on a local copy: the tab, a person’s spaces and the Settings line.'],
+      ['Next: ', 'step 26, the nightly rehearsal, on the server’s AI key within $20 a month; it also does the scoring 20a was waiting on. Work stops after it, as agreed.'],
+    ],
+  },
+  {
     title: 'Pictures to post, roadmap step 24 (live)',
     intro: 'Deployed at 7:52 PM on 16 December (a9a7cac) while no jobs were running; live at 7:55 PM. Publisher went first (fd5a2a2, live at 7:52 PM), because it could only take videos. Roadmap steps 20 to 24 are now done, apart from the scoring that waits for your AI key.',
     bullets: [
@@ -622,11 +640,11 @@ const SECTIONS = [
     ],
   },
   {
-    title: 'The next roadmap, steps 25 to 29 (waiting for your approval)',
-    intro: 'You asked for the next roadmap once step 24 was live. I looked through Producer’s own code, the list of what is waiting on you, and what Riverside, Descript and OpusClip released since 14 December. The full plan is on GitHub beside this document: plans/roadmap-steps-25-29.md on the reports branch.',
+    title: 'The roadmap, steps 25 to 29 (approved 16 December)',
+    intro: 'You asked for the next roadmap once step 24 was live. I looked through Producer’s own code, the list of what is waiting on you, and what Riverside, Descript and OpusClip released since 14 December. You approved it the same day with every recommendation. The full plan is on GitHub beside this document: plans/roadmap-steps-25-29.md on the reports branch.',
     bullets: [
       ['The short answer: ', 'twenty-four steps are live, and I still can’t see whether anybody uses them or whether they keep working on the live site. You are the only check, through a list of 32 things. Fix that first, finish what earlier steps left half done, then make Producer usable from a phone.'],
-      ['25. What happens on the live site: ', 'one Operator section that adds up what the server already records: how many spaces did each main job this week, how many finished, how long exports take on the server, and where new spaces stop. No new tracking and no content. Costs nothing to run.'],
+      ['25. What happens on the live site: ', 'one Operator section that adds up what the server already records: how many spaces did each main job this week, how many finished, how long exports take on the server, and where new spaces stop. No new tracking and no content. Costs nothing to run. Live 17 December.'],
       ['26. A nightly rehearsal: ', 'every night a test space on the live site runs the main jobs on three public-domain recordings, code checks the results, and the Operator page shows a line per night. Most of your “try this and tell me” list comes off. Uses the server’s AI within a monthly limit you set (I suggest $20), and can do step 20a’s scoring instead of the separate $25 key.'],
       ['27. Finish the edges: ', 'one names list for website and desktop; agents that can read the names and the guides; Publisher’s queue on the desktop; image templates from step 24’s layouts instead of “coming soon”; WebM and GIF exports tested or removed.'],
       ['28. Producer on a phone: ', 'Record now in a phone’s browser, uploads that survive a weak connection, and review, approve, Ready to post, Send to Publisher and Results at phone width. Editing stays on a computer. Riverside and Descript both added phone recording.'],
@@ -1018,8 +1036,8 @@ const SECTIONS = [
 ]
 
 const WAITING = [
-  ['Read and approve the next roadmap, steps 25 to 29. ', 'It is plans/roadmap-steps-25-29.md on the reports branch, summarised above. Six decisions are at its end; the one I need first is whether the nightly rehearsal may use the server’s AI key, and with what monthly limit (I suggest $20).'],
-  ['Make an AI key for the scoring. ', 'At console.anthropic.com, make a workspace with a $25 monthly spending limit and a key in it, used for nothing else. Paste the key, alone, into C:\\Users\\Admin\\producer-bench\\ai-key.txt on this computer (Notepad; not into the chat), then say “the key is in”. I score one recording first and tell you what it cost. Until then there are no scores for the AI parts.'],
+  ['Look at Operator → Live site. ', 'On producerstudio.app, open Operator and the Live site tab. Tell me if a number looks wrong to you, or if there is something you want counted that isn’t.'],
+  ['Make an AI key for the scoring (probably no longer needed). ', 'You approved the nightly rehearsal (step 26) on the server’s key within $20 a month, and it will do this scoring too; skip this unless you’d rather keep the two apart. At console.anthropic.com, make a workspace with a $25 monthly spending limit and a key in it, used for nothing else. Paste the key, alone, into C:\\Users\\Admin\\producer-bench\\ai-key.txt on this computer (Notepad; not into the chat), then say “the key is in”. I score one recording first and tell you what it cost. Until then there are no scores for the AI parts.'],
   ['Check the monthly AI limit for a space. ', 'A membership includes the server’s AI, and the monthly limit is off unless it is set. On producerstudio.app open Usage and look at “This space’s AI tokens this month”. If it shows no limit, set AI_TOKENS_PER_MONTH_PER_WORKSPACE on Railway.'],
   ['Send videos through Publisher so Results has something to show. ', 'Connect the space (below), send finished videos from Ready to post, and approve them in Publisher. Numbers follow within a day or so of posting, comparisons after a week and five other videos on the account.'],
   ['Send one video for approval. ', 'On producerstudio.app, open a project with an export, press Share, tick Ask for approval and send the link to somebody you trust. Tell me what they found unclear.'],
@@ -1122,6 +1140,8 @@ const HISTORY = [
   ['16 Dec 2026', 'Step 23, Help that answers, built, checked and deployed (“continue and finish Step 23”). Topaz-style enhancing discussed and held for later at your request. Next on the roadmap: 24, Pictures to post; 20a still waits for your AI key.'],
   ['16 Dec 2026', 'Step 24, Pictures to post, built, tested and deployed in Publisher and Producer (“go ahead with step 24 without needing intervention from me”). Roadmap steps 20 to 24 are done except 20a, which still waits for your AI key. Nothing new is started.'],
   ['16 Dec 2026', 'The next roadmap, steps 25 to 29, written (“write up the next roadmap”): what happens on the live site, a nightly rehearsal, finish the edges, Producer on a phone, what each membership gets. Added to the top of the list of what I’m waiting on. Dates at the top brought up to 16 December.'],
+  ['16 Dec 2026', 'Roadmap steps 25 to 29 approved with every recommendation (“approved with every recommendation, go ahead with step 25”): the rehearsal on the server’s AI key within $20 a month, doing 20a’s scoring too; counts per space with no content; stop once after step 26.'],
+  ['17 Dec 2026', 'Step 25, What happens on the live site, built, tested and deployed (7537c03). Next: step 26, the nightly rehearsal; work stops after it.'],
 ]
 
 // ---------------------------------------------------------------- layout

@@ -1,6 +1,6 @@
 # The next roadmap, steps 25 to 29: see the live site, check it every night, finish the edges
 
-*Written 16 December 2026, the day step 24 went live. Status: **waiting for your approval.**
+*Written 16 December 2026, the day step 24 went live. Status: **approved 16 December with every recommendation; step 25 live 17 December (7537c03).**
 Steps 20 to 24 are in [roadmap-steps-20-24.md](roadmap-steps-20-24.md).*
 
 ## The short version

@@ -20,7 +20,7 @@ Writeups for the owner, kept apart from the app's code: this `reports` branch ne
 - **[plans/roadmap-steps-20-24.md](plans/roadmap-steps-20-24.md)**: the roadmap (proof, faster exports, names spelled
   right, help, pictures to post), approved on 14 December; crash reports (20b), faster exports (21), names spelled right (22), help that answers (23) and pictures to post (24) are live, the scoring (20a) waits for an AI key.
 - **[plans/roadmap-steps-25-29.md](plans/roadmap-steps-25-29.md)**: the next roadmap (what happens on the live site, a nightly
-  rehearsal, finish the edges, Producer on a phone, what each membership gets), written on 16 December, waiting for the
-  owner's approval.
+  rehearsal, finish the edges, Producer on a phone, what each membership gets), written on 16 December and approved the
+  same day with every recommendation; what happens on the live site (25) is live.
 - `weekly-writeup.cjs` makes the document: its content is the data at the top. Edit it, then run
   `node weekly-writeup.cjs Producer-Studio-weekly.docx` with the `docx` npm package on the module path.
