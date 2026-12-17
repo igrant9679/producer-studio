@@ -93,6 +93,8 @@ const AT_A_GLANCE = [
   ['16 Dec', 'Step 24, Pictures to post: quote cards and carousels from a line of your video, in your brand and each network’s size, sent to Publisher; Exports shows what Publisher really has queued', 'Live 16 Dec'],
   ['16 Dec', 'The next roadmap (steps 25 to 29) written and added to the list of what I’m waiting on', 'Approved 16 Dec'],
   ['17 Dec', 'Step 25, What happens on the live site: Operator → Live site adds up, a week at a time, what people did, what failed and why, how long exports take, and where new spaces stop', 'Live 17 Dec'],
+  ['17 Dec', 'Step 26, the nightly rehearsal: each night the live site runs the main jobs on three test recordings, code checks the results, and Operator → Nightly rehearsal shows a line per night', 'Live 17 Dec'],
+  ['17 Dec', 'Fix found by the first night: Add graphics’ AI answer was refused on the live site, so it only offered what a program finds; the AI picks the moments again', 'Live 17 Dec'],
 ]
 
 const SECTIONS = [
@@ -567,6 +569,23 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'The nightly rehearsal, roadmap step 26 (live)',
+    intro: 'Deployed at 3:06 AM on 17 December (fe9b6c6) while no jobs were running, live at 3:08 AM. Every night producerstudio.app now does what a member does, on three short recordings, and code checks what came out, so most of “try this and tell me” no longer waits on you.',
+    bullets: [
+      ['Where: ', 'Operator → Nightly rehearsal, beside Live site. If the last night failed, a red line at the top of the Operator page says which step and why, whichever tab is open.'],
+      ['When: ', 'once a day from 3 AM Eastern (8:00 UTC), and only when nobody’s job is running or waiting. If someone starts a job, the rehearsal stops its own and tries again when the server is quiet. It gives up for the day if members keep the server busy until 7 AM, and says so.'],
+      ['What it does: ', 'in its own space, “Nightly rehearsal”, as its own account that nobody can sign in to, through exactly the routes the website uses: uploads three public-domain NASA interviews; has them heard; cleans one up that has three retakes put in on purpose; picks shorts from another, twice; puts graphics with one drawn picture over the third; makes a 20-second video from an idea with a drawn scene; exports all three; runs the finish check; writes the words to post; draws a quote card in four sizes.'],
+      ['What code checks: ', 'each finished; uploads and exports are as long as they should be; exports play from start to end; most of what is said is heard; shorts are 15 to 75 seconds and start and end on whole sentences; the words to post contain nothing unsaid; the quote card passes its readability check and every word on it was said; nothing black, frozen, silent or a stand-in.'],
+      ['How well, night by night: ', 'the retakes put in on purpose (said once and whole, still twice, or cut into: the scoring 20a was waiting on), how alike two pickings of shorts are, and how much of what is said is heard.'],
+      ['The money: ', 'each step’s AI cost and time are shown. Its AI is the server’s key, outside members’ limits, and stops for the month at $20 (REHEARSAL_MONTHLY_USD on Railway). A week of nights is kept, and what older nights made is deleted.'],
+      ['The first night: ', 'it started by itself a minute after the release, at 3:09 AM, as no member’s job was running, and took 32 minutes. Every step passed except graphics, and that one found a real fault: on the live site the AI’s answer for Add graphics was being refused (“Schema is too complex”), so Add graphics had quietly been offering only the numbers and lists a program finds. Fixed and live at 4:23 AM (bf695fa, also in What’s new). Tomorrow’s night checks the fix, or press Run now on the Nightly rehearsal tab.'],
+      ['What it cost: ', '$3.52 of the server’s AI for one night. At that rate $20 a month covers the first five or six nights of each month; then it stops until the 1st and its line says so. Every night would need about $110 a month. Your choice: keep $20, or raise REHEARSAL_MONTHLY_USD on Railway (Producer Studio service).'],
+      ['Releases: ', 'a release stops a running night, and its line says so. You are an owner of the Nightly rehearsal space, so you can open what each night made.'],
+      ['Tested: ', 'every automatic test passes in Producer (3,468). A whole night ran on a copy on this computer, without an AI key: uploads, hearing, exports, the finish check and the quote card worked, and each AI step failed with the server’s own message instead of stopping the night. That run found two things now fixed: filler words taken out of a kept take counted as damage in the retake score, and a message shown twice.'],
+      ['Next: ', 'nothing until we look at the first week of nights together, as agreed.'],
+    ],
+  },
+  {
     title: 'What happens on the live site, roadmap step 25 (live)',
     intro: 'Deployed at 12:33 AM on 17 December (7537c03) while no jobs were running; live at 12:36 AM. You can now see what people do on producerstudio.app, a week at a time, without anything new being recorded about them.',
     bullets: [
@@ -580,7 +599,7 @@ const SECTIONS = [
       ['What it leaves out: ', 'names of spaces, projects and files, titles, words, pictures and email addresses. Spaces are counted, never listed. Settings → What the people who run Producer see tells everybody so, as crash reports do. It is added up from what the server keeps to do the work; finished jobs are kept 30 days, so four weeks are always there.'],
       ['Found while checking it: ', 'every new space’s sample project made “Started a video” read 100%; it now counts only videos people start. A wait of no time read “0.0 s”; it now says none.'],
       ['Tested: ', 'every automatic test passes in Producer (3,439). The server’s tests check the sums against made-up jobs and that no name, title, file name, input, id or email reaches the page; leaving out the sample-project rule makes one fail. Looked at on a local copy: the tab, a person’s spaces and the Settings line.'],
-      ['Next: ', 'step 26, the nightly rehearsal, on the server’s AI key within $20 a month; it also does the scoring 20a was waiting on. Work stops after it, as agreed.'],
+      ['Next: ', 'step 26, the nightly rehearsal (live the same night, above).'],
     ],
   },
   {
@@ -1036,8 +1055,9 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Choose the rehearsal’s monthly limit. ', 'One night cost $3.52 of the server’s AI. $20 a month runs the first five or six nights of each month; about $110 runs every night. Keep $20, or set REHEARSAL_MONTHLY_USD on Railway (Producer Studio service) to the amount you want.'],
+  ['Look at Operator → Nightly rehearsal now and then. ', 'On producerstudio.app, Operator → Nightly rehearsal. A failed night is the first thing on the Operator page. In a week we look at the nights together, as agreed, before step 27.'],
   ['Look at Operator → Live site. ', 'On producerstudio.app, open Operator and the Live site tab. Tell me if a number looks wrong to you, or if there is something you want counted that isn’t.'],
-  ['Make an AI key for the scoring (probably no longer needed). ', 'You approved the nightly rehearsal (step 26) on the server’s key within $20 a month, and it will do this scoring too; skip this unless you’d rather keep the two apart. At console.anthropic.com, make a workspace with a $25 monthly spending limit and a key in it, used for nothing else. Paste the key, alone, into C:\\Users\\Admin\\producer-bench\\ai-key.txt on this computer (Notepad; not into the chat), then say “the key is in”. I score one recording first and tell you what it cost. Until then there are no scores for the AI parts.'],
   ['Check the monthly AI limit for a space. ', 'A membership includes the server’s AI, and the monthly limit is off unless it is set. On producerstudio.app open Usage and look at “This space’s AI tokens this month”. If it shows no limit, set AI_TOKENS_PER_MONTH_PER_WORKSPACE on Railway.'],
   ['Send videos through Publisher so Results has something to show. ', 'Connect the space (below), send finished videos from Ready to post, and approve them in Publisher. Numbers follow within a day or so of posting, comparisons after a week and five other videos on the account.'],
   ['Send one video for approval. ', 'On producerstudio.app, open a project with an export, press Share, tick Ask for approval and send the link to somebody you trust. Tell me what they found unclear.'],
@@ -1046,7 +1066,7 @@ const WAITING = [
   ['Send two or three real recordings with the mistakes left in (optional). ', 'Step 14 was measured on public-domain recordings. Yours would show how it does with your voice and your room.'],
   ['Connect Claude or ChatGPT to a space. ', 'On producerstudio.app, Settings → Agents → Connect an AI app, copy the address and follow the steps for your app. Choose the space, press Allow, then ask it to list your Producer projects, and to change one you don’t mind changing. Tell me if a step doesn’t match what you see, and whether its edits are what you asked for. If you made a key before 2:57 pm on 12 December, remove it there.'],
   ['Connect a space to Publisher. ', 'In Publisher, Settings → API tokens, make a token with write access. In Producer, Settings → Publisher, paste https://myspublisher.app and the token, press Connect, then Send to Publisher on a finished video in Ready to post. Tell me if the post on Publisher’s Approvals has the right words for each network.'],
-  ['Try Make shorts on a long recording. ', 'On producerstudio.app, Create new → Make shorts from a recording, with a talk or webinar of yours. Tell me whether the AI’s picks are the moments you would have picked, and whether the hooks sound like you.'],
+  ['Try Make shorts on a long recording. ', 'The rehearsal checks every night that shorts are whole sentences and the right length; only you can say whether they are good. On producerstudio.app, Create new → Make shorts from a recording, with a talk or webinar of yours. Tell me whether the AI’s picks are the moments you would have picked, and whether the hooks sound like you.'],
   ['Try the cut-out on one of your recordings. ', 'On producerstudio.app, select a recording of yourself, open the Smart tab, press Preview on a still to see the edge first, then Replace the background with your brand colour; or right-click a title over the recording and choose Put the person in front. Tell me how the edge looks around your hair and hands, and how long it took.'],
   ['Install the Windows app 0.9.2. ', 'From the GitHub release (Producer-Studio-Setup-0.9.2.exe), over whatever version you have. Then click Voice Studio → Engine → Update. Tell me if anything you used before is missing; if the engine update fails, send me the Engine tab’s log and the exact message on screen.'],
   ['Look at What’s new. ', 'Next time you open producerstudio.app the banner lists this week’s changes. Tell me if a description is unclear or a “where” is wrong.'],
@@ -1060,9 +1080,7 @@ const WAITING = [
   ['Try a suggested rule on the live site. ', 'In Producer, press Rewrite with AI on one scene and choose Shorter (or type your own words), then do the same on another scene. A card should offer “Keep the narration short.” as a rule under that scene. Save it, or press Not now, and tell me whether the wording reads right.'],
   ['Try the graphics library on the live site. ', 'Put graphics on one recording with Add graphics, then open Add graphics on another recording that says some of the same things (the same figure, the same product name). Tell me whether they were offered “From your library”, and look at Media → Graphics in the editor and Library → Graphics.'],
   ['Try a rule on the live site. ', 'In Producer, rewrite a scene with your own words (“no jargon”, say) and press “Save as a rule” beside it, or add one in Settings → Rules for the AI. Then write the next script or plan graphics, and tell me whether it was followed (the result says “Followed this space’s N rules”).'],
-  ['Try the finish check on the live site, with the AI’s look. ', 'Export a video (or use one on the Exports page), press “Check this video”, then “Have the AI look at the frames”. Tell me what it found, anything it should have found and didn’t, and what the Usage page says the look cost.'],
-  ['Try “Add graphics” on the live site. ', 'Right-click a recording of yourself talking (one with numbers or a list in it) and choose “Add graphics…”. Tell me which moments it should have picked or skipped, whether the panels went on the side away from you, and how the graphics look beside you and on the whole screen: size, colours, the sound.'],
-  ['Draw one picture on the live site. ', 'In “Add graphics…”, switch on a picture (or make a moment one with Edit) and press Draw it on its still. It uses your AI’s credit (roughly $1.20 on Claude Opus 5.5). Tell me how it looks over your video and what the Usage page says it cost, so the price shown can be measured instead of estimated.'],
+  ['Try the AI’s look in the finish check. ', 'The rehearsal runs the finish check every night, but not the AI’s look at the frames. Export a video, press “Check this video”, then “Have the AI look at the frames”. Tell me what it found, anything it should have found and didn’t, and what the Usage page says the look cost.'],
   ['Try “Edit my recording” on the live site, all four steps. ', 'New video → Edit my recording, with a recording of yourself talking. Tell me what it got wrong: a cut it should not make, a stumble it missed, a voice that sounds worse after polishing (Play before and Play after make it easy to hear), looks that don’t suit you, or captions in the wrong style.'],
   ['Point MEMBERSHIP_URL at the membership page. ', 'On Railway (Producer Studio service) it is set to https://www.meyousocial.com, the home page, so the sign-up page and “Get a membership” send people there. Set it to https://www.meyousocial.com/membership/ (no #join on the end).'],
   ['Add your OpenRouter key when you’re ready. ', 'Paste it into Railway as OPENROUTER_API_KEY on the Producer Studio service; until then OpenRouter works only with a space’s own key. Switching the server’s AI to OpenRouter (Operator → AI) is a separate choice for later.'],
@@ -1142,6 +1160,7 @@ const HISTORY = [
   ['16 Dec 2026', 'The next roadmap, steps 25 to 29, written (“write up the next roadmap”): what happens on the live site, a nightly rehearsal, finish the edges, Producer on a phone, what each membership gets. Added to the top of the list of what I’m waiting on. Dates at the top brought up to 16 December.'],
   ['16 Dec 2026', 'Roadmap steps 25 to 29 approved with every recommendation (“approved with every recommendation, go ahead with step 25”): the rehearsal on the server’s AI key within $20 a month, doing 20a’s scoring too; counts per space with no content; stop once after step 26.'],
   ['17 Dec 2026', 'Step 25, What happens on the live site, built, tested and deployed (7537c03). Next: step 26, the nightly rehearsal; work stops after it.'],
+  ['17 Dec 2026', 'Step 26, the nightly rehearsal, built, tested and deployed (fe9b6c6, “go ahead with step 26”); its first night ran on the live site the same night. Off the list: the AI key for the scoring, Draw one picture and Try Add graphics (each night does them). Its first night (3:09 AM, 32 minutes, $3.52) passed every step but graphics, which found Add graphics’ AI answer refused on the live site; fixed and deployed (bf695fa, live 4:23 AM). Work stops here, as agreed, to look at a week of nights.'],
 ]
 
 // ---------------------------------------------------------------- layout
