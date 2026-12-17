@@ -96,6 +96,7 @@ const AT_A_GLANCE = [
   ['17 Dec', 'Step 26, the nightly rehearsal: each night the live site runs the main jobs on three test recordings, code checks the results, and Operator → Nightly rehearsal shows a line per night', 'Live 17 Dec'],
   ['17 Dec', 'Fix found by the first night: Add graphics’ AI answer was refused on the live site, so it only offered what a program finds; the AI picks the moments again', 'Live 17 Dec'],
   ['17 Dec', 'Step 27, Finish the edges: one names list for website and desktop, the assistant and agents answer from the guides, Publisher’s queue on the desktop, image templates in your brand, WebM and GIF proven, and the AI’s look at pictures', 'Live 17 Dec'],
+  ['17 Dec', 'Step 28, Producer on a phone: record yourself in a phone’s browser, uploads that wait out a lost connection, and the share page, Ready to post and Results at phone width', 'Live 17 Dec'],
 ]
 
 const SECTIONS = [
@@ -570,6 +571,20 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Producer on a phone, roadmap step 28 (live)',
+    intro: 'Deployed at 4:56 PM on 17 December (3d4a7fd) while no jobs were running, live at 4:58 PM. You can now record yourself and do the jobs that don’t need a desk from a phone’s browser. Editing stays on a computer, and there is no app in the app stores, as agreed.',
+    bullets: [
+      ['Record yourself: ', 'a new tile on Home opens the recorder straight away (on a computer too). On a phone it fills the screen. Front or back camera, upright 9:16 for shorts or sideways 16:9. Tap the teleprompter’s words to hold them, tap again to go on. The screen stays on while it counts down and records. A phone can’t record its own screen, so it doesn’t offer to.'],
+      ['Uploads on a weak connection: ', 'files from 8 MB now go up in 8 MB pieces (before: only files over 32 MB, in 16 MB pieces), so a dropped connection loses at most one small piece. When the phone says it is offline the upload waits for the connection, however long, says “Waiting for a connection”, and carries on by itself. When the phone thinks it is online but nothing gets through, it keeps trying for ten minutes.'],
+      ['A recording is never lost to an upload: ', 'if an upload still stops, Edit my recording now goes back to the recorder and says the recording is kept on the device; Use it carries on from the pieces already sent. Before, it went back to the file picker without a word.'],
+      ['At phone width: ', 'I checked Home, a review link with Approve and Ask for changes, Exports, Ready to post with Send to Publisher, and Results at 375 pixels wide, with long names and links, as Publisher’s phone pages taught us. Found and fixed: a long video name made the review page 531 pixels wide, so a reviewer had to scroll sideways; the buttons of a long window, Send to Publisher among them, sat at the very bottom of the scroll (they now stay at the foot of the screen); Ready to post’s titles were squeezed beside their counters; Results rows were a narrow column beside the picture.'],
+      ['Tested: ', '3,495 automatic tests pass in Producer. One voice test that measures time failed while the whole set ran on this busy computer and passes on its own. New tests cover the camera choices, the screen kept on, tap to hold, the smaller pieces, waiting for the connection, and a stopped recording upload carrying on; I took each fix out again to see its test fail.'],
+      ['Not checked: ', 'a real phone. This computer can only pretend to be one. Your check is below, under what I’m waiting on you for.'],
+      ['Also in What’s new: ', 'recording on a phone, uploads that survive a weak connection, and approving, posting and checking results from a phone.'],
+      ['Next: ', 'step 29, what each membership gets, when you decide what each tier includes.'],
+    ],
+  },
+  {
     title: 'Finish the edges, roadmap step 27 (live)',
     intro: 'Deployed at 2:42 PM on 17 December (2515239) while no jobs were running. The loose ends of steps 22 to 24, all six, including the optional one.',
     bullets: [
@@ -581,7 +596,7 @@ const SECTIONS = [
       ['The AI looks at pictures: ', 'in Pictures to post, each set has “Have the AI look at them”, with its price first (about two cents for a carousel). Your AI is told the words meant to be on each picture and says only what is wrong: a word misspelt or cut off, words lost in what is behind them, a logo or picture that looks broken.'],
       ['Tested: ', '3,481 automatic tests pass in Producer. Three voice and drawing tests that measure time failed while the whole set ran on this busy computer and pass on their own. A whole rehearsal night ran on a copy on this computer: the new WebM and GIF lines passed.'],
       ['Also in What’s new: ', 'image templates, the AI’s look at pictures, and asking the assistant how to do something.'],
-      ['Next: ', 'step 28, Producer on a phone, when you say go. The week of nights is still worth a look together.'],
+      ['Next: ', 'step 28, Producer on a phone (live the same day, above). The week of nights is still worth a look together.'],
     ],
   },
   {
@@ -1071,6 +1086,7 @@ const SECTIONS = [
 ]
 
 const WAITING = [
+  ['Try Producer on your phone (optional, about five minutes). ', 'Open producerstudio.app in your phone’s browser and sign in. On Home press Record yourself, allow the camera and microphone, try the back camera and Sideways, then record 30 seconds with a line or two in the teleprompter and press Use this recording. Tell me what was awkward: a button hard to reach, words too small, the picture the wrong way round, the screen going dark. If you can, open a review link on the phone too and press Approve.'],
   ['Choose the rehearsal’s monthly limit. ', 'One night cost $3.52 of the server’s AI. $20 a month runs the first five or six nights of each month; about $110 runs every night. Keep $20, or set REHEARSAL_MONTHLY_USD on Railway (Producer Studio service) to the amount you want.'],
   ['Look at Operator → Nightly rehearsal now and then. ', 'On producerstudio.app, Operator → Nightly rehearsal. A failed night is the first thing on the Operator page. In a week we look at the nights together, as agreed.'],
   ['Look at Operator → Live site. ', 'On producerstudio.app, open Operator and the Live site tab. Tell me if a number looks wrong to you, or if there is something you want counted that isn’t.'],
@@ -1178,6 +1194,7 @@ const HISTORY = [
   ['17 Dec 2026', 'Step 25, What happens on the live site, built, tested and deployed (7537c03). Next: step 26, the nightly rehearsal; work stops after it.'],
   ['17 Dec 2026', 'Step 26, the nightly rehearsal, built, tested and deployed (fe9b6c6, “go ahead with step 26”); its first night ran on the live site the same night. Off the list: the AI key for the scoring, Draw one picture and Try Add graphics (each night does them). Its first night (3:09 AM, 32 minutes, $3.52) passed every step but graphics, which found Add graphics’ AI answer refused on the live site; fixed and deployed (bf695fa, live 4:23 AM). Work stops here, as agreed, to look at a week of nights.'],
   ['17 Dec 2026', 'Step 27, Finish the edges, built, tested and deployed (2515239, “go ahead with step 27”): one names list for website and desktop, guides for the assistant and agents, Publisher’s queue on the desktop, image templates, WebM and GIF proven (and checked every night), the AI’s look at pictures.'],
+  ['17 Dec 2026', 'Step 28, Producer on a phone, built, tested and deployed (3d4a7fd, “go ahead with step 28”): record yourself in a phone’s browser, uploads that wait out a lost connection, and the review page, Ready to post and Results fixed at phone width.'],
 ]
 
 // ---------------------------------------------------------------- layout
