@@ -815,4 +815,18 @@ export const crashPeople = pgTable(
   (t) => [primaryKey({ columns: [t.crashId, t.person] })],
 )
 
-export const schema = { crashGroups, crashPeople, users, sessions, workspaces, memberships, invites, projects, assets, jobs, exportsTable, shareLinks, shareDecisions, comments, activity, brandKits, voiceProfiles, tombstones, devices, workspaceAiSettings, aiKeys, aiKeyShares, userPreferences, projectVersions, idempotencyKeys, rateWindows, usageDaily, workspaceUsageSettings, extraBrandKits, brandFonts, spaceSettings, spaceRules, spaceNames, spaceGraphics, spaceCorrections, memberSettings, authTokens, syncHorizon, auditLog, presenceRows, uploadSessions }
+/** v39: the nightly rehearsal (roadmap step 26, core/rehearsal.ts): a night's steps, checks, cost and scores. */
+export const rehearsalNights = pgTable('rehearsal_nights', {
+  id: text('id').primaryKey(),
+  day: text('day').notNull().unique(),
+  status: text('status').notNull(),
+  reason: text('reason'),
+  steps: jsonb('steps').$type<unknown[]>().notNull(),
+  score: jsonb('score').$type<Record<string, unknown> | null>(),
+  usd: doublePrecision('usd').notNull(),
+  startedBy: text('started_by'),
+  startedAt: ms('started_at').notNull(),
+  finishedAt: ms('finished_at'),
+})
+
+export const schema = { rehearsalNights, crashGroups, crashPeople, users, sessions, workspaces, memberships, invites, projects, assets, jobs, exportsTable, shareLinks, shareDecisions, comments, activity, brandKits, voiceProfiles, tombstones, devices, workspaceAiSettings, aiKeys, aiKeyShares, userPreferences, projectVersions, idempotencyKeys, rateWindows, usageDaily, workspaceUsageSettings, extraBrandKits, brandFonts, spaceSettings, spaceRules, spaceNames, spaceGraphics, spaceCorrections, memberSettings, authTokens, syncHorizon, auditLog, presenceRows, uploadSessions }

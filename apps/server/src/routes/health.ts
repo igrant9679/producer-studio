@@ -110,6 +110,8 @@ export function healthRoutes() {
           ai: aiConfigured(),
         },
         ...(worker ? { worker } : {}),
+        // the last nightly rehearsal (step 26): its day and passed / failed / stopped / skipped, nothing else
+        ...(db === 'ok' ? await import('../rehearsal').then(async (r) => ({ rehearsal: await r.rehearsalHealth() })).catch(() => ({})) : {}),
       },
       ok ? 200 : 503,
     )

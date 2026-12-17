@@ -176,14 +176,17 @@ describe('the Operator page (P-10)', () => {
       if (c.path === '/api/operator/jobs/j1') return { body: { ...job, input: { projectId: 'p1' } } }
       if (c.path === '/api/operator/jobs/j1/requeue') return { body: { ...job, status: 'queued', attempts: 0, error: undefined } }
       if (c.path.startsWith('/api/operator/users')) return { body: [] }
+      if (c.path === '/api/operator/rehearsal') return { body: { enabled: false, off: 'Only the website’s server rehearses.', hourUtc: 8, capUsd: 20, monthUsd: 0, running: false, nights: [] } }
       return { body: {} }
     }
     at('/operator')
     const tabs = screen.getByRole('tablist', { name: 'Operator tools' })
-    // arrow keys move along the tabs: People → Live site → Jobs
+    // arrow keys move along the tabs: People → Live site → Nightly rehearsal → Jobs
     fireEvent.keyDown(within(tabs).getByRole('tab', { name: 'People' }), { key: 'ArrowRight' })
     expect(screen.getByRole('tab', { name: 'Live site' }).getAttribute('aria-selected')).toBe('true')
     fireEvent.keyDown(within(tabs).getByRole('tab', { name: 'Live site' }), { key: 'ArrowRight' })
+    expect(screen.getByRole('tab', { name: 'Nightly rehearsal' }).getAttribute('aria-selected')).toBe('true')
+    fireEvent.keyDown(within(tabs).getByRole('tab', { name: 'Nightly rehearsal' }), { key: 'ArrowRight' })
     expect(screen.getByRole('tab', { name: 'Jobs' }).getAttribute('aria-selected')).toBe('true')
     expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Jobs' }))
     fireEvent.click(await screen.findByRole('button', { name: 'export.render' }))

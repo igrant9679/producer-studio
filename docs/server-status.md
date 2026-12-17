@@ -1235,6 +1235,30 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   noise; the limit is 2.5), no step at any join, the sound's correlation above 0.99; in Debian 0.82. Each is in
   `src/test/parts-export.real.test.ts` (REAL_RENDER=1), also run in Debian bookworm's image with its ffmpeg 5.1 by
   `.github/workflows/exports-in-parts.yml`. WebM and GIF are made whole.
+- **The nightly rehearsal** (roadmap step 26, 17 Dec 2026; migration v39 `rehearsal_nights`). Once a UTC day from
+  `REHEARSAL_HOUR_UTC` (8, 3 AM ET; up to 4 hours later), only while no member's job is running or queued
+  (`voice.relay` aside), the worker (`rehearsalTick`, every 5 minutes and a minute after start) runs a night in its own
+  space `ws_rehearsal`, as the account `u_rehearsal` (an `.invalid` address with no password; the operators are owners
+  of the space, made by `ensureRehearsalSpace`), through the website's own routes in-process (`Caller`: a session row
+  and the `ps_session` cookie on `createApp()`; an S3 upload goes to the bucket as a browser's does). The steps
+  (`rehearsal/night.ts`): upload three public-domain NASA recordings (`apps/server/rehearsal/`, `recordings.json` says
+  where from and what is said; made by `producer-bench/rehearsal/make.ts`), transcribe, Clean up this recording on
+  `c.mp4` (three retakes put in on purpose: step 20a's score once / twice / cut into), shorts picked twice from `a.mp4`
+  (15–75 s, whole sentences, how alike the pickings are) and the first made into a project, graphics over `b.mp4` with
+  one picture drawn and rendered, a 20-second video from an idea with a drawn scene, three exports at 720p (finished, as
+  long as the project, decoded start to end by ffmpeg), the finish check (no stand-in, black, freeze, silence or missing
+  glyph), the words to post (nothing unsaid) and a quote card in four sizes (passes its readability check). A step
+  whose input never came is not run, with the reason. Each step records its checks, jobs and times, and its AI cost
+  (the space's usage this month before and after, priced by core `usageCost`). A member's job cancels the step's job
+  and the step is tried again when the server is quiet (3 more times); a night ends after 5 hours. The space's AI is on
+  the server's key (`setBuiltinAi`), outside members' monthly limits (`isRehearsalSpace` in `limits.ts`) and the Live
+  site counts, with its own cap `REHEARSAL_MONTHLY_USD` (20): a night that would start past it is skipped, one that
+  reaches it stops, both saying when it starts again. A week of nights is kept, and what older nights made goes
+  through the app's own delete routes. A release stops a running night (`stopWorker`), and a night a restart cut short
+  is marked stopped at start (`recoverRehearsal`). A failed night is mailed to the operators when mail is on. Operator
+  → **Nightly rehearsal** (`GET /api/operator/rehearsal` → `RehearsalView`, `POST …/run` Run now, `POST …/stop`); a
+  failed last night leads the Operator page; `/api/health` has `rehearsal: {day, result}`. `REHEARSAL=off` switches it
+  off; desktop never rehearses. Core `rehearsal.ts` has the checks and the line.
 - **What happens on the live site** (roadmap step 25, 16 Dec 2026; no migration). Operator → **Live site** adds up what
   the server keeps anyway, a week at a time for four weeks (finished jobs are kept `JOB_RETENTION_DAYS`, 30): uploads
   (`assets.origin = 'upload'`, files, spaces, `meta.duration`), every job kind started / done / failed / stopped / going

@@ -10,6 +10,7 @@ import { type AppEnv, appUrl, clientIp, endSessions } from '../auth'
 import { ctx } from '../context'
 import { assets, auditLog, devices, jobs, memberships, sessions, users, workspaces } from '../db/schema'
 import { HttpError, body, invalid, notFound, requireRole } from '../http'
+import { rehearsalView, startRehearsal, stopRehearsal } from '../rehearsal'
 import { cancelJob, getJob, requeueJob } from '../jobs/queue'
 import { mailEnabled, sendMail } from '../mail'
 import { resetMail } from '../mail/messages'
@@ -309,6 +310,31 @@ operatorRoutes.post('/crashes/:id/fixed', async (c) => {
 operatorRoutes.get('/live', async (c) => {
   c.header('Cache-Control', 'no-store')
   return c.json(await liveSite())
+})
+
+// ---------------- the nightly rehearsal (roadmap step 26) ----------------
+
+/** The nights kept (a week), the month's AI against its limit, and whether one runs now. */
+operatorRoutes.get('/rehearsal', async (c) => {
+  const u = requireOperator(c)
+  c.header('Cache-Control', 'no-store')
+  return c.json(await rehearsalView(u.id))
+})
+
+/** Run now: today's again (an earlier finished night today is replaced). */
+operatorRoutes.post('/rehearsal/run', async (c) => {
+  const u = requireOperator(c)
+  const r = await startRehearsal(u.id)
+  if ('refused' in r) throw new HttpError(409, 'conflict', r.refused)
+  await audit(c, { kind: 'operator.rehearsal.run', targetId: r.id })
+  return c.json(await rehearsalView(u.id))
+})
+
+operatorRoutes.post('/rehearsal/stop', async (c) => {
+  const u = requireOperator(c)
+  if (!stopRehearsal(`an operator stopped it (${u.email})`)) throw new HttpError(409, 'conflict', 'No rehearsal is running.')
+  await audit(c, { kind: 'operator.rehearsal.stop' })
+  return c.json({ ok: true })
 })
 
 // ---------------- the media library (21 Nov 2026) ----------------

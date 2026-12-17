@@ -3,7 +3,7 @@
 // audit log, and the Media library (the editor's music and clips, made with a space's keys). Everyone else sees a
 // page that isn't there.
 import type { AuditEntry, LibraryItemStatus, LibraryKind, OperatorJob, OperatorUser, OperatorUserDetail, OrphanScan, PlatformAiProvider, PlatformAiSettings, StorageUsageRow } from '@producer/core'
-import { Activity, Ban, Bot, Bug, Clapperboard, Copy, HardDrive, ListChecks, RotateCcw, Search, ShieldCheck, Sparkles, Trash2, UserCheck, UserX, Users } from 'lucide-react'
+import { Activity, Ban, Bot, Bug, Clapperboard, Copy, FlaskConical, HardDrive, ListChecks, RotateCcw, Search, ShieldCheck, Sparkles, Trash2, UserCheck, UserX, Users } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { opsApi } from '../../lib/opsApi'
 import { toast, toastError } from '../../lib/toast'
@@ -13,12 +13,14 @@ import { formatBytes, relativeTime } from '../util'
 import { AuditList } from './AuditPage'
 import { Crashes } from './Crashes'
 import { LiveSite } from './LiveSite'
+import { Rehearsal, RehearsalBanner } from './Rehearsal'
 import './activity.css'
 
-type Tab = 'people' | 'live' | 'jobs' | 'crashes' | 'storage' | 'library' | 'ai' | 'audit'
+type Tab = 'people' | 'live' | 'rehearsal' | 'jobs' | 'crashes' | 'storage' | 'library' | 'ai' | 'audit'
 const TABS: Array<{ id: Tab; label: string; icon: JSX.Element }> = [
   { id: 'people', label: 'People', icon: <Users size={15} /> },
   { id: 'live', label: 'Live site', icon: <Activity size={15} /> },
+  { id: 'rehearsal', label: 'Nightly rehearsal', icon: <FlaskConical size={15} /> },
   { id: 'jobs', label: 'Jobs', icon: <ListChecks size={15} /> },
   { id: 'crashes', label: 'Crashes', icon: <Bug size={15} /> },
   { id: 'storage', label: 'Storage', icon: <HardDrive size={15} /> },
@@ -634,7 +636,11 @@ function Audit() {
 export default function OperatorPage() {
   usePageTitle('Operator')
   const operator = useSession((s) => s.operator === true)
-  const [tab, setTab] = useState<Tab>('people')
+  // ?tab=rehearsal (the link in a failed night's email) opens that tab
+  const [tab, setTab] = useState<Tab>(() => {
+    const asked = new URLSearchParams(window.location.search).get('tab')
+    return TABS.find((t) => t.id === asked)?.id ?? 'people'
+  })
   if (!operator)
     return (
       <div className="ps-page narrow" style={{ paddingTop: 70 }}>
@@ -647,12 +653,13 @@ export default function OperatorPage() {
         <div>
           <span className="eyebrow">Server</span>
           <h1>Operator</h1>
-          <p>Find and help people, see what happens on the live site week by week, look after jobs and storage, see what has broken in people’s browsers, make the media library, choose the server’s AI, and read the audit log. Everything done here is written to the audit log.</p>
+          <p>Find and help people, see what happens on the live site week by week, see last night’s rehearsal, look after jobs and storage, see what has broken in people’s browsers, make the media library, choose the server’s AI, and read the audit log. Everything done here is written to the audit log.</p>
         </div>
       </div>
+      {tab !== 'rehearsal' && <RehearsalBanner onOpen={() => setTab('rehearsal')} />}
       <Tabs id="ps-operator" tabs={TABS} value={tab} onChange={setTab} label="Operator tools" />
       <TabPanel tabs="ps-operator" value={tab}>
-        {tab === 'people' ? <People /> : tab === 'live' ? <LiveSite /> : tab === 'jobs' ? <Jobs /> : tab === 'crashes' ? <Crashes /> : tab === 'storage' ? <Storage /> : tab === 'library' ? <MediaLibrary /> : tab === 'ai' ? <ServerAi /> : <Audit />}
+        {tab === 'people' ? <People /> : tab === 'live' ? <LiveSite /> : tab === 'rehearsal' ? <Rehearsal /> : tab === 'jobs' ? <Jobs /> : tab === 'crashes' ? <Crashes /> : tab === 'storage' ? <Storage /> : tab === 'library' ? <MediaLibrary /> : tab === 'ai' ? <ServerAi /> : <Audit />}
       </TabPanel>
     </div>
   )

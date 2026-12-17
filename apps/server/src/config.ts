@@ -97,6 +97,12 @@ export interface Config {
    * 'open': anyone signs up in the app. Default: 'website' on the hosted production server, 'open' elsewhere.
    */
   appSignup: 'open' | 'website'
+  /**
+   * The nightly rehearsal (roadmap step 26, rehearsal/): cloud only. REHEARSAL=off switches it off;
+   * REHEARSAL_HOUR_UTC is when it may start (it waits until no member's job is running); REHEARSAL_MONTHLY_USD is
+   * the most its AI may cost in a month on the server's key (default $20, the owner's choice on 16 Dec 2026).
+   */
+  rehearsal: { on: boolean; hourUtc: number; monthlyUsd: number }
   /** The janitor (P-11): days finished jobs, tombstones and audit entries are kept (0 = forever). */
   retention: { jobDays: number; tombstoneDays: number; auditDays: number }
   /**
@@ -269,6 +275,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     provisionSecret: (env.PROVISION_SECRET?.trim().length ?? 0) >= 32 ? env.PROVISION_SECRET!.trim() : undefined,
     membershipUrl: env.MEMBERSHIP_URL?.trim() || 'https://www.meyousocial.com/',
     appSignup: env.APP_SIGNUP === 'open' || env.APP_SIGNUP === 'website' ? env.APP_SIGNUP : mode === 'cloud' && production ? 'website' : 'open',
+    rehearsal: {
+      on: mode === 'cloud' && !/^(0|off|false|no)$/i.test(env.REHEARSAL?.trim() ?? ''),
+      hourUtc: Math.min(23, envInt(env, 'REHEARSAL_HOUR_UTC', 8)),
+      monthlyUsd: env.REHEARSAL_MONTHLY_USD?.trim() ? Math.max(0, Number(env.REHEARSAL_MONTHLY_USD.trim()) || 0) : 20,
+    },
     retention: {
       jobDays: envInt(env, 'JOB_RETENTION_DAYS', 30),
       tombstoneDays: envInt(env, 'TOMBSTONE_RETENTION_DAYS', 90),

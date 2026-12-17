@@ -46,6 +46,8 @@ if (config.role === 'all' || config.role === 'api') {
   server = serve({ fetch: h.fetch, port: config.port })
 }
 if (config.role === 'all' || config.role === 'worker') {
+  // a rehearsal a restart cut short says so, and its jobs left in the queue go before the worker claims them
+  await (await import('./rehearsal')).recoverRehearsal().catch((err) => log.warn('rehearsal recovery failed', { err }))
   startWorker({ concurrency: config.workerConcurrency })
   // WORKER_STUCK_EXIT_MINUTES: a worker stuck that long exits so the platform restarts it
   ;(await import('./routes/health')).startWorkerWatchdog()

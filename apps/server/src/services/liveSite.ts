@@ -2,11 +2,13 @@
 // server keeps anyway is read (jobs, uploads, exports, share links, usage totals, agent keys), and only plain columns:
 // kinds, states, times, lengths and which space. No names, titles, words or files leave here; failures carry the
 // sentence the person saw, which core's plainReason strips of anything quoted. The adding up is core/liveSite.ts.
-import { and, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm'
+// The nightly rehearsal's space (step 26) is left out: its jobs are the server's own, not members'.
+import { and, eq, gte, inArray, isNotNull, ne, sql } from 'drizzle-orm'
 import { LIVE_WEEKS, WEEK_MS, summariseLiveSite, type FunnelStep, type LiveSite, type LiveSpaceRow, type SpaceWeek } from '@producer/core'
 import { ctx } from '../context'
 import { agentKeys, assets, exportsTable, jobs, projects, shareLinks, spaceSettings, usageDaily, workspaces } from '../db/schema'
 import { utcDay } from './metering'
+import { REHEARSAL_SPACE } from '../rehearsal/ids'
 
 /** The space ids a lookup found. */
 const setOf = (rows: Array<{ id: string | null }>) => new Set(rows.map((r) => r.id).filter((x): x is string => Boolean(x)))
@@ -19,24 +21,24 @@ export async function liveSite(now = Date.now()): Promise<LiveSite> {
   const jobRows = await db
     .select({ kind: jobs.kind, status: jobs.status, workspaceId: jobs.workspaceId, createdAt: jobs.createdAt })
     .from(jobs)
-    .where(gte(jobs.createdAt, since))
+    .where(and(gte(jobs.createdAt, since), ne(jobs.workspaceId, REHEARSAL_SPACE)))
   const failures = await db
     .select({ kind: jobs.kind, error: jobs.error, at: jobs.updatedAt })
     .from(jobs)
-    .where(and(eq(jobs.status, 'error'), gte(jobs.createdAt, since)))
+    .where(and(eq(jobs.status, 'error'), gte(jobs.createdAt, since), ne(jobs.workspaceId, REHEARSAL_SPACE)))
   const waits = await db
     .select({ startedAt: jobs.startedAt, waitMs: jobs.waitMs })
     .from(jobs)
-    .where(and(gte(jobs.startedAt, since), isNotNull(jobs.waitMs)))
+    .where(and(gte(jobs.startedAt, since), isNotNull(jobs.waitMs), ne(jobs.workspaceId, REHEARSAL_SPACE)))
   const exportRows = await db
     .select({ runMs: jobs.runMs, seconds: exportsTable.duration })
     .from(exportsTable)
     .innerJoin(jobs, eq(jobs.id, exportsTable.jobId))
-    .where(and(gte(exportsTable.createdAt, since), eq(jobs.kind, 'export.render'), eq(jobs.status, 'done'), isNotNull(jobs.runMs)))
+    .where(and(gte(exportsTable.createdAt, since), eq(jobs.kind, 'export.render'), eq(jobs.status, 'done'), isNotNull(jobs.runMs), ne(jobs.workspaceId, REHEARSAL_SPACE)))
   const uploads = await db
     .select({ workspaceId: assets.workspaceId, createdAt: assets.createdAt, seconds: sql<number | null>`(${assets.meta}->>'duration')::double precision` })
     .from(assets)
-    .where(and(eq(assets.origin, 'upload'), gte(assets.createdAt, since)))
+    .where(and(eq(assets.origin, 'upload'), gte(assets.createdAt, since), ne(assets.workspaceId, REHEARSAL_SPACE)))
   const day = (metric: 'clip.count' | 'agent.calls') =>
     db
       .select({ day: usageDaily.day, workspaceId: usageDaily.workspaceId, amount: sql<number>`sum(${usageDaily.amount})` })
@@ -48,7 +50,7 @@ export async function liveSite(now = Date.now()): Promise<LiveSite> {
   const [connected] = await db.select({ n: sql<number>`count(distinct ${agentKeys.workspaceId})` }).from(agentKeys)
 
   // where new spaces stop: each step looked up for the spaces made in the four weeks
-  const fresh = await db.select({ id: workspaces.id, createdAt: workspaces.createdAt }).from(workspaces).where(gte(workspaces.createdAt, since))
+  const fresh = await db.select({ id: workspaces.id, createdAt: workspaces.createdAt }).from(workspaces).where(and(gte(workspaces.createdAt, since), ne(workspaces.id, REHEARSAL_SPACE)))
   const ids = fresh.map((w) => w.id)
   const steps = new Map<FunnelStep, Set<string>>()
   if (ids.length) {

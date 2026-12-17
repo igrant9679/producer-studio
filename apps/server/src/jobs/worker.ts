@@ -452,6 +452,13 @@ export function startWorker(opts: { concurrency: number; quickConcurrency?: numb
   const askResults = () => void sweepResults().catch((err) => log.warn('asking Publisher for results failed', { err }))
   const firstAsk = setTimeout(askResults, 5 * 60_000)
   const asking = setInterval(askResults, 3600_000)
+  // the nightly rehearsal (step 26): its timetable looked at every five minutes
+  const rehearse = () => void import('../rehearsal').then((r) => r.rehearsalTick()).catch((err) => log.warn('the rehearsal timetable failed', { err }))
+  // first a minute after starting: a release inside the night's hours doesn't wait five more minutes
+  const firstRehearse = setTimeout(rehearse, 60_000)
+  firstRehearse.unref()
+  const rehearsing = setInterval(rehearse, 5 * 60_000)
+  rehearsing.unref()
   firstAsk.unref()
   asking.unref()
   hb.unref()
@@ -473,6 +480,10 @@ export function startWorker(opts: { concurrency: number; quickConcurrency?: numb
     clearInterval(pruning)
     clearTimeout(firstAsk)
     clearInterval(asking)
+    clearTimeout(firstRehearse)
+    clearInterval(rehearsing)
+    // a release stops the night's rehearsal; its line says so
+    await import('../rehearsal').then((r) => r.stopRehearsal('the server was stopped for a release')).catch(() => undefined)
     // a deploy is not a failed attempt: the jobs go back in the queue first, then their processes are stopped
     const ids = runningJobIds()
     await requeueForShutdown(ids, workerId).catch((err) => log.warn('requeue on shutdown failed', { err }))
