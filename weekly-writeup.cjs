@@ -95,6 +95,7 @@ const AT_A_GLANCE = [
   ['17 Dec', 'Step 25, What happens on the live site: Operator → Live site adds up, a week at a time, what people did, what failed and why, how long exports take, and where new spaces stop', 'Live 17 Dec'],
   ['17 Dec', 'Step 26, the nightly rehearsal: each night the live site runs the main jobs on three test recordings, code checks the results, and Operator → Nightly rehearsal shows a line per night', 'Live 17 Dec'],
   ['17 Dec', 'Fix found by the first night: Add graphics’ AI answer was refused on the live site, so it only offered what a program finds; the AI picks the moments again', 'Live 17 Dec'],
+  ['17 Dec', 'Step 27, Finish the edges: one names list for website and desktop, the assistant and agents answer from the guides, Publisher’s queue on the desktop, image templates in your brand, WebM and GIF proven, and the AI’s look at pictures', 'Live 17 Dec'],
 ]
 
 const SECTIONS = [
@@ -569,6 +570,21 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Finish the edges, roadmap step 27 (live)',
+    intro: 'Deployed at 2:42 PM on 17 December (2515239) while no jobs were running. The loose ends of steps 22 to 24, all six, including the optional one.',
+    bullets: [
+      ['One names list: ', 'a desktop linked to the website now uses the space’s names list. Add, change or remove a name in either place and the other has it. The desktop keeps a copy, so its AI and the transcript panel still know the names offline; changes made offline go up the next time it syncs.'],
+      ['Coming up in Publisher on the desktop: ', 'Exports & sharing on a linked desktop shows what Publisher has queued, as the website does. Offline it says it isn’t connected.'],
+      ['Help that answers, everywhere: ', 'ask the editor’s assistant “how do I…” and it answers from the Help guides, with the buttons’ real names, and says so when there is no guide. Claude or ChatGPT connected to a space can read the guides and the names list, and add a name.'],
+      ['Templates → Images: ', 'the quote card and carousel layouts, drawn in your brand’s colours, fonts and logo by the same code as Pictures to post, in each network’s size. Drawn once per brand and kept; a change to the brand draws them again. The “coming soon” and “Community gallery soon” are gone.'],
+      ['WebM and GIF: ', 'both kept, both now proven. A test exports each from a real project and checks the codecs, the size, the length, the sound (WebM has it, GIF doesn’t) and that every frame plays. Every night the rehearsal now exports 20 seconds as a WebM and 5 as a GIF on the live site and checks both play. Found: a WebM is slow, about 14 minutes for a 100-second video on this computer against 35 seconds for the MP4, because the renderer makes it in one piece. Worth speeding up later.'],
+      ['The AI looks at pictures: ', 'in Pictures to post, each set has “Have the AI look at them”, with its price first (about two cents for a carousel). Your AI is told the words meant to be on each picture and says only what is wrong: a word misspelt or cut off, words lost in what is behind them, a logo or picture that looks broken.'],
+      ['Tested: ', '3,481 automatic tests pass in Producer. Three voice and drawing tests that measure time failed while the whole set ran on this busy computer and pass on their own. A whole rehearsal night ran on a copy on this computer: the new WebM and GIF lines passed.'],
+      ['Also in What’s new: ', 'image templates, the AI’s look at pictures, and asking the assistant how to do something.'],
+      ['Next: ', 'step 28, Producer on a phone, when you say go. The week of nights is still worth a look together.'],
+    ],
+  },
+  {
     title: 'The nightly rehearsal, roadmap step 26 (live)',
     intro: 'Deployed at 3:06 AM on 17 December (fe9b6c6) while no jobs were running, live at 3:08 AM. Every night producerstudio.app now does what a member does, on three short recordings, and code checks what came out, so most of “try this and tell me” no longer waits on you.',
     bullets: [
@@ -582,7 +598,7 @@ const SECTIONS = [
       ['What it cost: ', '$3.52 of the server’s AI for one night. At that rate $20 a month covers the first five or six nights of each month; then it stops until the 1st and its line says so. Every night would need about $110 a month. Your choice: keep $20, or raise REHEARSAL_MONTHLY_USD on Railway (Producer Studio service).'],
       ['Releases: ', 'a release stops a running night, and its line says so. You are an owner of the Nightly rehearsal space, so you can open what each night made.'],
       ['Tested: ', 'every automatic test passes in Producer (3,468). A whole night ran on a copy on this computer, without an AI key: uploads, hearing, exports, the finish check and the quote card worked, and each AI step failed with the server’s own message instead of stopping the night. That run found two things now fixed: filler words taken out of a kept take counted as damage in the retake score, and a message shown twice.'],
-      ['Next: ', 'nothing until we look at the first week of nights together, as agreed.'],
+      ['Next: ', 'step 27, Finish the edges (live the same day, above).'],
     ],
   },
   {
@@ -1056,7 +1072,7 @@ const SECTIONS = [
 
 const WAITING = [
   ['Choose the rehearsal’s monthly limit. ', 'One night cost $3.52 of the server’s AI. $20 a month runs the first five or six nights of each month; about $110 runs every night. Keep $20, or set REHEARSAL_MONTHLY_USD on Railway (Producer Studio service) to the amount you want.'],
-  ['Look at Operator → Nightly rehearsal now and then. ', 'On producerstudio.app, Operator → Nightly rehearsal. A failed night is the first thing on the Operator page. In a week we look at the nights together, as agreed, before step 27.'],
+  ['Look at Operator → Nightly rehearsal now and then. ', 'On producerstudio.app, Operator → Nightly rehearsal. A failed night is the first thing on the Operator page. In a week we look at the nights together, as agreed.'],
   ['Look at Operator → Live site. ', 'On producerstudio.app, open Operator and the Live site tab. Tell me if a number looks wrong to you, or if there is something you want counted that isn’t.'],
   ['Check the monthly AI limit for a space. ', 'A membership includes the server’s AI, and the monthly limit is off unless it is set. On producerstudio.app open Usage and look at “This space’s AI tokens this month”. If it shows no limit, set AI_TOKENS_PER_MONTH_PER_WORKSPACE on Railway.'],
   ['Send videos through Publisher so Results has something to show. ', 'Connect the space (below), send finished videos from Ready to post, and approve them in Publisher. Numbers follow within a day or so of posting, comparisons after a week and five other videos on the account.'],
@@ -1161,6 +1177,7 @@ const HISTORY = [
   ['16 Dec 2026', 'Roadmap steps 25 to 29 approved with every recommendation (“approved with every recommendation, go ahead with step 25”): the rehearsal on the server’s AI key within $20 a month, doing 20a’s scoring too; counts per space with no content; stop once after step 26.'],
   ['17 Dec 2026', 'Step 25, What happens on the live site, built, tested and deployed (7537c03). Next: step 26, the nightly rehearsal; work stops after it.'],
   ['17 Dec 2026', 'Step 26, the nightly rehearsal, built, tested and deployed (fe9b6c6, “go ahead with step 26”); its first night ran on the live site the same night. Off the list: the AI key for the scoring, Draw one picture and Try Add graphics (each night does them). Its first night (3:09 AM, 32 minutes, $3.52) passed every step but graphics, which found Add graphics’ AI answer refused on the live site; fixed and deployed (bf695fa, live 4:23 AM). Work stops here, as agreed, to look at a week of nights.'],
+  ['17 Dec 2026', 'Step 27, Finish the edges, built, tested and deployed (2515239, “go ahead with step 27”): one names list for website and desktop, guides for the assistant and agents, Publisher’s queue on the desktop, image templates, WebM and GIF proven (and checked every night), the AI’s look at pictures.'],
 ]
 
 // ---------------------------------------------------------------- layout
