@@ -1,6 +1,6 @@
 import type { AiSettings, Device, DesktopSettings } from '@producer/core'
 import clsx from 'clsx'
-import { AlertTriangle, Bot, Bug, CheckCircle2, Cloud, CloudOff, Cpu, Download, FolderOpen, HardDrive, Info, Laptop, ListChecks, LogIn, Mic, Paintbrush, RefreshCw, Save, Send, Sparkles, SpellCheck, Unlink, User } from 'lucide-react'
+import { Activity, AlertTriangle, Bot, Bug, CheckCircle2, Cloud, CloudOff, Cpu, Download, FolderOpen, HardDrive, Info, Laptop, ListChecks, LogIn, Mic, Paintbrush, RefreshCw, Save, Send, Sparkles, SpellCheck, Unlink, User } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { HttpError } from '../../lib/api'
@@ -549,6 +549,14 @@ export default function SettingsPage() {
             <Section id="crashes" icon={<Bug size={18} />} title="When a page breaks" sub="Producer tells its own server, so it can be fixed.">
               <p className="muted" style={{ margin: 0 }}>
                 A report says what went wrong, where in Producer’s code, which kind of page it was and which browser. It leaves out what you typed, the names of your files and projects, and the address you were at. It counts how many people met the fault, without your name. Nothing goes to anybody else, and it is deleted 90 days after the last time.
+              </p>
+            </Section>
+          )}
+
+          {!desktop && (
+            <Section id="counts" icon={<Activity size={18} />} title="What the people who run Producer see" sub="Counts, so they know what is used and what is slow.">
+              <p className="muted" style={{ margin: 0 }}>
+                They see how many spaces uploaded, edited, exported and shared each week, how many jobs finished or failed and why, how long exports took on the server, and how many calls AI apps made. They also see these counts for one space at a time. They never see the names of your projects or files, your words, your pictures or what an AI app asked. Nothing new is recorded in your browser: it is added up from what the server keeps to do the work.
               </p>
             </Section>
           )}

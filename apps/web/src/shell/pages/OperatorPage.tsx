@@ -3,7 +3,7 @@
 // audit log, and the Media library (the editor's music and clips, made with a space's keys). Everyone else sees a
 // page that isn't there.
 import type { AuditEntry, LibraryItemStatus, LibraryKind, OperatorJob, OperatorUser, OperatorUserDetail, OrphanScan, PlatformAiProvider, PlatformAiSettings, StorageUsageRow } from '@producer/core'
-import { Ban, Bot, Bug, Clapperboard, Copy, HardDrive, ListChecks, RotateCcw, Search, ShieldCheck, Sparkles, Trash2, UserCheck, UserX, Users } from 'lucide-react'
+import { Activity, Ban, Bot, Bug, Clapperboard, Copy, HardDrive, ListChecks, RotateCcw, Search, ShieldCheck, Sparkles, Trash2, UserCheck, UserX, Users } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { opsApi } from '../../lib/opsApi'
 import { toast, toastError } from '../../lib/toast'
@@ -12,11 +12,13 @@ import { ConfirmDialog, EmptyState, Spinner, TabPanel, Tabs, usePageTitle } from
 import { formatBytes, relativeTime } from '../util'
 import { AuditList } from './AuditPage'
 import { Crashes } from './Crashes'
+import { LiveSite } from './LiveSite'
 import './activity.css'
 
-type Tab = 'people' | 'jobs' | 'crashes' | 'storage' | 'library' | 'ai' | 'audit'
+type Tab = 'people' | 'live' | 'jobs' | 'crashes' | 'storage' | 'library' | 'ai' | 'audit'
 const TABS: Array<{ id: Tab; label: string; icon: JSX.Element }> = [
   { id: 'people', label: 'People', icon: <Users size={15} /> },
+  { id: 'live', label: 'Live site', icon: <Activity size={15} /> },
   { id: 'jobs', label: 'Jobs', icon: <ListChecks size={15} /> },
   { id: 'crashes', label: 'Crashes', icon: <Bug size={15} /> },
   { id: 'storage', label: 'Storage', icon: <HardDrive size={15} /> },
@@ -28,6 +30,15 @@ const TABS: Array<{ id: Tab; label: string; icon: JSX.Element }> = [
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const when = (t?: number) => (t ? relativeTime(t) : 'never')
 const secs = (ms?: number) => (ms == null ? '–' : ms < 60_000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 60_000)} min`)
+
+/** A space's last 7 days on a person's page: “3 jobs, 1 failed, 2 exports” or “nothing”. */
+export function weekLine(w: { jobs: number; failed: number; exports: number }): string {
+  if (!w.jobs && !w.exports) return 'nothing'
+  const parts = [`${w.jobs} ${w.jobs === 1 ? 'job' : 'jobs'}`]
+  if (w.failed) parts.push(`${w.failed} failed`)
+  parts.push(`${w.exports} ${w.exports === 1 ? 'export' : 'exports'}`)
+  return parts.join(', ')
+}
 
 function SearchBox({ label, placeholder, onSearch }: { label: string; placeholder: string; onSearch: (q: string) => void }) {
   const [q, setQ] = useState('')
@@ -116,7 +127,7 @@ function PersonDetail({ id, onChanged }: { id: string; onChanged: () => void }) 
       )}
       <h3 style={{ fontSize: '0.875rem', marginTop: 16 }}>Spaces</h3>
       <ul aria-label="Spaces">
-        {d.memberships.map((m) => <li key={m.workspaceId}>{m.name} <span className="muted">· {m.role}{m.personal ? ' · personal' : ''}</span></li>)}
+        {d.memberships.map((m) => <li key={m.workspaceId}>{m.name} <span className="muted">· {m.role}{m.personal ? ' · personal' : ''}{m.week ? ` · last 7 days: ${weekLine(m.week)}` : ''}</span></li>)}
       </ul>
       {d.deviceList.length > 0 && (
         <>
@@ -636,12 +647,12 @@ export default function OperatorPage() {
         <div>
           <span className="eyebrow">Server</span>
           <h1>Operator</h1>
-          <p>Find and help people, look after jobs and storage, see what has broken in people’s browsers, make the media library, choose the server’s AI, and read the audit log. Everything done here is written to the audit log.</p>
+          <p>Find and help people, see what happens on the live site week by week, look after jobs and storage, see what has broken in people’s browsers, make the media library, choose the server’s AI, and read the audit log. Everything done here is written to the audit log.</p>
         </div>
       </div>
       <Tabs id="ps-operator" tabs={TABS} value={tab} onChange={setTab} label="Operator tools" />
       <TabPanel tabs="ps-operator" value={tab}>
-        {tab === 'people' ? <People /> : tab === 'jobs' ? <Jobs /> : tab === 'crashes' ? <Crashes /> : tab === 'storage' ? <Storage /> : tab === 'library' ? <MediaLibrary /> : tab === 'ai' ? <ServerAi /> : <Audit />}
+        {tab === 'people' ? <People /> : tab === 'live' ? <LiveSite /> : tab === 'jobs' ? <Jobs /> : tab === 'crashes' ? <Crashes /> : tab === 'storage' ? <Storage /> : tab === 'library' ? <MediaLibrary /> : tab === 'ai' ? <ServerAi /> : <Audit />}
       </TabPanel>
     </div>
   )

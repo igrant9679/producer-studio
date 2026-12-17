@@ -8,7 +8,7 @@ import { AGENT_INSTRUCTIONS, agentTools, callAgentTool } from '../agents/tools'
 import { ctx } from '../context'
 import { HttpError } from '../http'
 import { hit } from '../limits'
-import { withActor } from '../services/metering'
+import { recordUsage, withActor } from '../services/metering'
 
 export const mcpRoutes = new Hono<AppEnv>()
 
@@ -59,7 +59,11 @@ mcpRoutes.post('/', async (c) => {
       info: { name: 'producer-studio', title: 'Producer Studio', version: ctx().config.version },
       instructions: AGENT_INSTRUCTIONS,
       tools: () => agentTools(agent.access),
-      callTool: (name, args) => callAgentTool(agent, name, args, base),
+      callTool: (name, args) => {
+        // counted for the Operator page's Live site tab (roadmap step 25): the tool's name, never what it was asked
+        void recordUsage([{ workspaceId: agent.key.workspaceId, userId: agent.user.id, metric: 'agent.calls', subject: name, amount: 1 }])
+        return callAgentTool(agent, name, args, base)
+      },
     }),
   )
   await touchAgentKey(agent.key, appName(r.app))

@@ -25,8 +25,10 @@
 // PUT  /api/operator/ai-default {defaultProvider?, openrouterModel?} -> PlatformAiSettings  (OpenRouter only once
 //                                                       OPENROUTER_API_KEY is set on the server)
 // GET  /api/operator/crashes, POST /api/operator/crashes/:id/fixed -> crash.ts
+// GET  /api/operator/live                           -> LiveSite (liveSite.ts: what happens on the live site, a week at a time)
 // Every POST and PUT above is written to the audit log.
 
+import type { SpaceWeek } from './liveSite'
 export type AuditKind =
   | 'signin.ok'
   | 'signin.failed'
@@ -248,7 +250,8 @@ export interface OperatorUser {
 }
 
 export interface OperatorUserDetail extends OperatorUser {
-  memberships: Array<{ workspaceId: string; name: string; role: string; personal: boolean }>
+  /** `week`: the space's last 7 days (jobs started, failed, exports made), counts only (roadmap step 25). */
+  memberships: Array<{ workspaceId: string; name: string; role: string; personal: boolean; week?: SpaceWeek }>
   deviceList: Array<{ id: string; name: string; createdAt: number; lastSeenAt?: number }>
   recent: AuditEntry[]
 }

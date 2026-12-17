@@ -1235,6 +1235,19 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   noise; the limit is 2.5), no step at any join, the sound's correlation above 0.99; in Debian 0.82. Each is in
   `src/test/parts-export.real.test.ts` (REAL_RENDER=1), also run in Debian bookworm's image with its ffmpeg 5.1 by
   `.github/workflows/exports-in-parts.yml`. WebM and GIF are made whole.
+- **What happens on the live site** (roadmap step 25, 16 Dec 2026; no migration). Operator → **Live site** adds up what
+  the server keeps anyway, a week at a time for four weeks (finished jobs are kept `JOB_RETENTION_DAYS`, 30): uploads
+  (`assets.origin = 'upload'`, files, spaces, `meta.duration`), every job kind started / done / failed / stopped / going
+  with the spaces, grouped as in core `LIVE_GROUPS` (anything else under Everything else), each kind's failures by the
+  person's sentence with anything in quotes taken out (`plainReason`), AI clips (`clip.count`) and agent calls
+  (`agent.calls` in usage_daily, the tool's name only, recorded by `routes/mcp.ts` from this release), how long finished
+  `export.render` jobs ran against the export's length (under 1, 1–5, 5–20, 20+ minutes: middle, slowest, middle × the
+  video's length), how long jobs waited to start, and of the spaces made in the four weeks how many uploaded, started a
+  video, exported, and shared or sent to Publisher (share links, `exports.published`, `publisher.pictures`; downloads
+  aren't recorded). `GET /api/operator/live` (operator only) → `LiveSite`; reading in `services/liveSite.ts`, the adding
+  up pure in core `liveSite.ts`. It holds no names, titles, ids, input or files; spaces are counted, never listed. A
+  person's page in Operator → People shows each of their spaces' last 7 days (`memberships[].week`: jobs, failed,
+  exports). Settings → "What the people who run Producer see" says what is counted (website only).
 - **Pictures to post** (roadmap step 24, 16 Dec 2026; migration v38 `exports.pictures`, not synced). An export's quote
   cards and carousels (`shell/PicturesToPost.tsx`, from Ready to post, the Exports row and the editor's export window).
   **Find the lines** (`ai.export.pictures` action `suggest`, `ai/postPictures.ts`): the transcript's lines, six frames

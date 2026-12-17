@@ -59,8 +59,9 @@ export interface UsageRow {
   /**
    * `clip.*`: AI video clips, the seconds of video a provider generated and how many clips, under "provider|model".
    * `ai.cost_microusd`: what the provider said the requests cost, in millionths of a dollar (OpenRouter reports it).
+   * `agent.calls`: tools an AI app called through /api/mcp, under the tool's name (roadmap step 25; counted only).
    */
-  metric: 'ai.requests' | 'ai.input_tokens' | 'ai.output_tokens' | 'ai.cost_microusd' | 'job.ms' | 'job.runs' | 'clip.seconds' | 'clip.count'
+  metric: 'ai.requests' | 'ai.input_tokens' | 'ai.output_tokens' | 'ai.cost_microusd' | 'job.ms' | 'job.runs' | 'clip.seconds' | 'clip.count' | 'agent.calls'
   subject?: string
   amount: number
 }

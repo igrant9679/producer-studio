@@ -1,6 +1,6 @@
 // Client for the operations routes (contract: packages/core/src/operations.ts): a space's audit log (P-8) and the
 // operator tools (P-10). Kept beside lib/api.ts so the two change independently.
-import type { AuditEntry, CrashGroup, LibraryItemStatus, LibraryKind, OperatorJob, OperatorUser, OperatorUserDetail, OrphanScan, Page, PlatformAiProvider, PlatformAiSettings, StorageUsageRow } from '@producer/core'
+import type { AuditEntry, CrashGroup, LiveSite, LibraryItemStatus, LibraryKind, OperatorJob, OperatorUser, OperatorUserDetail, OrphanScan, Page, PlatformAiProvider, PlatformAiSettings, StorageUsageRow } from '@producer/core'
 import { req } from './api'
 
 const enc = encodeURIComponent
@@ -35,6 +35,9 @@ export const opsApi = {
   /** How the app has broken in people's browsers (step 20b). */
   crashes: () => req<CrashGroup[]>('GET', '/operator/crashes'),
   crashFixed: (id: string, fixed: boolean) => req<CrashGroup>('POST', `/operator/crashes/${enc(id)}/fixed`, { fixed }),
+
+  /** What happens on the live site, a week at a time (step 25). */
+  live: () => req<LiveSite>('GET', '/operator/live'),
 
   audit: (o: { q?: string; kind?: string; userId?: string; workspaceId?: string; cursor?: string } = {}) => req<Page<AuditEntry>>('GET', `/operator/audit${qs({ limit: 50, ...o })}`),
 }

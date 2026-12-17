@@ -180,7 +180,10 @@ describe('the Operator page (P-10)', () => {
     }
     at('/operator')
     const tabs = screen.getByRole('tablist', { name: 'Operator tools' })
+    // arrow keys move along the tabs: People → Live site → Jobs
     fireEvent.keyDown(within(tabs).getByRole('tab', { name: 'People' }), { key: 'ArrowRight' })
+    expect(screen.getByRole('tab', { name: 'Live site' }).getAttribute('aria-selected')).toBe('true')
+    fireEvent.keyDown(within(tabs).getByRole('tab', { name: 'Live site' }), { key: 'ArrowRight' })
     expect(screen.getByRole('tab', { name: 'Jobs' }).getAttribute('aria-selected')).toBe('true')
     expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Jobs' }))
     fireEvent.click(await screen.findByRole('button', { name: 'export.render' }))

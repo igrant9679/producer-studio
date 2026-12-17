@@ -20,6 +20,7 @@ import { requireOperator } from '../services/operator'
 import { platformAiView, setPlatformAi } from '../services/platform-ai'
 import { dryRunOrphans, removeOrphans } from '../services/orphans'
 import { listCrashes, markCrash } from '../services/crashes'
+import { liveSite, spaceWeeks } from '../services/liveSite'
 import { libraryStatus, makeLibrary } from '../services/media-library'
 
 export const operatorRoutes = new Hono<AppEnv>()
@@ -77,9 +78,10 @@ async function userDetail(u: UserRow): Promise<OperatorUserDetail> {
     .orderBy(workspaces.name)
   const devs = await db.select().from(devices).where(eq(devices.userId, u.id)).orderBy(desc(devices.createdAt))
   const recent = await listAudit({ userId: u.id, limit: 20 })
+  const weeks = await spaceWeeks(spaces.map((w) => w.id))
   return {
     ...summary,
-    memberships: spaces.map((w) => ({ workspaceId: w.id, name: w.name, role: w.role, personal: w.personal })),
+    memberships: spaces.map((w) => ({ workspaceId: w.id, name: w.name, role: w.role, personal: w.personal, ...(weeks.get(w.id) ? { week: weeks.get(w.id) } : {}) })),
     deviceList: devs.map((x) => ({ id: x.id, name: x.name, createdAt: x.createdAt, ...(x.lastSeenAt ? { lastSeenAt: x.lastSeenAt } : {}) })),
     recent: recent.items,
   }
@@ -299,6 +301,14 @@ operatorRoutes.post('/crashes/:id/fixed', async (c) => {
   if (!g) throw notFound('That crash isn’t listed any more')
   await audit(c, { kind: 'operator.crash.fixed', target: g.place ?? g.name, data: { fixed: b.fixed } })
   return c.json(g)
+})
+
+// ---------------- the live site (roadmap step 25) ----------------
+
+/** What happens on the live site, a week at a time: counts and times only (core/liveSite.ts). */
+operatorRoutes.get('/live', async (c) => {
+  c.header('Cache-Control', 'no-store')
+  return c.json(await liveSite())
 })
 
 // ---------------- the media library (21 Nov 2026) ----------------

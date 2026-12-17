@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'live-site-counts',
+    at: '2026-12-16T23:57:40-05:00',
+    title: 'What the people who run Producer can see',
+    text: 'The people who run Producer now see counts of what happens each week: how many spaces uploaded, edited, exported and shared, how many jobs finished or failed and why, and how long exports took on the server. It helps them see what to fix and speed up first. They never see the names of your projects or files, your words or your pictures, and nothing new is recorded in your browser.',
+    where: 'Settings → What the people who run Producer see',
+  },
+  {
     id: 'pictures-to-post',
     at: '2026-12-16T18:59:15-05:00',
     title: 'Pictures to post',
