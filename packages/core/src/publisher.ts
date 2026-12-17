@@ -39,6 +39,70 @@ export interface PublisherSendView {
   results?: PostResults
 }
 
+/**
+ * What is coming up in Publisher (roadmap step 24c): the Exports page shows this instead of a made-up calendar.
+ * `GET /api/v1/social-posts/queue` there (a read token reads it; a write token too).
+ */
+export interface PublisherQueueItem {
+  id: string
+  /** When it goes, ms; null for a post that waits for approval with no time yet. */
+  at: number | null
+  words: string
+  networks: string[]
+  state: 'scheduled' | 'waiting' | 'changes'
+  /** The export it came from, when it came from Producer (`producer:<exportId>[:pictures:<setId>]`). */
+  exportId: string | null
+  url: string
+}
+
+export type PublisherQueue =
+  | { connected: false }
+  | { connected: true; error: string }
+  | { connected: true; days: number; timeZone: string; calendar: string; scheduled: PublisherQueueItem[]; waiting: PublisherQueueItem[]; at: number }
+
+/** Publisher's queue made safe: known states, https links on Publisher's own address, short words. Null when it isn't one. */
+export function readPublisherQueue(raw: unknown, origin: string): Omit<Extract<PublisherQueue, { days: number }>, 'connected' | 'at'> | null {
+  const q = raw as Record<string, unknown> | null
+  if (!q || typeof q !== 'object' || !Array.isArray(q.scheduled) || !Array.isArray(q.waiting)) return null
+  const link = (v: unknown) => {
+    if (typeof v !== 'string') return null
+    try {
+      const u = new URL(v)
+      return u.origin === origin ? u.href : null
+    } catch {
+      return null
+    }
+  }
+  const item = (v: unknown): PublisherQueueItem | null => {
+    const p = v as Record<string, unknown> | null
+    if (!p || typeof p !== 'object' || typeof p.id !== 'string' || !p.id) return null
+    const state = (['scheduled', 'waiting', 'changes'] as const).find((s) => s === p.state)
+    const url = link(p.url)
+    if (!state || !url) return null
+    const at = typeof p.at === 'string' && Number.isFinite(Date.parse(p.at)) ? Date.parse(p.at) : null
+    if (state === 'scheduled' && at === null) return null
+    const from = typeof p.fromProducer === 'string' ? /^producer:([A-Za-z0-9_-]{1,80})(?::|$)/.exec(p.fromProducer) : null
+    return {
+      id: p.id.slice(0, 100),
+      at,
+      words: typeof p.words === 'string' ? p.words.replace(/\s+/g, ' ').trim().slice(0, 200) : '',
+      networks: Array.isArray(p.networks) ? p.networks.filter((n): n is string => typeof n === 'string' && /^[a-z0-9]{1,30}$/.test(n)).slice(0, 20) : [],
+      state,
+      exportId: from ? from[1] : null,
+      url,
+    }
+  }
+  const list = (a: unknown[], max: number) => a.map(item).filter((x): x is PublisherQueueItem => !!x).slice(0, max)
+  const days = typeof q.days === 'number' && Number.isInteger(q.days) && q.days > 0 ? Math.min(q.days, 60) : 14
+  return {
+    days,
+    timeZone: typeof q.timeZone === 'string' && /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$/.test(q.timeZone) ? q.timeZone : 'UTC',
+    calendar: link(q.calendar) ?? `${origin}/social/calendar`,
+    scheduled: list(q.scheduled, 60).sort((a, b) => (a.at ?? 0) - (b.at ?? 0)),
+    waiting: list(q.waiting, 20),
+  }
+}
+
 /** Tokens Publisher makes (Settings → API tokens) start with this. */
 export const PUBLISHER_TOKEN_PREFIX = 'mys_'
 

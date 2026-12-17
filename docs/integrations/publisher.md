@@ -63,6 +63,39 @@ Producer trusts Publisher's `url` only when it is on Publisher's own origin; oth
 
 What Producer makes of it is in docs/server-status.md → “Learn from results”.
 
+## Pictures to post (roadmap step 24)
+
+A set of pictures (a quote card or a carousel, from Pictures to post) goes through the same `POST /api/v1/social-posts`
+with `pictures` and `kind` in place of `videoUrl`:
+
+```json
+{"externalId": "producer:ex_…:pictures:set_…", "title": "Carousel: Launch talk", "text": "the words to post", "kind": "carousel",
+ "pictures": {"portrait": ["https://producerstudio.app/api/publisher/exports/ex_…/pictures/set_…/portrait/0?exp=…&sig=…", "…"], "square": ["…"]}}
+```
+
+Each size lists the set's pictures in order (one for a quote card; cover, points, end for a carousel), each a signed
+one-hour link like the video's (`<id>.<setId>.<size>.<slide>.<exp>`, 300 fetches an hour per export, JPEG, never a
+redirect). Publisher fetches every one, keeps them in Media and gives each network its size: Instagram, Facebook and
+Threads portrait; LinkedIn square; X and Bluesky wide (at most 4 pictures, so a longer carousel leaves them out);
+Pinterest the story size, one picture. It answers like a video's send plus `leftOut: [{network, why}]`, which Producer
+keeps on the set. The post waits for approval. A Publisher that still wants a video answers 400 about `videoUrl`, and
+Producer says it needs updating.
+
+## Coming up (roadmap step 24c)
+
+`GET <publisher>/api/v1/social-posts/queue?days=14` (reading is enough) answers what is scheduled in the next 14 days
+(every post there, not only Producer's) and up to 20 posts waiting for approval:
+
+```json
+{"days": 14, "timeZone": "Europe/London", "calendar": "https://…/social/calendar",
+ "scheduled": [{"id": "…", "at": "2026-12-20T09:00:00.000Z", "words": "…", "networks": ["instagram"], "state": "scheduled", "fromProducer": "producer:ex_…", "url": "https://…"}],
+ "waiting": [{"id": "…", "at": null, "words": "…", "networks": ["threads"], "state": "waiting", "fromProducer": null, "url": "https://…"}]}
+```
+
+Producer reads it at most once a minute per space (`GET /api/publisher/spaces/:ws/queue`, a viewer; `?fresh=1` asks
+again), keeps only links on Publisher's own origin, and shows it on Exports & sharing as **Coming up in Publisher**, by
+day in Publisher's time zone. It replaced a made-up scheduling calendar. Nothing is planned or moved from Producer.
+
 ## The signed link
 
 `GET /api/publisher/exports/:id/file?exp&sig` needs no sign-in: `sig` is HMAC-SHA256 of `<id>.<exp>` with a key derived
@@ -72,5 +105,5 @@ allows 30 fetches an hour per export. Its address is PUBLIC_URL, else the https 
 ## Not done
 
 - The desktop edition can't send: Publisher couldn't reach a video on someone's computer.
-- No thumbnail travels: Publisher's post has the video only.
+- No thumbnail travels with a video: Publisher's post has the video only. Pictures go as their own post.
 - A video posted by hand, or through Publisher without Producer, has no results here: nothing ties it to an export.

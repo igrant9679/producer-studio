@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'pictures-to-post',
+    at: '2026-12-16T18:59:15-05:00',
+    title: 'Pictures to post',
+    text: 'Make a quote card or a carousel from what you say in a video, in your brand’s colours and fonts and in each network’s size: portrait for Instagram, Facebook and Threads, square for LinkedIn, wide for X and Bluesky, and 9:16 for stories. Every quote is a line as you said it, and each picture is checked at the size it is seen in a phone’s feed. Download them, find them in the post kit, or send them to Publisher. Exports & sharing now shows what is really coming up in Publisher, in place of the old calendar.',
+    where: 'Exports & sharing → Pictures, or Ready to post → Pictures to post…',
+  },
+  {
     id: 'help-that-answers',
     at: '2026-12-16T13:26:57-05:00',
     title: 'Help that answers',

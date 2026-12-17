@@ -2,7 +2,7 @@
 import type { ExportPreviewResult, ExportRecord, ExportRequest, Job, Project } from '@producer/core'
 import { EXPORT_FPS, EXPORT_PRESETS, EXPORT_RESOLUTIONS, CLIP_LIBRARY, DRAWING_STYLES, MUSIC_LIBRARY, FINISHES, SHOTS, StageRenderer, aspectOf, filledCaptionTracks, isAudioFormat, presetCanvasSize, projectDuration, projectForExport, selectionRange } from '@producer/core'
 import clsx from 'clsx'
-import { AudioLines, BookOpen, BookmarkPlus, Camera, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, Image as ImageIcon, Package, Keyboard, ListChecks, Loader2, Megaphone, Music, Play, Plus, Replace, Scissors, TriangleAlert, UserRound, Wand2, X } from 'lucide-react'
+import { AudioLines, BookOpen, BookmarkPlus, Camera, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, GalleryHorizontal, Image as ImageIcon, Package, Keyboard, ListChecks, Loader2, Megaphone, Music, Play, Plus, Replace, Scissors, TriangleAlert, UserRound, Wand2, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { GuideBrowser } from '../help/GuideBrowser'
@@ -18,6 +18,7 @@ import { makeResolver } from './media'
 import { openFinishCheck } from './FinishCheck'
 import { openReadyToPost } from '../shell/ReadyToPost'
 import { openThumbnails, postKitUrl } from '../shell/Thumbnails'
+import { openPicturesToPost } from '../shell/PicturesToPost'
 import { saveForExport } from './persistence'
 import { useEditor } from './store'
 import { timecode } from './timelineMath'
@@ -361,6 +362,7 @@ export function ExportDialog() {
                   <button className="btn sm" onClick={() => void openFinishCheck({ export: { exportId: result.exportId, name: tracked?.name ?? name, url: result.url } })} title="Watch it for faults, each at its second, with a fix for that second"><ListChecks size={14} /> Check this video</button>
                   {result.format !== 'gif' && <button className="btn sm" onClick={() => openReadyToPost({ exportId: result.exportId, name: tracked?.name ?? name, projectId: project.id, projectName: project.name })} title="Titles, a description with chapters, hashtags and a caption for each platform, written from what is said"><Megaphone size={14} /> Ready to post</button>}
                   {result.format !== 'gif' && !isAudioFormat(result.format ?? 'mp4') && <button className="btn sm" onClick={() => openThumbnails({ exportId: result.exportId, name: tracked?.name ?? name })} title="Three thumbnail designs from a frame of the video, each checked at the size people see it in a list"><ImageIcon size={14} /> Thumbnails</button>}
+                  {result.format !== 'gif' && !isAudioFormat(result.format ?? 'mp4') && <button className="btn sm" onClick={() => openPicturesToPost({ exportId: result.exportId, name: tracked?.name ?? name })} title="Quote cards and carousels from what you say, in each network’s size"><GalleryHorizontal size={14} /> Pictures to post</button>}
                   <a className="btn sm" href={postKitUrl(result.exportId)} download title="One zip: the video, its thumbnails, its caption file and the words to post"><Package size={14} /> Post kit</a>
                 </div>
               )}

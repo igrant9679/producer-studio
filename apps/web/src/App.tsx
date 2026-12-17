@@ -1,6 +1,7 @@
 import { Suspense, lazy, useRef } from 'react'
 import { ReadyToPostHost } from './shell/ReadyToPost'
 import { ThumbnailsHost } from './shell/Thumbnails'
+import { PicturesToPostHost } from './shell/PicturesToPost'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useSession } from './lib/session'
 import { Toasts } from './lib/Toasts'
@@ -65,6 +66,7 @@ export function App() {
       </Routes>
       <ReadyToPostHost />
       <ThumbnailsHost />
+      <PicturesToPostHost />
       <Toasts />
       <TooltipLayer />
     </AppErrorBoundary>

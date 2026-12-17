@@ -1,8 +1,10 @@
 import type { ExportRequest, SpaceExport } from '@producer/core'
-import { CalendarClock, Check, ChevronLeft, ChevronRight, Download, ExternalLink, Film, Image as ImageIcon, ImageDown, Link2, Link2Off, ListChecks, Megaphone, Package, RotateCcw, Search, Send, Trash2, X } from 'lucide-react'
+import { GalleryHorizontal, Check, Download, ExternalLink, Film, Image as ImageIcon, ImageDown, Link2, Link2Off, ListChecks, Megaphone, Package, RotateCcw, Search, Send, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { openReadyToPost } from '../ReadyToPost'
 import { onThumbChosen, openThumbnails, postKitUrl } from '../Thumbnails'
+import { openPicturesToPost } from '../PicturesToPost'
+import { PublisherQueue } from '../PublisherQueue'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../../lib/api'
 import { collabApi } from '../../lib/collabApi'
@@ -12,7 +14,7 @@ import { SpaceShareLinks } from '../components/ShareLinks'
 import '../library/library.css'
 import { resultFigures } from '../publisher/resultWords'
 import { liveBus } from '../stores'
-import { ConfirmDialog, EmptyState, Soon, Spinner, Thumb, useAsync, useEditGate, usePageTitle } from '../ui'
+import { ConfirmDialog, EmptyState, Spinner, Thumb, useAsync, useEditGate, usePageTitle } from '../ui'
 import { absoluteUrl, copyText, downloadUrl, formatBytes, formatDuration, relativeTime } from '../util'
 
 type Row = SpaceExport & { shareToken?: string }
@@ -32,42 +34,6 @@ export function rerenderRequest(r: Pick<SpaceExport, 'resolution' | 'fps' | 'for
   const resolution = (['720p', '1080p', '1440p', '4k'].includes(r.resolution) ? r.resolution : '1080p') as ExportRequest['resolution']
   const fps = ([24, 25, 30, 50, 60].includes(r.fps) ? r.fps : 30) as ExportRequest['fps']
   return { resolution, fps, quality: 'standard', format: r.format ?? 'mp4', name: r.name }
-}
-
-function ScheduleCalendar() {
-  const [offset, setOffset] = useState(0)
-  const base = new Date()
-  const month = new Date(base.getFullYear(), base.getMonth() + offset, 1)
-  const startDay = (month.getDay() + 6) % 7 // Monday first
-  const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
-  const cells = Array.from({ length: Math.ceil((startDay + days) / 7) * 7 }, (_, i) => i - startDay + 1)
-  const today = offset === 0 ? base.getDate() : -1
-  return (
-    <div className="ps-cal">
-      <div className="ps-cal-head">
-        <CalendarClock size={16} style={{ color: 'var(--cyan)' }} />
-        <strong>Scheduling to social platforms</strong>
-        <Soon />
-        <span className="spacer" />
-        <button className="btn ghost sm icon" onClick={() => setOffset((o) => o - 1)} aria-label="Previous month"><ChevronLeft size={15} /></button>
-        <span style={{ minWidth: 120, textAlign: 'center', fontWeight: 600 }}>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span>
-        <button className="btn ghost sm icon" onClick={() => setOffset((o) => o + 1)} aria-label="Next month"><ChevronRight size={15} /></button>
-      </div>
-      <div className="ps-cal-grid" aria-hidden>
-        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <span key={d} className="ps-cal-dow">{d}</span>)}
-        {cells.map((d, i) => (
-          <span key={i} className={`ps-cal-cell ${d < 1 || d > days ? 'out' : ''} ${d === today ? 'today' : ''}`}>
-            {d >= 1 && d <= days ? d : ''}
-            {offset === 0 && (d === today + 2 || d === today + 5) && d <= days && <i className="ps-cal-ghost" />}
-          </span>
-        ))}
-      </div>
-      <div className="ps-cal-veil">
-        <strong>Plan and auto-publish to YouTube, TikTok, Instagram and LinkedIn</strong>
-        <span>Connect your accounts, drop an export on a date, and Producer Studio posts it for you.</span>
-      </div>
-    </div>
-  )
 }
 
 export default function ExportsPage() {
@@ -259,6 +225,11 @@ export default function ExportsPage() {
                       <ImageIcon size={13} /> {r.chosenThumb ? 'Thumbnails ✓' : 'Thumbnails'}
                     </button>
                   )}
+                  {!audio && r.format !== 'gif' && (
+                    <button className="btn sm" onClick={() => openPicturesToPost({ exportId: r.exportId, name: title })} data-tip="Pictures to post" data-tip-desc="Quote cards and carousels from what you say, in your brand and in each network’s size" aria-label={`Pictures to post: ${title}`}>
+                      <GalleryHorizontal size={13} /> Pictures
+                    </button>
+                  )}
                   <a className="btn sm" href={postKitUrl(r.exportId)} download data-tip="Post kit" data-tip-desc="One zip: the video, its thumbnails, its caption file and the words to post" aria-label={`Post kit for ${title}`}>
                     <Package size={13} /> Post kit
                   </a>
@@ -304,9 +275,7 @@ export default function ExportsPage() {
 
       {workspaceId && <SpaceShareLinks key={`${workspaceId}:${(data ?? []).map((r) => r.shareToken ?? '').join()}`} workspaceId={workspaceId} />}
 
-      <section className="ps-section">
-        <ScheduleCalendar />
-      </section>
+      {workspaceId && <PublisherQueue workspaceId={workspaceId} exportNames={Object.fromEntries((data ?? []).map((r) => [r.exportId, r.name || r.projectName]))} />}
     </div>
   )
 }

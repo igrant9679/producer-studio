@@ -19,7 +19,7 @@ import {
   postProblems,
   postText,
 } from '@producer/core'
-import { Check, Copy, Image as ImageIcon, Package, Plus, RotateCcw, Trash2, TriangleAlert } from 'lucide-react'
+import { Check, Copy, GalleryHorizontal, Image as ImageIcon, Package, Plus, RotateCcw, Trash2, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { api, waitForJob } from '../lib/api'
@@ -30,6 +30,7 @@ import { RuleSuggestionCard, noteCorrection } from './rules/SuggestRule'
 import { Modal, Progress, Spinner, TabPanel, Tabs, useEditGate } from './ui'
 import { copyText } from './util'
 import { openThumbnails, postKitUrl } from './Thumbnails'
+import { openPicturesToPost } from './PicturesToPost'
 import './ready-to-post.css'
 import { SendToPublisher } from './publisher/SendToPublisher'
 
@@ -189,6 +190,18 @@ export function ReadyToPost({ target, onClose }: { target: PostTarget; onClose: 
         data-tip={dirty ? 'Save or discard your changes first' : undefined}
       >
         <ImageIcon size={14} /> Thumbnails…
+      </button>
+      <button
+        type="button"
+        className="btn ghost"
+        onClick={() => {
+          onClose()
+          openPicturesToPost({ exportId: target.exportId, name: target.name })
+        }}
+        disabled={dirty || !!working}
+        data-tip={dirty ? 'Save or discard your changes first' : 'Quote cards and carousels from what you say, in each network’s size'}
+      >
+        <GalleryHorizontal size={14} /> Pictures to post…
       </button>
       {saved && (
         <a className="btn ghost" href={postKitUrl(target.exportId)} download title={dirty ? 'The kit has the words as last saved' : 'One zip: the video, its thumbnails, its caption file and these words'}>

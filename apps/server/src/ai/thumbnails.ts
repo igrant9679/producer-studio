@@ -80,6 +80,28 @@ export function thumbWordsPrompt(o: { title: string; lines: Array<{ start: numbe
   return `THE TITLE: “${o.title}”\n\nWHAT IS SAID AT THE THUMBNAIL'S FRAME (${clock(o.at)}):\n${near.join('\n') || '(nothing)'}\n\nTHE VIDEO SAYS (from the start):\n${start.join(' ')}\n\nWrite three options for the thumbnail's words.`
 }
 
+/** The brand a picture is drawn in: the project's kit, else the space's; its two colours, fonts, logo and name. */
+export async function brandLook(workspaceId: string, doc: Project | undefined, work: string): Promise<{ base: string; accent: string; fonts: { headline: string; body: string }; logo?: Buffer; name: string }> {
+  const { getBrandKit } = await import('../services/brand')
+  const space = await getBrandKit(workspaceId, undefined, { fallback: true }).catch(() => null)
+  const pb = doc?.brand
+  const colors = pb?.colors?.length ? pb.colors : (space?.colors ?? [])
+  const fonts = pb?.fonts ?? space?.fonts ?? { headline: 'Inter', body: 'Inter' }
+  let logo: Buffer | undefined
+  const logoId = pb?.logoAssetId ?? space?.logoAssetId
+  if (logoId) {
+    const lr = (await ctx().db.select().from(assets).where(and(eq(assets.id, logoId), eq(assets.workspaceId, workspaceId))).limit(1))[0]
+    if (lr && lr.status === 'ready') logo = await localSource(lr, work).then((f) => fs.readFileSync(f)).catch(() => undefined)
+  }
+  return {
+    base: colors[0] ?? '#1d2433',
+    accent: colors[1] ?? colors[0] ?? '#ff5a5f',
+    fonts: { headline: fonts.headline || 'Inter', body: fonts.body || 'Inter' },
+    ...(logo ? { logo } : {}),
+    name: space?.name || pb?.name || '',
+  }
+}
+
 /** The thumbnails for an export (the job's work, also callable inline in tests). Kept on the export. */
 export async function makeThumbnails(jc: JobContext, i: ThumbsInput): Promise<ExportThumbs> {
   const ex = (await ctx().db.select().from(exportsTable).where(eq(exportsTable.id, i.exportId)).limit(1))[0]
@@ -201,23 +223,13 @@ export async function makeThumbnails(jc: JobContext, i: ThumbsInput): Promise<Ex
     }
     // the brand: the project's kit, else the space's, and its logo
     jc.progress(0.8, 'Drawing the three designs')
-    const { getBrandKit } = await import('../services/brand')
-    const space = await getBrandKit(i.workspaceId, undefined, { fallback: true }).catch(() => null)
-    const pb = (proj?.doc as Project | undefined)?.brand
-    const colors = pb?.colors?.length ? pb.colors : (space?.colors ?? [])
-    const fonts = pb?.fonts ?? space?.fonts ?? { headline: 'Inter', body: 'Inter' }
-    let logo: Buffer | undefined
-    const logoId = pb?.logoAssetId ?? space?.logoAssetId
-    if (logoId) {
-      const lr = (await ctx().db.select().from(assets).where(and(eq(assets.id, logoId), eq(assets.workspaceId, i.workspaceId))).limit(1))[0]
-      if (lr && lr.status === 'ready') logo = await localSource(lr, work).then((f) => fs.readFileSync(f)).catch(() => undefined)
-    }
+    const look = await brandLook(i.workspaceId, proj?.doc as Project | undefined, work)
     const designs = THUMB_DESIGNS.filter((d) => d !== 'cutout' || person)
     const drawn = await drawThumbnails({
       shape,
-      code: { designs, words, base: colors[0] ?? '#1d2433', accent: colors[1] ?? colors[0] ?? '#ff5a5f', person, name: space?.name || pb?.name || '' },
-      images: { frame, cutout, logo, bg },
-      fonts: { headline: fonts.headline || 'Inter', body: fonts.body || 'Inter' },
+      code: { designs, words, base: look.base, accent: look.accent, person, name: look.name },
+      images: { frame, cutout, logo: look.logo, bg },
+      fonts: look.fonts,
       signal: jc.signal,
     })
     jc.check()

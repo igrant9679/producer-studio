@@ -20,6 +20,8 @@ import { recipeRunJob } from '../ai/recipes'
 import { shortsJob } from '../ai/shorts'
 import { postWordsJob } from '../ai/postWords'
 import { thumbsJob } from '../ai/thumbnails'
+import { picturesJob } from '../ai/postPictures'
+import { sendPicturesJob } from '../publisher'
 import { trackJob } from '../media/track'
 import { conversationJob } from '../media/conversation'
 import { recordingGraphicsJob } from '../ai/graphics'
@@ -97,4 +99,6 @@ export function registerHandlers() {
   registerHandler('publisher.send', sendJob)
   registerHandler('ai.export.post', postWordsJob)
   registerHandler('ai.export.thumbs', thumbsJob)
+  registerHandler('ai.export.pictures', picturesJob)
+  registerHandler('publisher.pictures', sendPicturesJob)
 }

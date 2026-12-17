@@ -2,14 +2,14 @@ import { Hono, type Context } from 'hono'
 import crypto from 'node:crypto'
 import { and, desc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import { ASPECT_RATIOS, CHAPTERS_MAX, POST_TITLES, THUMB_DESIGNS, THUMB_DESIGN_NAMES, THUMB_FRAMES, THUMB_PICTURE_CENTS, type ThumbDesign, ZIP_MAX_BYTES, ZipWriter, applyPostEdit, crc32, postSheet, isAudioFormat, SHARE_PASSWORD_MAX, SHARE_PASSWORD_MIN, type ShareLinkDetails, type ShareLinkSettings, type SharedPage, type UpdateShareRequest, COMMENT_NAME_MAX, DECISION_NOTE_MAX, type PublisherSendView, sendProblem } from '@producer/core'
+import { CAROUSEL, HEADING, KIND_SIZES, PICTURE_SIZE_LIST, type PictureSize, type PictureSpec, QUOTE, pictureFileName, ASPECT_RATIOS, CHAPTERS_MAX, POST_TITLES, THUMB_DESIGNS, THUMB_DESIGN_NAMES, THUMB_FRAMES, THUMB_PICTURE_CENTS, type ThumbDesign, ZIP_MAX_BYTES, ZipWriter, applyPostEdit, crc32, postSheet, isAudioFormat, SHARE_PASSWORD_MAX, SHARE_PASSWORD_MIN, type ShareLinkDetails, type ShareLinkSettings, type SharedPage, type UpdateShareRequest, COMMENT_NAME_MAX, DECISION_NOTE_MAX, type PublisherSendView, sendProblem } from '@producer/core'
 import { type AppEnv, clientIp, hashPassword, requireUser, verifyPassword } from '../auth'
 import { ctx } from '../context'
 import { assets, exportsTable, jobs, projects, shareLinks, users } from '../db/schema'
 import { previewKey } from '../render/export'
 import { exportDto, jobDto, projectSummary } from '../dto'
 import { HttpError, body, invalid, notFound, requireRole } from '../http'
-import { randomToken } from '../ids'
+import { newId, randomToken } from '../ids'
 import { enqueue } from '../jobs/queue'
 import { assertQueueRoom, hit, limitAi } from '../limits'
 import { requireProvider } from '../ai/provider'
@@ -17,6 +17,7 @@ import { contentDisposition, serveObject } from '../media/serve'
 import { recordActivity } from '../services/activity'
 import { assetPrefix, loadAsset, updateAsset } from '../services/assets'
 import { thumbKeys } from '../ai/thumbnails'
+import { pictureKeys } from '../ai/postPictures'
 import { pictureKey } from '../ai/generate/capabilities'
 import { addComment, announceComment, commentDtos, NewCommentSchema, projectComments } from '../services/comments'
 import { loadProjectRow } from '../services/projects'
@@ -386,6 +387,117 @@ exportRoutes.post('/:id/thumbs/choose', async (c) => {
   return c.json({ thumbs: next })
 })
 
+// ---------- Pictures to post (roadmap step 24) ----------
+
+const Sizes = z.array(z.enum(PICTURE_SIZE_LIST as [PictureSize, ...PictureSize[]])).min(1).max(4)
+const Spec = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('quote'), quote: z.string().trim().min(1).max(QUOTE.maxChars * 2), at: z.number().min(0).max(1e6), by: z.string().trim().max(60), frameAt: z.number().min(0).max(1e6).nullable(), sizes: Sizes }),
+  z.object({
+    kind: z.literal('carousel'),
+    plan: z.object({
+      cover: z.string().trim().min(1).max(HEADING.maxChars * 2),
+      points: z.array(z.object({ heading: z.string().trim().min(1).max(HEADING.maxChars * 2), quote: z.string().trim().min(1).max(QUOTE.maxChars * 2), at: z.number().min(0).max(1e6) })).min(CAROUSEL.minPoints).max(CAROUSEL.maxPoints),
+      end: z.string().trim().max(HEADING.maxChars * 2),
+    }),
+    by: z.string().trim().max(60),
+    frameAt: z.number().min(0).max(1e6).nullable(),
+    sizes: Sizes,
+  }),
+])
+
+const pictureExport = (ex: typeof exportsTable.$inferSelect) => {
+  if (isAudioFormat(ex.format) || ex.format === 'gif') throw new HttpError(400, 'invalid', 'This export has no picture and words to make pictures from')
+}
+
+/** The export's pictures: the lines and frames to make them from, what was suggested, and the sets made (null before). */
+exportRoutes.get('/:id/pictures', async (c) => {
+  const { ex } = await exportFor(c, 'viewer')
+  // whether a set can go to Publisher from here (web only, and connected)
+  const publisher = ctx().config.mode === 'desktop' ? null : { connected: !!(await loadPublisherLink(ex.workspaceId)) }
+  return c.json({ pictures: ex.pictures ?? null, publisher })
+})
+
+/** Find the lines: every line said, frames, and the AI's quotes and carousel (job ai.export.pictures, 'suggest'). */
+exportRoutes.post('/:id/pictures/suggest', async (c) => {
+  const { u, ex } = await exportFor(c, 'editor')
+  pictureExport(ex)
+  await assertQueueRoom(ex.workspaceId)
+  await limitAi(u.id, ex.workspaceId)
+  const j = await enqueue('ai.export.pictures', { workspaceId: ex.workspaceId, exportId: ex.id, action: 'suggest' }, { workspaceId: ex.workspaceId, userId: u.id, projectId: ex.projectId, message: `Finding lines for pictures of ${ex.name}` })
+  return c.json(jobDto(j))
+})
+
+/** Draw a set (a quote card or a carousel) in the sizes asked for; `setId` draws one again. No AI. */
+exportRoutes.post('/:id/pictures/draw', async (c) => {
+  const { u, ex } = await exportFor(c, 'editor')
+  pictureExport(ex)
+  const b = await body(c, z.object({ setId: z.string().regex(/^[A-Za-z0-9_-]{4,60}$/).optional(), spec: Spec }))
+  if (!ex.pictures) throw new HttpError(409, 'conflict', 'Find the lines first')
+  if (b.setId && !ex.pictures.sets.some((s) => s.id === b.setId)) throw notFound('Those pictures aren’t there any more')
+  const spec = b.spec as PictureSpec
+  if (!spec.sizes.every((s) => KIND_SIZES[spec.kind].includes(s))) throw invalid(`A ${spec.kind === 'quote' ? 'quote card' : 'carousel'} is made in ${KIND_SIZES[spec.kind].join(', ')}`)
+  if (spec.frameAt != null && spec.frameAt > ex.duration) throw invalid('That frame is after the end of the video')
+  await assertQueueRoom(ex.workspaceId)
+  const setId = b.setId ?? newId('pic').replace(/[^A-Za-z0-9_-]/g, '')
+  const j = await enqueue('ai.export.pictures', { workspaceId: ex.workspaceId, exportId: ex.id, action: 'draw', setId, spec }, { workspaceId: ex.workspaceId, userId: u.id, projectId: ex.projectId, message: `Drawing pictures for ${ex.name}` })
+  return c.json(jobDto(j))
+})
+
+/** A set's words to post (sent with its pictures). */
+exportRoutes.put('/:id/pictures/:setId', async (c) => {
+  const { ex } = await exportFor(c, 'editor')
+  const { caption } = await body(c, z.object({ caption: z.string().max(5000) }))
+  const setId = c.req.param('setId')
+  let found = false
+  await ctx().db.transaction(async (tx) => {
+    const row = (await tx.select({ pictures: exportsTable.pictures }).from(exportsTable).where(eq(exportsTable.id, ex.id)).for('update').limit(1))[0]
+    const p = row?.pictures
+    if (!p || !p.sets.some((s) => s.id === setId)) return
+    found = true
+    await tx.update(exportsTable).set({ pictures: { ...p, sets: p.sets.map((s) => (s.id === setId ? { ...s, caption } : s)) } }).where(eq(exportsTable.id, ex.id))
+  })
+  if (!found) throw notFound('Those pictures aren’t there any more')
+  const now = (await ctx().db.select({ pictures: exportsTable.pictures }).from(exportsTable).where(eq(exportsTable.id, ex.id)).limit(1))[0]
+  return c.json({ pictures: now?.pictures ?? null })
+})
+
+/** Remove a set and its pictures (a post already sent to Publisher stays there). */
+exportRoutes.delete('/:id/pictures/:setId', async (c) => {
+  const { ex } = await exportFor(c, 'editor')
+  const setId = c.req.param('setId')
+  let next = ex.pictures ?? null
+  await ctx().db.transaction(async (tx) => {
+    const row = (await tx.select({ pictures: exportsTable.pictures }).from(exportsTable).where(eq(exportsTable.id, ex.id)).for('update').limit(1))[0]
+    const p = row?.pictures
+    if (!p) return
+    next = { ...p, sets: p.sets.filter((s) => s.id !== setId) }
+    await tx.update(exportsTable).set({ pictures: next }).where(eq(exportsTable.id, ex.id))
+  })
+  await ctx().storage.deletePrefix(pictureKeys(ex.workspaceId, ex.assetId).set(setId)).catch(() => undefined)
+  return c.json({ pictures: next })
+})
+
+/** A frame offered, or one picture of a set (?download=1 to save it). */
+exportRoutes.on(['GET', 'HEAD'], '/:id/pictures/frame/:n', async (c) => {
+  const { ex } = await exportFor(c, 'viewer')
+  const p = ex.pictures
+  const n = Number(c.req.param('n'))
+  if (!p || !Number.isInteger(n) || n < 0 || n >= p.frames.length) throw notFound('No such frame')
+  return serveObject(c, { key: pictureKeys(ex.workspaceId, ex.assetId).frame(p.madeAt, n), contentType: 'image/jpeg' }, { cache: 'private, max-age=3600' })
+})
+
+exportRoutes.on(['GET', 'HEAD'], '/:id/pictures/:setId/:size/:slide', async (c) => {
+  const { ex } = await exportFor(c, 'viewer')
+  const { setId, size, slide } = c.req.param()
+  const sets = ex.pictures?.sets ?? []
+  const set = sets.find((s) => s.id === setId)
+  const drawn = set?.sizes.find((s) => s.size === size)
+  const n = Number(slide)
+  if (!set || !drawn || !Number.isInteger(n) || n < 0 || n >= drawn.slides.length) throw notFound('No such picture')
+  const number = sets.filter((s) => s.spec.kind === set.spec.kind).reverse().indexOf(set) + 1
+  return serveObject(c, { key: pictureKeys(ex.workspaceId, ex.assetId).picture(set.id, set.madeAt, drawn.size, n), contentType: 'image/jpeg', filename: `${ex.name} - ${pictureFileName(set, number, drawn.size, n)}` }, { cache: 'private, max-age=3600' })
+})
+
 /**
  * The post kit (part 8c): the video, its thumbnails (the chosen one as thumbnail.jpg), its caption file and the words to
  * post, in one zip streamed as it is read: nothing is held in memory and no file is read twice. The files are already
@@ -412,6 +524,12 @@ exportRoutes.get('/:id/kit', async (c) => {
     const order = [...t.designs].sort((x, y) => Number(y.design === t.chosen) - Number(x.design === t.chosen))
     for (const d of order) await fromKey(d.design === t.chosen ? 'thumbnail.jpg' : `thumbnail - ${THUMB_DESIGN_NAMES[d.design]}.jpg`, keys.design(d.design))
   } else if (!isAudioFormat(ex.format ?? 'mp4')) await fromKey('thumbnail.jpg', a.thumbKey)
+  // the pictures to post (step 24)
+  const sets = ex.pictures?.sets ?? []
+  for (const set of [...sets].reverse()) {
+    const number = sets.filter((s) => s.spec.kind === set.spec.kind).reverse().indexOf(set) + 1
+    for (const z of set.sizes) for (let n = 0; n < z.slides.length; n++) await fromKey(pictureFileName(set, number, z.size, n), pictureKeys(ex.workspaceId, ex.assetId).picture(set.id, set.madeAt, z.size, n))
+  }
   const cap = a.meta?.captions
   if (cap) await fromKey(`${base}.${cap.format}`, cap.key)
   // every language's captions (step 11a): "My video.es.srt"

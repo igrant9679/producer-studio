@@ -61,7 +61,7 @@ import type {
   Workspace,
   WriteRequest,
 } from '@producer/core'
-import type { FootageAsk, FootageSearch, FootageSource, FootageStatus, ExportRoom, ExportThumbs, PostEdit, PostWords, ThumbDesign, FinishCheckResult, Conversation, ConversationInfo, ConversationResult, LineUpRequest, PersonSample, ShortsPlan, LibraryClip, LookResult, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
+import type { PictureSpec, PostPictures, PublisherQueue, FootageAsk, FootageSearch, FootageSource, FootageStatus, ExportRoom, ExportThumbs, PostEdit, PostWords, ThumbDesign, FinishCheckResult, Conversation, ConversationInfo, ConversationResult, LineUpRequest, PersonSample, ShortsPlan, LibraryClip, LookResult, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
 import { MULTIPART_FROM_BYTES, rememberUpload, resumeKey, savedUpload, sendParts, UploadPausedError, xhrTransport } from './multipartUpload'
 
 /** The cut-out on one still: the person over transparency, and the frame as recorded (data: URLs, the still's size). */
@@ -521,6 +521,13 @@ export const api = {
   /** Ready to post (step 8b): an export's thumbnails (null before any), and what an AI picture behind would cost. */
   thumbs: (exportId: string) => req<{ thumbs: ExportThumbs | null; picture: ThumbPicture }>('GET', `/exports/${encodeURIComponent(exportId)}/thumbs`),
   makeThumbs: (exportId: string, o: { frameAt?: number; words?: string; newWords?: boolean; background?: 'make' | 'keep' | 'none' }) => reqOnce<Job<{ thumbs: ExportThumbs }>>('POST', `/exports/${encodeURIComponent(exportId)}/thumbs`, o),
+  pictures: (exportId: string) => req<{ pictures: PostPictures | null; publisher: { connected: boolean } | null }>('GET', `/exports/${encodeURIComponent(exportId)}/pictures`),
+  suggestPictures: (exportId: string) => reqOnce<Job<{ pictures: PostPictures }>>('POST', `/exports/${encodeURIComponent(exportId)}/pictures/suggest`),
+  drawPictures: (exportId: string, spec: PictureSpec, setId?: string) => reqOnce<Job<{ pictures: PostPictures }>>('POST', `/exports/${encodeURIComponent(exportId)}/pictures/draw`, { spec, ...(setId ? { setId } : {}) }),
+  pictureCaption: (exportId: string, setId: string, caption: string) => req<{ pictures: PostPictures | null }>('PUT', `/exports/${encodeURIComponent(exportId)}/pictures/${encodeURIComponent(setId)}`, { caption }),
+  removePictures: (exportId: string, setId: string) => req<{ pictures: PostPictures | null }>('DELETE', `/exports/${encodeURIComponent(exportId)}/pictures/${encodeURIComponent(setId)}`),
+  sendPictures: (exportId: string, setId: string) => reqOnce<Job<{ sent: NonNullable<PostPictures['sets'][number]['sent']> }>>('POST', `/publisher/exports/${encodeURIComponent(exportId)}/pictures/${encodeURIComponent(setId)}/send`, {}),
+  publisherQueue: (workspaceId: string, fresh = false) => req<PublisherQueue>('GET', `/publisher/spaces/${encodeURIComponent(workspaceId)}/queue${fresh ? '?fresh=1' : ''}`),
   chooseThumb: (exportId: string, design: ThumbDesign) => req<{ thumbs: ExportThumbs }>('POST', `/exports/${encodeURIComponent(exportId)}/thumbs/choose`, { design }),
   /** Every export of a space, newest first, a page at a time (A-19). */
   spaceExports: (workspaceId: string, opts: { q?: string; format?: string; cursor?: string; limit?: number } = {}) =>

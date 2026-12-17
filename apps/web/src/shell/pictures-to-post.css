@@ -1,0 +1,58 @@
+/* Pictures to post (roadmap step 24): quote cards and carousels from an export. */
+.ps-pp .ps-pp-body { display: flex; flex-direction: column; gap: 18px; }
+.ps-pp h3 { margin: 0; font-size: 0.95rem; }
+.ps-pp h4 { margin: 0; font-size: 0.9rem; flex: none; }
+.ps-pp p { margin: 0; }
+.ps-pp-muted { color: var(--text-3); font-size: 0.82rem; line-height: 1.45; }
+.ps-pp .ps-pp-error { margin: 0 0 12px; }
+.ps-pp-loading { display: flex; gap: 8px; align-items: center; color: var(--text-3); padding: 12px 0; }
+.ps-pp-working, .ps-pp-intro { display: flex; flex-direction: column; gap: 12px; padding: 4px 0; }
+.ps-pp-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ps-pp-intro .ps-pp-actions { justify-content: flex-end; }
+
+.ps-pp-made { display: flex; flex-direction: column; gap: 12px; }
+.ps-pp-set { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; min-width: 0; }
+.ps-pp-set.editing { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.ps-pp-set-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.ps-pp-set-head > .ps-pp-muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 200px; }
+.ps-pp-sizes { display: flex; gap: 4px; flex-wrap: wrap; }
+.ps-pp-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.ps-pp-pic { flex: none; display: block; border-radius: 6px; overflow: hidden; background: var(--surface-2, rgba(127, 127, 127, 0.08)); }
+.ps-pp-pic img { display: block; height: 220px; width: auto; }
+.ps-pp-strip.landscape .ps-pp-pic img { height: 170px; }
+.ps-pp-strip.story .ps-pp-pic img { height: 280px; }
+.ps-pp-pass { color: var(--success, #2f7d4f); font-size: 0.8rem; display: flex; gap: 6px; align-items: baseline; line-height: 1.4; }
+.ps-pp-flags { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ps-pp-flags li { color: var(--warn, #b26a00); font-size: 0.8rem; display: flex; gap: 6px; align-items: baseline; line-height: 1.4; }
+.ps-pp-pass svg, .ps-pp-flags svg { flex: none; position: relative; top: 1px; }
+.ps-pp-label { font-weight: 600; font-size: 0.85rem; }
+
+.ps-pp-make { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+.ps-pp-make-head { display: flex; align-items: center; gap: 8px; }
+.ps-pp-panel { display: flex; flex-direction: column; gap: 14px; }
+.ps-pp-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ps-pp-picks { display: flex; flex-direction: column; gap: 4px; }
+.ps-pp-pick { text-align: left; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 0.86rem; line-height: 1.4; cursor: pointer; }
+.ps-pp-pick:hover, .ps-pp-pick:focus-visible { border-color: var(--accent); }
+.ps-pp-pick.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.ps-pp-pick:disabled { cursor: default; }
+.ps-pp-at { color: var(--text-3); font-variant-numeric: tabular-nums; margin-right: 4px; }
+.ps-pp-point { display: flex; gap: 10px; align-items: flex-start; }
+.ps-pp-num { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-ink, #fff); display: grid; place-items: center; font-size: 0.8rem; font-weight: 700; margin-top: 6px; }
+.ps-pp-point-body { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ps-pp-point-body select { width: 100%; }
+.ps-pp-add { align-self: flex-start; }
+.ps-pp-frames { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.ps-pp-frame { display: flex; flex-direction: column; gap: 3px; padding: 3px; border: 2px solid transparent; border-radius: 8px; background: none; cursor: pointer; font-size: 0.75rem; color: var(--text-2); font-variant-numeric: tabular-nums; text-align: center; }
+.ps-pp-frame img, .ps-pp-swatch { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 5px; display: block; }
+.ps-pp-swatch { background: linear-gradient(135deg, var(--accent), var(--surface-2, #334)); }
+.ps-pp-frame.on { border-color: var(--accent); color: var(--text-1); }
+.ps-pp-frame:disabled { cursor: default; }
+.ps-pp-moment { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; }
+.ps-pp-moment .input { width: 90px; }
+.ps-pp-sizelist { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
+.ps-pp-size { display: flex; gap: 8px; align-items: baseline; font-size: 0.88rem; }
+@media (max-width: 640px) {
+  .ps-pp-frames { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ps-pp-pic img { height: 170px; }
+}

@@ -1,5 +1,5 @@
 // Idempotent schema creation + a schema_version table for later migrations. Runs identically on PGlite and Postgres.
-export const SCHEMA_VERSION = 37
+export const SCHEMA_VERSION = 38
 
 export const DDL_V1 = `
 CREATE TABLE IF NOT EXISTS schema_version (id integer PRIMARY KEY, version integer NOT NULL, updated_at double precision NOT NULL);
@@ -1052,6 +1052,14 @@ CREATE TABLE IF NOT EXISTS space_names (
 CREATE INDEX IF NOT EXISTS space_names_workspace_idx ON space_names(workspace_id);
 `
 
+/**
+ * v38 (roadmap step 24, pictures to post): an export's quote cards and carousels, with the lines and frames they are
+ * made from (core/postPictures.ts). Not synced, like the thumbnails.
+ */
+export const DDL_V38 = `
+ALTER TABLE exports ADD COLUMN IF NOT EXISTS pictures jsonb;
+`
+
 /** Ordered migrations after v1: [version, sql]. Append here; never edit a shipped entry. */
 export const MIGRATIONS: Array<[number, string]> = [
   [2, DDL_V2],
@@ -1090,4 +1098,5 @@ export const MIGRATIONS: Array<[number, string]> = [
   [35, DDL_V35],
   [36, DDL_V36],
   [37, DDL_V37],
+  [38, DDL_V38],
 ]

@@ -103,6 +103,8 @@ export const JOB_LABELS: Record<JobKind, string> = {
   'publisher.send': 'Sending to Publisher',
   'ai.export.post': 'Writing the words to post',
   'ai.export.thumbs': 'Making the thumbnails',
+  'ai.export.pictures': 'Making pictures to post',
+  'publisher.pictures': 'Sending pictures to Publisher',
 }
 
 export function initials(name: string | undefined): string {

@@ -1235,6 +1235,26 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   noise; the limit is 2.5), no step at any join, the sound's correlation above 0.99; in Debian 0.82. Each is in
   `src/test/parts-export.real.test.ts` (REAL_RENDER=1), also run in Debian bookworm's image with its ffmpeg 5.1 by
   `.github/workflows/exports-in-parts.yml`. WebM and GIF are made whole.
+- **Pictures to post** (roadmap step 24, 16 Dec 2026; migration v38 `exports.pictures`, not synced). An export's quote
+  cards and carousels (`shell/PicturesToPost.tsx`, from Ready to post, the Exports row and the editor's export window).
+  **Find the lines** (`ai.export.pictures` action `suggest`, `ai/postPictures.ts`): the transcript's lines, six frames
+  (as for thumbnails) and the space's AI's picks — quotes that stand alone and a carousel (cover, 2–6 points, end) — as
+  LINE NUMBERS, so every quote is a line exactly as said; without an AI, lines of 8–40 words and a note. The person
+  picks or searches any line, may shorten it (a word the video doesn't say is flagged, `wordsNotSaid`), chooses the
+  brand colour or a frame and the sizes (`core/postPictures.ts`: portrait 1080×1350, square 1080×1080, wide 1600×900,
+  story 1080×1920; carousels portrait and square). **Drawing** (action `draw`, `render/postPictures.ts`) is fixed code
+  in the sandboxed Chrome in the brand's colours, fonts, logo or name (`brandLook`, shared with thumbnails); each
+  slide is painted twice, the picture and its words alone, and **checked at 360 px wide** (`checkPicture`): words at
+  least 9 px, each line and each piece of a line 4.5:1 against what is right behind it (3:1 for lines 18 px and up),
+  clear of the edges and of a story's name bar and reply box. Only the weights the sandbox loads before the first
+  frame (400, 700, 900) are used: another arrives late and the two paintings differ (this made the check read 1.1:1 on
+  white-on-navy text). Sets (12 at most; the oldest unsent goes) keep their words to post (the quote and up to five
+  hashtags, editable), download one by one and go in the post kit. **Send to Publisher** (`publisher.pictures`, web,
+  connected) sends each size's pictures as signed links (docs/integrations/publisher.md → Pictures to post); the
+  networks Publisher left out are kept on the set. **Coming up in Publisher** replaced the Exports page's made-up
+  scheduling calendar: what is scheduled there in the next 14 days and what waits for approval, read at most once a
+  minute (`publisherQueue`, `readPublisherQueue`). Not done: picture posts aren't counted on Results; no AI picture
+  behind a quote; the desktop app makes and downloads pictures but can't send them.
 - **Help that answers** (roadmap step 23, 16 Dec 2026; web app only, no server change). Help (? or Help & shortcuts) and
   the editor's Help open on **Guides**: 21 short guides, one per job (`apps/web/src/help/guides.ts`), each a title, a
   line, 3–5 steps, what is good to know and, for some, a button to where the job starts. The page Help was opened on

@@ -218,6 +218,36 @@ const pct = (xs: number[], p: number) => {
 const fixed = (v: number) => Math.round(v * 10) / 10
 
 /**
+ * The words against what is right around them: the glyphs' colour against the ring of pixels just outside them (an
+ * outline or shadow counts, as it does to the eye), the 10th percentile (nine-tenths of the edge at least this); null
+ * with no words. `full` is RGB, `words` one byte a pixel.
+ */
+export function wordsContrast(full: ArrayLike<number>, words: ArrayLike<number>, w: number, h: number): number | null {
+  const lum = (i: number) => luminance(full[i * 3], full[i * 3 + 1], full[i * 3 + 2])
+  let core: number[] = []
+  for (const bar of [200, ON]) {
+    core = []
+    for (let i = 0; i < w * h; i++) if (words[i] >= bar) core.push(lum(i))
+    if (core.length >= 4) break
+  }
+  const ring: number[] = []
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (words[y * w + x] >= 64) continue
+      let near = false
+      for (let dy = -1; dy <= 1 && !near; dy++)
+        for (let dx = -1; dx <= 1 && !near; dx++) {
+          const yy = y + dy
+          const xx = x + dx
+          if (yy >= 0 && yy < h && xx >= 0 && xx < w && words[yy * w + xx] >= 64) near = true
+        }
+      if (near) ring.push(lum(y * w + x))
+    }
+  const text = core.length ? pct(core, 0.5) : null
+  return text === null || !ring.length ? null : fixed(pct(ring.map((r) => lumContrast(text, r)), 0.1))
+}
+
+/**
  * The four checks of one drawn thumbnail at list size: the words tall enough to read, standing out from what is right
  * around them, off the face, and nothing where the platform prints over it (YouTube's length in the bottom-right; a
  * grid's view count along a cover's bottom). A cover's words must also stay in its middle 3:4, which Instagram's
@@ -228,30 +258,7 @@ export function checkThumbnail(l: ThumbLayers, shape: ThumbShape): ThumbCheck {
   const problems: ThumbProblem[] = []
   const lines = inkRows(l.words, w, h)
   const heights = lines.map((r) => r.bottom - r.top + 1)
-  // contrast: the glyphs' colour against the ring of pixels just outside them (an outline or shadow counts, as it
-  // does to the eye)
-  const lum = (i: number) => luminance(l.full[i * 3], l.full[i * 3 + 1], l.full[i * 3 + 2])
-  let core: number[] = []
-  for (const bar of [200, ON]) {
-    core = []
-    for (let i = 0; i < w * h; i++) if (l.words[i] >= bar) core.push(lum(i))
-    if (core.length >= 4) break
-  }
-  const ring: number[] = []
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      if (l.words[y * w + x] >= 64) continue
-      let near = false
-      for (let dy = -1; dy <= 1 && !near; dy++)
-        for (let dx = -1; dx <= 1 && !near; dx++) {
-          const yy = y + dy
-          const xx = x + dx
-          if (yy >= 0 && yy < h && xx >= 0 && xx < w && l.words[yy * w + xx] >= 64) near = true
-        }
-      if (near) ring.push(lum(y * w + x))
-    }
-  const text = core.length ? pct(core, 0.5) : null
-  const contrast = text === null || !ring.length ? null : fixed(pct(ring.map((r) => lumContrast(text, r)), 0.1))
+  const contrast = wordsContrast(l.full, l.words, w, h)
   if (!lines.length) problems.push({ kind: 'empty', text: 'The words didn’t come out in the picture.' })
   else {
     const least = Math.min(...heights)

@@ -281,3 +281,54 @@ describe('the signed link', () => {
     expect(verifyExport(a, exp, sig, (Number(exp) + 1) * 1000)).toBe(false)
   })
 })
+
+describe('what is coming up there (step 24c)', () => {
+  const at = (h: number) => new Date(Date.UTC(2026, 11, 20, h)).toISOString()
+  const QUEUE = {
+    days: 14,
+    timeZone: 'Europe/London',
+    calendar: `${PUB}/social/calendar`,
+    scheduled: [
+      { id: 'p2', at: at(15), words: 'Later', networks: ['linkedin'], state: 'scheduled', fromProducer: null, url: `${PUB}/social/p2/edit` },
+      { id: 'p1', at: at(9), words: '“Ship it.” — Sam', networks: ['instagram', 'linkedin'], state: 'scheduled', fromProducer: 'producer:ex_abc:pictures:set_1', url: `${PUB}/social/p1/edit`, accountId: 'secret' },
+      { id: 'p3', at: at(10), words: 'Elsewhere', networks: ['x'], state: 'scheduled', fromProducer: null, url: 'https://evil.example/p3' },
+      { id: 'p4', at: null, words: 'No time', networks: [], state: 'scheduled', fromProducer: null, url: `${PUB}/social/p4/edit` },
+    ],
+    waiting: [{ id: 'w1', at: null, words: 'Held', networks: ['threads'], state: 'waiting', fromProducer: 'producer:ex_abc', url: `${PUB}/social/approvals?open=w1` }],
+  }
+
+  it('a space not connected says so, and asks nobody', async () => {
+    const other = ((await client.json('POST', '/api/workspaces', { name: 'Quiet team' })).body as { id: string }).id
+    const r = await client.json('GET', `/api/publisher/spaces/${other}/queue`)
+    expect(r.body).toEqual({ connected: false })
+    expect(seen).toEqual([])
+  })
+
+  it('reads Publisher’s queue with the token, keeps only what is safe, sorted, and asks at most once a minute', async () => {
+    await connect()
+    seen = []
+    answer = () => json(200, QUEUE)
+    const r = await viewer.json<{ scheduled: Array<{ id: string; at: number; exportId: string | null }>; waiting: unknown[]; timeZone: string }>('GET', `/api/publisher/spaces/${workspaceId}/queue`)
+    expect(r.status).toBe(200)
+    expect(seen).toHaveLength(1)
+    expect(seen[0]).toMatchObject({ method: 'GET', url: `${PUB}/api/v1/social-posts/queue?days=14`, auth: `Bearer ${TOKEN}` })
+    // the other site's link and the scheduled post with no time are dropped; account ids never pass
+    expect(r.body.scheduled.map((p) => p.id)).toEqual(['p1', 'p2'])
+    expect(r.body.scheduled[0]).toEqual({ id: 'p1', at: Date.parse(at(9)), words: '“Ship it.” — Sam', networks: ['instagram', 'linkedin'], state: 'scheduled', exportId: 'ex_abc', url: `${PUB}/social/p1/edit` })
+    expect(r.body.waiting).toEqual([{ id: 'w1', at: null, words: 'Held', networks: ['threads'], state: 'waiting', exportId: 'ex_abc', url: `${PUB}/social/approvals?open=w1` }])
+    expect(r.body.timeZone).toBe('Europe/London')
+    await viewer.json('GET', `/api/publisher/spaces/${workspaceId}/queue`)
+    expect(seen).toHaveLength(1)
+    await viewer.json('GET', `/api/publisher/spaces/${workspaceId}/queue?fresh=1`)
+    expect(seen).toHaveLength(2)
+  })
+
+  it('an older Publisher, and a refusal, are said in words', async () => {
+    answer = () => json(404, { error: 'Not found' })
+    const r = await client.json<{ connected: boolean; error: string }>('GET', `/api/publisher/spaces/${workspaceId}/queue?fresh=1`)
+    expect(r.body).toEqual({ connected: true, error: 'Publisher at this address doesn’t share its queue yet. It needs updating.' })
+    answer = () => json(401, { error: 'no' })
+    const r2 = await client.json<{ error: string }>('GET', `/api/publisher/spaces/${workspaceId}/queue?fresh=1`)
+    expect(r2.body.error).toContain('refused the token')
+  })
+})
