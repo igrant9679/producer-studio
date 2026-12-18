@@ -1,6 +1,6 @@
 # The next roadmap, steps 25 to 29: see the live site, check it every night, finish the edges
 
-*Written 16 December 2026, the day step 24 went live. Status: **approved 16 December with every recommendation; step 25 live 17 December (7537c03); step 26 live 17 December (fe9b6c6); step 27 live 17 December (2515239), asked for before the week of nights was looked at (“go ahead with step 27”); step 28 live 17 December (3d4a7fd), waiting for the owner’s one real-phone check.**
+*Written 16 December 2026, the day step 24 went live. Status: **approved 16 December with every recommendation; step 25 live 17 December (7537c03); step 26 live 17 December (fe9b6c6); step 27 live 17 December (2515239), asked for before the week of nights was looked at (“go ahead with step 27”); step 28 live 17 December (3d4a7fd), waiting for the owner’s one real-phone check; step 29 live 18 December (b2bac33) after the owner decided the tiers from meyousocial.com: own keys after a 14-day trial with $10 of the server’s AI, and a read-only month before a person deletes an ended space. Roadmap 25–29 complete.**
 Steps 20 to 24 are in [roadmap-steps-20-24.md](roadmap-steps-20-24.md).*
 
 ## The short version

@@ -97,6 +97,7 @@ const AT_A_GLANCE = [
   ['17 Dec', 'Fix found by the first night: Add graphics’ AI answer was refused on the live site, so it only offered what a program finds; the AI picks the moments again', 'Live 17 Dec'],
   ['17 Dec', 'Step 27, Finish the edges: one names list for website and desktop, the assistant and agents answer from the guides, Publisher’s queue on the desktop, image templates in your brand, WebM and GIF proven, and the AI’s look at pictures', 'Live 17 Dec'],
   ['17 Dec', 'Step 28, Producer on a phone: record yourself in a phone’s browser, uploads that wait out a lost connection, and the share page, Ready to post and Results at phone width', 'Live 17 Dec'],
+  ['18 Dec', 'Step 29, what each membership gets: a free trial with $10 of the server’s AI, own keys once paid, a read-only month after a membership ends, and deletion only when a person says so', 'Live 18 Dec'],
 ]
 
 const SECTIONS = [
@@ -571,6 +572,20 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'What each membership gets, roadmap step 29 (live)',
+    intro: 'Deployed at 17:03 UTC on 18 December (b2bac33) while no jobs were running, live at 17:10 UTC. Built from the membership page on meyousocial.com and your three answers. Every tier gets the same Producer; what changes is whether a membership is a trial, paid, or ended. This completes roadmap steps 25 to 29.',
+    bullets: [
+      ['The free trial: ', 'runs on the server’s AI up to $10 for the whole 14 days, counted from the day it began. Only the server’s own keys count, never a key the member added. Usage shows “The free trial’s server AI (estimated)” as dollars used of $10. At $10 the AI stops with a plain message: add your own key in Settings → AI, and once one is added the AI carries on with it straight away, nothing else to choose. Everything that doesn’t need the AI keeps working. TRIAL_AI_USD on Railway changes the $10.'],
+      ['Paid members: ', 'use their own AI keys, as you chose. The server’s AI is off for them, and Usage and the Membership card say so, with a button to Settings → AI. A member who had the server’s AI on before today loses it now too. You, as an operator, can still turn it on for one space, and that sticks.'],
+      ['When a membership ends: ', 'the space is read-only for 30 days. People can open, watch, export, download and share, but nothing can be changed or uploaded and the AI doesn’t run. Every edit button is greyed with the reason, and a note at the top gives the date it ends, with “Renew its membership” for the owner. Renewing makes it a working space again.'],
+      ['Deletion, only when a person says so: ', 'after the 30 days the space appears on a new Operator tab, Ended memberships. You (or I, when you say) delete each one by typing its name. A member’s space from the website is their personal space, so deleting it gives them a new, empty one and their account stays. Nothing is deleted on its own, and no email is sent, until there is email to warn people first.'],
+      ['Spaces with no membership: ', 'nothing changes: a space that used the server’s AI before keeps it, as since 26 November.'],
+      ['Tested: ', 'Before release: type-check clean; core 762, desktop 77, server 1,410 and web 1,256 tests passed (two timing tests that failed on a busy machine passed when run again on their own). New tests cover the $10 limit, what counts towards it, own keys once paid, the read-only month, and the Operator’s delete. I broke each rule on purpose, twelve in all, and a test caught every one.'],
+      ['Also in What’s new: ', 'the trial’s AI in dollars, and a space that stays readable after its membership ends.'],
+      ['Waiting on the website: ', 'it must send “trialing” when a free trial starts. The new wording for the FAQ, the Producer page and four other pages that promised “built-in Claude” is drafted in the MeYouSocial Website session, waiting for your yes there. Both are below, under what I’m waiting on you for.'],
+    ],
+  },
+  {
     title: 'Producer on a phone, roadmap step 28 (live)',
     intro: 'Deployed at 4:56 PM on 17 December (3d4a7fd) while no jobs were running, live at 4:58 PM. You can now record yourself and do the jobs that don’t need a desk from a phone’s browser. Editing stays on a computer, and there is no app in the app stores, as agreed.',
     bullets: [
@@ -581,7 +596,7 @@ const SECTIONS = [
       ['Tested: ', '3,495 automatic tests pass in Producer. One voice test that measures time failed while the whole set ran on this busy computer and passes on its own. New tests cover the camera choices, the screen kept on, tap to hold, the smaller pieces, waiting for the connection, and a stopped recording upload carrying on; I took each fix out again to see its test fail.'],
       ['Not checked: ', 'a real phone. This computer can only pretend to be one. Your check is below, under what I’m waiting on you for.'],
       ['Also in What’s new: ', 'recording on a phone, uploads that survive a weak connection, and approving, posting and checking results from a phone.'],
-      ['Next: ', 'step 29, what each membership gets, when you decide what each tier includes.'],
+      ['Next: ', 'step 29, what each membership gets (live 18 December, above).'],
     ],
   },
   {
@@ -1090,7 +1105,8 @@ const WAITING = [
   ['Choose the rehearsal’s monthly limit. ', 'One night cost $3.52 of the server’s AI. $20 a month runs the first five or six nights of each month; about $110 runs every night. Keep $20, or set REHEARSAL_MONTHLY_USD on Railway (Producer Studio service) to the amount you want.'],
   ['Look at Operator → Nightly rehearsal now and then. ', 'On producerstudio.app, Operator → Nightly rehearsal. A failed night is the first thing on the Operator page. In a week we look at the nights together, as agreed.'],
   ['Look at Operator → Live site. ', 'On producerstudio.app, open Operator and the Live site tab. Tell me if a number looks wrong to you, or if there is something you want counted that isn’t.'],
-  ['Check the monthly AI limit for a space. ', 'A membership includes the server’s AI, and the monthly limit is off unless it is set. On producerstudio.app open Usage and look at “This space’s AI tokens this month”. If it shows no limit, set AI_TOKENS_PER_MONTH_PER_WORKSPACE on Railway.'],
+  ['Have the website send “trialing” for a free trial. ', 'The Accounts plugin (not installed yet) must send status “trialing” when a 14-day trial starts, then “active” at the first payment. Without it, a new member is treated as paid: own keys from day one. The contract says how (docs/integrations/meyousocial.md in Producer).'],
+  ['Approve the new wording on meyousocial.com. ', 'The Producer page, the FAQ and four other pages promised built-in Claude, but paid members now use their own keys, as you chose. The MeYouSocial Website session has drafted every change, and the legal pages’ “we confirm the deletion by email” too. Nothing changes on the site until you say so there. It also found that Publisher shuts an ended workspace completely, though the site promises 30 read-only days; that is your call.'],
   ['Send videos through Publisher so Results has something to show. ', 'Connect the space (below), send finished videos from Ready to post, and approve them in Publisher. Numbers follow within a day or so of posting, comparisons after a week and five other videos on the account.'],
   ['Send one video for approval. ', 'On producerstudio.app, open a project with an export, press Share, tick Ask for approval and send the link to somebody you trust. Tell me what they found unclear.'],
   ['Search your own footage. ', 'On producerstudio.app, Library → Assets, type something you know is in one of your recordings. Tell me what it missed and what it showed by mistake. I could only measure it on public photographs and interviews.'],
@@ -1118,7 +1134,7 @@ const WAITING = [
   ['Add your OpenRouter key when you’re ready. ', 'Paste it into Railway as OPENROUTER_API_KEY on the Producer Studio service; until then OpenRouter works only with a space’s own key. Switching the server’s AI to OpenRouter (Operator → AI) is a separate choice for later.'],
   ['Re-assemble the paper boat film and check the joins. ', 'Re-assembling reuses every clip, so Google makes no new ones. Then export it and tell me how the joins look, and whether I can delete the film.'],
   ['Answer the website session. ', 'Give it the go-ahead for the WordPress plugin, and decide: whether to add a pick-your-tools step for Member and Contributor; whether the 14-day free trials get the tools (trials run on the server’s AI at your cost); and whether you can edit wp-config.php.'],
-  ['Decide when you’re ready: ', 'what each membership tier gets in Producer Studio (for example monthly AI clip seconds or storage), and an email service (Producer Studio sends no email today; invitations, finished jobs and approvals would all use it).'],
+  ['Decide when you’re ready: ', 'an email service. Producer Studio sends no email today; invitations, finished jobs, approvals, and a warning before an ended space is deleted would all use it.'],
 ]
 
 const WAITING_OTHER = [
@@ -1195,6 +1211,7 @@ const HISTORY = [
   ['17 Dec 2026', 'Step 26, the nightly rehearsal, built, tested and deployed (fe9b6c6, “go ahead with step 26”); its first night ran on the live site the same night. Off the list: the AI key for the scoring, Draw one picture and Try Add graphics (each night does them). Its first night (3:09 AM, 32 minutes, $3.52) passed every step but graphics, which found Add graphics’ AI answer refused on the live site; fixed and deployed (bf695fa, live 4:23 AM). Work stops here, as agreed, to look at a week of nights.'],
   ['17 Dec 2026', 'Step 27, Finish the edges, built, tested and deployed (2515239, “go ahead with step 27”): one names list for website and desktop, guides for the assistant and agents, Publisher’s queue on the desktop, image templates, WebM and GIF proven (and checked every night), the AI’s look at pictures.'],
   ['17 Dec 2026', 'Step 28, Producer on a phone, built, tested and deployed (3d4a7fd, “go ahead with step 28”): record yourself in a phone’s browser, uploads that wait out a lost connection, and the review page, Ready to post and Results fixed at phone width.'],
+  ['18 Dec 2026', 'Step 29, what each membership gets, built, tested and deployed (b2bac33) from the membership page and the owner’s answers (own keys after the trial; $10 of AI per trial; read-only, deletion asked): roadmap 25–29 complete.'],
 ]
 
 // ---------------------------------------------------------------- layout

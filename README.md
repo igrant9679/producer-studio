@@ -22,6 +22,7 @@ Writeups for the owner, kept apart from the app's code: this `reports` branch ne
 - **[plans/roadmap-steps-25-29.md](plans/roadmap-steps-25-29.md)**: the next roadmap (what happens on the live site, a nightly
   rehearsal, finish the edges, Producer on a phone, what each membership gets), written on 16 December and approved the
   same day with every recommendation; what happens on the live site (25), the nightly rehearsal (26), finish the
-  edges (27) and Producer on a phone (28) are live; 28 waits for one check on a real phone.
+  edges (27), Producer on a phone (28) and what each membership gets (29) are live: the roadmap is complete. 28 waits
+  for one check on a real phone; 29 needs the website to send `trialing` for a free trial.
 - `weekly-writeup.cjs` makes the document: its content is the data at the top. Edit it, then run
   `node weekly-writeup.cjs Producer-Studio-weekly.docx` with the `docx` npm package on the module path.
