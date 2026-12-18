@@ -1,6 +1,6 @@
 # The next roadmap, steps 30 to 34: ready for the first members
 
-*Written 18 December 2026, the day step 29 went live. Status: **waiting for the owner's decisions** (below).
+*Written 18 December 2026, the day step 29 went live. Status: **approved 18 December with every recommendation** ("approved with every recommendation, go ahead with step 30"); email went live the same day (Resend, notifications@producerstudio.app); **step 30 live 18 December (04a0a2d), desktop 0.10.0 released.** Next: step 31.
 Steps 25 to 29 are in [roadmap-steps-25-29.md](roadmap-steps-25-29.md).*
 
 ## The short version

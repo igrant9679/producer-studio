@@ -98,6 +98,9 @@ const AT_A_GLANCE = [
   ['17 Dec', 'Step 27, Finish the edges: one names list for website and desktop, the assistant and agents answer from the guides, Publisher’s queue on the desktop, image templates in your brand, WebM and GIF proven, and the AI’s look at pictures', 'Live 17 Dec'],
   ['17 Dec', 'Step 28, Producer on a phone: record yourself in a phone’s browser, uploads that wait out a lost connection, and the share page, Ready to post and Results at phone width', 'Live 17 Dec'],
   ['18 Dec', 'Step 29, what each membership gets: a free trial with $10 of the server’s AI, own keys once paid, a read-only month after a membership ends, and deletion only when a person says so', 'Live 18 Dec'],
+  ['18 Dec', 'The next roadmap (steps 30 to 34) written', 'Approved 18 Dec'],
+  ['18 Dec', 'Email: invitations, password resets and notices sent from notifications@producerstudio.app through Resend, with an optional reply-to address', 'Live 18 Dec'],
+  ['18 Dec', 'Step 30, the Windows app catches up: desktop 0.10.0 with everything since 0.9.2, Find it in your footage looking at pictures on the computer, and memberships in the app', 'Released 18 Dec'],
 ]
 
 const SECTIONS = [
@@ -569,6 +572,28 @@ const SECTIONS = [
       ['The scoring: ', 'a program on this computer runs Producer’s own AI on three 20-minute recordings and four drawn scenes: which take is kept, shorts picked twice to see if they agree, graphics and cutaways, the words to post, and what it cost. I have only run it with made-up answers, so there are no scores yet. It stops before it reaches the limit.'],
       ['Tested: ', '3,308 automatic tests pass in Producer. I planted 55 deliberate faults in the crash reports’ code. The tests catch all but one, a lock for two reports arriving at the same instant, which needs the live kind of database to show. On a local copy I made three pages crash: each was reported once, with the right line of code and nothing private.'],
       ['Worth knowing: ', 'a crash is only reported by people using this version or later. An error whose wording isn’t the browser’s own has its message left out, because it could hold something private; the line of code is still there.'],
+    ],
+  },
+  {
+    title: 'The Windows app catches up, roadmap step 30 (released)',
+    intro: 'Deployed at 5:54 PM on 18 December (04a0a2d) while no jobs were running. GitHub built desktop 0.10.0, installed it on a clean Windows machine, started it and checked the picture model answers, then published it at 6:05 PM. Nothing was run on this computer.',
+    bullets: [
+      ['What the app gained: ', 'everything on the website from 12 to 18 December that works on a computer: cuts placed by listening, clean-up that keeps the take you finished, recipes, conversations, names spelled right, faster exports, pictures to post, image templates and guides that answer.'],
+      ['Find it in your footage, on the computer: ', 'the app now carries the picture model the website has, so a search finds what is seen as well as what is said. It looks at pictures on the computer, with nothing sent anywhere. The installer is 1.3 GB because of it, about 260 MB more than 0.9.2.'],
+      ['No surprise downloads: ', 'I found that a computer linked to your account would have downloaded every clip from the website just to look at it. It now looks only at clips already on the computer. For a space on the website, the search asks the website while online, which has looked at every clip, and uses the computer’s own answer offline.'],
+      ['Memberships in the app: ', 'a space whose membership ended on the website is read-only in the app too, with the same note and the same things still allowed: open, watch, export, download, renew. The app hears it at each sync and remembers it offline and after a restart. Members shows the membership, and Renew opens the website. A space only on the computer has none and is unchanged.'],
+      ['Stays on the website: ', 'Results, Send to Publisher, Settings → Agents, share links that ask for approval, and recording on a phone. The release notes say so.'],
+      ['Tested: ', 'Every automatic test passes in Producer (3,510). New tests run a real website server and a linked desktop: the website ends a membership, the desktop goes read-only, stays so offline and after a restart, works again when renewed, and forgets it on unlinking. Others cover a clip only in the cloud being left alone and the search going to the website. I broke each of the three on purpose, and a test caught every one.'],
+      ['Also found: ', 'the test I wrote for the reply-to setting had a type error, missed because I read only the end of the check’s output. Fixed; the live server wasn’t affected (it doesn’t build tests). I now read the check’s exit code.'],
+    ],
+  },
+  {
+    title: 'Email (live 18 December)',
+    intro: 'You made a Resend account, added its three records to producerstudio.app’s DNS in Railway (with a DMARC record), and set RESEND_API_KEY and MAIL_FROM on Railway. Resend shows the domain as verified, and I checked the records from outside.',
+    bullets: [
+      ['From: ', 'Producer Studio <notifications@producerstudio.app>. Invitations, password resets, email checks, review notices and a failed rehearsal night are now sent.'],
+      ['Replies: ', 'notifications@ has no mailbox. A new setting, MAIL_REPLY_TO on Railway, sends replies to an inbox you read (live 18 December, 309ae77). Railway’s Email Forwarding for the domain would also do.'],
+      ['Still to try: ', 'Forgot password? on the sign-in page with your own address, or an invite from Members in a team space.'],
     ],
   },
   {
@@ -1102,7 +1127,10 @@ const SECTIONS = [
 
 const WAITING = [
   ['Try Producer on your phone (optional, about five minutes). ', 'Open producerstudio.app in your phone’s browser and sign in. On Home press Record yourself, allow the camera and microphone, try the back camera and Sideways, then record 30 seconds with a line or two in the teleprompter and press Use this recording. Tell me what was awkward: a button hard to reach, words too small, the picture the wrong way round, the screen going dark. If you can, open a review link on the phone too and press Approve.'],
-  ['Choose the rehearsal’s monthly limit. ', 'One night cost $3.52 of the server’s AI. $20 a month runs the first five or six nights of each month; about $110 runs every night. Keep $20, or set REHEARSAL_MONTHLY_USD on Railway (Producer Studio service) to the amount you want.'],
+  ['Install the Windows app 0.10.0. ', 'From the GitHub release (Producer-Studio-Setup-0.10.0.exe), over whatever version you have. Link it to your account if it isn’t, search your footage for something you know is in a clip, and tell me if anything you used before is missing.'],
+  ['Set the rehearsal’s limit to $30. ', 'As approved: REHEARSAL_MONTHLY_USD = 30 on Railway (Producer Studio service). Saving restarts the server, so check that https://producerstudio.app/api/health shows "running":0 first.'],
+  ['Try the email. ', 'Forgot password? on the sign-in page with your own address, or invite yourself from Members in a team space. If nothing arrives, Resend → Logs says why; send me a screenshot.'],
+  ['Choose where replies go. ', 'Set MAIL_REPLY_TO on Railway to an inbox you read (for example Producer Studio <you@yourdomain>), or forward notifications@producerstudio.app with Railway’s Email Forwarding on the domain page.'],
   ['Look at Operator → Nightly rehearsal now and then. ', 'On producerstudio.app, Operator → Nightly rehearsal. A failed night is the first thing on the Operator page. In a week we look at the nights together, as agreed.'],
   ['Look at Operator → Live site. ', 'On producerstudio.app, open Operator and the Live site tab. Tell me if a number looks wrong to you, or if there is something you want counted that isn’t.'],
   ['Have the website send “trialing” for a free trial. ', 'The Accounts plugin (not installed yet) must send status “trialing” when a 14-day trial starts, then “active” at the first payment. Without it, a new member is treated as paid: own keys from day one. The contract says how (docs/integrations/meyousocial.md in Producer).'],
@@ -1116,7 +1144,6 @@ const WAITING = [
   ['Connect a space to Publisher. ', 'In Publisher, Settings → API tokens, make a token with write access. In Producer, Settings → Publisher, paste https://myspublisher.app and the token, press Connect, then Send to Publisher on a finished video in Ready to post. Tell me if the post on Publisher’s Approvals has the right words for each network.'],
   ['Try Make shorts on a long recording. ', 'The rehearsal checks every night that shorts are whole sentences and the right length; only you can say whether they are good. On producerstudio.app, Create new → Make shorts from a recording, with a talk or webinar of yours. Tell me whether the AI’s picks are the moments you would have picked, and whether the hooks sound like you.'],
   ['Try the cut-out on one of your recordings. ', 'On producerstudio.app, select a recording of yourself, open the Smart tab, press Preview on a still to see the edge first, then Replace the background with your brand colour; or right-click a title over the recording and choose Put the person in front. Tell me how the edge looks around your hair and hands, and how long it took.'],
-  ['Install the Windows app 0.9.2. ', 'From the GitHub release (Producer-Studio-Setup-0.9.2.exe), over whatever version you have. Then click Voice Studio → Engine → Update. Tell me if anything you used before is missing; if the engine update fails, send me the Engine tab’s log and the exact message on screen.'],
   ['Look at What’s new. ', 'Next time you open producerstudio.app the banner lists this week’s changes. Tell me if a description is unclear or a “where” is wrong.'],
   ['Try a website in a video. ', 'On producerstudio.app, a new video from an idea about your own product: set one scene’s On screen to “Show a website”, give your page’s address and tick that it’s yours. Tell me if the scroll stops in the wrong places.'],
   ['Try physics in a video. ', 'On producerstudio.app, a new video from an idea where things fall or pile up (say, a to-do list that collapses under its own weight). Tell me if the motion looks wrong, too slow or too fast.'],
@@ -1134,7 +1161,6 @@ const WAITING = [
   ['Add your OpenRouter key when you’re ready. ', 'Paste it into Railway as OPENROUTER_API_KEY on the Producer Studio service; until then OpenRouter works only with a space’s own key. Switching the server’s AI to OpenRouter (Operator → AI) is a separate choice for later.'],
   ['Re-assemble the paper boat film and check the joins. ', 'Re-assembling reuses every clip, so Google makes no new ones. Then export it and tell me how the joins look, and whether I can delete the film.'],
   ['Answer the website session. ', 'Give it the go-ahead for the WordPress plugin, and decide: whether to add a pick-your-tools step for Member and Contributor; whether the 14-day free trials get the tools (trials run on the server’s AI at your cost); and whether you can edit wp-config.php.'],
-  ['Decide when you’re ready: ', 'an email service. Producer Studio sends no email today; invitations, finished jobs, approvals, and a warning before an ended space is deleted would all use it.'],
 ]
 
 const WAITING_OTHER = [
@@ -1212,6 +1238,10 @@ const HISTORY = [
   ['17 Dec 2026', 'Step 27, Finish the edges, built, tested and deployed (2515239, “go ahead with step 27”): one names list for website and desktop, guides for the assistant and agents, Publisher’s queue on the desktop, image templates, WebM and GIF proven (and checked every night), the AI’s look at pictures.'],
   ['17 Dec 2026', 'Step 28, Producer on a phone, built, tested and deployed (3d4a7fd, “go ahead with step 28”): record yourself in a phone’s browser, uploads that wait out a lost connection, and the review page, Ready to post and Results fixed at phone width.'],
   ['18 Dec 2026', 'Step 29, what each membership gets, built, tested and deployed (b2bac33) from the membership page and the owner’s answers (own keys after the trial; $10 of AI per trial; read-only, deletion asked): roadmap 25–29 complete.'],
+  ['18 Dec 2026', 'The next roadmap, steps 30 to 34, written (“write up the next roadmap”): the Windows app catches up, a trial member’s first ten minutes, the rehearsal takes over the list, Producer in your AI chat, a brand kit from your website.'],
+  ['18 Dec 2026', 'Email set up by the owner (Resend, notifications@producerstudio.app, DNS records in Railway, verified); a reply-to setting added on request (309ae77, “add the reply-to setting”, “yes, deploy it”).'],
+  ['18 Dec 2026', 'Roadmap steps 30 to 34 approved with every recommendation (“approved with every recommendation, go ahead with step 30”): the order as written, the rehearsal’s limit at $30 a month, email before the first members (done), connect Claude or ChatGPT before step 33, stop once after step 31.'],
+  ['18 Dec 2026', 'Step 30, the Windows app catches up, built, tested and released as desktop 0.10.0 (04a0a2d).'],
 ]
 
 // ---------------------------------------------------------------- layout
