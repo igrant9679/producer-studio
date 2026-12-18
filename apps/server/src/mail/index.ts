@@ -14,23 +14,26 @@ export interface Mail {
 
 export interface MailTransport {
   readonly name: string
-  send(mail: Mail & { from: string }): Promise<void>
+  /** replyTo: where replies go (MAIL_REPLY_TO); absent = to the sender. */
+  send(mail: Mail & { from: string; replyTo?: string }): Promise<void>
 }
 
-let override: { transport: MailTransport; from: string } | null | undefined
+type Sender = { transport: MailTransport; from: string; replyTo?: string }
+
+let override: Sender | null | undefined
 let cached: { key: string; transport: MailTransport } | undefined
 
 /** Tests: use this transport (null = mail off; undefined = back to the configuration). */
-export function setMailTransport(t: MailTransport | null | undefined, from = 'Producer Studio <test@example.com>') {
-  override = t === undefined ? undefined : t === null ? null : { transport: t, from }
+export function setMailTransport(t: MailTransport | null | undefined, from = 'Producer Studio <test@example.com>', replyTo?: string) {
+  override = t === undefined ? undefined : t === null ? null : { transport: t, from, ...(replyTo ? { replyTo } : {}) }
 }
 
-function current(): { transport: MailTransport; from: string } | null {
+function current(): Sender | null {
   if (override !== undefined) return override
   const m = ctx().config.mail
   if (!m) return null
   if (cached?.key !== m.resendApiKey) cached = { key: m.resendApiKey, transport: resendTransport(m.resendApiKey) }
-  return { transport: cached.transport, from: m.from }
+  return { transport: cached.transport, from: m.from, ...(m.replyTo ? { replyTo: m.replyTo } : {}) }
 }
 
 /** Whether this server sends mail at all. */
@@ -43,7 +46,7 @@ export async function sendMail(mail: Mail): Promise<boolean> {
   const t = current()
   if (!t) return false
   try {
-    await t.transport.send({ ...mail, from: t.from })
+    await t.transport.send({ ...mail, from: t.from, ...(t.replyTo ? { replyTo: t.replyTo } : {}) })
     return true
   } catch (err) {
     log.warn('mail: not sent', { via: t.transport.name, subject: mail.subject, err: err instanceof Error ? err.message : String(err) })

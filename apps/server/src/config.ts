@@ -121,7 +121,8 @@ export interface Config {
   /** Where the renderer keeps the frames it extracted, between exports (on the data volume, not the container's disk). */
   renderCacheDir: string
   /** Outgoing mail through Resend's HTTP API (Railway blocks SMTP). Unset = no mail: the app shows links instead. */
-  mail?: { resendApiKey: string; from: string }
+  /** replyTo (MAIL_REPLY_TO): where a member's reply goes when the sender's address has no mailbox; unset = the sender. */
+  mail?: { resendApiKey: string; from: string; replyTo?: string }
   /** Abuse brakes and quotas (cloud). Counted in Postgres, so they hold across replicas; 0 turns one off. */
   limits: {
     /** AI requests in one workspace per day; AI tokens (in + out) per workspace and per user per calendar month (UTC). */
@@ -298,7 +299,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     hwEncode: env.HW_ENCODE?.trim() || 'off',
     renderCacheDir: env.RENDER_CACHE_DIR?.trim() || path.join(dataDir, 'cache', 'render-frames'),
     // both are needed (Resend only sends from a verified domain); the desktop app never sends mail
-    mail: mode === 'cloud' && env.RESEND_API_KEY?.trim() && env.MAIL_FROM?.trim() ? { resendApiKey: env.RESEND_API_KEY.trim(), from: env.MAIL_FROM.trim() } : undefined,
+    mail:
+      mode === 'cloud' && env.RESEND_API_KEY?.trim() && env.MAIL_FROM?.trim()
+        ? { resendApiKey: env.RESEND_API_KEY.trim(), from: env.MAIL_FROM.trim(), ...(env.MAIL_REPLY_TO?.trim() ? { replyTo: env.MAIL_REPLY_TO.trim() } : {}) }
+        : undefined,
     limits: {
       aiPerDay: envInt(env, 'AI_CALLS_PER_DAY', 200),
       aiPerMinute: envInt(env, 'AI_CALLS_PER_MINUTE', 20),

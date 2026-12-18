@@ -12,7 +12,7 @@ export function resendTransport(apiKey: string, fetchImpl: typeof fetch = fetch)
       const res = await fetchImpl(RESEND_URL, {
         method: 'POST',
         headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ from: m.from, to: [m.to], subject: m.subject, html: m.html, text: m.text }),
+        body: JSON.stringify({ from: m.from, to: [m.to], subject: m.subject, html: m.html, text: m.text, ...(m.replyTo ? { reply_to: m.replyTo } : {}) }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       })
       if (!res.ok) {

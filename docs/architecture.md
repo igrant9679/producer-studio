@@ -290,7 +290,7 @@ and comment.
 ### Accounts and mail (migration v12; contract in `packages/core/src/account.ts`)
 - **Mail** (`apps/server/src/mail/`): one HTTP transport, Resend's API through plain `fetch` (Railway blocks SMTP).
   On only when `RESEND_API_KEY` and `MAIL_FROM` are both set, and never on the desktop; `GET /api/system` says
-  `mail`. Off, nothing is sent: invites hand back their link to copy, and Forgot password says the server sends no
+  `mail`. `MAIL_REPLY_TO` (optional) sets where replies go, for a sender address with no mailbox behind it. Off, nothing is sent: invites hand back their link to copy, and Forgot password says the server sends no
   mail. Every message (`mail/messages.ts`) is plain HTML plus text and names the app and the space. A mail that can't
   be sent is logged, never thrown. Tests swap the transport with `setMailTransport`.
 - **Invites**: emailed on creation and on Resend (`POST …/invites/:token/resend`, a fresh 7 days, at most once a

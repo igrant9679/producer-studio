@@ -57,6 +57,27 @@ describe('the mail transport', () => {
     expect(JSON.parse(calls[0].init.body as string)).toEqual({ from: 'Studio <a@b.c>', to: ['x@y.z'], subject: 'Hi', html: '<p>Hi</p>', text: 'Hi' })
     const refused = (async () => new Response('{"message":"domain not verified"}', { status: 403 })) as unknown as typeof fetch
     await expect(resendTransport('re_test', refused).send({ from: 'a@b.c', to: 'x@y.z', subject: 's', html: 'h', text: 't' })).rejects.toThrow(/403: domain not verified/)
+    // MAIL_REPLY_TO goes to Resend as reply_to
+    await resendTransport('re_test', ok).send({ from: 'a@b.c', replyTo: 'Help <help@b.c>', to: 'x@y.z', subject: 's', html: 'h', text: 't' })
+    expect(JSON.parse(calls[1].init.body as string).reply_to).toBe('Help <help@b.c>')
+  })
+
+  it('sends with MAIL_REPLY_TO when it is set, and without a reply-to when it is not', async () => {
+    const { loadConfig } = await import('../config')
+    const env = { RESEND_API_KEY: 're_x', MAIL_FROM: 'S <notifications@x.y>' }
+    expect(loadConfig({ ...env, MAIL_REPLY_TO: ' Help <help@x.y> ' } as NodeJS.ProcessEnv).mail).toEqual({ resendApiKey: 're_x', from: 'S <notifications@x.y>', replyTo: 'Help <help@x.y>' })
+    expect(loadConfig({ ...env, MAIL_REPLY_TO: '  ' } as NodeJS.ProcessEnv).mail).toEqual({ resendApiKey: 're_x', from: 'S <notifications@x.y>' })
+    expect(loadConfig({ MAIL_REPLY_TO: 'help@x.y' } as NodeJS.ProcessEnv).mail).toBeUndefined()
+    const m = await mail()
+    const sent: Array<Record<string, unknown>> = []
+    const fake = { name: 'fake', send: async (x: Record<string, unknown>) => void sent.push(x) }
+    m.setMailTransport(fake, 'S <notifications@x.y>', 'help@x.y')
+    expect(await m.sendMail({ to: 'a@b.c', subject: 's', html: 'h', text: 't' })).toBe(true)
+    m.setMailTransport(fake, 'S <notifications@x.y>')
+    expect(await m.sendMail({ to: 'a@b.c', subject: 's', html: 'h', text: 't' })).toBe(true)
+    m.setMailTransport(undefined)
+    expect(sent[0]).toMatchObject({ from: 'S <notifications@x.y>', replyTo: 'help@x.y' })
+    expect(sent[1]).not.toHaveProperty('replyTo')
   })
 
   it('is off unless RESEND_API_KEY and MAIL_FROM are both set, and the desktop never mails', async () => {
