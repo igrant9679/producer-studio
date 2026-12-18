@@ -1,7 +1,7 @@
 // Stage everything the packaged app ships outside app.asar, under apps/desktop/build/stage/:
 //   server/server.mjs          apps/server bundled with esbuild (native/wasm-heavy packages left external)
 //   server/node_modules/       only those external packages + their dependency closure (this platform's binaries only)
-//   server/scripts/            tts-worker.mjs, mcp-server.mjs (plain Node scripts, run with Electron-as-Node)
+//   server/scripts/            tts-worker.mjs, mcp-server.mjs, look-worker.mjs (plain Node scripts, run with Electron-as-Node)
 //   server/skill/              vendored producer-pipeline skill (looks + house rules)
 //   server/runtime.js          packages/core runtime bundle used by exports (no esbuild at runtime)
 //   server/vendor/anidoodle/   the AI-drawing sandbox's media bundle (Apache-2.0) with its LICENSE and NOTICE
@@ -15,7 +15,7 @@
 //   server/vendor/voices/      who speaks when: pyannote segmentation-3.0 (MIT) and WeSpeaker ResNet34-LM (CC BY 4.0), with their notes
 //   server/vendor/yunet/       YuNet, which finds faces (MIT) with its LICENSE
 //   web/                       apps/web/dist without sourcemaps
-//   tools/                     whisper.cpp + its two models, Kokoro-82M ONNX, chrome-headless-shell (from build/tools,
+//   tools/                     whisper.cpp + its two models, Kokoro-82M ONNX, chrome-headless-shell, SigLIP 2 (from build/tools,
 //                              filled by scripts/fetch-tools.mjs)
 // Nothing from .data, logs, tests or personal paths is copied.
 import fs from 'node:fs'
@@ -68,7 +68,7 @@ await build({
 
 // ---- 2. scripts, skill, runtime, package.json ----
 fs.mkdirSync(path.join(out, 'scripts'), { recursive: true })
-for (const f of ['tts-worker.mjs', 'mcp-server.mjs']) fs.copyFileSync(path.join(serverSrc, 'scripts', f), path.join(out, 'scripts', f))
+for (const f of ['tts-worker.mjs', 'mcp-server.mjs', 'look-worker.mjs']) fs.copyFileSync(path.join(serverSrc, 'scripts', f), path.join(out, 'scripts', f))
 fs.cpSync(path.join(serverSrc, 'skill'), path.join(out, 'skill'), { recursive: true })
 // the music composer runs as its own process (plain JS, not bundled); the sound effects are files
 fs.cpSync(path.join(serverSrc, 'scripts', 'music'), path.join(out, 'scripts', 'music'), { recursive: true, filter: (f) => !f.endsWith('.d.ts') })

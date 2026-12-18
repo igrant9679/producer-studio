@@ -170,6 +170,11 @@ const DEVICE_ROUTES: Array<[string, RegExp]> = [
   ['PATCH|DELETE', /^\/api\/workspaces\/[^/]+\/names\/[^/]+$/],
   // and what is coming up in Publisher for a cloud space, to read (desktop/settings-proxy.ts, step 27)
   ['GET', /^\/api\/publisher\/spaces\/[^/]+\/queue$/],
+  // and Find it in your footage for a cloud space, which the cloud has looked through (desktop/settings-proxy.ts, step 30a)
+  ['GET', /^\/api\/footage(\/search)?$/],
+  // and a cloud space's membership, to read and (owners) to renew on the website (desktop/settings-proxy.ts, step 30b)
+  ['GET', /^\/api\/workspaces\/[^/]+\/membership$/],
+  ['POST', /^\/api\/workspaces\/[^/]+\/membership\/claim$/],
   // and the media library, read-only and the same for everyone (services/media-library.ts, the library on a desktop)
   ['GET', /^\/api\/(music|clips)$/],
   ['GET', /^\/api\/music\/[a-z0-9-]+\/preview$/],

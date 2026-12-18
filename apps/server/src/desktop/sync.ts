@@ -35,6 +35,7 @@ import { type FailureKind, addNotice, clearFailure, clearFailures, clearSync, de
 import { adoptCloudIdentity, localUserId } from './identity'
 import { applyFont, applyFontDelete, applyKit, applyKitDelete, dropUnseenBrand, pushBrandDelete, pushBrandExtras } from './brand-sync'
 import { refreshNames } from './names'
+import { forgetReadOnly, refreshReadOnly } from './membership'
 import { clearLink, cloud, linkInfo, loadLink, saveLink } from './link'
 import { SyncLock } from './lock'
 import { MULTIPART_FROM_BYTES, UploadBoard, inLanes, sendFile } from './uploads'
@@ -738,6 +739,7 @@ export class SyncEngine {
     if (link && c) await c.json('DELETE', `/api/devices/${encodeURIComponent(link.deviceId)}`, undefined, 10_000).catch(() => undefined)
     stopFollowing()
     await clearLink()
+    await forgetReadOnly()
     this.state = 'unlinked'
     this.error = undefined
     void this.emit()
@@ -793,6 +795,11 @@ export class SyncEngine {
       await pushBrandExtras(c, new Set((await kvGet<string[]>('cloudWorkspaces')) ?? []), (kind, id, name, fn) => this.item(kind, id, name, fn), (kind, id) => this.resolved(kind, id))
       // each cloud space's names list, kept here for the transcript and the AI when offline (step 27)
       await refreshNames(c, (await kvGet<string[]>('cloudWorkspaces')) ?? [])
+      // which of them the website has made read-only (a membership that ended, step 30b)
+      await refreshReadOnly(c, (await kvGet<string[]>('cloudWorkspaces')) ?? []).catch((err) => {
+        if (err instanceof CloudError && (err.offline || err.status === 401)) throw err
+        log.warn('desktop: couldn’t read which spaces are read-only', { err: String(err) })
+      })
       // small clips first, then projects, so one big file never holds up the rest; big files go up after, in the
       // background, a few at a time (the cloud already lists them as uploading)
       const big = await this.pushAssets(c)

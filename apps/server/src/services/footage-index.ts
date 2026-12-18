@@ -29,6 +29,17 @@ export const LOOK_SHARE = 0.7
 const LEASE_MS = 10 * 60_000
 const MAX_ATTEMPTS = 3
 const RETRY_AFTER_MS = 10 * 60_000
+/** A clip whose file isn't on this computer (a linked desktop, step 30a) is asked about again after this. */
+const AWAY_RECHECK_MS = 24 * 3600_000
+
+/**
+ * A linked desktop (step 30a): whether a clip's file is only in the cloud, so looking at it would download it. Such a
+ * clip is left ("away", checked again a day later); the cloud has looked at it, and a cloud space's search asks there.
+ */
+let onlyElsewhere: ((a: AssetRow, key: string) => Promise<boolean>) | undefined
+export function setLookElsewhere(fn: typeof onlyElsewhere) {
+  onlyElsewhere = fn
+}
 
 /** Clips whose pictures can be looked at. */
 const lookable = () => and(inArray(assets.kind, ['video', 'image']), eq(assets.status, 'ready'), isNull(assets.trashedAt), inArray(assets.origin, LOOKED_AT), ne(assets.mime, 'image/svg+xml'))
@@ -43,6 +54,7 @@ const wanting = (now: number): SQL =>
     stale(),
     and(eq(footageIndex.status, 'working'), lt(footageIndex.lockedAt, now - LEASE_MS), lt(footageIndex.attempts, MAX_ATTEMPTS)),
     and(eq(footageIndex.status, 'error'), lt(footageIndex.attempts, MAX_ATTEMPTS), lt(footageIndex.updatedAt, now - RETRY_AFTER_MS)),
+    and(eq(footageIndex.status, 'away'), lt(footageIndex.updatedAt, now - AWAY_RECHECK_MS)),
   )!
 
 /** The newest clip wanting a look, taken by this process; null when there is none. */
@@ -64,7 +76,7 @@ export async function claimClip(now = Date.now()): Promise<AssetRow | null> {
       .onConflictDoUpdate({
         target: footageIndex.assetId,
         set: { ...mine, attempts: sql`CASE WHEN ${footageIndex.model} = ${LOOK_MODEL} AND ${footageIndex.sourceKey} = ${a.sourceKey} THEN ${footageIndex.attempts} + 1 ELSE 1 END` },
-        setWhere: sql`${footageIndex.model} <> ${LOOK_MODEL} OR ${footageIndex.sourceKey} <> ${a.sourceKey} OR (${footageIndex.status} = 'working' AND ${footageIndex.lockedAt} < ${now - LEASE_MS}) OR (${footageIndex.status} = 'error' AND ${footageIndex.updatedAt} < ${now - RETRY_AFTER_MS})`,
+        setWhere: sql`${footageIndex.model} <> ${LOOK_MODEL} OR ${footageIndex.sourceKey} <> ${a.sourceKey} OR (${footageIndex.status} = 'working' AND ${footageIndex.lockedAt} < ${now - LEASE_MS}) OR (${footageIndex.status} = 'error' AND ${footageIndex.updatedAt} < ${now - RETRY_AFTER_MS}) OR (${footageIndex.status} = 'away' AND ${footageIndex.updatedAt} < ${now - AWAY_RECHECK_MS})`,
       })
       .returning({ id: footageIndex.assetId })
       .catch(() => []) // deleted between the two
@@ -89,7 +101,7 @@ async function twinOf(a: AssetRow) {
 }
 
 /** Look through one claimed clip and keep what was seen. */
-export async function lookAtClip(a: AssetRow, o: { signal: AbortSignal; pause?: () => Promise<void> }): Promise<'done' | 'error' | 'stopped'> {
+export async function lookAtClip(a: AssetRow, o: { signal: AbortSignal; pause?: () => Promise<void> }): Promise<'done' | 'error' | 'stopped' | 'away'> {
   const db = ctx().db
   const began = Date.now()
   const work = tmpDir('look')
@@ -100,6 +112,11 @@ export async function lookAtClip(a: AssetRow, o: { signal: AbortSignal; pause?: 
     let seen: Awaited<ReturnType<typeof lookThrough>> | undefined
     if (!twin) {
       const key = renderMediaKey(a, true)
+      if (onlyElsewhere && (await onlyElsewhere(a, key))) {
+        // not downloaded only to be looked at: asked about again later, never counted as a try
+        await db.update(footageIndex).set({ status: 'away', attempts: sql`greatest(${footageIndex.attempts} - 1, 0)`, lockedBy: null, lockedAt: null, updatedAt: Date.now() }).where(held(a))
+        return 'away'
+      }
       const file = await localSource(a, work, key)
       seen = await lookThrough({
         file,
@@ -282,6 +299,8 @@ export async function footageStatus(workspaceId: string): Promise<FootageStatus>
     .select({
       looked: sql<number>`count(*) FILTER (WHERE ${footageIndex.status} = 'done' AND ${footageIndex.model} = ${LOOK_MODEL} AND ${footageIndex.sourceKey} = ${assets.sourceKey})`,
       gaveUp: sql<number>`count(*) FILTER (WHERE ${footageIndex.status} = 'error' AND ${footageIndex.attempts} >= ${MAX_ATTEMPTS} AND ${footageIndex.model} = ${LOOK_MODEL} AND ${footageIndex.sourceKey} = ${assets.sourceKey})`,
+      // a linked desktop's clips whose files are only in the cloud: not waiting here (step 30a)
+      away: sql<number>`count(*) FILTER (WHERE ${footageIndex.status} = 'away')`,
       all: sql<number>`count(*)`,
     })
     .from(assets)
@@ -291,7 +310,7 @@ export async function footageStatus(workspaceId: string): Promise<FootageStatus>
   const quiet = and(eq(assets.workspaceId, workspaceId), eq(assets.status, 'ready'), isNull(assets.trashedAt), eq(assets.origin, 'upload'), inArray(assets.kind, ['video', 'audio']), sql`(${assets.meta} -> 'transcript') IS NULL`, sql`coalesce((${assets.meta} ->> 'hasAudio')::boolean, ${assets.kind} = 'audio')`)
   const unheard = await db.select({ id: assets.id }).from(assets).where(quiet).orderBy(desc(assets.createdAt)).limit(200)
   const looked = Number(n.looked)
-  return { sees, looked, waiting: sees ? Math.max(0, Number(n.all) - looked - Number(n.gaveUp)) : 0, unheard: unheard.length, unheardIds: unheard.slice(0, 20).map((x) => x.id) }
+  return { sees, looked, waiting: sees ? Math.max(0, Number(n.all) - looked - Number(n.gaveUp) - Number(n.away)) : 0, unheard: unheard.length, unheardIds: unheard.slice(0, 20).map((x) => x.id) }
 }
 
 /** Search a space's footage: what its pictures show, what is said in it, and its clips' names. */

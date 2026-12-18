@@ -16,7 +16,7 @@ import { LOOK_DIM, LOOK_MODEL, LOOK_SIDE, type Looker, gridOf, lookStep, lookThr
 import { processAsset } from '../media/process'
 import { ffmpeg } from '../media/proc'
 import { type AssetRow, createAssetFromFile } from '../services/assets'
-import { claimClip, footageStatus, footageToUse, lookAtClip, ownFootageFor, searchFootage, startLooking, stopLooking } from '../services/footage-index'
+import { claimClip, footageStatus, footageToUse, lookAtClip, ownFootageFor, searchFootage, setLookElsewhere, startLooking, stopLooking } from '../services/footage-index'
 import { assetDoc } from '../dto'
 import { type Client, setup, signup } from './helpers'
 
@@ -193,6 +193,34 @@ describe('looking at what is in a space', () => {
     expect(await row(a.id)).toMatchObject({ status: 'error', attempts: 3, error: expect.stringContaining('out of memory') })
     expect(await claimClip(Date.now() + 60 * 60_000)).toBeNull()
     expect((await footageStatus(ws)).waiting).toBe(0)
+  }, 60_000)
+
+  it('a linked desktop leaves a clip whose file is only in the cloud, and asks again a day later (step 30a)', async () => {
+    const a = await clip('a.mp4', [['red', 3]])
+    let here = false
+    const asked: string[] = []
+    setLookElsewhere(async (x, key) => (asked.push(`${x.id} ${key}`), !here))
+    try {
+      const now = Date.now()
+      const got = await claimClip(now)
+      expect(got?.id).toBe(a.id)
+      const before = looks
+      expect(await lookAtClip(got!, { signal })).toBe('away')
+      expect(looks).toBe(before)
+      expect(asked).toEqual([`${a.id} ${got!.proxyKey ?? got!.sourceKey}`])
+      expect(await row(a.id)).toMatchObject({ status: 'away', attempts: 0, lockedBy: null })
+      // not waiting for it here, and not asked about again until a day has passed
+      expect((await footageStatus(ws)).waiting).toBe(0)
+      expect(await claimClip(now + 60 * 60_000)).toBeNull()
+      // its file has come down meanwhile: looked at as any other, on the first try
+      here = true
+      const again = await claimClip(Date.now() + 25 * 3600_000)
+      expect(again?.id).toBe(a.id)
+      expect(await lookAtClip(again!, { signal })).toBe('done')
+      expect(await row(a.id)).toMatchObject({ status: 'done', attempts: 1 })
+    } finally {
+      setLookElsewhere(undefined)
+    }
   }, 60_000)
 
   it('a deploy that stops it costs no try, and it is taken up again at once', async () => {

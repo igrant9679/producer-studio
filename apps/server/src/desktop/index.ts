@@ -14,7 +14,7 @@ import { setMissingMediaFetcher } from '../services/assets'
 import { openSignInTerminal } from './claude-login'
 import { ensureDesktopTables } from './db'
 import { createLocalSession, ensureLocalUser, secretMatches } from './identity'
-import { fetchMissingMedia } from './media'
+import { fetchMissingMedia, isRemoteAsset } from './media'
 import { desktopCollabRoutes } from './collab'
 import { desktopNameRoutes } from './names'
 import { desktopSettingsRoutes } from './settings-proxy'
@@ -30,7 +30,12 @@ import { getSettings as getDesktopSettings } from './settings'
 export async function initDesktop() {
   await ensureDesktopTables()
   await ensureLocalUser()
+  // the spaces the website made read-only, as the last sync heard it (step 30b)
+  await (await import('./membership')).loadReadOnly()
   setMissingMediaFetcher(fetchMissingMedia)
+  // the picture search looks only at clips whose files are here: a cloud clip isn't downloaded to be looked at (step 30a)
+  const { setLookElsewhere } = await import('../services/footage-index')
+  setLookElsewhere(async (a, key) => (await isRemoteAsset(a.id)) && !(await ctx().storage.stat(key)))
   registerHandler('voicestudio.install', async (jc) => {
     await voiceStudio.install({ progress: (f, m) => jc.progress(f, m), signal: jc.signal })
     // ready to use straight away

@@ -69,8 +69,9 @@ describe('the mail transport', () => {
     expect(loadConfig({ ...env, MAIL_REPLY_TO: '  ' } as NodeJS.ProcessEnv).mail).toEqual({ resendApiKey: 're_x', from: 'S <notifications@x.y>' })
     expect(loadConfig({ MAIL_REPLY_TO: 'help@x.y' } as NodeJS.ProcessEnv).mail).toBeUndefined()
     const m = await mail()
-    const sent: Array<Record<string, unknown>> = []
-    const fake = { name: 'fake', send: async (x: Record<string, unknown>) => void sent.push(x) }
+    type Sent = Parameters<import('../mail').MailTransport['send']>[0]
+    const sent: Sent[] = []
+    const fake = { name: 'fake', send: async (x: Sent) => void sent.push(x) }
     m.setMailTransport(fake, 'S <notifications@x.y>', 'help@x.y')
     expect(await m.sendMail({ to: 'a@b.c', subject: 's', html: 'h', text: 't' })).toBe(true)
     m.setMailTransport(fake, 'S <notifications@x.y>')

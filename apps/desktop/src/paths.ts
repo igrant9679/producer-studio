@@ -68,6 +68,8 @@ export function layout(): Layout {
     if (multi) env.WHISPER_MODEL_MULTI = multi
   }
   if (fs.existsSync(path.join(tools, 'models', 'onnx-community', 'Kokoro-82M-v1.0-ONNX'))) env.KOKORO_CACHE = path.join(tools, 'models')
+  // Find it in your footage searches what is seen, as on the website (step 17); without it, names and words only
+  if (fs.existsSync(path.join(tools, 'look', 'vision.onnx'))) env.LOOK_MODEL_DIR = path.join(tools, 'look')
   const chrome = findUnder(path.join(tools, 'chrome'), /^chrome-headless-shell(\.exe)?$/)
   if (chrome) env.CHROME_PATH = chrome
   return { serverArgs: [path.join(server, 'server.mjs')], serverCwd: server, serverEnv: env }

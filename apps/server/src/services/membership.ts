@@ -144,8 +144,21 @@ export function readOnlyFrom(p: Pick<PlanRow, 'status' | 'endedAt' | 'updatedAt'
 }
 
 export async function readOnlyOf(workspaceId: string): Promise<ReadOnly | null> {
+  if (ctx().config.mode === 'desktop') return mirroredReadOnly(workspaceId)
   if (ctx().config.mode !== 'cloud') return null
   return readOnlyFrom(await planSoon(workspaceId))
+}
+
+/**
+ * A linked desktop (step 30b): which of its spaces the website says are read-only, as the sync cycle last heard it
+ * (desktop/membership.ts keeps it). Memberships live on the website; a space only on this computer has none.
+ */
+let mirrored = new Map<string, ReadOnly>()
+export function setMirroredReadOnly(spaces: Record<string, ReadOnly>) {
+  mirrored = new Map(Object.entries(spaces))
+}
+export function mirroredReadOnly(workspaceId: string): ReadOnly | null {
+  return mirrored.get(workspaceId) ?? null
 }
 
 const day = (t: number) => new Date(t).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })

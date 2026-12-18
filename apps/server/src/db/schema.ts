@@ -624,7 +624,8 @@ export const footageIndex = pgTable('footage_index', {
   model: text('model').notNull(),
   /** The file it was made from: another one (Replace) is looked at again. */
   sourceKey: text('source_key').notNull(),
-  status: text('status').$type<'working' | 'done' | 'error'>().notNull(),
+  /** 'away': a linked desktop's clip whose file is only in the cloud, not downloaded to be looked at (step 30a). */
+  status: text('status').$type<'working' | 'done' | 'error' | 'away'>().notNull(),
   attempts: integer('attempts').notNull().default(0),
   lockedBy: text('locked_by'),
   lockedAt: ms('locked_at'),

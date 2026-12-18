@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'desktop-0100',
+    at: '2026-12-18T16:09:46-05:00',
+    title: 'Desktop app 0.10.0: everything since 0.9.2',
+    text: 'The Windows app catches up with the website: cuts placed by listening, recipes, conversations, Find it in your footage with the pictures looked at on your own computer, faster exports, names spelled right, pictures to post and guides that answer. A space whose membership ended is read-only in the app too. Download it from GitHub; it doesn’t update itself yet.',
+    where: 'github.com/igrant9679/producer-studio/releases',
+  },
+  {
     id: 'membership-trial-ai',
     at: '2026-12-17T18:20:32-05:00',
     title: 'Your free trial’s AI, in dollars',

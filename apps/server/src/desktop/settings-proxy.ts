@@ -37,6 +37,32 @@ desktopSettingsRoutes.get('/publisher/spaces/:ws/queue', async (c, next) => {
   return (await fromCloud(c, `/api/publisher/spaces/${encodeURIComponent(ws)}/queue${fresh}`)) ?? next()
 })
 
+// Find it in your footage for a cloud space (step 30a): the website has looked at every clip, here only those whose
+// files are on this computer, so while online the search and its counts are the website's; offline, this computer's
+for (const sub of ['', '/search'] as const) {
+  desktopSettingsRoutes.get(`/footage${sub}`, async (c, next) => {
+    requireUser(c)
+    const ws = c.req.query('workspaceId') ?? ''
+    if (!ws || !cloud() || !((await kvGet<string[]>('cloudWorkspaces')) ?? []).includes(ws)) return next()
+    const q = new URL(c.req.url).search
+    return (await fromCloud(c, `/api/footage${sub}${q}`)) ?? next()
+  })
+}
+
+// a cloud space's membership is the website's (step 30b): its plan and status, and an owner's renewal, come from there
+desktopSettingsRoutes.get('/workspaces/:id/membership', async (c, next) => {
+  requireUser(c)
+  const ws = c.req.param('id')
+  if (!cloud() || !((await kvGet<string[]>('cloudWorkspaces')) ?? []).includes(ws)) return next()
+  return (await fromCloud(c, `/api/workspaces/${encodeURIComponent(ws)}/membership`)) ?? next()
+})
+desktopSettingsRoutes.post('/workspaces/:id/membership/claim', async (c, next) => {
+  requireUser(c)
+  const ws = c.req.param('id')
+  if (!cloud() || !((await kvGet<string[]>('cloudWorkspaces')) ?? []).includes(ws)) return next()
+  return (await fromCloud(c, `/api/workspaces/${encodeURIComponent(ws)}/membership/claim`)) ?? next()
+})
+
 for (const name of ['voice-settings', 'voice-studio', 'onboarding'] as const) {
   for (const method of ['get', 'put'] as const) {
     desktopSettingsRoutes[method](`/workspaces/:id/${name}`, async (c, next) => {

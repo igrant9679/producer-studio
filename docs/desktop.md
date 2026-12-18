@@ -90,11 +90,12 @@ its own keys), changed from Settings → This computer through the preload's `pr
 | whisper.cpp CLI + DLLs, `ggml-small.en.bin`, `ggml-small-q5_1.bin` | `WHISPER_DIR`, else the Producer 0.1 offline bundle (`%LOCALAPPDATA%\Programs\Producer\resources\app\resources\offline\tools\whisper`) | `whisper-bin-x64.zip` from the whisper.cpp v1.7.6 GitHub release + models from `huggingface.co/ggerganov/whisper.cpp` at a pinned commit |
 | Kokoro-82M ONNX (quantized) | `KOKORO_DIR`, else the Producer offline `models/onnx-community/Kokoro-82M-v1.0-ONNX` | `huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX` at a pinned commit (config, tokenizer, `onnx/model_quantized.onnx`) |
 | chrome-headless-shell (win64) | `CHROME_DIR`, else newest in `%USERPROFILE%\.cache\hyperframes\chrome\chrome-headless-shell` | `npx @puppeteer/browsers@3.2.3 install chrome-headless-shell@$CHROME_HEADLESS_SHELL_VERSION` |
+| SigLIP 2 picture model, `look/` (since 0.10.0: Find it in your footage searches what is seen; about 380 MB) | `LOOK_DIR` (the four files), else left out with a warning: the app then searches names and words only | `huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX` at the Dockerfile's commit and pins (`vision_model_q4.onnx`, `text_model_quantized.onnx`, tokenizer) |
 
 CI recipe (Windows runner): `npm ci` → `npm run dist -w @producer/desktop -- --download`, caching
 `apps/desktop/build/tools` and electron-builder's cache (`%LOCALAPPDATA%\electron-builder\Cache`). With `--download`,
-every file is checked against a sha256 pinned at the top of `fetch-tools.mjs` (the whisper zip, the two whisper models and
-each Kokoro file; cached copies are re-checked and fetched again on a mismatch), and Hugging Face files come from a
+every file is checked against a sha256 pinned at the top of `fetch-tools.mjs` (the whisper zip, the two whisper models,
+each Kokoro file and the picture model's four; cached copies are re-checked and fetched again on a mismatch), and Hugging Face files come from a
 commit (`resolve/<sha>`), never `main`. Chrome for Testing publishes no checksums, so chrome-headless-shell is pinned by
 version only. To move a pin, take the new sha256 from the GitHub release API (asset `digest`) or Hugging Face's
 `paths-info` API (`lfs.oid`) — the comment in `fetch-tools.mjs` has the calls; no large download is needed.
@@ -253,6 +254,17 @@ fresh ticket for the same id and is sent again); cloud assets download on demand
   Voice Studio draft, onboarding) live in the cloud: while linked and online the desktop reads and writes them there
   (`desktop/settings-proxy.ts`), offline it uses its own copy. The media trash goes both ways: a clip put in the trash
   or restored on the desktop is the same in the cloud after the next sync, and the cloud's trash comes down.
+- **Memberships** (step 30b, since 0.10.0). A membership belongs to a space on the website. Each cycle asks the cloud's
+  `GET /api/workspaces` which of this account's spaces are read-only (a membership that ended, step 29) and keeps the
+  answer (`desktop/membership.ts`, kv `readOnlySpaces`), so `requireRole` refuses changes here as the website does, with
+  the same note and the same exceptions (export, renew, leave), offline and after a restart too. The Members page's
+  membership and **Renew the membership** are the cloud's (`desktop/settings-proxy.ts`; the claim opens the website in
+  the browser). A space only on this computer has no membership; unlinking forgets the website's word.
+- **Find it in your footage** (step 30a, since 0.10.0, with the bundled picture model). This computer looks only at
+  clips whose files are here: a clip only in the cloud is never downloaded to be looked at (`footage_index.status`
+  'away', asked about again a day later, `setLookElsewhere`). For a cloud space, search and its counts are the cloud's
+  while online (it has looked at every clip; `GET /api/footage[/search]` passed on), this computer's offline. Cutaways
+  from your own footage use this computer's index.
 - **The names list and Coming up in Publisher** (step 27). While linked and online, the space's names list is read
   and changed in the cloud and mirrored here (`desktop/names.ts`), so the AI and the transcript panel have it offline;
   changes made offline go up at the next sync. What is coming up in Publisher is read from the cloud; offline it says

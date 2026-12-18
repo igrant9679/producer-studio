@@ -38,3 +38,13 @@ describe('the bundled speech models', () => {
     expect('WHISPER_MODEL_MULTI' in env).toBe(false)
   })
 })
+
+describe('the bundled picture model (Find it in your footage, step 17)', () => {
+  it('hands the engine its folder when the model is there, and nothing when it isn’t', async () => {
+    const { layout } = await import('../paths')
+    expect('LOOK_MODEL_DIR' in layout().serverEnv).toBe(false)
+    fs.mkdirSync(path.join(root, 'tools', 'look'), { recursive: true })
+    fs.writeFileSync(path.join(root, 'tools', 'look', 'vision.onnx'), '')
+    expect(layout().serverEnv.LOOK_MODEL_DIR).toBe(path.join(root, 'tools', 'look'))
+  })
+})

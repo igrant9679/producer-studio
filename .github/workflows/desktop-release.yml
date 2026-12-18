@@ -65,7 +65,7 @@ jobs:
 
       - run: npm ci --no-audit --no-fund
 
-      # --download: whisper, its two models and Kokoro come from upstream, each checked against the sha256 pinned in
+      # --download: whisper, its two models, Kokoro and the picture model come from upstream, each checked against the sha256 pinned in
       # fetch-tools.mjs (cached copies are checked again); Chrome for Testing at its pinned version
       - name: Build the installer
         run: npm run dist -w @producer/desktop -- --download
@@ -83,6 +83,7 @@ jobs:
                            'resources/tools/whisper/ggml-small-q5_1.bin',
                            'resources/tools/models/onnx-community/Kokoro-82M-v1.0-ONNX/onnx/model_quantized.onnx',
                            'resources/tools/chrome/chrome-headless-shell.exe',
+                           'resources/tools/look/vision.onnx', 'resources/tools/look/text.onnx', 'resources/server/scripts/look-worker.mjs',
                            'resources/server/scripts/music/compose.mjs', 'resources/server/sfx/manifest.json')) {
             if (-not (Test-Path "$u/$f")) { throw "the app is missing $f" }
           }
@@ -115,6 +116,22 @@ jobs:
           if (-not $p.HasExited) { taskkill /PID $p.Id /T /F | Out-Null }
           Start-Sleep -Seconds 3
           if (-not $ok) { throw 'the installed app did not start its engine within 4 minutes' }
+          # the picture model (Find it in your footage, since 0.10.0) answers under the app's own Node, from the
+          # installed files: the worker, onnxruntime and the tokenizer as packaged
+          $in = Join-Path $env:RUNNER_TEMP 'look-in.jsonl'
+          $out = Join-Path $env:RUNNER_TEMP 'look-out.jsonl'
+          $err = Join-Path $env:RUNNER_TEMP 'look-err.txt'
+          '{"id":"1","type":"text","texts":["a whiteboard"]}' | Set-Content -Path $in -Encoding ascii
+          $env:ELECTRON_RUN_AS_NODE = '1'
+          $env:LOOK_MODEL_DIR = Join-Path $dir 'resources/tools/look'
+          $w = Start-Process -FilePath "$dir/Producer Studio.exe" -ArgumentList "`"$dir/resources/server/scripts/look-worker.mjs`"" -RedirectStandardInput $in -RedirectStandardOutput $out -RedirectStandardError $err -NoNewWindow -PassThru
+          $done = $w.WaitForExit(180000)
+          Remove-Item Env:ELECTRON_RUN_AS_NODE, Env:LOOK_MODEL_DIR
+          if (-not $done) { taskkill /PID $w.Id /T /F | Out-Null }
+          '--- look worker'
+          Get-Content $out -ErrorAction SilentlyContinue | ForEach-Object { $_.Substring(0, [Math]::Min(160, $_.Length)) }
+          Get-Content $err -Tail 10 -ErrorAction SilentlyContinue
+          if (-not (Select-String -Path $out -Pattern '"id":"1","ok":true' -Quiet)) { throw 'the picture model did not answer under the installed app' }
           Start-Process -FilePath "$dir/Uninstall Producer Studio.exe" -ArgumentList '/S' -Wait
           Start-Sleep -Seconds 5
           if (Test-Path "$dir/Producer Studio.exe") { throw 'the uninstaller left the app behind' }

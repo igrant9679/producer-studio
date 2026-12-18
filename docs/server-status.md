@@ -1156,8 +1156,9 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   pinned and checked. Use its 4-bit picture half: on 300 COCO photographs the 8-bit one finds the right picture first
   56% of the time, the 4-bit one 79%, the whole model 81%. A match needs 0.078 likeness and 70% of the best one found
   (`LOOK_CUT`, `LOOK_SHARE`): on 1,000 photographs and 63 searches, 82% of what is shown is right and 68% of what is
-  there is found. Measure again before changing the model or the wording. Without the files (a desktop, a dev machine without
-  `LOOK_MODEL_DIR`), names and words are still searched and the answer says so.
+  there is found. Measure again before changing the model or the wording. Without the files (a dev machine without
+  `LOOK_MODEL_DIR`, a desktop before 0.10.0), names and words are still searched and the answer says so. The desktop app
+  carries the model since 0.10.0 (step 30a; docs/desktop.md → Sync behaviour for what a linked computer looks at).
   **Cutaways**: `source: 'auto'` (the window's default, recipes too) tries up to three moments of their own uploads,
   the space's AI looking at each, then stock; `'own'` only theirs; a request with no source still means stock. Never
   the recording being edited, a copy of it, or a stretch already on screen (`footageInUse`, `footageToUse`). Their
@@ -1446,7 +1447,6 @@ the Claude routes run there on spaces' own keys and, since 23 Nov, the server's 
 
 - Claude routes (`write`, `produce/script`, `assistant`) are unit-tested here against stand-in providers; this machine
   has no key of its own, so live checks happen on production.
-- `webm`/`gif` export formats are wired but only `mp4` has been rendered end-to-end.
 - Browser uploads straight to S3 need the bucket's CORS to allow PUT from the app's origin (an owner setting; uploads
   through the server work without it).
 - Change feed: a write whose transaction commits after a later seq was already read could be skipped (writes here are single-statement,

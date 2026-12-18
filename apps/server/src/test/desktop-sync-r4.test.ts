@@ -19,6 +19,9 @@ async function deskUpload(bytes: Buffer, filename = 'clip.png'): Promise<string>
   return t.body.assetId
 }
 
+// the cloud takes signed membership calls (step 30b's test plays the website)
+const SECRET = 'r4-provision-secret-0123456789abcdef'
+
 const FONT = Buffer.from([0x77, 0x4f, 0x46, 0x32, ...new Array(80).fill(9)]) // 'wOF2' and some bytes
 
 let cloud: Cloud
@@ -72,7 +75,7 @@ const localIds = async () => ((await desk.json('GET', `/api/projects?workspaceId
 
 // two servers boot here (the cloud and the desktop), then a sign-up, a link and a first sync
 beforeAll(async () => {
-  cloud = await startCloud()
+  cloud = await startCloud({ PROVISION_SECRET: SECRET })
   proxy = await startProxy(cloud.url)
   d = await startDesktop()
   desk = d.desk
@@ -587,6 +590,106 @@ describe('what is coming up in Publisher, on a linked desktop (step 27)', () => 
       expect(off.body).toMatchObject({ connected: false })
     } finally {
       proxy.down = false
+    }
+  })
+})
+
+describe('a membership that ended on the website, on a linked desktop (step 30b)', () => {
+  beforeAll(linkedToRae, 60_000)
+
+  /** The website's signed call to the cloud. */
+  async function website(method: string, path: string, body: unknown) {
+    const { signedHeaders } = await import('../services/membership')
+    const raw = JSON.stringify(body)
+    const r = await cloud.http().json(method, path, Buffer.from(raw), { 'content-type': 'application/json', ...signedHeaders(SECRET, raw) })
+    expect(r.status).toBe(200)
+    return r.body
+  }
+  const spaceHere = async () => ((await desk.json('GET', '/api/workspaces')).body as Array<{ id: string; readOnly?: { endedAt: number; until: number } }>).find((w) => w.id === A.workspaceId)!
+  const rename = async (id: string, name: string) => {
+    const cur = (await desk.json('GET', `/api/projects/${id}`)).body
+    return desk.json('PUT', `/api/projects/${id}`, { project: { ...cur.project, name }, baseVersion: cur.version })
+  }
+
+  it('makes the space read-only here as on the website, offline too, until it is renewed; unlinking forgets it', async () => {
+    const id = await cloudProject('Kept through the membership')
+    await sync()
+    // the membership panel is the website's: an owner of a space with none can get one, from this computer too
+    const asked = proxy.log.length
+    const m0 = await desk.json('GET', `/api/workspaces/${A.workspaceId}/membership`)
+    expect(m0.body).toMatchObject({ canClaim: true })
+    expect(m0.body.membership).toBeUndefined()
+    expect(proxy.log.slice(asked)).toContain(`GET /api/workspaces/${A.workspaceId}/membership`)
+    const claim = await desk.json('POST', `/api/workspaces/${A.workspaceId}/membership/claim`)
+    expect(claim.status).toBe(200)
+    expect(claim.body.url).toContain('ps_claim=')
+    // the member buys it on the website, which puts it on this space, then it ends
+    const externalId = `sub_r4_${Date.now()}`
+    await website('POST', '/api/provision/signup', { externalId, email: A.email, name: 'Rae', plan: 'member', status: 'active', claim: claim.body.claim })
+    await sync()
+    expect((await spaceHere()).readOnly).toBeUndefined()
+    expect((await rename(id, 'While it runs')).status).toBe(200)
+    await sync()
+    await website('PUT', `/api/provision/memberships/${externalId}`, { status: 'cancelled' })
+
+    // the next sync brings the website's word: read-only here, with the same note, export and the like still allowed
+    await sync()
+    const ro = (await spaceHere()).readOnly!
+    expect(ro.until - ro.endedAt).toBe(30 * 24 * 3600_000)
+    const refused = await rename(id, 'After it ended')
+    expect(refused.status).toBe(403)
+    expect(refused.body.error).toMatch(/read-only until/)
+    expect((await desk.json('GET', `/api/workspaces/${A.workspaceId}/membership`)).body.membership).toMatchObject({ status: 'cancelled' })
+    const { requireRole } = await import('../http')
+    const me = (await desk.json('GET', '/api/auth/me')).body.user.id as string
+    await expect(requireRole(me, A.workspaceId, 'owner', { whenReadOnly: 'allow' })).resolves.toBe('owner')
+
+    // offline, and after a restart, it holds: the answer is kept on this computer
+    const { setMirroredReadOnly } = await import('../services/membership')
+    const { loadReadOnly } = await import('../desktop/membership')
+    proxy.down = true
+    try {
+      setMirroredReadOnly({})
+      await loadReadOnly()
+      expect((await spaceHere()).readOnly).toEqual(ro)
+      expect((await rename(id, 'Offline')).status).toBe(403)
+    } finally {
+      proxy.down = false
+    }
+
+    // renewed on the website: the next sync makes it a working space again
+    await website('PUT', `/api/provision/memberships/${externalId}`, { status: 'active' })
+    await sync()
+    expect((await spaceHere()).readOnly).toBeUndefined()
+    expect((await rename(id, 'Renewed')).status).toBe(200)
+    await sync()
+    expect((await A.http.json('GET', `/api/projects/${id}`)).body.project.name).toBe('Renewed')
+
+    // ended again, then unlinked: what stays here is this computer's own, with no membership
+    await website('PUT', `/api/provision/memberships/${externalId}`, { status: 'expired' })
+    await sync()
+    expect((await spaceHere()).readOnly).toBeDefined()
+    expect((await desk.json('POST', '/api/sync/unlink')).status).toBe(200)
+    expect((await spaceHere()).readOnly).toBeUndefined()
+    expect((await rename(id, 'Unlinked')).status).toBe(200)
+  })
+})
+
+describe('Find it in your footage for a cloud space, on a linked desktop (step 30a)', () => {
+  beforeAll(linkedToRae, 60_000)
+  it('is the website’s search while online (it has looked at every clip), and this computer’s offline', async () => {
+    for (const path of [`/api/footage?workspaceId=${A.workspaceId}`, `/api/footage/search?workspaceId=${A.workspaceId}&q=whiteboard`]) {
+      const asked = proxy.log.length
+      const r = await desk.json('GET', path)
+      expect(r.status).toBe(200)
+      expect(r.body).toEqual((await A.http.json('GET', path)).body)
+      expect(proxy.log.slice(asked)).toContain(`GET ${path}`)
+      proxy.down = true
+      try {
+        expect((await desk.json('GET', path)).status).toBe(200)
+      } finally {
+        proxy.down = false
+      }
     }
   })
 })

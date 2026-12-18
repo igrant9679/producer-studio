@@ -2,6 +2,7 @@
 //   whisper/        whisper-cli.exe + its DLLs, ggml-small.en.bin, and ggml-small-q5_1.bin (about 100 languages)
 //   models/onnx-community/Kokoro-82M-v1.0-ONNX/   config, tokenizer, onnx/model_quantized.onnx
 //   chrome/         chrome-headless-shell (this platform's) for HyperFrames rendering
+//   look/           SigLIP 2 (vision.onnx, text.onnx, tokenizer): Find it in your footage searches what is seen (step 17)
 // Local builds copy from existing installs (env overrides first, then the Producer 0.1 offline bundle and the
 // HyperFrames browser cache). CI passes --download to fetch pinned upstream artefacts instead (see docs/desktop.md):
 // every download is checked against the sha256 below before it is used, Hugging Face files come from a fixed commit
@@ -41,6 +42,15 @@ const KOKORO_FILES = {
 }
 // the version the repo's lockfile already resolves (via hyperframes / puppeteer-core); Chrome for Testing publishes no
 // checksums, so the browser itself is pinned by version and fetched over https from Google's storage
+// the picture model the website has had since roadmap step 17 (Apache-2.0): the picture half in 4 bits, the words half
+// in 8, at the same commit and pins as the Dockerfile's
+const LOOK_REPO = 'https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX/resolve/dedd1e35000301332db9d8d769b3c0f9d5af72ad'
+const LOOK_FILES = {
+  'vision.onnx': ['onnx/vision_model_q4.onnx', '03e61be280fb24114facd87a1e1e6b2b654aad49845686da2f930c72740914aa'],
+  'text.onnx': ['onnx/text_model_quantized.onnx', '3a0603d3a00c05a80a6ded4743c16aaac7b1e62cdcc7e362e7ce418659b96400'],
+  'tokenizer.json': ['tokenizer.json', 'cb9140fae3ac5122c972d37adf83e1248471a38147ad76f8215c8872c6fd8322'],
+  'tokenizer_config.json': ['tokenizer_config.json', '7c3a247599e741bceba1a3fe0285aea88d1044dc1fad2caa1e48cdd9fd25f630'],
+}
 const PUPPETEER_BROWSERS = '@puppeteer/browsers@3.2.3'
 const CHROME_VERSION = process.env.CHROME_HEADLESS_SHELL_VERSION || '152.0.7977.30'
 
@@ -171,6 +181,30 @@ async function kokoro() {
   return 'ok'
 }
 
+/** The picture model: fetched and checked (--download), else copied from LOOK_DIR, else left out (a warning). */
+async function look() {
+  const out = path.join(dest, 'look')
+  if (download) {
+    let fetched = 0
+    for (const [f, [from, sha256]] of Object.entries(LOOK_FILES)) {
+      const file = path.join(out, f)
+      if (await cachedOk(file, sha256)) continue
+      await fetchVerified({ url: `${LOOK_REPO}/${from}`, sha256 }, file)
+      fetched++
+    }
+    return fetched ? 'ok' : 'cached'
+  }
+  if (Object.keys(LOOK_FILES).every((f) => exists(path.join(out, f)))) return 'cached'
+  const src = firstDir(process.env.LOOK_DIR)
+  if (!src) {
+    console.warn('look: no picture model (set LOOK_DIR or run with --download): Find it in your footage will search names and words only')
+    return 'skipped'
+  }
+  fs.mkdirSync(out, { recursive: true })
+  for (const f of Object.keys(LOOK_FILES)) fs.copyFileSync(path.join(src, f), path.join(out, f))
+  return 'ok'
+}
+
 function newestChrome(base) {
   if (!exists(base)) return undefined
   const dirs = fs.readdirSync(base).filter((d) => d.startsWith(CHROME.cachePrefix)).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
@@ -200,6 +234,7 @@ for (const [name, fn] of [
   ['whisper', whisper],
   ['kokoro', kokoro],
   ['chrome', chrome],
+  ['look', look],
 ]) {
   const r = await fn()
   console.log(`${name}: ${r}`)
