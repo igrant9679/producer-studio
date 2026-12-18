@@ -654,14 +654,18 @@ export const GUIDES: Guide[] = [
     title: 'See what is running and what you have used',
     summary: 'Jobs in progress, failed ones to retry, and your space’s AI, processing and storage.',
     pages: ['/usage', '/jobs'],
-    keywords: 'usage limits minutes storage cost jobs running failed retry cancel background',
+    keywords: 'usage limits minutes storage cost jobs running failed retry cancel background trial membership own key read-only',
     start: { label: 'Open Usage', to: '/usage' },
     steps: [
       'The **Background jobs** button at the top shows what is running; **Cancel** stops one.',
       '**Job history** lists everything finished; filter by **Failed** and press **Retry**.',
       'Open **Usage** for what the space used over the last 7, 30 or 90 days: AI, processing and storage, and your limits.',
     ],
-    notes: ['Only owners see who used what.'],
+    notes: [
+      'Only owners see who used what.',
+      'A membership’s free trial runs on the server’s AI up to $10, shown on **Usage**; after it, add your own key in **Settings** → **AI**.',
+      'A space whose membership ended is read-only for 30 days: you can still open, watch, export and download.',
+    ],
     ui: {
       'Background jobs': 'shell/Layout.tsx',
       Cancel: 'shell/Layout.tsx',

@@ -719,12 +719,16 @@ export const workspacePlans = pgTable('workspace_plans', {
   externalId: text('external_id').notNull(),
   /** The website's plan slug (member, contributor, steward, founder…). */
   plan: text('plan').notNull(),
-  /** active | past_due | paused | cancelled | expired (only active gives the plan's benefits). */
+  /** trialing | active | past_due | paused | cancelled | expired (step 29: a trial gets the server's AI up to its limit). */
   status: text('status').notNull(),
   /** People the space may have (members and pending invites); null = no limit. */
   seats: integer('seats'),
   /** The buyer's email on the website. */
   email: text('email'),
+  /** v40: when its free trial began (the trial's server AI is counted from that day); kept once set. */
+  trialStartedAt: ms('trial_started_at'),
+  /** v40: when it ended (cancelled or expired): read-only for 30 days from then; null while it runs. */
+  endedAt: ms('ended_at'),
   createdAt: ms('created_at').notNull(),
   updatedAt: ms('updated_at').notNull(),
 })

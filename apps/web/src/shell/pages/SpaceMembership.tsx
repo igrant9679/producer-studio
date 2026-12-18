@@ -9,6 +9,7 @@ import { toastError } from '../../lib/toast'
 import { Spinner, useAsync } from '../ui'
 
 const STATUS: Record<NonNullable<SpaceMembershipResponse['membership']>['status'], string> = {
+  trialing: 'Free trial',
   active: 'Active',
   past_due: 'Payment due',
   paused: 'Paused',
@@ -25,7 +26,7 @@ export function SpaceMembership({ workspaceId }: { workspaceId: string }) {
   // nothing to show where memberships aren't set up (the desktop app, a server without them) and the space has none
   if (!d || (!d.membership && !d.canClaim)) return null
   const p = d.membership
-  const active = p?.status === 'active'
+  const active = p?.status === 'active' || p?.status === 'trialing'
   const claim = async () => {
     setBusy(true)
     try {
@@ -43,11 +44,15 @@ export function SpaceMembership({ workspaceId }: { workspaceId: string }) {
         <span className="muted">{p ? `${title(p.plan)} · ${STATUS[p.status] ?? p.status}${p.seats ? ` · ${p.seats} seat${p.seats === 1 ? '' : 's'}` : ''}` : 'This space has no membership'}</span>
       </div>
       <p className="muted" style={{ fontSize: '0.8125rem', margin: '0 0 12px' }}>
-        {active
-          ? 'This space uses the server’s AI as part of its membership. Plans, seats and billing are managed on the membership website.'
-          : p
-            ? 'This space’s membership isn’t active, so it no longer uses the server’s AI. Everything in it stays: renew to pick up where you left off.'
-            : 'Join on the membership website to give this space the server’s AI and a team’s seats. You come back here when you’re done.'}
+        {!p
+          ? 'Join on the membership website to give this space a 14-day free trial (with the server’s AI) and a team’s seats. You come back here when you’re done.'
+          : p.status === 'trialing'
+            ? 'Free trial: this space uses the server’s AI, up to the trial’s limit (see Usage). After the trial, AI runs on your own key in Settings → AI.'
+            : p.status === 'active'
+              ? 'Your membership runs on your own AI keys (Settings → AI). Plans, seats and billing are managed on the membership website.'
+              : p.status === 'cancelled' || p.status === 'expired'
+                ? 'This space’s membership ended, so it’s read-only for 30 days: open, watch, export and download what you need. After that it may be deleted. Renew to pick up where you left off.'
+                : `This space’s membership ${p.status === 'past_due' ? 'has a payment due' : 'is paused'}, so it doesn’t use the server’s AI; its own keys in Settings → AI still work.`}
       </p>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         {d.canClaim && (

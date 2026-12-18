@@ -14,7 +14,7 @@ import { discardJournal, flush, restoreJournal } from './persistence'
 import { FinishCheckButton } from './FinishCheck'
 import { VersionsButton } from './VersionsPanel'
 import { PROJECT_NAME_MAX, redoLabel, undoLabel, useEditor } from './store'
-import { useEditorGate, ViewOnlyBadge } from './viewer'
+import { useEditorGate, useExportGate, ViewOnlyBadge } from './viewer'
 import { ShareLinksDialog } from '../shell/components/ShareLinks'
 import { ReviewChip } from './collab/ReviewBanner'
 import { PresenceAvatars } from './collab/presence'
@@ -29,6 +29,7 @@ export function TopBar() {
   const rLabel = useEditor(redoLabel)
   const tool = useEditor((s) => s.canvasTool)
   const gate = useEditorGate()
+  const exportGate = useExportGate()
   const [draft, setDraft] = useState(name)
   useEffect(() => setDraft(name), [name])
 
@@ -109,7 +110,7 @@ export function TopBar() {
         <button className="btn sm" onClick={share} {...tipProps('Share', 'Review links to this project: make one, ask for approval, and set its expiry, password, downloads and comments.')}>
           <Share2 size={14} /> <span className="ed-top-lbl">Share</span>
         </button>
-        <button className="btn sm primary" onClick={() => useEditor.setState({ exportOpen: true, playing: false })} {...tipProps('Export', 'Render the video or a part of it (MP4, WebM or GIF, 720p to 4K), or just its sound (MP3, WAV). It renders in the background while you keep working.')} {...gate.props}>
+        <button className="btn sm primary" onClick={() => useEditor.setState({ exportOpen: true, playing: false })} {...tipProps('Export', 'Render the video or a part of it (MP4, WebM or GIF, 720p to 4K), or just its sound (MP3, WAV). It renders in the background while you keep working.')} {...exportGate.props}>
           <Upload size={14} /> <span className="ed-top-lbl">Export</span>
         </button>
       </div>

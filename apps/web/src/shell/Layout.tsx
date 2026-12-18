@@ -36,7 +36,7 @@ import {
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { api, subscribeEvents } from '../lib/api'
 import { useSession } from '../lib/session'
 import { toast, toastError } from '../lib/toast'
@@ -523,7 +523,16 @@ export function Layout({ children }: { children: ReactNode }) {
           {!gate.canEdit && (
             <div className="ps-viewer-note" role="note">
               <Eye size={15} style={{ flex: 'none' }} />
-              <span>You’re a viewer in “{currentWs?.name}”: you can open, play and download, but only its owners and editors can create or change things.</span>
+              {currentWs?.readOnly ? (
+                <span>
+                  {gate.tip} Nothing in it can be changed.{' '}
+                  {currentWs.role === 'owner' && (
+                    <Link to="/space">Renew its membership</Link>
+                  )}
+                </span>
+              ) : (
+                <span>You’re a viewer in “{currentWs?.name}”: you can open, play and download, but only its owners and editors can create or change things.</span>
+              )}
             </div>
           )}
           {children}

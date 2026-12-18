@@ -18,6 +18,19 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'membership-trial-ai',
+    at: '2026-12-17T18:20:32-05:00',
+    title: 'Your free trial’s AI, in dollars',
+    text: 'A membership’s 14-day free trial runs on the server’s AI, up to $10. Usage shows how much of it is used. After the trial, AI runs on your own key, added in Settings → AI; everything else works the same at every tier.',
+    where: 'Usage',
+  },
+  {
+    id: 'membership-ended-read-only',
+    at: '2026-12-17T18:20:32-05:00',
+    title: 'A space whose membership ended stays readable',
+    text: 'When a membership is cancelled or runs out, its space becomes read-only for 30 days: you can still open, watch, export and download everything, and renewing makes it a working space again.',
+  },
+  {
     id: 'record-on-a-phone',
     at: '2026-12-17T16:08:26-05:00',
     title: 'Record yourself on a phone',

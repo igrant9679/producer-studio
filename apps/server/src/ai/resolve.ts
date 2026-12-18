@@ -144,19 +144,25 @@ class UnreadableKeyProvider implements AiProvider {
 
 export const BUILTIN_OFF = 'This space doesn’t use the server’s AI. An owner can turn it on under Usage, or add your own key in Settings → AI.'
 
-/** The server's own key while a space hasn't turned it on (P-1): unavailable, saying how to turn it on. */
+/**
+ * The server's own key while a space can't use it (P-1): not turned on, or (step 29) a trial that has used its limit, a
+ * paid membership (own keys), an ended one. Unavailable, saying why and what to do.
+ */
 class BuiltinOffProvider implements AiProvider {
-  constructor(private readonly inner: AiProvider) {}
+  constructor(
+    private readonly inner: AiProvider,
+    private readonly reason = BUILTIN_OFF,
+  ) {}
   get id() {
     return this.inner.id
   }
   async status() {
     const s = await this.inner.status()
     // a server without its own key says that instead
-    return s.available ? { ...s, available: false, detail: BUILTIN_OFF, reason: 'builtin-off' as const } : s
+    return s.available ? { ...s, available: false, detail: this.reason, reason: 'builtin-off' as const } : s
   }
   private refuse(): never {
-    throw new HttpError(503, 'server', BUILTIN_OFF)
+    throw new HttpError(503, 'server', this.reason)
   }
   write: AiProvider['write'] = async () => this.refuse()
   structured: AiProvider['structured'] = async () => this.refuse()
@@ -170,7 +176,11 @@ class BuiltinOffProvider implements AiProvider {
 async function gated(scope: AiScope, b: AiProvider): Promise<AiProvider> {
   if (ctx().config.mode !== 'cloud' || (b.id !== 'anthropic-api' && b.id !== 'openrouter-api')) return b
   const { builtinAiEnabled } = await import('../services/metering')
-  return (await builtinAiEnabled(scope)) ? b : new BuiltinOffProvider(b)
+  // what the space's membership allows of it now (step 29: a trial's limit, own keys once paid, nothing once ended)
+  const { serverAiHold } = await import('../services/membership')
+  const hold = scope ? await serverAiHold(scope) : null
+  if (!(await builtinAiEnabled(scope))) return new BuiltinOffProvider(b, hold ?? BUILTIN_OFF)
+  return hold ? new BuiltinOffProvider(b, hold) : b
 }
 
 async function builtinFor(scope: AiScope): Promise<AiProvider> {
@@ -206,7 +216,18 @@ export async function resolveProvider(scope: AiScope, feature?: AiFeature, prelo
     // a saved key that can't be opened stops here (503 with the reason), never falls through to the built-in key
     return { provider: p ?? new UnreadableKeyProvider(choice as AiProvider['id']), source, choice }
   }
-  return { provider: await builtinFor(scoped), source: 'builtin', choice: 'builtin' }
+  const builtin = await builtinFor(scoped)
+  // the space chose nothing and the server's AI isn't its to use now (a trial past its limit, a paid membership: step
+  // 29): its own writing key carries on, without its owner having to choose it as well
+  const { serverAiHold } = await import('../services/membership')
+  if (ctx().config.mode === 'cloud' && scoped && (await serverAiHold(scoped))) {
+    for (const p of KEY_PROVIDERS) {
+      if (!keys.has(p)) continue
+      const own = await keyProvider(scoped, p, doc, feature)
+      if (own) return { provider: own, source: 'default', choice: p }
+    }
+  }
+  return { provider: builtin, source: 'builtin', choice: 'builtin' }
 }
 
 /** The masked settings document the API returns (no key material, only hasKey + last4). */

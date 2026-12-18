@@ -11,7 +11,13 @@ import { useReducedMotion } from '../lib/motion'
 import { canEdit, currentWorkspace, onUserReset, useSession } from '../lib/session'
 
 /** The tooltip on an action a viewer can't take: who can. */
-export function viewOnlyTip(ws: Pick<Workspace, 'name'> | undefined): string {
+const shortDay = (t: number) => new Date(t).toLocaleDateString('en-US', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+
+export function viewOnlyTip(ws: Pick<Workspace, 'name' | 'readOnly'> | undefined): string {
+  if (ws?.readOnly)
+    return Date.now() < ws.readOnly.until
+      ? `“${ws.name}” is read-only: its membership ended. You can open, watch, export and download until ${shortDay(ws.readOnly.until)}.`
+      : `“${ws.name}” is read-only: its membership ended and it is waiting to be deleted. Export what you want to keep.`
   return `Only owners and editors of “${ws?.name ?? 'this space'}” can do this. You’re a viewer.`
 }
 
@@ -245,13 +251,15 @@ export function Modal({ title, subtitle, onClose, children, footer, width = 560,
  * Yes/no confirmation. A destructive one (the default) opens with Cancel focused, so Enter or a stray Space
  * never deletes anything.
  */
-export function ConfirmDialog({ title, body, confirmLabel, onConfirm, onClose, busy, danger = true, children, width = 460 }: {
+export function ConfirmDialog({ title, body, confirmLabel, onConfirm, onClose, busy, disabled, danger = true, children, width = 460 }: {
   title: ReactNode
   body?: ReactNode
   confirmLabel: ReactNode
   onConfirm: () => void
   onClose: () => void
   busy?: boolean
+  /** The confirm button can't be pressed yet (e.g. a name still to type). */
+  disabled?: boolean
   danger?: boolean
   children?: ReactNode
   width?: number
@@ -266,7 +274,7 @@ export function ConfirmDialog({ title, body, confirmLabel, onConfirm, onClose, b
       footer={
         <>
           <button className="btn ghost" onClick={onClose} autoFocus={danger}>Cancel</button>
-          <button className={danger ? 'btn danger' : 'btn primary'} onClick={onConfirm} disabled={busy} autoFocus={!danger}>
+          <button className={danger ? 'btn danger' : 'btn primary'} onClick={onConfirm} disabled={busy || disabled} autoFocus={!danger}>
             {busy && <Spinner />} {confirmLabel}
           </button>
         </>

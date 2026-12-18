@@ -91,7 +91,10 @@ export async function agentOf(secret: string, now = Date.now()): Promise<Agent |
   if (!row || row.u.disabledAt) return null
   const role = await memberRole(row.u.id, row.k.workspaceId)
   if (!role) return null
-  return { key: row.k, user: row.u, workspaceId: row.k.workspaceId, workspaceName: row.ws, access: row.k.access === 'edit' && roleAtLeast(role, 'editor') ? 'edit' : 'read' }
+  // a space whose membership ended is read-only (step 29): its keys only read
+  const { readOnlyOf } = await import('../services/membership')
+  const mayEdit = row.k.access === 'edit' && roleAtLeast(role, 'editor') && !(await readOnlyOf(row.k.workspaceId))
+  return { key: row.k, user: row.u, workspaceId: row.k.workspaceId, workspaceName: row.ws, access: mayEdit ? 'edit' : 'read' }
 }
 
 /** A name an app gives itself, as the list shows it. */

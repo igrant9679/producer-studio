@@ -73,15 +73,15 @@ describe('signed calls', () => {
 })
 
 describe('signup from the website', () => {
-  it('a new email: an account with no password yet, its space with the membership, the server AI on, and a sign-in link that works once', async () => {
+  it('a new email: an account with no password yet, its space with the membership, the server AI on for its trial, and a sign-in link that works once', async () => {
     const email = mail()
     const externalId = ext()
-    const r = await call('POST', '/api/provision/signup', { externalId, email, name: 'Maya Lee', plan: 'member', workspaceName: 'Maya Films' })
+    const r = await call('POST', '/api/provision/signup', { externalId, email, name: 'Maya Lee', plan: 'member', status: 'trialing', workspaceName: 'Maya Films' })
     expect(r.status).toBe(200)
     expect(r.body).toMatchObject({
       user: { email, created: true, needsPassword: true },
       workspace: { name: 'Maya Films', created: true },
-      membership: { source: 'meyousocial', externalId, plan: 'member', status: 'active', seats: null },
+      membership: { source: 'meyousocial', externalId, plan: 'member', status: 'trialing', seats: null },
       signIn: { url: expect.stringMatching(/\/link\/[\w-]+\?ws=ws_/) },
     })
     const ws = r.body.workspace.id
@@ -143,21 +143,26 @@ describe('signup from the website', () => {
 })
 
 describe('membership changes', () => {
-  it('a membership that ends turns the server AI off, and the owner can’t turn it back on until it’s renewed', async () => {
+  it('a membership that ends turns the server AI off and the space read-only; renewed (paid), it runs on its own keys', async () => {
     const externalId = ext()
-    const r = await call('POST', '/api/provision/signup', { externalId, email: mail(), name: 'Sam Ortiz', plan: 'member' })
+    const r = await call('POST', '/api/provision/signup', { externalId, email: mail(), name: 'Sam Ortiz', plan: 'member', status: 'trialing' })
     const ws = r.body.workspace.id
     const { browser } = await follow(r.body.signIn.url)
+    expect(await builtinAiEnabled(ws)).toBe(true)
     const ended = await call('PUT', `/api/provision/memberships/${externalId}`, { status: 'cancelled' })
     expect(ended.body.membership).toMatchObject({ status: 'cancelled', plan: 'member' })
     expect(await builtinAiEnabled(ws)).toBe(false)
+    // read-only: nothing changes, the server AI's switch included
     const tryOn = await browser.json('PUT', '/api/usage/builtin-ai', { workspaceId: ws, enabled: true })
-    expect(tryOn.status).toBe(409)
-    expect(tryOn.body.error).toMatch(/membership has ended.*meyousocial\.com\/join/)
-    // renewed, on a bigger plan: on again
+    expect(tryOn.status).toBe(403)
+    expect(tryOn.body.error).toMatch(/membership ended on .*read-only until .*meyousocial\.com\/join/)
+    // renewed, on a bigger plan: a paid membership, on its own keys (step 29), and the switch says why
     const back = await call('PUT', `/api/provision/memberships/${externalId}`, { status: 'active', plan: 'steward' })
     expect(back.body.membership).toMatchObject({ status: 'active', plan: 'steward' })
-    expect(await builtinAiEnabled(ws)).toBe(true)
+    expect(await builtinAiEnabled(ws)).toBe(false)
+    const paid = await browser.json('PUT', '/api/usage/builtin-ai', { workspaceId: ws, enabled: true })
+    expect(paid.status).toBe(409)
+    expect(paid.body.error).toMatch(/runs on your own AI keys: add one in Settings → AI/)
     // read back with a signed read; unknown ids are 404
     expect((await call('POST', `/api/provision/memberships/${externalId}/read`, {})).body.membership).toMatchObject({ plan: 'steward', workspaceId: ws })
     expect((await call('PUT', '/api/provision/memberships/nope', { status: 'active' })).status).toBe(404)
@@ -165,8 +170,8 @@ describe('membership changes', () => {
     expect((await browser.json('GET', `/api/workspaces/${ws}/membership`)).body).toMatchObject({ membership: { plan: 'steward', status: 'active' }, membershipUrl: 'https://www.meyousocial.com/join/', canClaim: false })
   })
 
-  it('a member owner can turn the server AI off and on again; a non-member owner can’t turn it on', async () => {
-    const r = await call('POST', '/api/provision/signup', { externalId: ext(), email: mail(), name: 'Kim Member', plan: 'member' })
+  it('an owner on a free trial can turn the server AI off and on again; a non-member owner can’t turn it on', async () => {
+    const r = await call('POST', '/api/provision/signup', { externalId: ext(), email: mail(), name: 'Kim Member', plan: 'member', status: 'trialing' })
     const ws = r.body.workspace.id
     const { browser } = await follow(r.body.signIn.url)
     expect((await browser.json('PUT', '/api/usage/builtin-ai', { workspaceId: ws, enabled: false })).status).toBe(200)
@@ -222,7 +227,8 @@ describe('sign-in links and claims', () => {
     const externalId = ext()
     const r = await call('POST', '/api/provision/signup', { externalId, email: 'whatever-they-typed@example.com', name: 'App Signup', plan: 'contributor', claim: claim.body.claim })
     expect(r.body).toMatchObject({ user: { created: false }, workspace: { id: A.workspaceId, created: false }, membership: { plan: 'contributor', status: 'active' } })
-    expect(await builtinAiEnabled(A.workspaceId)).toBe(true)
+    // a paid membership: the space's own keys (step 29)
+    expect(await builtinAiEnabled(A.workspaceId)).toBe(false)
     expect((await A.client.json('GET', `/api/workspaces/${A.workspaceId}/membership`)).body).toMatchObject({ membership: { plan: 'contributor' }, canClaim: false })
     // a second claim for a space with an active membership, or a forged one: refused
     expect((await A.client.json('POST', `/api/workspaces/${A.workspaceId}/membership/claim`)).status).toBe(409)

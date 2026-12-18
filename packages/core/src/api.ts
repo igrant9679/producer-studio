@@ -40,6 +40,11 @@ export interface Workspace {
   memberCount: number
   /** Base version of its name: send as If-Match with PATCH /api/workspaces/:id (412 if renamed since). */
   etag?: string
+  /**
+   * Its membership ended (cancelled or expired; roadmap step 29): nothing in it can be changed, only opened, watched,
+   * exported and downloaded, for 30 days from `endedAt` (to `until`); after that it waits to be deleted.
+   */
+  readOnly?: { endedAt: number; until: number }
 }
 
 // ---- auth ----
@@ -135,7 +140,7 @@ export function normalizePreferences(raw: unknown): UserPreferences {
 // A membership is bought on the membership website (meyousocial.com) and provisioned through /api/provision
 // (docs/integrations/meyousocial.md).
 export interface SpaceMembershipResponse {
-  membership?: { source: string; plan: string; status: 'active' | 'past_due' | 'paused' | 'cancelled' | 'expired'; seats: number | null; updatedAt: number }
+  membership?: { source: string; plan: string; status: 'trialing' | 'active' | 'past_due' | 'paused' | 'cancelled' | 'expired'; seats: number | null; updatedAt: number }
   /** Where to get or manage a membership. */
   membershipUrl: string
   /** This person (an owner) can buy a membership for this space on the website. */

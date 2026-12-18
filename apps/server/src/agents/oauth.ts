@@ -137,7 +137,10 @@ async function standing(userId: string, workspaceId: string, given: AgentAccess)
   if (!u || u.off) return null
   const role = await memberRole(userId, workspaceId)
   if (!role) return null
-  return given === 'edit' && roleAtLeast(role, 'editor') ? 'edit' : 'read'
+  if (given !== 'edit' || !roleAtLeast(role, 'editor')) return 'read'
+  // a space whose membership ended is read-only (step 29)
+  const { readOnlyOf } = await import('../services/membership')
+  return (await readOnlyOf(workspaceId)) ? 'read' : 'edit'
 }
 
 const verifierFits = (verifier: string, challenge: string) => {

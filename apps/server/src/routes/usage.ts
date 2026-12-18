@@ -175,10 +175,18 @@ usageRoutes.get('/', async (c) => {
 async function builtinAiView(workspaceId: string, u: Parameters<typeof import('../services/membership').builtinAiRefusal>[1], cloud: boolean, role: string, available: boolean): Promise<UsageSummary['builtinAi']> {
   const enabled = cloud ? await builtinAiEnabled(workspaceId) : true
   const canChange = cloud && role === 'owner'
-  if (enabled || !canChange || !available) return { enabled, available, canChange }
-  const { builtinAiRefusal } = await import('../services/membership')
+  if (!cloud) return { enabled, available, canChange }
+  const { builtinAiRefusal, serverAiHold, trialAiOf } = await import('../services/membership')
+  // a membership's free trial: how much of its server AI it has used (step 29)
+  const t = await trialAiOf(workspaceId)
+  const trial = t ? { trial: { usedUsd: Math.round(t.usedUsd * 100) / 100, limitUsd: t.limitUsd, since: t.since } } : {}
+  if (enabled) {
+    const held = available ? await serverAiHold(workspaceId) : null
+    return { enabled, available, canChange, ...trial, ...(held ? { held } : {}) }
+  }
+  if (!canChange || !available) return { enabled, available, canChange, ...trial }
   const whyNot = await builtinAiRefusal(workspaceId, u)
-  return { enabled, available, canChange, ...(whyNot ? { whyNot } : {}) }
+  return { enabled, available, canChange, ...trial, ...(whyNot ? { whyNot } : {}) }
 }
 
 /** Owners: let this space use the server's own AI key, or stop it (its own keys keep working either way). */
@@ -193,7 +201,11 @@ usageRoutes.put('/builtin-ai', async (c) => {
     const why = await builtinAiRefusal(b.workspaceId, u)
     if (why) throw new HttpError(409, 'conflict', why)
   }
-  await setBuiltinAi(b.workspaceId, b.enabled, u.id)
+  // an operator's yes is marked, so a paid membership (own keys) keeps it through the website's next change
+  const { isOperator } = await import('../services/operator')
+  const { OPERATOR_GRANT, forgetPlan } = await import('../services/membership')
+  await setBuiltinAi(b.workspaceId, b.enabled, b.enabled && isOperator(u) ? `${OPERATOR_GRANT}${u.id}` : u.id)
+  forgetPlan(b.workspaceId)
   await audit(c, { kind: 'ai.builtin', workspaceId: b.workspaceId, data: { enabled: b.enabled } })
   return c.json({ enabled: b.enabled })
 })

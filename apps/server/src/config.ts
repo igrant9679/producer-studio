@@ -91,6 +91,11 @@ export interface Config {
   /** Where a space's owner gets or manages a membership (the website); shown on the Members page. */
   membershipUrl: string
   /**
+   * How much of the server's AI one membership's free trial may use, in US dollars (TRIAL_AI_USD, default 10; roadmap step
+   * 29). After the trial, members use their own AI keys. 0 = no limit.
+   */
+  trialAiUsd: number
+  /**
    * Who may make an account in the app (APP_SIGNUP). 'website' (the owner, 28 Nov 2026: "Send them to
    * meyousocial.com"): the sign-up page sends people to MEMBERSHIP_URL and only an invited address can make an account
    * here, so a space's owner can still bring in their team; the website makes members' accounts (/api/provision).
@@ -274,6 +279,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     metricsToken: env.METRICS_TOKEN?.trim() || undefined,
     provisionSecret: (env.PROVISION_SECRET?.trim().length ?? 0) >= 32 ? env.PROVISION_SECRET!.trim() : undefined,
     membershipUrl: env.MEMBERSHIP_URL?.trim() || 'https://www.meyousocial.com/',
+    trialAiUsd: env.TRIAL_AI_USD?.trim() ? Math.max(0, Number(env.TRIAL_AI_USD) || 0) : 10,
     appSignup: env.APP_SIGNUP === 'open' || env.APP_SIGNUP === 'website' ? env.APP_SIGNUP : mode === 'cloud' && production ? 'website' : 'open',
     rehearsal: {
       on: mode === 'cloud' && !/^(0|off|false|no)$/i.test(env.REHEARSAL?.trim() ?? ''),

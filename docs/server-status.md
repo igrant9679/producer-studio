@@ -1235,6 +1235,33 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   noise; the limit is 2.5), no step at any join, the sound's correlation above 0.99; in Debian 0.82. Each is in
   `src/test/parts-export.real.test.ts` (REAL_RENDER=1), also run in Debian bookworm's image with its ffmpeg 5.1 by
   `.github/workflows/exports-in-parts.yml`. WebM and GIF are made whole.
+- **What each membership gets** (roadmap step 29, 17 Dec 2026; migration v40 `workspace_plans.trial_started_at`,
+  `ended_at`). From meyousocial.com's membership page and the owner's three answers ("Own keys after trial", "$10 of
+  AI", "Read-only, deletion asked"). Tiers don't change what Producer does; the status does
+  (docs/integrations/meyousocial.md has the table the website builds against).
+  - *The free trial* (`trialing`, new): the server's AI up to `TRIAL_AI_USD` (default $10) for the whole trial.
+    `services/membership.ts` `serverAiSpend` adds up the server's keys only (`anthropic-api`, `openrouter-api` in the usage
+    ledger): OpenRouter's reported cost where there is one, else tokens at core `estimateCost`'s list price; the space's
+    own keys never count. Counted from `trial_started_at`, which is kept once set. `ai/resolve.ts` `gated` asks
+    `serverAiHold` before each provider is handed out: past the limit the server's AI says why and points to
+    Settings → AI (503). Usage shows "The free trial's server AI (estimated) $x of $10". A space that chose no provider
+    and has a writing key of its own carries on with that key whenever its membership holds the server's AI back
+    (`resolveProvider`'s last step), so adding a key is all a member has to do.
+  - *A paid membership* (`active`): its own keys. The server's AI is off, the switch refuses with why, and a space that
+    had it on before is held at the call too. An operator's yes (Usage switch, stored as `operator:<id>`) holds through the
+    website's later changes. Spaces with no membership keep their old rule.
+  - *An ended membership* (`cancelled`, `expired`): read-only for 30 days from `ended_at` (a second end keeps the first
+    date; `active`/`trialing` clears it). `http.ts` `requireRole` refuses every change above viewer with 403 and the dates,
+    except what a route lets through with `{ whenReadOnly: 'allow' }`: export, share links, deleting or leaving the space,
+    removing people, ownership transfer, renewing (claim), withdrawing invites. AI app keys and app sign-ins only read.
+    `GET /api/workspaces` carries `readOnly: {endedAt, until}`; the web greys every edit with the reason
+    (`lib/session.ts` `canEdit`), keeps Export (`mayExport`, `editor/viewer.tsx` `useExportGate`), and the shell's note
+    says until when, with "Renew its membership" for owners.
+  - *Deletion, asked* (Operator → Ended memberships, `GET /api/operator/memberships`,
+    `POST /api/operator/memberships/:id/delete {name}`): spaces past their 30 days wait for a person, who types the
+    space's name. A personal space (every member from the website has one) is replaced by a new, empty one of the same
+    name, so the account stays. Refused before the 30 days and for a running membership. Audit `operator.space.deleted`.
+    No mail is sent: nothing is deleted on its own until there is mail to warn people first.
 - **Producer on a phone** (roadmap step 28, 17 Dec 2026; no migration). Recording, uploading and the away-from-a-desk
   screens in a phone's browser. Editing on a phone and an app-store app are not part of it.
   - *Record now on a phone* (`lib/recorder.ts` `cameraConstraints`, `shell/RecordNow.tsx`): a handheld device

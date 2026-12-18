@@ -6,9 +6,15 @@
 //   sign-in link the website sends its member to; a status or plan change updates the membership; a "claim" (made in
 //   the app by a space's owner, carried through the website's checkout) puts a membership on a space that already exists.
 //
-// What a membership gives a space (applyMembership): while active, the server's own AI key (it can't be turned on by
-// the owner otherwise once a membership has ended) and its seats (members + pending invites). Nothing is ever deleted
-// when a membership ends: the space stays, readable and exportable. Spaces with no membership are as before.
+// What a membership gives a space (roadmap step 29, from the owner's answers of 17 Dec 2026, after meyousocial.com's
+// membership page): the same Producer at every tier (tiers differ in which tools and how much part a member takes, never
+// in how much of a tool), and its seats (members + pending invites).
+//   - trialing: the server's own AI, up to TRIAL_AI_USD ($10) for the whole trial (trialSpend), counted from its start.
+//   - active (paid): the member's own AI keys (Settings → AI). The server's AI only where an operator turned it on.
+//   - past_due, paused: no server AI; everything else as active.
+//   - cancelled, expired: read-only for 30 days from when it ended (open, watch, export and download still work; see
+//     readOnlyOf, enforced in http.ts requireRole), then listed on Operator → Memberships until a person deletes it.
+// Spaces with no membership are as before.
 import crypto from 'node:crypto'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { Workspace } from '@producer/core'
@@ -20,8 +26,16 @@ import { issueToken } from './account'
 
 export type PlanRow = typeof workspacePlans.$inferSelect
 
-export const MEMBERSHIP_STATUSES = ['active', 'past_due', 'paused', 'cancelled', 'expired'] as const
+export const MEMBERSHIP_STATUSES = ['trialing', 'active', 'past_due', 'paused', 'cancelled', 'expired'] as const
 export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number]
+
+/** Statuses that end a membership: the space goes read-only. */
+export const ENDED_STATUSES: readonly string[] = ['cancelled', 'expired']
+/** How long an ended membership's space stays readable before it waits for deletion. */
+export const READ_ONLY_DAYS = 30
+const DAY = 24 * 3600_000
+/** Who turned the server's AI on, when an operator did (usage route): kept through a membership's changes. */
+export const OPERATOR_GRANT = 'operator:'
 
 /** How far a signed call's timestamp may be from this server's clock. */
 export const SIGNATURE_WINDOW_MS = 5 * 60_000
@@ -99,32 +113,176 @@ export async function planOf(workspaceId: string): Promise<PlanRow | undefined> 
   return (await ctx().db.select().from(workspacePlans).where(eq(workspacePlans.workspaceId, workspaceId)).limit(1))[0]
 }
 
+/** A few seconds of memory per space for requireRole, which asks on every change (cleared when a membership changes). */
+const recent = new Map<string, { at: number; row: PlanRow | undefined }>()
+const RECENT_MS = 5_000
+export function forgetPlan(workspaceId?: string) {
+  if (workspaceId) recent.delete(workspaceId)
+  else recent.clear()
+}
+async function planSoon(workspaceId: string): Promise<PlanRow | undefined> {
+  const hit = recent.get(workspaceId)
+  if (hit && Date.now() - hit.at < RECENT_MS) return hit.row
+  const row = await planOf(workspaceId)
+  if (recent.size > 5000) recent.clear()
+  recent.set(workspaceId, { at: Date.now(), row })
+  return row
+}
+
+export interface ReadOnly {
+  /** When the membership ended. */
+  endedAt: number
+  /** The end of its 30 read-only days; after it the space waits for deletion (still read-only). */
+  until: number
+}
+
+/** The read-only days of a space whose membership ended (cancelled or expired), or null. Cloud only. */
+export function readOnlyFrom(p: Pick<PlanRow, 'status' | 'endedAt' | 'updatedAt'> | undefined): ReadOnly | null {
+  if (!p || !ENDED_STATUSES.includes(p.status)) return null
+  const endedAt = p.endedAt ?? p.updatedAt
+  return { endedAt, until: endedAt + READ_ONLY_DAYS * DAY }
+}
+
+export async function readOnlyOf(workspaceId: string): Promise<ReadOnly | null> {
+  if (ctx().config.mode !== 'cloud') return null
+  return readOnlyFrom(await planSoon(workspaceId))
+}
+
+const day = (t: number) => new Date(t).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+/** What a person is told when they try to change something in a read-only space. */
+export function readOnlyMessage(r: ReadOnly, now = Date.now()): string {
+  const renew = `Renew at ${ctx().config.membershipUrl} to make changes again.`
+  return now < r.until
+    ? `This space’s membership ended on ${day(r.endedAt)}, so it’s read-only until ${day(r.until)}: you can still open, watch, export and download everything. ${renew}`
+    : `This space’s membership ended on ${day(r.endedAt)}. Its 30 read-only days are over and it is waiting to be deleted: export what you want to keep now. ${renew}`
+}
+
+/** 403 when the space is read-only (requireRole, for anything that changes it). */
+export async function assertWritable(workspaceId: string): Promise<void> {
+  const r = await readOnlyOf(workspaceId)
+  if (r) throw new HttpError(403, 'forbidden', readOnlyMessage(r), { readOnly: r })
+}
+
+// ---------------- the free trial's server AI ----------------
+
+/**
+ * What this space has spent of the server's AI since `since` (US dollars, by the day): what the provider said it cost
+ * where it says (OpenRouter), else its tokens at the model's list price (core estimateCost).
+ */
+export async function serverAiSpend(workspaceId: string, since: number): Promise<number> {
+  const { usageDaily } = await import('../db/schema')
+  const { estimateCost } = await import('@producer/core')
+  const fromDay = new Date(since).toISOString().slice(0, 10)
+  const rows = await ctx()
+    .db.select({ subject: usageDaily.subject, metric: usageDaily.metric, n: sql<number>`sum(${usageDaily.amount})` })
+    .from(usageDaily)
+    .where(and(eq(usageDaily.workspaceId, workspaceId), sql`${usageDaily.day} >= ${fromDay}`, sql`${usageDaily.metric} in ('ai.input_tokens', 'ai.output_tokens', 'ai.cost_microusd')`, sql`split_part(${usageDaily.subject}, '|', 1) in ('anthropic-api', 'openrouter-api')` /* the server's own AI: its Claude key, the shared OpenRouter key */))
+    .groupBy(usageDaily.subject, usageDaily.metric)
+  const by = new Map<string, { input: number; output: number; micro: number }>()
+  for (const r of rows) {
+    const b = by.get(r.subject) ?? { input: 0, output: 0, micro: 0 }
+    const n = Number(r.n) || 0
+    if (r.metric === 'ai.input_tokens') b.input += n
+    else if (r.metric === 'ai.output_tokens') b.output += n
+    else b.micro += n
+    by.set(r.subject, b)
+  }
+  let usd = 0
+  for (const [subject, b] of by) {
+    const [provider, ...model] = subject.split('|')
+    usd += b.micro > 0 ? b.micro / 1_000_000 : estimateCost(provider, model.join('|'), b.input, b.output)
+  }
+  return usd
+}
+
+export interface TrialAi {
+  usedUsd: number
+  /** 0 = no limit. */
+  limitUsd: number
+  since: number
+}
+
+/** A trialing space's use of the server's AI against its limit; null for a space not on a trial. */
+export async function trialAiOf(workspaceId: string, p?: PlanRow): Promise<TrialAi | null> {
+  const row = p ?? (await planOf(workspaceId))
+  if (row?.status !== 'trialing') return null
+  const since = row.trialStartedAt ?? row.createdAt
+  return { usedUsd: await serverAiSpend(workspaceId, since), limitUsd: ctx().config.trialAiUsd, since }
+}
+
+const usd = (n: number) => `$${n % 1 ? n.toFixed(2) : n}`
+
+/** What a paid member is told about the server's AI. */
+export const OWN_KEYS = 'This space’s membership runs on your own AI keys: add one in Settings → AI. The server’s AI comes with the 14-day free trial.'
+
+/**
+ * Why a space whose owner turned the server's AI on can't use it now (ai/resolve.ts, before each call), or null when it
+ * can: a trial that has spent its limit, a paid membership (own keys, unless an operator turned it on), an ended one.
+ */
+export async function serverAiHold(workspaceId: string): Promise<string | null> {
+  if (ctx().config.mode !== 'cloud') return null
+  const p = await planSoon(workspaceId)
+  if (!p) return null
+  if (p.status === 'trialing') {
+    const t = await trialAiOf(workspaceId, p)
+    if (t && t.limitUsd > 0 && t.usedUsd >= t.limitUsd)
+      return `This space’s free trial has used its ${usd(t.limitUsd)} of the server’s AI. Add your own AI key in Settings → AI to keep going; everything that doesn’t need the AI keeps working.`
+    return null
+  }
+  if (p.status === 'active') return (await operatorGranted(workspaceId)) ? null : OWN_KEYS
+  return builtinAiBlocked(workspaceId)
+}
+
+async function operatorGranted(workspaceId: string): Promise<boolean> {
+  const { workspaceUsageSettings } = await import('../db/schema')
+  const [row] = await ctx().db.select({ on: workspaceUsageSettings.builtinAi, by: workspaceUsageSettings.updatedBy }).from(workspaceUsageSettings).where(eq(workspaceUsageSettings.workspaceId, workspaceId)).limit(1)
+  return Boolean(row?.on && row.by?.startsWith(OPERATOR_GRANT))
+}
+
 export async function planByExternal(source: string, externalId: string): Promise<PlanRow | undefined> {
   return (await ctx().db.select().from(workspacePlans).where(and(eq(workspacePlans.source, source), eq(workspacePlans.externalId, externalId))).limit(1))[0]
 }
 
-/** What the space gets from its membership: the server's AI key while active (off when it ends). */
+/**
+ * What the space gets from its membership's status: the server's AI during a free trial; off otherwise (paid members
+ * use their own keys), except where an operator turned it on for a paid membership.
+ */
 async function applyMembership(row: PlanRow, by: string): Promise<void> {
+  forgetPlan(row.workspaceId)
   const { setBuiltinAi } = await import('./metering')
-  await setBuiltinAi(row.workspaceId, row.status === 'active', by)
+  if (row.status === 'trialing') return setBuiltinAi(row.workspaceId, true, by)
+  if (row.status === 'active' && (await operatorGranted(row.workspaceId))) return
+  await setBuiltinAi(row.workspaceId, false, by)
 }
 
-/** A space whose membership has ended may not turn the server's AI key back on (null: it may). */
+/** The dates a status change sets: a trial's start (once), and when it ended (cleared when it runs again). */
+function datesFor(prev: Pick<PlanRow, 'status' | 'trialStartedAt' | 'endedAt'> | undefined, status: string, now: number): Pick<PlanRow, 'trialStartedAt' | 'endedAt'> {
+  const ended = ENDED_STATUSES.includes(status)
+  return {
+    trialStartedAt: prev?.trialStartedAt ?? (status === 'trialing' ? now : null),
+    endedAt: ended ? (prev && ENDED_STATUSES.includes(prev.status) && prev.endedAt ? prev.endedAt : now) : null,
+  }
+}
+
+/** A space whose membership isn't on a trial may not turn the server's AI key on (null: it may). */
 export async function builtinAiBlocked(workspaceId: string): Promise<string | null> {
   const p = await planOf(workspaceId)
-  if (!p || p.status === 'active') return null
-  return `This space’s membership has ${p.status === 'past_due' ? 'a payment due' : 'ended'}, so it can’t use the server’s AI until it’s renewed at ${ctx().config.membershipUrl} (its own keys in Settings → AI still work).`
+  if (!p || p.status === 'trialing') return null
+  if (p.status === 'active') return OWN_KEYS
+  return `This space’s membership has ${p.status === 'past_due' ? 'a payment due' : p.status === 'paused' ? 'been paused' : 'ended'}, so it can’t use the server’s AI (its own keys in Settings → AI still work). Renew at ${ctx().config.membershipUrl}.`
 }
 
 /**
- * Why `user` can't turn the server's AI key on for this space, or null when they can. Since 26 Nov 2026 it comes with an
- * active membership; operators can turn it on anywhere. A space that had it on before keeps it (and can turn it off).
+ * Why `user` can't turn the server's AI key on for this space, or null when they can. Since 17 Dec 2026 (step 29) it
+ * comes with a membership's free trial (up to its limit); operators can turn it on anywhere. A space with no membership
+ * that had it on before keeps it (and can turn it off).
  */
 export async function builtinAiRefusal(workspaceId: string, user: Parameters<typeof import('./operator').isOperator>[0]): Promise<string | null> {
   const p = await planOf(workspaceId)
-  if (p?.status === 'active') return null
   const { isOperator } = await import('./operator')
   if (isOperator(user)) return null
+  if (p?.status === 'trialing') return serverAiHold(workspaceId)
   if (p) return builtinAiBlocked(workspaceId)
   return provisioningOn()
     ? `The server’s AI comes with a membership: get one for this space on its Members page (from ${ctx().config.membershipUrl}), or add your own AI key in Settings → AI.`
@@ -211,7 +369,7 @@ async function provisionOnce(input: ProvisionInput): Promise<ProvisionResult> {
     const role = (await db.select({ role: memberships.role }).from(memberships).where(and(eq(memberships.workspaceId, claim.workspaceId), eq(memberships.userId, claim.userId))).limit(1))[0]?.role
     if (role !== 'owner') throw new HttpError(409, 'conflict', 'Whoever made that claim no longer owns the space')
     const held = await planOf(claim.workspaceId)
-    if (held && held.status === 'active') throw new HttpError(409, 'conflict', `That space already has an active membership (${held.source} ${held.externalId})`)
+    if (held && (held.status === 'active' || held.status === 'trialing')) throw new HttpError(409, 'conflict', `That space already has a running membership (${held.source} ${held.externalId})`)
     userId = claim.userId
     workspaceId = claim.workspaceId
     workspaceName = (await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1))[0]?.name ?? ''
@@ -233,11 +391,12 @@ async function provisionOnce(input: ProvisionInput): Promise<ProvisionResult> {
     }
     workspaceCreated = true
   }
-  const row: PlanRow = { workspaceId, source: input.source, externalId: input.externalId, plan: input.plan, status: input.status, seats: input.seats ?? null, email, createdAt: now, updatedAt: now }
+  // a claimed space may have had a membership before: a new one starts its own trial and dates
+  const row: PlanRow = { workspaceId, source: input.source, externalId: input.externalId, plan: input.plan, status: input.status, seats: input.seats ?? null, email, ...datesFor(undefined, input.status, now), createdAt: now, updatedAt: now }
   await db
     .insert(workspacePlans)
     .values(row)
-    .onConflictDoUpdate({ target: workspacePlans.workspaceId, set: { source: row.source, externalId: row.externalId, plan: row.plan, status: row.status, seats: row.seats, email: row.email, updatedAt: now } })
+    .onConflictDoUpdate({ target: workspacePlans.workspaceId, set: { source: row.source, externalId: row.externalId, plan: row.plan, status: row.status, seats: row.seats, email: row.email, trialStartedAt: row.trialStartedAt, endedAt: row.endedAt, updatedAt: now } })
   await applyMembership(row, by)
   const u = (await db.select().from(users).where(eq(users.id, userId)).limit(1))[0]
   return { user: userPart(u, userCreated), workspace: { id: workspaceId, name: workspaceName, created: workspaceCreated }, membership: (await planOf(workspaceId))! }
@@ -247,7 +406,14 @@ async function provisionOnce(input: ProvisionInput): Promise<ProvisionResult> {
 export async function updateMembership(source: string, externalId: string, patch: { plan?: string; status?: MembershipStatus; seats?: number | null; email?: string }): Promise<PlanRow> {
   const row = await planByExternal(source, externalId)
   if (!row) throw new HttpError(404, 'not_found', `No membership ${externalId} from ${source}`)
-  const next = { ...(patch.plan ? { plan: patch.plan } : {}), ...(patch.status ? { status: patch.status } : {}), ...(patch.seats !== undefined ? { seats: patch.seats } : {}), ...(patch.email ? { email: patch.email.trim().toLowerCase() } : {}), updatedAt: Date.now() }
+  const now = Date.now()
+  const next = {
+    ...(patch.plan ? { plan: patch.plan } : {}),
+    ...(patch.status ? { status: patch.status, ...datesFor(row, patch.status, now) } : {}),
+    ...(patch.seats !== undefined ? { seats: patch.seats } : {}),
+    ...(patch.email ? { email: patch.email.trim().toLowerCase() } : {}),
+    updatedAt: now,
+  }
   await ctx().db.update(workspacePlans).set(next).where(eq(workspacePlans.workspaceId, row.workspaceId))
   const updated = (await planOf(row.workspaceId))!
   await applyMembership(updated, `provision:${source}`)

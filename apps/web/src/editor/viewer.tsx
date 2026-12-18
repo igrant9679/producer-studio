@@ -7,7 +7,7 @@
 import clsx from 'clsx'
 import { Eye } from 'lucide-react'
 import { useMemo, type CSSProperties, type ReactNode } from 'react'
-import { canEdit, useSession } from '../lib/session'
+import { canEdit, mayExport, useSession } from '../lib/session'
 import { toast } from '../lib/toast'
 import { viewOnlyTip, type EditGate } from '../shell/ui'
 import { useEditor } from './store'
@@ -54,6 +54,21 @@ export function refuseReadOnly(): boolean {
   if (!s.readOnly) return false
   toast(s.readOnlyTip ?? 'This project is view only.')
   return true
+}
+
+/**
+ * Export, share and download: owners and editors, in a read-only space too (its membership ended: step 29). Viewers
+ * get the same tip as every other control.
+ */
+export function useExportGate(): EditGate {
+  const wsId = useEditor((s) => s.workspaceId)
+  const demo = useEditor((s) => s.demo)
+  const ws = useSession((s) => s.workspaces.find((w) => w.id === wsId))
+  return useMemo(() => {
+    if (demo || !wsId || !ws || mayExport(ws)) return { canEdit: true, props: {} }
+    const tip = viewOnlyTip(ws)
+    return { canEdit: false, tip, props: { disabled: true, 'data-tip': tip } }
+  }, [demo, wsId, ws])
 }
 
 /** useEditGate for the editor: the role in the open project's space (which need not be the shell's current one). */

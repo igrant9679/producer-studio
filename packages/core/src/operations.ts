@@ -26,6 +26,10 @@
 //                                                       OPENROUTER_API_KEY is set on the server)
 // GET  /api/operator/crashes, POST /api/operator/crashes/:id/fixed -> crash.ts
 // GET  /api/operator/live                           -> LiveSite (liveSite.ts: what happens on the live site, a week at a time)
+// GET  /api/operator/memberships                    -> EndedMemberships (spaces whose membership ended: read-only for 30
+//                                                       days, then listed to delete; step 29)
+// POST /api/operator/memberships/:workspaceId/delete {name} -> {ok}  (deletes a space whose 30 read-only days are over,
+//                                                       the same way its owner would; `name` must be the space's name)
 // Every POST and PUT above is written to the audit log.
 
 import type { SpaceWeek } from './liveSite'
@@ -69,6 +73,7 @@ export type AuditKind =
   | 'operator.crash.fixed'
   | 'operator.rehearsal.run'
   | 'operator.rehearsal.stop'
+  | 'operator.space.deleted'
   // a membership website's provisioning (routes/provision.ts) and what it leads to
   | 'signin.link'
   | 'membership.provisioned'
@@ -281,6 +286,32 @@ export interface OperatorJob {
   runMs?: number
   peakRssBytes?: number
   input?: Record<string, unknown>
+}
+
+/** A space whose membership ended (cancelled or expired; roadmap step 29). */
+export interface EndedMembership {
+  workspaceId: string
+  name: string
+  /** Its owner's personal space (a member from the website): deleting it gives them a new, empty one. */
+  personal: boolean
+  plan: string
+  status: string
+  /** Its owners' addresses, for writing to them. */
+  owners: string[]
+  /** The buyer's address on the membership website. */
+  email?: string
+  endedAt: number
+  /** The end of its 30 read-only days. */
+  until: number
+  bytes: number
+  files: number
+}
+
+export interface EndedMemberships {
+  /** Still in their 30 read-only days, soonest to end first. */
+  readOnly: EndedMembership[]
+  /** Past them: each waits for a person to delete it (nothing is deleted on its own). Longest waiting first. */
+  toDelete: EndedMembership[]
 }
 
 export interface StorageUsageRow {

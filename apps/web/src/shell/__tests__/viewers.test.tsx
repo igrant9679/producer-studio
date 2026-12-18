@@ -86,6 +86,22 @@ describe('the shell for a viewer', () => {
     expect(screen.getByRole('note').textContent).toMatch(/You’re a viewer in “Client review”/)
   })
 
+  it('in a space whose membership ended (step 29), an owner is told it is read-only until when, and can renew it', () => {
+    const ended = { ...team, readOnly: { endedAt: Date.now() - 10 * 86400_000, until: Date.now() + 20 * 86400_000 } }
+    useSession.setState({ status: 'ready', user: me, workspaces: [personal, ended], workspaceId: ended.id })
+    render(
+      <MemoryRouter>
+        <Layout>
+          <p>page</p>
+        </Layout>
+      </MemoryRouter>,
+    )
+    expect((screen.getByRole('button', { name: 'Create new' }) as HTMLButtonElement).disabled).toBe(true)
+    const note = screen.getByRole('note')
+    expect(note.textContent).toMatch(/“Launch crew” is read-only: its membership ended\. You can open, watch, export and download until .* Nothing in it can be changed\./)
+    expect(screen.getByRole('link', { name: 'Renew its membership' }).getAttribute('href')).toBe('/space')
+  })
+
   it('gives a viewer who opens Producer AI who can use it instead of the wizard', async () => {
     useIn(review)
     render(

@@ -57,9 +57,18 @@ export async function memberRole(userId: string, workspaceId: string): Promise<R
  * Throw unless the user is a member with at least `min` role. Non-members get 404 (don't reveal existence);
  * members below the role get 403.
  */
-export async function requireRole(userId: string, workspaceId: string, min: Role = 'viewer'): Promise<Role> {
+/**
+ * The person's role in the space, or 404 (not a member) / 403 (below `min`). Anything above viewer is a change: refused
+ * in a space whose membership ended (read-only, step 29), except what `o.whenReadOnly: 'allow'` routes let through
+ * (export, leave, delete the space, renew).
+ */
+export async function requireRole(userId: string, workspaceId: string, min: Role = 'viewer', o: { whenReadOnly?: 'allow' } = {}): Promise<Role> {
   const role = await memberRole(userId, workspaceId)
   if (!role) throw notFound()
   if (!roleAtLeast(role, min)) throw forbidden(min === 'editor' ? 'Viewers cannot make changes in this workspace' : 'Only workspace owners can do that')
+  if (min !== 'viewer' && o.whenReadOnly !== 'allow') {
+    const { assertWritable } = await import('./services/membership')
+    await assertWritable(workspaceId)
+  }
   return role
 }

@@ -53,7 +53,7 @@ export const projectExportRoutes = new Hono<AppEnv>()
 projectExportRoutes.post('/:id/export', async (c) => {
   const u = requireUser(c)
   const row = await loadProjectRow(c.req.param('id'))
-  await requireRole(u.id, row.workspaceId, 'editor')
+  await requireRole(u.id, row.workspaceId, 'editor', { whenReadOnly: 'allow' })
   const b = await body(c, ExportSchema)
   if (row.duration <= 0) throw new HttpError(400, 'invalid', 'The project is empty — add something to the timeline first')
   if (b.range && b.range.from >= row.duration) throw new HttpError(400, 'invalid', 'That range starts after the end of the video')
@@ -178,7 +178,7 @@ export async function shareExport(row: Pick<typeof projects.$inferSelect, 'id' |
 projectExportRoutes.post('/:id/share', async (c) => {
   const u = requireUser(c)
   const row = await loadProjectRow(c.req.param('id'))
-  await requireRole(u.id, row.workspaceId, 'editor')
+  await requireRole(u.id, row.workspaceId, 'editor', { whenReadOnly: 'allow' })
   const b = await body(c, SettingsSchema.extend({ exportId: z.string().optional(), new: z.boolean().optional() }))
   let exportId: string
   if (b.exportId) {
@@ -762,7 +762,7 @@ shareRoutes.patch('/:token', async (c) => {
   const u = requireUser(c)
   const link = await loadLink(c.req.param('token'))
   const project = await loadProjectRow(link.projectId)
-  await requireRole(u.id, project.workspaceId, 'editor')
+  await requireRole(u.id, project.workspaceId, 'editor', { whenReadOnly: 'allow' })
   const b: UpdateShareRequest = await body(c, SettingsSchema.extend({ exportId: z.string().max(100).optional() }))
   const { set, changes } = await settingsPatch(b)
   if (b.exportId !== undefined && b.exportId !== link.exportId) {
@@ -781,7 +781,7 @@ shareRoutes.delete('/:token', async (c) => {
   const u = requireUser(c)
   const link = await loadLink(c.req.param('token'))
   const project = await loadProjectRow(link.projectId)
-  await requireRole(u.id, project.workspaceId, 'editor')
+  await requireRole(u.id, project.workspaceId, 'editor', { whenReadOnly: 'allow' })
   await ctx().db.delete(shareLinks).where(eq(shareLinks.token, link.token))
   await recordActivity({ workspaceId: project.workspaceId, projectId: project.id, actorId: u.id, kind: 'share.revoked', data: { project: project.name } })
   if (link.askApproval) await announceReview(project)

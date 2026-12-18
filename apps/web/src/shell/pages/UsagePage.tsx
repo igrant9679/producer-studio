@@ -58,6 +58,30 @@ function Limit({ l }: { l: UsageLimitView }) {
   )
 }
 
+/** A membership's free trial: its server AI in dollars against the limit (step 29). */
+function TrialMeter({ trial }: { trial: NonNullable<UsageSummary['builtinAi']['trial']> }) {
+  const money = (n: number) => `$${n.toFixed(2)}`
+  const { usedUsd: used, limitUsd: limit } = trial
+  const pct = limit ? Math.min(100, (used / limit) * 100) : 0
+  const state = !limit ? 'off' : pct >= 100 ? 'full' : pct >= 80 ? 'near' : 'ok'
+  const text = limit ? `${money(used)} of ${money(limit)}` : `${money(used)} · no limit`
+  return (
+    <ul className="ps-usage-limits" aria-label="Free trial">
+      <li className={`ps-usage-limit ${state}`}>
+        <div className="ps-usage-limit-head">
+          <span>The free trial’s server AI (estimated)</span>
+          <span className="muted">{text}</span>
+        </div>
+        {limit > 0 && (
+          <div className="ps-usage-bar" role="meter" aria-label="The free trial’s server AI" aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.min(used, limit)} aria-valuetext={text}>
+            <i style={{ width: `${Math.max(pct, 1)}%` }} />
+          </div>
+        )}
+      </li>
+    </ul>
+  )
+}
+
 function Section({ icon, title, children, note }: { icon: ReactNode; title: string; children: ReactNode; note?: ReactNode }) {
   const id = `usage-${title.toLowerCase().replace(/[^a-z]+/g, '-')}`
   return (
@@ -74,7 +98,7 @@ function Section({ icon, title, children, note }: { icon: ReactNode; title: stri
 
 function BuiltinAi({ data, onChange }: { data: UsageSummary; onChange: (on: boolean) => void }) {
   const [busy, setBusy] = useState(false)
-  const { enabled, available, canChange, whyNot } = data.builtinAi
+  const { enabled, available, canChange, whyNot, held, trial } = data.builtinAi
   const toggle = async () => {
     setBusy(true)
     try {
@@ -88,13 +112,25 @@ function BuiltinAi({ data, onChange }: { data: UsageSummary; onChange: (on: bool
   }
   // the desktop (its own Claude sign-in), or a server without a key and nothing to switch: nothing to say here
   if (!available && enabled) return null
-  const words = !available ? 'This server has no AI key of its own: add your own key in Settings → AI.' : enabled ? 'AI in this space can use the server’s own key.' : (whyNot ?? 'This space doesn’t use the server’s AI: add your own key in Settings → AI, or turn it on.')
+  const words = !available
+    ? 'This server has no AI key of its own: add your own key in Settings → AI.'
+    : enabled
+      ? (held ?? (trial ? 'Your free trial uses the server’s AI, up to its limit. After the trial, AI runs on your own key (Settings → AI).' : 'AI in this space can use the server’s own key.'))
+      : (whyNot ?? 'This space doesn’t use the server’s AI: add your own key in Settings → AI, or turn it on.')
+  const why = held ?? whyNot
+  // own keys (a paid membership, a trial that used its limit): Settings → AI; no membership at all: the Members page
+  const toKeys = Boolean(why && /Settings → AI/.test(why) && /trial|own AI keys/.test(why))
   return (
     <Section icon={<Bot size={16} />} title="The server’s AI key">
       <div className="ps-usage-switch-row">
         <p className="muted" style={{ margin: 0 }}>{words}</p>
+        {toKeys && (
+          <Link className="btn sm" to="/settings#ai">
+            Settings → AI
+          </Link>
+        )}
         {/* it comes with a membership: the Members page gets one, rather than a switch that would be refused */}
-        {canChange && available && whyNot && /membership/i.test(whyNot) && (
+        {canChange && available && !toKeys && whyNot && /membership/i.test(whyNot) && (
           <Link className="btn sm" to="/space">
             <Sparkles size={14} /> Membership
           </Link>
@@ -106,7 +142,8 @@ function BuiltinAi({ data, onChange }: { data: UsageSummary; onChange: (on: bool
           </button>
         )}
       </div>
-      {!canChange && available && <p className="muted ps-usage-note">Only an owner of this space can change this.</p>}
+      {trial && <TrialMeter trial={trial} />}
+      {!canChange && available && !toKeys && <p className="muted ps-usage-note">Only an owner of this space can change this.</p>}
     </Section>
   )
 }

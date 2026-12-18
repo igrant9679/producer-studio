@@ -154,6 +154,43 @@ describe('the Usage page (A-18)', () => {
     expect(screen.getByRole('link', { name: /Membership/ }).getAttribute('href')).toBe('/space')
   })
 
+  it('a free trial shows its server AI in dollars against the limit; once used up it says to add a key, with a way to Settings → AI', async () => {
+    signIn('owner')
+    let used = 3.5
+    handler = () => ({
+      body: summary({
+        builtinAi: {
+          enabled: true,
+          available: true,
+          canChange: true,
+          trial: { usedUsd: used, limitUsd: 10, since: Date.now() - 86400_000 },
+          ...(used >= 10 ? { held: 'This space’s free trial has used its $10 of the server’s AI. Add your own AI key in Settings → AI to keep going; everything that doesn’t need the AI keeps working.' } : {}),
+        },
+      }),
+    })
+    const { unmount } = openUsage()
+    const meter = await screen.findByRole('meter', { name: 'The free trial’s server AI' })
+    expect(meter.getAttribute('aria-valuetext')).toBe('$3.50 of $10.00')
+    expect(screen.getByText(/Your free trial uses the server’s AI, up to its limit/)).toBeTruthy()
+    unmount()
+    used = 10.25
+    openUsage()
+    expect(await screen.findByText(/free trial has used its \$10/)).toBeTruthy()
+    expect(screen.getByRole('meter', { name: 'The free trial’s server AI' }).getAttribute('aria-valuetext')).toBe('$10.25 of $10.00')
+    expect(screen.getByRole('link', { name: 'Settings → AI' }).getAttribute('href')).toBe('/settings#ai')
+  })
+
+  it('a paid membership is told it runs on its own keys, with a way to Settings → AI and no switch', async () => {
+    signIn('owner')
+    const whyNot = 'This space’s membership runs on your own AI keys: add one in Settings → AI. The server’s AI comes with the 14-day free trial.'
+    handler = () => ({ body: summary({ builtinAi: { enabled: false, available: true, canChange: true, whyNot } }) })
+    openUsage()
+    expect(await screen.findByText(whyNot)).toBeTruthy()
+    expect(screen.queryByRole('switch')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Settings → AI' }).getAttribute('href')).toBe('/settings#ai')
+    expect(screen.queryByRole('link', { name: /Membership/ })).toBeNull()
+  })
+
   it('viewers see the usage but no switch, and no per-person rows', async () => {
     signIn('viewer')
     handler = () => ({ body: summary({ builtinAi: { enabled: true, available: true, canChange: false } }) })

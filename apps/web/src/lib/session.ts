@@ -34,7 +34,10 @@ const WS_KEY = 'ps.workspace'
 export const SESSION_EVENT_KEY = 'ps.session'
 
 /** Owners and editors change things in a space; viewers look, play and download. */
-export const canEdit = (ws: Pick<Workspace, 'role'> | undefined): boolean => ws?.role === 'owner' || ws?.role === 'editor'
+/** Owners and editors change things, unless the space's membership ended (read-only, step 29). */
+export const canEdit = (ws: Pick<Workspace, 'role' | 'readOnly'> | undefined): boolean => mayExport(ws) && !ws?.readOnly
+/** Owners and editors export, share and download, a read-only space too. */
+export const mayExport = (ws: Pick<Workspace, 'role'> | undefined): boolean => ws?.role === 'owner' || ws?.role === 'editor'
 
 /** The active workspace (selector for useSession). */
 export const currentWorkspace = (s: Pick<SessionState, 'workspaces' | 'workspaceId'>): Workspace | undefined => s.workspaces.find((w) => w.id === s.workspaceId)

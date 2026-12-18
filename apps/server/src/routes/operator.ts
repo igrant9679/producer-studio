@@ -5,10 +5,10 @@
 import { Hono } from 'hono'
 import { type SQL, and, count, desc, eq, gt, ilike, inArray, max, or, sql, sum } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import type { OperatorJob, OperatorUser, OperatorUserDetail, StorageUsageRow } from '@producer/core'
+import type { EndedMembership, EndedMemberships, OperatorJob, OperatorUser, OperatorUserDetail, StorageUsageRow } from '@producer/core'
 import { type AppEnv, appUrl, clientIp, endSessions } from '../auth'
 import { ctx } from '../context'
-import { assets, auditLog, devices, jobs, memberships, sessions, users, workspaces } from '../db/schema'
+import { assets, auditLog, devices, jobs, memberships, sessions, users, workspacePlans, workspaces } from '../db/schema'
 import { HttpError, body, invalid, notFound, requireRole } from '../http'
 import { rehearsalView, startRehearsal, stopRehearsal } from '../rehearsal'
 import { cancelJob, getJob, requeueJob } from '../jobs/queue'
@@ -334,6 +334,76 @@ operatorRoutes.post('/rehearsal/stop', async (c) => {
   const u = requireOperator(c)
   if (!stopRehearsal(`an operator stopped it (${u.email})`)) throw new HttpError(409, 'conflict', 'No rehearsal is running.')
   await audit(c, { kind: 'operator.rehearsal.stop' })
+  return c.json({ ok: true })
+})
+
+// ---------------- ended memberships (roadmap step 29) ----------------
+
+async function endedMemberships(): Promise<EndedMemberships> {
+  const { ENDED_STATUSES, readOnlyFrom } = await import('../services/membership')
+  const { storageOf } = await import('../services/metering')
+  const db = ctx().db
+  const rows = await db
+    .select({ p: workspacePlans, name: workspaces.name, personal: workspaces.personal })
+    .from(workspacePlans)
+    .innerJoin(workspaces, eq(workspaces.id, workspacePlans.workspaceId))
+    .where(inArray(workspacePlans.status, [...ENDED_STATUSES]))
+  if (!rows.length) return { readOnly: [], toDelete: [] }
+  const ids = rows.map((r) => r.p.workspaceId)
+  const owners = await db
+    .select({ ws: memberships.workspaceId, email: users.email })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .where(and(inArray(memberships.workspaceId, ids), eq(memberships.role, 'owner')))
+  const stored = await storageOf(ids)
+  const now = Date.now()
+  const all: EndedMembership[] = rows.map((r) => {
+    const ro = readOnlyFrom(r.p)!
+    const s = stored.get(r.p.workspaceId)
+    return {
+      workspaceId: r.p.workspaceId,
+      name: r.name,
+      personal: r.personal,
+      plan: r.p.plan,
+      status: r.p.status,
+      owners: owners.filter((o) => o.ws === r.p.workspaceId).map((o) => o.email),
+      ...(r.p.email ? { email: r.p.email } : {}),
+      endedAt: ro.endedAt,
+      until: ro.until,
+      bytes: s?.bytes ?? 0,
+      files: s?.files ?? 0,
+    }
+  })
+  return {
+    readOnly: all.filter((m) => m.until > now).sort((a, b) => a.until - b.until),
+    toDelete: all.filter((m) => m.until <= now).sort((a, b) => a.until - b.until),
+  }
+}
+
+/** Spaces whose membership ended: read-only for 30 days, then waiting for a person to delete them. */
+operatorRoutes.get('/memberships', async (c) => {
+  c.header('Cache-Control', 'no-store')
+  return c.json(await endedMemberships())
+})
+
+/** Delete a space whose 30 read-only days are over (the owner's own delete, done for them). Its name confirms it. */
+operatorRoutes.post('/memberships/:workspaceId/delete', async (c) => {
+  const id = c.req.param('workspaceId')
+  const b = await body(c, z.object({ name: z.string() }))
+  const { planOf, readOnlyFrom } = await import('../services/membership')
+  const [ws] = await ctx().db.select({ name: workspaces.name, personal: workspaces.personal, createdBy: workspaces.createdBy }).from(workspaces).where(eq(workspaces.id, id)).limit(1)
+  if (!ws) throw notFound('That space isn’t there any more')
+  const p = await planOf(id)
+  const ro = readOnlyFrom(p)
+  if (!p || !ro) throw new HttpError(409, 'conflict', 'This space’s membership hasn’t ended, so it isn’t deleted from here.')
+  if (Date.now() < ro.until) throw new HttpError(409, 'conflict', 'This space is still in its 30 read-only days.')
+  if (b.name.trim() !== ws.name.trim()) throw invalid('Type the space’s name exactly to delete it.')
+  const { createWorkspace, purgeWorkspace } = await import('./workspaces')
+  // a member from the website has it as their personal space, and every account keeps one: they get a new, empty one
+  // (with no membership) and their account stays; the space, its data and its keys go
+  const fresh = ws.personal ? await createWorkspace(ws.createdBy, ws.name, true) : undefined
+  await purgeWorkspace(id)
+  await audit(c, { kind: 'operator.space.deleted', workspaceId: id, targetId: id, target: ws.name, data: { name: ws.name, plan: p.plan, status: p.status, endedAt: ro.endedAt, ...(fresh ? { newPersonalSpace: fresh.id } : {}) } })
   return c.json({ ok: true })
 })
 

@@ -326,6 +326,23 @@ describe('the top bar', () => {
     expect(screen.getByRole('button', { name: /^Help/ }).matches(':disabled')).toBe(false)
   })
 
+  it('a space whose membership ended (step 29): read-only for its owner, with why, but Export still works', () => {
+    const until = Date.now() + 20 * 86400_000
+    useSession.setState({ status: 'ready', user: me, workspaces: [{ ...space('owner'), readOnly: { endedAt: Date.now() - 10 * 86400_000, until } }], workspaceId: 'w1' } as never)
+    S().load({ project: project(), version: 1, projectId: 'p1', demo: false, workspaceId: 'w1' })
+    stop = startViewerMode()
+    render(
+      <MemoryRouter>
+        <TopBar />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('status').textContent).toMatch(/View only/)
+    const undo = screen.getByRole('button', { name: /^Undo|Nothing to undo/ })
+    expect(undo.matches(':disabled')).toBe(true)
+    expect(undo.getAttribute('data-tip')).toMatch(/^“Client review” is read-only: its membership ended\. You can open, watch, export and download until /)
+    expect(screen.getByRole('button', { name: /^Export/ }).matches(':disabled')).toBe(false)
+  })
+
   it('an editor sees none of it', () => {
     open('editor')
     render(

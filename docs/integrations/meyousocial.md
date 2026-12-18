@@ -29,17 +29,27 @@ Then, for the membership's life, MemberPress events → `PUT /api/provision/memb
 
 ## What a membership does in Producer Studio
 
+Every tier gets the same Producer: tiers differ in which of the four tools a member gets and how much part they take,
+never in how much of a tool they may use (the membership page). From 17 Dec 2026 (roadmap step 29, the owner's
+answers):
+
 | status | the space gets |
 |---|---|
-| `active` | the server's own AI key (Producer, the assistant, AI pictures and clips through the server), and its `seats` |
-| `past_due`, `paused`, `cancelled`, `expired` | the server's AI is turned off and the owner can't turn it back on until it's `active` again. Nothing is deleted: the space, its projects and media stay, readable and exportable, and its own AI keys (Settings → AI) still work |
+| `trialing` | the 14-day free trial: the server's own AI (Producer, the assistant, AI pictures and clips through the server) up to **$10** for the whole trial (`TRIAL_AI_USD`; estimated from tokens at list price, or what OpenRouter says it cost), counted from when the trial began; then it asks for the member's own key, and once one is added in Settings → AI the AI carries on with it, trial or not. And its `seats` |
+| `active` | a paid membership: **the member's own AI keys** (Settings → AI); the server's AI is off (an operator can still turn it on for a space). Its `seats` |
+| `past_due`, `paused` | as `active`, and the server's AI can't be turned on |
+| `cancelled`, `expired` | **read-only for 30 days** from when it ended: open, watch, export, download and share links still work; nothing can be changed or uploaded, and the AI doesn't run (an AI app connected with an edit key only reads). After the 30 days the space is listed on **Operator → Ended memberships**, and a person deletes it there (typing its name); nothing is deleted on its own. A member's personal space is replaced by a new, empty one, so their account stays. `active` or `trialing` again before then makes it a working space again |
+
+**What the website must send:** `"status": "trialing"` on the signup for a free trial (the default, `active`, is a paid
+membership, which now means its own keys), then `active` when the first payment goes through. Producer remembers when
+the trial began, so sending `trialing` again later doesn't start a new $10.
 
 - **seats** (optional, `null` = no limit): the most people the space may hold, counting members **and** pending
   invitations. An invite past it is refused with a message pointing to `MEMBERSHIP_URL`.
 - **plan** is stored and shown (the **Members** page (left menu) → Membership); it doesn't change behaviour by itself yet. Expected
   slugs: `member`, `contributor`, `steward`, `founder` (any lowercase slug is accepted).
-- **The server's AI is members-only** (since 26 Nov 2026): an owner can switch it on (Usage page) only with an active
-  membership; operators can switch it on anywhere. Spaces with no membership keep what they had: one that already used
+- **The server's AI comes with the free trial** (since 17 Dec 2026; members-only since 26 Nov): an owner can switch it on
+  (Usage page) only during a trial; operators can switch it on anywhere. Spaces with no membership keep what they had: one that already used
   the server's AI keeps it (and can switch it off); one that didn't is told it comes with a membership and pointed to its
   Members page. Every space can always use its own AI keys (Settings → AI).
 
@@ -122,7 +132,7 @@ Body `{}` → `200 { "ok": true, "server": "producer-studio", "time": 1764100000
   it: the same `externalId` again returns the same space and makes nothing new (safe to retry).
 - `email`, `name` (required): the member. A new email gets a new account (no password yet; the address counts as
   confirmed). An email that already has an account gets a **new space** on that account; the account is untouched.
-- `plan` (required, lowercase slug), `status` (default `active`), `seats` (optional, integer ≥1 or `null`).
+- `plan` (required, lowercase slug), `status` (default `active`; `trialing` for a free trial), `seats` (optional, integer ≥1 or `null`).
 - `workspaceName` (optional): the new space's name (default "Maya's space").
 - `claim` (optional): the `ps_claim` the member arrived with from the app. With it, the membership goes on that space
   (whatever email was typed at checkout) and no account or space is made.
@@ -165,7 +175,8 @@ membership or account. Same rules as `signIn.url`.
 | MemberPress moment | Call |
 |---|---|
 | a signup or first transaction completes (`mepr-event-transaction-completed` / `mepr-event-member-signup-completed`) | `POST /signup` with `externalId` = the subscription (or transaction) id, `plan` from the membership's slug, `seats` from the tier; then redirect to `signIn.url` (the thank-you page is a good place, or right after checkout) |
-| renewed / resumed (`subscription-resumed`, a recurring `transaction-completed`) | `PUT /memberships/:id` `{ "status": "active" }` |
+| free trial starts (checkout of a trial) | `POST /signup` with `"status": "trialing"` |
+| renewed / resumed / first payment after a trial (`subscription-resumed`, a recurring `transaction-completed`) | `PUT /memberships/:id` `{ "status": "active" }` |
 | upgraded / downgraded (`subscription-upgraded`, `subscription-downgraded`) | `PUT` the **same** `externalId` with the new `plan` and `seats`. MemberPress may make a new subscription on an upgrade: keep the first one's id as the `externalId` (store it in user meta) so the member keeps their space |
 | payment failed (`transaction-failed`) | `PUT` `{ "status": "past_due" }` |
 | paused (`subscription-paused`) | `PUT` `{ "status": "paused" }` |

@@ -7,13 +7,13 @@ import { audit } from '../services/audit'
 import { mailEnabled, sendMail } from '../mail'
 import { inviteMail } from '../mail/messages'
 import { ctx } from '../context'
-import { agentKeys, activity, brandKits, comments, exportsTable, invites, jobs, memberships, projects, shareLinks, users, workspaces, spaceCorrections, spaceGraphics, spaceNames, spaceRecipes, spaceRules, publisherLinks } from '../db/schema'
+import { agentKeys, activity, brandKits, comments, exportsTable, invites, jobs, memberships, projects, shareLinks, users, workspaces, workspacePlans, spaceCorrections, spaceGraphics, spaceNames, spaceRecipes, spaceRules, publisherLinks } from '../db/schema'
 import { recordActivity } from '../services/activity'
 import { HttpError, body, memberRole, notFound, requireRole, roleAtLeast } from '../http'
 import { newId, randomToken } from '../ids'
 import { jobsDeleted } from '../jobs/queue'
 import { changedMeanwhile, checkIfMatch, etagOf, matchRequired, setEtag } from '../etag'
-import { checkSeat, makeClaim, planOf, provisioningOn } from '../services/membership'
+import { checkSeat, makeClaim, planOf, provisioningOn, readOnlyFrom } from '../services/membership'
 
 export async function createWorkspace(userId: string, name: string, personal = false): Promise<Workspace> {
   const id = newId('ws')
@@ -42,9 +42,21 @@ export async function listWorkspaces(userId: string): Promise<Workspace[]> {
     .where(inArray(memberships.workspaceId, rows.map((r) => r.w.id)))
     .groupBy(memberships.workspaceId)
   const byWs = new Map(counts.map((c) => [c.ws, Number(c.n)]))
+  // spaces whose membership ended are read-only (step 29)
+  const ended = new Map<string, { endedAt: number; until: number }>()
+  if (ctx().config.mode === 'cloud') {
+    const plans = await db.select().from(workspacePlans).where(inArray(workspacePlans.workspaceId, rows.map((r) => r.w.id)))
+    for (const p of plans) {
+      const r = readOnlyFrom(p)
+      if (r) ended.set(p.workspaceId, r)
+    }
+  }
   // personal workspace first
   return rows
-    .map((r) => ({ id: r.w.id, name: r.w.name, role: r.role as Role, personal: r.w.personal, memberCount: byWs.get(r.w.id) ?? 1, etag: etagOf({ name: r.w.name }) }))
+    .map((r) => {
+      const readOnly = ended.get(r.w.id)
+      return { id: r.w.id, name: r.w.name, role: r.role as Role, personal: r.w.personal, memberCount: byWs.get(r.w.id) ?? 1, etag: etagOf({ name: r.w.name }), ...(readOnly ? { readOnly } : {}) }
+    })
     .sort((a, b) => Number(b.personal) - Number(a.personal))
 }
 
@@ -71,7 +83,7 @@ export async function renameWorkspace(userId: string, id: string, name: string, 
  * the space too.
  */
 export async function deleteWorkspace(userId: string, id: string): Promise<void> {
-  await requireRole(userId, id, 'owner')
+  await requireRole(userId, id, 'owner', { whenReadOnly: 'allow' })
   const ws = (await ctx().db.select().from(workspaces).where(eq(workspaces.id, id)).limit(1))[0]
   if (!ws) throw notFound()
   if (ws.personal) throw new HttpError(409, 'conflict', 'Personal spaces can’t be deleted')
@@ -247,7 +259,7 @@ workspaceRoutes.delete('/:id/members/:userId', async (c) => {
   const id = c.req.param('id')
   const target = c.req.param('userId')
   const self = target === u.id
-  await requireRole(u.id, id, self ? 'viewer' : 'owner')
+  await requireRole(u.id, id, self ? 'viewer' : 'owner', { whenReadOnly: 'allow' })
   const current = await memberRole(target, id)
   if (!current) throw notFound('This person is not a member of the space')
   const ws = (await ctx().db.select().from(workspaces).where(eq(workspaces.id, id)).limit(1))[0]
@@ -279,7 +291,7 @@ workspaceRoutes.post('/:id/members/:userId/transfer', async (c) => {
   const u = requireUser(c)
   const id = c.req.param('id')
   const target = c.req.param('userId')
-  await requireRole(u.id, id, 'owner')
+  await requireRole(u.id, id, 'owner', { whenReadOnly: 'allow' })
   if (target === u.id) throw new HttpError(400, 'invalid', 'Choose someone else to hand the space to')
   const ws = (await ctx().db.select().from(workspaces).where(eq(workspaces.id, id)).limit(1))[0]
   if (ws?.personal) throw new HttpError(409, 'conflict', 'A personal space can’t be handed over. Create a team space to share work.')
@@ -369,7 +381,7 @@ workspaceRoutes.get('/:id/membership', async (c) => {
   return c.json({
     ...(p ? { membership: { source: p.source, plan: p.plan, status: p.status, seats: p.seats, updatedAt: p.updatedAt } } : {}),
     membershipUrl: ctx().config.membershipUrl,
-    canClaim: on && role === 'owner' && (!p || p.status !== 'active'),
+    canClaim: on && role === 'owner' && (!p || (p.status !== 'active' && p.status !== 'trialing')),
   })
 })
 
@@ -377,10 +389,10 @@ workspaceRoutes.get('/:id/membership', async (c) => {
 workspaceRoutes.post('/:id/membership/claim', async (c) => {
   const u = requireUser(c)
   const id = c.req.param('id')
-  await requireRole(u.id, id, 'owner')
+  await requireRole(u.id, id, 'owner', { whenReadOnly: 'allow' })
   if (ctx().config.mode !== 'cloud' || !provisioningOn()) throw new HttpError(404, 'not_found', 'Memberships aren’t set up on this server.')
   const held = await planOf(id)
-  if (held?.status === 'active') throw new HttpError(409, 'conflict', 'This space already has an active membership')
+  if (held?.status === 'active' || held?.status === 'trialing') throw new HttpError(409, 'conflict', 'This space already has a running membership')
   const { token, expiresAt } = makeClaim(id, u.id)
   const url = new URL(ctx().config.membershipUrl)
   url.searchParams.set('ps_claim', token)
@@ -423,7 +435,7 @@ workspaceRoutes.post('/:id/invites/:token/resend', async (c) => {
 workspaceRoutes.delete('/:id/invites/:token', async (c) => {
   const u = requireUser(c)
   const id = c.req.param('id')
-  await requireRole(u.id, id, 'owner')
+  await requireRole(u.id, id, 'owner', { whenReadOnly: 'allow' })
   const rows = await ctx()
     .db.update(invites)
     .set({ revokedAt: Date.now() })

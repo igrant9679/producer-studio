@@ -14,9 +14,12 @@ import { newThings, useWhatsNew, whenLive } from '../WhatsNew'
 const me: User = { id: 'u_me', email: 'sam@example.com', name: 'Sam', avatarColor: '#ffc24d', createdAt: 0 }
 const team: Workspace = { id: 'ws_team', name: 'Launch crew', role: 'owner', personal: false, memberCount: 3 }
 
-// the newest three changes are "new" for this person: they last closed it just before the third newest went live
+// the newest changes are "new" for this person: at least two of them, and the whole of a release (entries that went
+// live together share a time), so they last closed it when the release before those went live
 const newest = [...WHATS_NEW].sort((a, b) => whatsNewTime(b) - whatsNewTime(a))
-const seenAt = whatsNewTime(newest[3])
+let fresh = 2
+while (fresh < newest.length && whatsNewTime(newest[fresh]) === whatsNewTime(newest[fresh - 1])) fresh++
+const seenAt = whatsNewTime(newest[fresh])
 let posted: Array<{ at: number }> = []
 
 function shell() {
@@ -54,9 +57,9 @@ describe('What’s new', () => {
   it('the banner names what went live since they last closed it, and closing it tells the account and hides it', async () => {
     shell()
     const banner = await screen.findByRole('region', { name: 'What’s new' })
-    expect(banner.textContent).toContain('3 new things since you were last here:')
-    expect(banner.textContent).toContain(newest.slice(0, 3).map((e) => e.title).join(' · '))
-    expect(banner.textContent).not.toContain(newest[3].title)
+    expect(banner.textContent).toContain(`${fresh} new things since you were last here:`)
+    expect(banner.textContent).toContain(newest.slice(0, fresh).map((e) => e.title).join(' · '))
+    expect(banner.textContent).not.toContain(newest[fresh].title)
     fireEvent.click(within(banner).getByRole('button', { name: 'Close what’s new' }))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'What’s new' })).toBeNull())
     expect(posted).toHaveLength(1)
@@ -85,10 +88,10 @@ describe('What’s new', () => {
     const banner = await screen.findByRole('region', { name: 'What’s new' })
     fireEvent.click(within(banner).getByRole('button', { name: 'See what’s new' }))
     const dlg = screen.getByRole('dialog', { name: 'What’s new' })
-    const since = within(dlg).getByRole('tab', { name: 'Since you were last here (3)' })
+    const since = within(dlg).getByRole('tab', { name: `Since you were last here (${fresh})` })
     expect(since.getAttribute('aria-selected')).toBe('true')
     const items = within(dlg).getAllByRole('listitem')
-    expect(items.map((li) => li.querySelector('b')?.textContent)).toEqual(newest.slice(0, 3).map((e) => e.title))
+    expect(items.map((li) => li.querySelector('b')?.textContent)).toEqual(newest.slice(0, fresh).map((e) => e.title))
     // each says where to find it
     if (newest[0].where) expect(items[0].textContent).toContain(`Where: ${newest[0].where}`)
 
@@ -129,6 +132,6 @@ describe('What’s new', () => {
     expect(whenLive(new Date(2026, 11, 9, 1, 0).toISOString(), now)).toBe('Today')
     expect(whenLive(new Date(2026, 11, 8, 23, 0).toISOString(), now)).toBe('Yesterday')
     expect(whenLive(new Date(2026, 11, 6, 11, 0).toISOString(), now)).toBe('Sun 6 Dec')
-    expect(whatsNewSince(seenAt, Date.now())).toHaveLength(3)
+    expect(whatsNewSince(seenAt, Date.now())).toHaveLength(fresh)
   })
 })

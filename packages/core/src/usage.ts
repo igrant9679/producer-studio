@@ -154,7 +154,11 @@ export interface UsageSummary {
     available: boolean
     /** Owners can turn it on or off. */
     canChange: boolean
-    /** Why this owner can't turn it on (it comes with a membership since 26 Nov 2026); absent when they can, or it's on. */
+    /** Why this owner can't turn it on (since 17 Dec 2026 it comes with a membership's free trial); absent when they can, or it's on. */
     whyNot?: string
+    /** On, but the space can't use it now (a trial that used its limit, a paid membership on its own keys): why. */
+    held?: string
+    /** A membership's free trial: how much of the server's AI it has used, in US dollars (limitUsd 0 = no limit). */
+    trial?: { usedUsd: number; limitUsd: number; since: number }
   }
 }
