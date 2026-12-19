@@ -6,6 +6,7 @@ import { api } from '../../lib/api'
 import { useSession } from '../../lib/session'
 import { projectPath, useCreateAndOpen, type EditorTab } from '../actions'
 import { OnboardingChecklist } from '../components/Onboarding'
+import { TrialLine } from '../components/TrialLine'
 import { ProjectCard } from '../components/ProjectCard'
 import { AspectPickerModal } from '../modals'
 import { liveBus } from '../stores'
@@ -148,6 +149,7 @@ export default function HomePage() {
         </div>
       </section>
 
+      <TrialLine />
       <OnboardingChecklist />
 
       <section className="ps-section">

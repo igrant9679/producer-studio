@@ -213,7 +213,7 @@ export function LiveSite() {
           {s.funnel.spaces ? (
             <>
               <p className="muted" style={{ margin: '0 0 8px' }}>
-                Of the {plural(s.funnel.spaces, 'space')} made in the last four weeks, how many did each. Each step is counted on its own: a video from an idea needs no upload. Downloads aren’t recorded, so a video downloaded and posted by hand counts as exported, not shared.
+                Of the {plural(s.funnel.spaces, 'space')} made in the last four weeks, how many did each. Each step is counted on its own: a video from an idea needs no upload. Here a video downloaded and posted by hand counts as exported, not shared; downloads are counted under Free trials.
               </p>
               <ul className="ps-activity" aria-label="Where new spaces stop">
                 {s.funnel.steps.map((x) => (
@@ -228,6 +228,37 @@ export function LiveSite() {
             </>
           ) : (
             <p className="muted">No space was made in the last four weeks.</p>
+          )}
+
+          <h2 className="ps-h2" style={{ marginTop: 24 }}>Free trials</h2>
+          {s.trials?.started ? (
+            <>
+              <p className="muted" style={{ margin: '0 0 8px' }}>
+                Of the {plural(s.trials.started, 'free trial')} begun in the last four weeks, how many reached each, and how long the first video took from the trial’s start (the middle one). The nightly rehearsal’s trial member isn’t counted.
+              </p>
+              <ul className="ps-activity" aria-label="Free trials">
+                {(
+                  [
+                    ['Made a first video', s.trials.firstVideo],
+                    ['Downloaded a video', s.trials.downloaded],
+                    ['Shared or sent one', s.trials.sent],
+                  ] as const
+                ).map(([label, count]) => (
+                  <li key={label} className="ps-activity-item">
+                    <span className="ps-activity-text">{label}</span>
+                    <span>
+                      <strong>{n(count)}</strong> <span className="muted">of {n(s.trials.started)} ({Math.round((100 * count) / s.trials.started)}%)</span>
+                    </span>
+                  </li>
+                ))}
+                <li className="ps-activity-item">
+                  <span className="ps-activity-text">Time to the first video</span>
+                  <strong>{took(s.trials.medianToVideoMs)}</strong>
+                </li>
+              </ul>
+            </>
+          ) : (
+            <p className="muted">No free trial began in the last four weeks.</p>
           )}
         </>
       )}

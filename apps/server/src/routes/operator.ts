@@ -399,10 +399,14 @@ operatorRoutes.post('/memberships/:workspaceId/delete', async (c) => {
   if (Date.now() < ro.until) throw new HttpError(409, 'conflict', 'This space is still in its 30 read-only days.')
   if (b.name.trim() !== ws.name.trim()) throw invalid('Type the space’s name exactly to delete it.')
   const { createWorkspace, purgeWorkspace } = await import('./workspaces')
+  const { ownerEmails, spaceDeletedNotice } = await import('../services/notices')
+  const owners = (await ownerEmails([id])).get(id) ?? []
   // a member from the website has it as their personal space, and every account keeps one: they get a new, empty one
   // (with no membership) and their account stays; the space, its data and its keys go
   const fresh = ws.personal ? await createWorkspace(ws.createdBy, ws.name, true) : undefined
   await purgeWorkspace(id)
+  // and its owners are told it was deleted (step 31c; the FAQ's promise)
+  void spaceDeletedNotice({ workspaceId: id, name: ws.name, personal: ws.personal, owners }).catch(() => undefined)
   await audit(c, { kind: 'operator.space.deleted', workspaceId: id, targetId: id, target: ws.name, data: { name: ws.name, plan: p.plan, status: p.status, endedAt: ro.endedAt, ...(fresh ? { newPersonalSpace: fresh.id } : {}) } })
   return c.json({ ok: true })
 })

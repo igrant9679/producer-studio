@@ -452,6 +452,12 @@ export function startWorker(opts: { concurrency: number; quickConcurrency?: numb
   const askResults = () => void sweepResults().catch((err) => log.warn('asking Publisher for results failed', { err }))
   const firstAsk = setTimeout(askResults, 5 * 60_000)
   const asking = setInterval(askResults, 3600_000)
+  // the notices a membership needs (step 31c): looked at hourly, each sent once
+  const tellMembers = () => void import('../services/notices').then((n) => n.sweepMembershipNotices()).catch((err) => log.warn('membership notices failed', { err }))
+  const firstTell = setTimeout(tellMembers, 4 * 60_000)
+  const telling = setInterval(tellMembers, 3600_000)
+  firstTell.unref()
+  telling.unref()
   // the nightly rehearsal (step 26): its timetable looked at every five minutes
   const rehearse = () => void import('../rehearsal').then((r) => r.rehearsalTick()).catch((err) => log.warn('the rehearsal timetable failed', { err }))
   // first a minute after starting: a release inside the night's hours doesn't wait five more minutes
@@ -480,6 +486,8 @@ export function startWorker(opts: { concurrency: number; quickConcurrency?: numb
     clearInterval(pruning)
     clearTimeout(firstAsk)
     clearInterval(asking)
+    clearTimeout(firstTell)
+    clearInterval(telling)
     clearTimeout(firstRehearse)
     clearInterval(rehearsing)
     // a release stops the night's rehearsal; its line says so

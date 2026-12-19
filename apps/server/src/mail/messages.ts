@@ -131,3 +131,70 @@ export const reviewMail = (o: { to: string; name: string; space: string; project
     foot: `${o.who} is the name they typed on the share page. You get these because review emails are on in your ${APP} account settings. Turn them off there.`,
   })
 }
+
+// ---- membership notices (roadmap step 31c; services/notices.ts sends each once) ----
+
+const money = (n: number) => `$${n.toFixed(2)}`
+
+/** A free trial that has used most of its AI, or has three days left. */
+export const trialNoticeMail = (o: { to: string; space: string; why: 'ai' | 'days'; usedUsd: number; limitUsd: number; endsAt: number; settingsUrl: string; membershipUrl: string }) =>
+  compose({
+    to: o.to,
+    space: o.space,
+    subject: o.why === 'ai' ? `Your ${APP} free trial has used most of its AI` : `Your ${APP} free trial ends on ${mailDate(o.endsAt)}`,
+    heading: o.why === 'ai' ? 'Most of your trial’s AI is used' : 'Three days of your free trial left',
+    lines: [
+      o.why === 'ai'
+        ? `The free trial in “${o.space}” has used ${money(o.usedUsd)} of its ${money(o.limitUsd)} of AI. Once it’s all used, the AI stops until you add your own AI key; everything that doesn’t need the AI keeps working.`
+        : `The free trial in “${o.space}” ends on ${mailDate(o.endsAt)}.`,
+      'After the trial your membership carries on with your own AI key: add it in Settings → AI, and the AI goes on straight away. Everything you made stays where it is.',
+      `Your membership: ${o.membershipUrl}`,
+    ],
+    button: { label: 'Add your AI key', url: o.settingsUrl },
+    foot: 'You get this because you own this space. It’s sent once.',
+  })
+
+/** A membership that ended: what read-only means, and until when. */
+export const endedNoticeMail = (o: { to: string; space: string; endedAt: number; until: number; url: string; membershipUrl: string }) =>
+  compose({
+    to: o.to,
+    space: o.space,
+    subject: `${o.space} is read-only: its membership ended`,
+    heading: 'Your space is read-only',
+    lines: [
+      `The membership for “${o.space}” ended on ${mailDate(o.endedAt)}, so the space is read-only until ${mailDate(o.until)}.`,
+      'Everything in it can still be opened, watched, exported and downloaded, but nothing can be changed or uploaded, and the AI doesn’t run.',
+      `Renew the membership before ${mailDate(o.until)} and it’s a working space again, just as you left it: ${o.membershipUrl}`,
+    ],
+    button: { label: `Open ${o.space}`, url: o.url },
+    foot: 'You get this because you own this space.',
+  })
+
+/** Seven days before an ended space is listed for deletion. */
+export const deleteSoonNoticeMail = (o: { to: string; space: string; until: number; url: string; membershipUrl: string }) =>
+  compose({
+    to: o.to,
+    space: o.space,
+    subject: `${o.space} will be listed for deletion on ${mailDate(o.until)}`,
+    heading: 'Export what you want to keep',
+    lines: [
+      `“${o.space}” has been read-only since its membership ended. On ${mailDate(o.until)} it will be listed for deletion, and a person at ${APP} deletes it after that.`,
+      'Export or download anything you want to keep before then.',
+      `Renew the membership before ${mailDate(o.until)} and nothing is deleted: ${o.membershipUrl}`,
+    ],
+    button: { label: `Open ${o.space}`, url: o.url },
+    foot: 'You get this because you own this space.',
+  })
+
+/** An ended space was deleted (the FAQ's promise: the deletion is confirmed by email). */
+export const deletedNoticeMail = (o: { to: string; space: string; at: number; personal: boolean }) =>
+  compose({
+    to: o.to,
+    subject: `${o.space} has been deleted`,
+    heading: 'Your space has been deleted',
+    lines: [
+      `“${o.space}” was deleted on ${mailDate(o.at)}, after its membership ended and its 30 read-only days were over. Its projects, media and keys are gone.`,
+      o.personal ? `Your ${APP} account is still there, with a new, empty space: sign in any time, or come back with a new membership.` : `Your ${APP} account is still there.`,
+    ],
+    foot: 'You get this because you owned this space.',
+  })

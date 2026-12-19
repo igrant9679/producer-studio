@@ -181,10 +181,12 @@ describe('a night’s steps', () => {
       'check skipped',
       'post skipped',
       'picture skipped',
+      'trial skipped',
     ])
     expect(night.steps[0]!.error).toBe('Uploads are switched off')
     expect(night.steps[1]!.error).toBe('Not run: no recording was uploaded')
-    expect(ctl.saved).toHaveLength(10)
+    expect(night.steps[10]!.error).toBe('Not run: the website’s sign-up isn’t set up on this server (PROVISION_SECRET)')
+    expect(ctl.saved).toHaveLength(11)
   }, 30_000)
 
   it('stops its job for a member’s job, then does the step again', async () => {

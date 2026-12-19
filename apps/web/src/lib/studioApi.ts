@@ -1,10 +1,12 @@
 // First-run onboarding (A-6) and Voice Studio settings (A-20). Contract: packages/core/src/onboarding.ts, voice.ts.
-import type { OnboardingState, VoiceDraft, VoiceSettings, VoiceStudioPrefs } from '@producer/core'
+import type { AssetRecord, OnboardingState, VoiceDraft, VoiceSettings, VoiceStudioPrefs } from '@producer/core'
 import { HttpError, noteStatus, req } from './api'
 
 export const onboardingApi = {
   get: (ws: string) => req<OnboardingState>('GET', `/workspaces/${ws}/onboarding`),
   setDismissed: (ws: string, dismissed: boolean) => req<OnboardingState>('PUT', `/workspaces/${ws}/onboarding`, { dismissed }),
+  /** The one-minute sample recording (step 31a): added once, then the same one. */
+  sampleRecording: (ws: string) => req<AssetRecord>('POST', `/workspaces/${ws}/onboarding/sample-recording`, {}),
 }
 
 export const voiceApi = {

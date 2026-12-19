@@ -93,7 +93,7 @@ describe('the nightly rehearsal on the Operator page', () => {
     cleanup()
     view = { ...view, running: true, nights: [{ ...failed, id: 'rh3', status: 'running', finishedAt: undefined, steps: [failed.steps[0]!] }, passed] }
     render(<MemoryRouter><OperatorPage /></MemoryRouter>)
-    expect(await screen.findByText('Running: 1 of 10 steps done so far.')).toBeTruthy()
+    expect(await screen.findByText('Running: 1 of 11 steps done so far.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Stop it' }))
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/operator/rehearsal/stop')).toBe(true))
     window.history.pushState({}, '', '/')

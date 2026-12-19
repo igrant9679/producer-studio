@@ -1,7 +1,7 @@
 import { type Context, Hono } from 'hono'
 import { and, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import { FONTS, INVITE_TTL_MS, type BrandKitDoc, type InviteInfo, type InviteStatus, type Member, type PendingInvite, type Role, type Workspace } from '@producer/core'
+import { FONTS, INVITE_TTL_MS, type BrandKitDoc, type InviteInfo, type InviteStatus, type Member, type PendingInvite, type Role, type TrialInfo, type Workspace } from '@producer/core'
 import { type AppEnv, appUrl, requireUser } from '../auth'
 import { audit } from '../services/audit'
 import { mailEnabled, sendMail } from '../mail'
@@ -13,7 +13,7 @@ import { HttpError, body, memberRole, notFound, requireRole, roleAtLeast } from 
 import { newId, randomToken } from '../ids'
 import { jobsDeleted } from '../jobs/queue'
 import { changedMeanwhile, checkIfMatch, etagOf, matchRequired, setEtag } from '../etag'
-import { checkSeat, makeClaim, mirroredReadOnly, planOf, provisioningOn, readOnlyFrom } from '../services/membership'
+import { checkSeat, makeClaim, mirroredReadOnly, planOf, provisioningOn, readOnlyFrom, trialInfoOf } from '../services/membership'
 
 export async function createWorkspace(userId: string, name: string, personal = false): Promise<Workspace> {
   const id = newId('ws')
@@ -44,11 +44,17 @@ export async function listWorkspaces(userId: string): Promise<Workspace[]> {
   const byWs = new Map(counts.map((c) => [c.ws, Number(c.n)]))
   // spaces whose membership ended are read-only (step 29)
   const ended = new Map<string, { endedAt: number; until: number }>()
+  // and spaces on a free trial show its days and AI left (step 31b)
+  const trials = new Map<string, TrialInfo>()
   if (ctx().config.mode === 'cloud') {
     const plans = await db.select().from(workspacePlans).where(inArray(workspacePlans.workspaceId, rows.map((r) => r.w.id)))
     for (const p of plans) {
       const r = readOnlyFrom(p)
       if (r) ended.set(p.workspaceId, r)
+      if (p.status === 'trialing') {
+        const t = await trialInfoOf(p.workspaceId, p)
+        if (t) trials.set(p.workspaceId, { ...t, usedUsd: Math.round(t.usedUsd * 100) / 100 })
+      }
     }
   } else {
     // a linked desktop: what the website said at the last sync (step 30b)
@@ -61,7 +67,8 @@ export async function listWorkspaces(userId: string): Promise<Workspace[]> {
   return rows
     .map((r) => {
       const readOnly = ended.get(r.w.id)
-      return { id: r.w.id, name: r.w.name, role: r.role as Role, personal: r.w.personal, memberCount: byWs.get(r.w.id) ?? 1, etag: etagOf({ name: r.w.name }), ...(readOnly ? { readOnly } : {}) }
+      const trial = trials.get(r.w.id)
+      return { id: r.w.id, name: r.w.name, role: r.role as Role, personal: r.w.personal, memberCount: byWs.get(r.w.id) ?? 1, etag: etagOf({ name: r.w.name }), ...(readOnly ? { readOnly } : {}), ...(trial ? { trial } : {}) }
     })
     .sort((a, b) => Number(b.personal) - Number(a.personal))
 }

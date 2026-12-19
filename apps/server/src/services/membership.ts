@@ -17,7 +17,7 @@
 // Spaces with no membership are as before.
 import crypto from 'node:crypto'
 import { and, eq, isNull, sql } from 'drizzle-orm'
-import type { Workspace } from '@producer/core'
+import { trialEndsAt, trialDay, type TrialInfo, type Workspace } from '@producer/core'
 import { ctx } from '../context'
 import { invites, memberships, users, workspacePlans, workspaces } from '../db/schema'
 import { HttpError } from '../http'
@@ -224,6 +224,13 @@ export async function trialAiOf(workspaceId: string, p?: PlanRow): Promise<Trial
   return { usedUsd: await serverAiSpend(workspaceId, since), limitUsd: ctx().config.trialAiUsd, since }
 }
 
+/** A trialing space's trial as its member sees it (step 31b, core/trial.ts); null for a space not on a trial. */
+export async function trialInfoOf(workspaceId: string, p?: PlanRow): Promise<TrialInfo | null> {
+  const row = p ?? (await planOf(workspaceId))
+  const t = await trialAiOf(workspaceId, row)
+  return t ? { startedAt: t.since, endsAt: trialEndsAt(t.since), usedUsd: t.usedUsd, limitUsd: t.limitUsd } : null
+}
+
 const usd = (n: number) => `$${n % 1 ? n.toFixed(2) : n}`
 
 /** What a paid member is told about the server's AI. */
@@ -238,6 +245,10 @@ export async function serverAiHold(workspaceId: string): Promise<string | null> 
   const p = await planSoon(workspaceId)
   if (!p) return null
   if (p.status === 'trialing') {
+    // day 14 with no word from the website: the space stays, its server AI stops, as for a paid member (step 31b)
+    const ends = trialEndsAt(p.trialStartedAt ?? p.createdAt)
+    if (Date.now() >= ends)
+      return `This space’s 14-day free trial ended on ${trialDay(ends)}. Add your own AI key in Settings → AI to keep going; everything you made is here, and everything that doesn’t need the AI keeps working.`
     const t = await trialAiOf(workspaceId, p)
     if (t && t.limitUsd > 0 && t.usedUsd >= t.limitUsd)
       return `This space’s free trial has used its ${usd(t.limitUsd)} of the server’s AI. Add your own AI key in Settings → AI to keep going; everything that doesn’t need the AI keeps working.`

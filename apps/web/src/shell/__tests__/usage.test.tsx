@@ -172,6 +172,8 @@ describe('the Usage page (A-18)', () => {
     const meter = await screen.findByRole('meter', { name: 'The free trial’s server AI' })
     expect(meter.getAttribute('aria-valuetext')).toBe('$3.50 of $10.00')
     expect(screen.getByText(/Your free trial uses the server’s AI, up to its limit/)).toBeTruthy()
+    // the trial's line (step 31b): its days and AI left
+    expect(screen.getByRole('region', { name: 'Free trial' }).textContent).toMatch(/^Free trial: 13 days and \$6.50 of AI left/)
     unmount()
     used = 10.25
     openUsage()

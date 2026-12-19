@@ -6,7 +6,7 @@ import { estimateCost } from './usage'
 import type { TranscriptWord } from './types'
 
 /** The steps of a night, in the order they run. */
-export const REHEARSAL_STEPS = ['upload', 'transcribe', 'cleanup', 'shorts', 'graphics', 'idea', 'export', 'check', 'post', 'picture'] as const
+export const REHEARSAL_STEPS = ['upload', 'transcribe', 'cleanup', 'shorts', 'graphics', 'idea', 'export', 'check', 'post', 'picture', 'trial'] as const
 export type RehearsalStepId = (typeof REHEARSAL_STEPS)[number]
 
 export const REHEARSAL_STEP_TITLES: Record<RehearsalStepId, string> = {
@@ -20,6 +20,7 @@ export const REHEARSAL_STEP_TITLES: Record<RehearsalStepId, string> = {
   check: 'The finish check',
   post: 'Words to post',
   picture: 'A quote card',
+  trial: 'A trial member’s first minutes',
 }
 
 /** A night keeps a week: older nights, and what they made, are deleted. */

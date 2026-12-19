@@ -114,7 +114,7 @@ describe('the dev mock API', () => {
   it('has the onboarding checklist and templates from a kit (A-6, A-22)', async () => {
     const w = (await call('POST', '/api/workspaces', { name: 'Fresh' })).body
     const s = (await call('GET', `/api/workspaces/${w.id}/onboarding`)).body
-    expect(s).toMatchObject({ dismissed: false, sampleProjectId: expect.any(String), steps: { upload: false, invite: false } })
+    expect(s).toMatchObject({ dismissed: false, sampleProjectId: expect.any(String), steps: { video: false, invite: false } })
     expect((await call('PUT', `/api/workspaces/${w.id}/onboarding`, { dismissed: true })).body.dismissed).toBe(true)
     expect((await call('GET', '/api/templates/tpl:studio/doc?aspect=9:16')).body).toMatchObject({ width: 1080, height: 1920 })
     expect((await call('POST', '/api/templates/from-brand', { workspaceId: 'ws_client', lookId: 'studio' })).status).toBe(403)

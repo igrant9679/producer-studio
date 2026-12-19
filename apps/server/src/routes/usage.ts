@@ -2,7 +2,7 @@
 import { Hono } from 'hono'
 import { and, eq, gt, inArray, sql } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import { estimateCost, type ClipUsage, type ExportRoom, type UsageLimitView, type UsageSummary } from '@producer/core'
+import { estimateCost, trialEndsAt, type ClipUsage, type ExportRoom, type UsageLimitView, type UsageSummary } from '@producer/core'
 import { type AppEnv, requireUser } from '../auth'
 import { audit } from '../services/audit'
 import { falModelName } from '../ai/generate/fal'
@@ -179,7 +179,7 @@ async function builtinAiView(workspaceId: string, u: Parameters<typeof import('.
   const { builtinAiRefusal, serverAiHold, trialAiOf } = await import('../services/membership')
   // a membership's free trial: how much of its server AI it has used (step 29)
   const t = await trialAiOf(workspaceId)
-  const trial = t ? { trial: { usedUsd: Math.round(t.usedUsd * 100) / 100, limitUsd: t.limitUsd, since: t.since } } : {}
+  const trial = t ? { trial: { usedUsd: Math.round(t.usedUsd * 100) / 100, limitUsd: t.limitUsd, since: t.since, endsAt: trialEndsAt(t.since) } } : {}
   if (enabled) {
     const held = available ? await serverAiHold(workspaceId) : null
     return { enabled, available, canChange, ...trial, ...(held ? { held } : {}) }

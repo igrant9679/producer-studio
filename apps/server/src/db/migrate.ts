@@ -1,5 +1,5 @@
 // Idempotent schema creation + a schema_version table for later migrations. Runs identically on PGlite and Postgres.
-export const SCHEMA_VERSION = 40
+export const SCHEMA_VERSION = 41
 
 export const DDL_V1 = `
 CREATE TABLE IF NOT EXISTS schema_version (id integer PRIMARY KEY, version integer NOT NULL, updated_at double precision NOT NULL);
@@ -1088,6 +1088,16 @@ ALTER TABLE workspace_plans ADD COLUMN IF NOT EXISTS trial_started_at double pre
 ALTER TABLE workspace_plans ADD COLUMN IF NOT EXISTS ended_at double precision;
 `
 
+/** v41: membership notices, each sent once per space (roadmap step 31c). */
+export const DDL_V41 = `
+CREATE TABLE IF NOT EXISTS membership_notices (
+  workspace_id text NOT NULL,
+  key text NOT NULL,
+  sent_at double precision NOT NULL,
+  PRIMARY KEY (workspace_id, key)
+);
+`
+
 /** Ordered migrations after v1: [version, sql]. Append here; never edit a shipped entry. */
 export const MIGRATIONS: Array<[number, string]> = [
   [2, DDL_V2],
@@ -1129,4 +1139,5 @@ export const MIGRATIONS: Array<[number, string]> = [
   [38, DDL_V38],
   [39, DDL_V39],
   [40, DDL_V40],
+  [41, DDL_V41],
 ]

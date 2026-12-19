@@ -86,6 +86,15 @@ export interface LiveSpaceRow {
   steps: Partial<Record<FunnelStep, boolean>>
 }
 
+/** A free trial begun in the four weeks (step 31d): when, its first export, and whether one was downloaded or sent. */
+export interface LiveTrialRow {
+  startedAt: number
+  firstVideoAt: number | null
+  downloaded: boolean
+  /** Shared by link or sent to Publisher. */
+  sent: boolean
+}
+
 // ---- what the page gets ----
 
 export interface LiveCount {
@@ -127,6 +136,8 @@ export interface LiveSite {
   exportTimes: Array<{ id: string; label: string; count: number; medianMs: number | null; slowestMs: number | null; medianRatio: number | null }>
   waits: Array<{ jobs: number; medianMs: number | null; slowestMs: number | null; overMinute: number }>
   funnel: { spaces: number; steps: Array<{ id: FunnelStep; label: string; count: number }> }
+  /** Free trials begun in the four weeks, apart from other spaces (step 31d). */
+  trials: LiveTrials
   /** How many days finished jobs are kept (0 = for ever). */
   keptDays: number
 }
@@ -284,6 +295,28 @@ export function countFunnel(rows: LiveSpaceRow[], now: number): LiveSite['funnel
   return { spaces: these.length, steps: FUNNEL_STEPS.map((s) => ({ id: s.id, label: s.label, count: these.filter((r) => r.steps[s.id]).length })) }
 }
 
+export interface LiveTrials {
+  started: number
+  firstVideo: number
+  downloaded: number
+  sent: number
+  /** From the trial's start to its first export, the middle one (null: none yet). */
+  medianToVideoMs: number | null
+}
+
+/** Of the trials begun in the four weeks: how many reached a first video, a download or a send, and how soon. */
+export function countTrials(rows: LiveTrialRow[], now: number): LiveTrials {
+  const these = rows.filter((r) => weekOf(r.startedAt, now) >= 0)
+  const made = these.filter((r) => r.firstVideoAt != null && r.firstVideoAt >= r.startedAt)
+  return {
+    started: these.length,
+    firstVideo: made.length,
+    downloaded: these.filter((r) => r.downloaded).length,
+    sent: these.filter((r) => r.sent).length,
+    medianToVideoMs: middleOf(made.map((r) => r.firstVideoAt! - r.startedAt)),
+  }
+}
+
 /** Spaces that started any job, per week. */
 export function activeSpaces(rows: LiveJobRow[], now: number): number[] {
   const sets = weeksOf(() => new Set<string>())
@@ -306,6 +339,7 @@ export function summariseLiveSite(input: {
   exports: LiveExportRow[]
   waits: LiveWaitRow[]
   spaces: LiveSpaceRow[]
+  trials?: LiveTrialRow[]
   keptDays: number
 }): LiveSite {
   const { now } = input
@@ -322,6 +356,7 @@ export function summariseLiveSite(input: {
     exportTimes: exportTimes(input.exports),
     waits: waitTimes(input.waits, now),
     funnel: countFunnel(input.spaces, now),
+    trials: countTrials(input.trials ?? [], now),
     keptDays: input.keptDays,
   }
 }

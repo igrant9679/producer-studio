@@ -45,6 +45,8 @@ export interface Workspace {
    * exported and downloaded, for 30 days from `endedAt` (to `until`); after that it waits to be deleted.
    */
   readOnly?: { endedAt: number; until: number }
+  /** On a free trial (roadmap step 31b; core/trial.ts): its days and its server AI, for the line Home and Usage show. */
+  trial?: import('./trial').TrialInfo
 }
 
 // ---- auth ----

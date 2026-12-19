@@ -734,6 +734,18 @@ export const workspacePlans = pgTable('workspace_plans', {
   updatedAt: ms('updated_at').notNull(),
 })
 
+/** v41: each membership notice sent, once per space (services/notices.ts, step 31c). Not synced. */
+export const membershipNotices = pgTable(
+  'membership_notices',
+  {
+    workspaceId: text('workspace_id').notNull(),
+    /** What and which time: 'trial-ai:<trial start>', 'ended:<ended at>' … */
+    key: text('key').notNull(),
+    sentAt: ms('sent_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.key] })],
+)
+
 /** v16: the security audit log (services/audit.ts). Not synced. */
 export const auditLog = pgTable('audit_log', {
   id: text('id').primaryKey(),

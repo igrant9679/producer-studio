@@ -44,6 +44,14 @@ answers):
 membership, which now means its own keys), then `active` when the first payment goes through. Producer remembers when
 the trial began, so sending `trialing` again later doesn't start a new $10.
 
+**Day 14 with no word from the website** (since 19 Dec 2026, roadmap step 31): the trial is over on Producer's side
+anyway. The space is kept and keeps working; the server's AI stops, as for a paid member, and the member is pointed to
+Settings → AI. Nothing else changes until the website sends `active` (or `cancelled`/`expired`).
+
+**What Producer tells the member itself** (step 31, by email to the space's owners from `MAIL_FROM`, each once, and in
+the app): the trial has used 80% of its AI; the trial has three days left; the membership ended (read-only, and until
+when); 7 days before the space is listed for deletion; the space was deleted. The website needn't send these.
+
 - **seats** (optional, `null` = no limit): the most people the space may hold, counting members **and** pending
   invitations. An invite past it is refused with a message pointing to `MEMBERSHIP_URL`.
 - **plan** is stored and shown (the **Members** page (left menu) → Membership); it doesn't change behaviour by itself yet. Expected

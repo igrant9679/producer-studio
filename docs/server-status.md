@@ -1236,6 +1236,38 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   noise; the limit is 2.5), no step at any join, the sound's correlation above 0.99; in Debian 0.82. Each is in
   `src/test/parts-export.real.test.ts` (REAL_RENDER=1), also run in Debian bookworm's image with its ffmpeg 5.1 by
   `.github/workflows/exports-in-parts.yml`. WebM and GIF are made whole.
+- **A trial member's first ten minutes** (roadmap step 31, 19 Dec 2026; migration v41 `membership_notices`). What a
+  new member from the website meets, and what they are told, in five parts:
+  - *The first screen* (31a): a new space's Home asks what the person came to do, with four ways in (core
+    `FIRST_CHOICES`): clean up a recording, make shorts from a long one, record yourself now, a video from an idea. Each
+    opens where Producer's own choices are already made (the recording dialog, the shorts dialog, the recorder, Producer
+    from an idea). "Use the sample recording" adds a one-minute public-domain interview (NASA, cut from the rehearsal's
+    recording `a.mp4`; `apps/server/samples/sample.mp4`) to the Library once, through the usual processing, and opens it
+    in the editor: `POST /api/workspaces/:id/onboarding/sample-recording` (editor+; the same asset while it is in the
+    Library; 404 on a server with no sample, and the desktop never offers it). The checklist is now: make your first
+    video (an export), get it ready to post (downloaded, a share link, published, or sent to Publisher), brand kit,
+    invite. Downloads are counted: a GET of a rendered video with `download=1` adds `export.downloads` to the usage
+    ledger (a range request past the start doesn't).
+  - *The trial in view* (31b): `GET /api/workspaces` carries `trial: {startedAt, endsAt, usedUsd, limitUsd}` on a
+    trialing space; Home and Usage show core `trialLine` ("Free trial: 9 days and $6.40 of AI left"); within 3 days of the
+    end, past 80% of its AI, or ended, it says what happens next beside Settings → AI and the membership. On day 14 with
+    no word from the website the space is kept and keeps working, and `serverAiHold` stops the server's AI with the
+    date and Settings → AI, as for a paid member; `active` from the website ends the trial line.
+  - *Notices* (31c; `services/notices.ts`, hourly with the worker, cloud with mail on): mailed to the space's owners,
+    each once (claimed in `membership_notices` before it is sent, given back if no mail went out, so it is tried the next
+    hour): a trial past 80% of its AI, a trial with three days left, a membership that ended (read-only, until when), 7
+    days before it is listed for deletion, and when an operator deleted it (`deletedNoticeMail`, from the operator's
+    delete). A membership that ended long ago is told only what is still ahead of it. In the app the same things show
+    in the trial line and the read-only note. Addresses ending `.invalid` are never mailed (`mail/index.ts`).
+  - *Measured* (31d): Operator → Live site → Free trials: trials begun in the four weeks, how many made a first video,
+    downloaded one, shared or sent one, and the middle time from the trial's start to the first export (core
+    `countTrials`).
+  - *Rehearsed* (31e): the nightly rehearsal's last step, `trial` (`rehearsal/trial.ts`), signs a trial member up through
+    the signed `POST /api/provision/signup` exactly as the website does (`externalId` `nightly-rehearsal-trial`, an
+    `.invalid` address; the same account every night, its trial begun again), signs in with the one-time link, and checks
+    the trial line (14 days, all its AI), the four ways in and the sample, the sample ready and a minute long (and the
+    same one asked again), and the server's AI on; then deletes the sample through the Library and signs out. No AI is
+    used. Skipped with the reason where `PROVISION_SECRET` isn't set. Left out of Live site's counts.
 - **What each membership gets** (roadmap step 29, 17 Dec 2026; migration v40 `workspace_plans.trial_started_at`,
   `ended_at`). From meyousocial.com's membership page and the owner's three answers ("Own keys after trial", "$10 of
   AI", "Read-only, deletion asked"). Tiers don't change what Producer does; the status does

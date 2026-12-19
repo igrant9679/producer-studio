@@ -53,6 +53,11 @@ const live = summariseLiveSite({
     { createdAt: ago(9), steps: {} },
     { createdAt: ago(12), steps: { project: true, exported: true, shared: true } },
   ],
+  trials: [
+    { startedAt: ago(3), firstVideoAt: ago(3) + 20 * 60_000, downloaded: true, sent: false },
+    { startedAt: ago(6), firstVideoAt: ago(6) + 2 * 3600_000, downloaded: false, sent: true },
+    { startedAt: ago(10), firstVideoAt: null, downloaded: false, sent: false },
+  ],
   keptDays: 30,
 })
 
@@ -94,7 +99,21 @@ describe('Operator → Live site', () => {
       'Exported a video2 of 4 (50%)',
       'Shared it or sent it to Publisher1 of 4 (25%)',
     ])
+    // free trials apart (step 31d): what they reached, and the time to the first video
+    const trials = screen.getByRole('list', { name: 'Free trials' })
+    expect(Array.from(trials.children).map((li) => li.textContent)).toEqual([
+      'Made a first video2 of 3 (67%)',
+      'Downloaded a video1 of 3 (33%)',
+      'Shared or sent one1 of 3 (33%)',
+      expect.stringMatching(/^Time to the first video(20\.0 min|1\.2 h|2\.0 h)$/),
+    ])
     expect(screen.getByText(/Finished jobs are kept 30 days/)).toBeTruthy()
+  })
+
+  it('says when no free trial has begun', async () => {
+    handler = (p) => (p === '/api/operator/live' ? { ...live, trials: { started: 0, firstVideo: 0, downloaded: 0, sent: 0, medianToVideoMs: null } } : [])
+    await openLive()
+    expect(await screen.findByText('No free trial began in the last four weeks.')).toBeTruthy()
   })
 
   it('says when nothing has happened yet', async () => {

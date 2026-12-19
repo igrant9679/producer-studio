@@ -135,7 +135,7 @@ export function registerR3cMocks(k: MockKit) {
   const hidden = new Set<string>()
   const onboarding = (ws: string): OnboardingState => {
     const f = spaceFacts(ws)
-    return { steps: { upload: f.uploads > 0, brand: !!brands[ws] || !!extra[ws]?.length, producer: f.producerVideos > 0, invite: f.members > 1 }, dismissed: hidden.has(ws), ...(f.sampleProjectId ? { sampleProjectId: f.sampleProjectId } : {}) }
+    return { steps: { video: f.producerVideos > 0, post: false, brand: !!brands[ws] || !!extra[ws]?.length, invite: f.members > 1 }, dismissed: hidden.has(ws), ...(f.sampleProjectId ? { sampleProjectId: f.sampleProjectId } : {}) }
   }
   on('GET', '/api/workspaces/([^/]+)/onboarding', (m) => notMember(m[1]) ?? json(onboarding(m[1])))
   on('PUT', '/api/workspaces/([^/]+)/onboarding', (m, _q, b) => {

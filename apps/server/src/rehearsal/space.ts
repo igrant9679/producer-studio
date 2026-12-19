@@ -67,6 +67,11 @@ async function theApp(): Promise<App> {
   return app
 }
 
+/** A request to the server's own routes, as from outside (the trial member's walk, trial.ts). */
+export async function appRequest(path: string, init: RequestInit): Promise<Response> {
+  return (await theApp()).request(path, init)
+}
+
 /** Signed in as the rehearsal's account for one night: a session row like any sign-in's, removed at the end. */
 export class Caller {
   private constructor(private readonly token: string) {}

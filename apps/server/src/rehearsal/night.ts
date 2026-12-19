@@ -173,6 +173,7 @@ export class Night {
       check: () => (Object.keys(this.made.exports).length ? null : 'nothing was exported'),
       post: () => (this.made.exports.cleanup ? null : 'the cleaned recording wasn’t exported'),
       picture: () => (this.made.exports.cleanup ? null : 'the cleaned recording wasn’t exported'),
+      trial: () => (ctx().config.provisionSecret ? null : 'the website’s sign-up isn’t set up on this server (PROVISION_SECRET)'),
     }
     for (const id of REHEARSAL_STEPS) {
       this.ctl.stopped()
@@ -237,6 +238,8 @@ export class Night {
         return this.post()
       case 'picture':
         return this.picture()
+      case 'trial':
+        return import('./trial').then((t) => t.walkTrial(() => this.ctl.stopped()))
     }
   }
 

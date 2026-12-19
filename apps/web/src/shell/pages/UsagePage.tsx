@@ -1,7 +1,7 @@
 // The space's usage (A-18): its limits and how much of each is used, AI requests and an estimated cost per provider,
 // AI video clips in seconds per provider and model (counted, never priced), processing minutes, storage (this space and every space you're in), who used what (owners), and the switch for the
 // server's own AI key (P-1, owners on cloud).
-import { CLIP_USAGE_SINCE, type JobKind, type UsageLimitView, type UsageSummary } from '@producer/core'
+import { CLIP_USAGE_SINCE, TRIAL_DAYS, type JobKind, type UsageLimitView, type UsageSummary } from '@producer/core'
 import { BarChart3, Bot, Clock, HardDrive, History, Sparkles, Users } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -9,6 +9,7 @@ import { usageApi } from '../../lib/usageApi'
 import { currentWorkspace, useSession } from '../../lib/session'
 import { toastError } from '../../lib/toast'
 import { Spinner, usePageTitle } from '../ui'
+import { TrialLine } from '../components/TrialLine'
 import { JOB_LABELS, formatBytes } from '../util'
 import './usage.css'
 
@@ -142,6 +143,7 @@ function BuiltinAi({ data, onChange }: { data: UsageSummary; onChange: (on: bool
           </button>
         )}
       </div>
+      {trial && !held && <TrialLine trial={{ startedAt: trial.since, endsAt: trial.endsAt ?? trial.since + TRIAL_DAYS * 86_400_000, usedUsd: trial.usedUsd, limitUsd: trial.limitUsd }} />}
       {trial && <TrialMeter trial={trial} />}
       {!canChange && available && !toKeys && <p className="muted ps-usage-note">Only an owner of this space can change this.</p>}
     </Section>

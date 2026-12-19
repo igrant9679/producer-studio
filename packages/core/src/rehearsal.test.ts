@@ -30,8 +30,8 @@ describe('a night in a line', () => {
     expect(firstFailure(n)?.id).toBe('shorts')
     expect(nightLine(n)).toBe('Making shorts failed: Each short starts and ends on a whole sentence (and 1 more step). $0.62 of AI.')
     expect(nightLine(night({ status: 'passed', usd: 0.5, finishedAt: 40 * 60_000, steps: [step('upload', 'passed'), step('export', 'passed')] }))).toMatch(/^All 2 steps passed in 40 min\. \$0\.50 of AI\.$/)
-    expect(nightLine(night({ status: 'stopped', reason: 'the server was stopped for a release', steps: [step('upload', 'passed')] }))).toBe('Stopped after 1 of 10 steps: the server was stopped for a release.')
-    expect(nightLine(night({ status: 'running', steps: [step('upload', 'passed')] }))).toBe('Running: 1 of 10 steps done so far.')
+    expect(nightLine(night({ status: 'stopped', reason: 'the server was stopped for a release', steps: [step('upload', 'passed')] }))).toBe('Stopped after 1 of 11 steps: the server was stopped for a release.')
+    expect(nightLine(night({ status: 'running', steps: [step('upload', 'passed')] }))).toBe('Running: 1 of 11 steps done so far.')
   })
 })
 

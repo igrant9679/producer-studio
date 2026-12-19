@@ -4,11 +4,11 @@
 // sentence the person saw, which core's plainReason strips of anything quoted. The adding up is core/liveSite.ts.
 // The nightly rehearsal's space (step 26) is left out: its jobs are the server's own, not members'.
 import { and, eq, gte, inArray, isNotNull, ne, sql } from 'drizzle-orm'
-import { LIVE_WEEKS, WEEK_MS, summariseLiveSite, type FunnelStep, type LiveSite, type LiveSpaceRow, type SpaceWeek } from '@producer/core'
+import { LIVE_WEEKS, WEEK_MS, summariseLiveSite, type FunnelStep, type LiveSite, type LiveSpaceRow, type LiveTrialRow, type SpaceWeek } from '@producer/core'
 import { ctx } from '../context'
-import { agentKeys, assets, exportsTable, jobs, projects, shareLinks, spaceSettings, usageDaily, workspaces } from '../db/schema'
+import { agentKeys, assets, exportsTable, jobs, projects, shareLinks, spaceSettings, usageDaily, workspacePlans, workspaces } from '../db/schema'
 import { utcDay } from './metering'
-import { REHEARSAL_SPACE } from '../rehearsal/ids'
+import { REHEARSAL_SPACE, REHEARSAL_TRIAL_ID } from '../rehearsal/ids'
 
 /** The space ids a lookup found. */
 const setOf = (rows: Array<{ id: string | null }>) => new Set(rows.map((r) => r.id).filter((x): x is string => Boolean(x)))
@@ -50,7 +50,11 @@ export async function liveSite(now = Date.now()): Promise<LiveSite> {
   const [connected] = await db.select({ n: sql<number>`count(distinct ${agentKeys.workspaceId})` }).from(agentKeys)
 
   // where new spaces stop: each step looked up for the spaces made in the four weeks
-  const fresh = await db.select({ id: workspaces.id, createdAt: workspaces.createdAt }).from(workspaces).where(and(gte(workspaces.createdAt, since), ne(workspaces.id, REHEARSAL_SPACE)))
+  // (the rehearsal's own trial member, step 31e, isn't a new space either)
+  const fresh = await db
+    .select({ id: workspaces.id, createdAt: workspaces.createdAt })
+    .from(workspaces)
+    .where(and(gte(workspaces.createdAt, since), ne(workspaces.id, REHEARSAL_SPACE), sql`NOT EXISTS (SELECT 1 FROM ${workspacePlans} WHERE ${workspacePlans.workspaceId} = ${workspaces.id} AND ${workspacePlans.externalId} = ${REHEARSAL_TRIAL_ID})`))
   const ids = fresh.map((w) => w.id)
   const steps = new Map<FunnelStep, Set<string>>()
   if (ids.length) {
@@ -86,6 +90,25 @@ export async function liveSite(now = Date.now()): Promise<LiveSite> {
     ])
     steps.set('shared', shared)
   }
+  // free trials begun in the four weeks, apart (step 31d): their first export, and whether one was downloaded or sent
+  const trialPlans = await db
+    .select({ id: workspacePlans.workspaceId, startedAt: workspacePlans.trialStartedAt })
+    .from(workspacePlans)
+    .where(and(isNotNull(workspacePlans.trialStartedAt), gte(workspacePlans.trialStartedAt, since), ne(workspacePlans.externalId, REHEARSAL_TRIAL_ID)))
+  const trialIds = trialPlans.map((t) => t.id)
+  const trials: LiveTrialRow[] = []
+  if (trialIds.length) {
+    const firsts = new Map(
+      (await db.select({ id: exportsTable.workspaceId, at: sql<number>`min(${exportsTable.createdAt})` }).from(exportsTable).where(inArray(exportsTable.workspaceId, trialIds)).groupBy(exportsTable.workspaceId)).map((r) => [r.id, Number(r.at)]),
+    )
+    const downloaded = setOf(await db.selectDistinct({ id: usageDaily.workspaceId }).from(usageDaily).where(and(inArray(usageDaily.workspaceId, trialIds), eq(usageDaily.metric, 'export.downloads'))))
+    const sent = new Set<string>([
+      ...setOf(await db.selectDistinct({ id: exportsTable.workspaceId }).from(exportsTable).where(and(inArray(exportsTable.workspaceId, trialIds), isNotNull(exportsTable.published)))),
+      ...setOf(await db.selectDistinct({ id: projects.workspaceId }).from(shareLinks).innerJoin(projects, eq(projects.id, shareLinks.projectId)).where(inArray(projects.workspaceId, trialIds))),
+      ...setOf(await db.selectDistinct({ id: jobs.workspaceId }).from(jobs).where(and(inArray(jobs.workspaceId, trialIds), eq(jobs.kind, 'publisher.pictures'), eq(jobs.status, 'done')))),
+    ])
+    for (const t of trialPlans) trials.push({ startedAt: t.startedAt!, firstVideoAt: firsts.get(t.id) ?? null, downloaded: downloaded.has(t.id), sent: sent.has(t.id) })
+  }
   const spaces: LiveSpaceRow[] = fresh.map((w) => ({
     createdAt: w.createdAt,
     steps: Object.fromEntries([...steps].map(([k, set]) => [k, set.has(w.id)])) as LiveSpaceRow['steps'],
@@ -102,6 +125,7 @@ export async function liveSite(now = Date.now()): Promise<LiveSite> {
     exports: exportRows.map((r) => ({ runMs: Number(r.runMs), seconds: Number(r.seconds) })),
     waits: waits.filter((w) => w.startedAt != null).map((w) => ({ startedAt: w.startedAt!, waitMs: Number(w.waitMs) })),
     spaces,
+    trials,
     keptDays: ctx().config.retention.jobDays,
   })
 }

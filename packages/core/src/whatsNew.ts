@@ -18,6 +18,20 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'trial-first-minutes',
+    at: '2026-12-19T17:39:16-05:00',
+    title: 'A new space asks what you came to do',
+    text: 'Home now starts with four ways in: clean up a recording, make shorts from a long one, record yourself, or a video from an idea, each with Producer’s choices already made. No recording to hand? Use our one-minute sample.',
+    where: 'Home',
+  },
+  {
+    id: 'trial-in-view',
+    at: '2026-12-19T17:39:16-05:00',
+    title: 'Your free trial, in plain view',
+    text: 'Home and Usage say how many days and how much AI your free trial has left, and near the end what happens next. You get an email when the trial is nearly used or nearly over, and when a membership ends.',
+    where: 'Home, Usage',
+  },
+  {
     id: 'desktop-0100',
     at: '2026-12-18T16:09:46-05:00',
     title: 'Desktop app 0.10.0: everything since 0.9.2',

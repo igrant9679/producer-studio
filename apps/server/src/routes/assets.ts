@@ -497,6 +497,11 @@ mediaRoutes.on(['GET', 'HEAD'], '/:assetId/:variant', async (c) => {
     const r = await desktopMediaResponse(c, row, target.key)
     if (r) return r
   }
+  // an export saved with Download (not a range request for more of it): counted, for "ready to post" (step 31)
+  if (row.origin === 'render' && c.req.method === 'GET' && c.req.query('download') === '1' && !/^bytes=[1-9]/.test(c.req.header('range') ?? '')) {
+    const { recordUsage } = await import('../services/metering')
+    void recordUsage([{ workspaceId: row.workspaceId, userId: u.id, metric: 'export.downloads', amount: 1 }]).catch(() => undefined)
+  }
   // the editor fetch()es the waveform: through this server, not a redirect to a bucket that may not allow CORS
   return serveObject(c, target, variant === 'waveform' ? { redirect: false } : {})
 })

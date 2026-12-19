@@ -1,19 +1,32 @@
-// The Home checklist for a new space (A-6): four steps ticked from what the space really holds, refreshed as things
-// change, a link to the sample project, and Hide (kept per person and space). Viewers, who can't do the steps, don't
-// see it.
-import type { OnboardingState, OnboardingStepId } from '@producer/core'
-import { ONBOARDING_STEPS, onboardingProgress } from '@producer/core'
+// The Home card for a new space (A-6, step 31a). Until the first video, it asks what the person came to do: four ways
+// in, each starting with Producer's own choices and nothing to set, and a one-minute public-domain sample recording
+// for someone with nothing to hand. Beneath, four steps ticked from what the space really holds (a video made, one
+// ready to post, a brand kit, a teammate), refreshed as things change, a link to the sample project, and Hide (kept per
+// person and space). Viewers, who can't do the steps, don't see it.
+import type { FirstChoiceId, OnboardingState, OnboardingStepId } from '@producer/core'
+import { FIRST_CHOICES, ONBOARDING_STEPS, onboardingProgress } from '@producer/core'
 import clsx from 'clsx'
-import { Check, Circle, Clapperboard, X } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { Camera, Check, Circle, Clapperboard, Film, Lightbulb, Scissors, Smartphone, X } from 'lucide-react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { api } from '../../lib/api'
 import { useSession } from '../../lib/session'
 import { onboardingApi } from '../../lib/studioApi'
 import { toast, toastError } from '../../lib/toast'
+import { EditRecordingModal } from '../EditRecording'
+import { MakeShortsModal } from '../MakeShorts'
+import { setProducerHandoff } from '../producer/handoff'
 import { liveBus } from '../stores'
-import { Progress, Spinner, useEditGate, useFilePicker } from '../ui'
+import { useIsDesktop } from '../system'
+import { Progress, useEditGate } from '../ui'
 import './onboarding.css'
+import './trial-line.css'
+
+const WAY_ICONS: Record<FirstChoiceId, ReactNode> = {
+  cleanup: <Scissors size={16} />,
+  shorts: <Smartphone size={16} />,
+  record: <Camera size={16} />,
+  idea: <Lightbulb size={16} />,
+}
 
 export function OnboardingChecklist() {
   const workspaceId = useSession((s) => s.workspaceId)
@@ -21,7 +34,8 @@ export function OnboardingChecklist() {
   const gate = useEditGate()
   const navigate = useNavigate()
   const [state, setState] = useState<{ ws: string; s: OnboardingState }>()
-  const [uploading, setUploading] = useState(false)
+  const [open, setOpen] = useState<'cleanup' | 'shorts' | 'record' | 'sample'>()
+  const desktop = useIsDesktop()
 
   const load = useCallback(() => {
     if (!workspaceId) return
@@ -49,19 +63,13 @@ export function OnboardingChecklist() {
     }
   }, [workspaceId, load])
 
-  const pick = useFilePicker('video/*,audio/*', true, async (files) => {
-    if (!workspaceId || !files.length) return
-    setUploading(true)
-    try {
-      for (const f of files) await api.upload(workspaceId, f)
-      toast(files.length > 1 ? `${files.length} recordings uploaded to the Library` : `“${files[0].name}” uploaded to the Library`)
-      load()
-    } catch (e) {
-      toastError(e)
-    } finally {
-      setUploading(false)
-    }
-  })
+  /** A way in: each starts where Producer's own choices are already made. */
+  const go = (id: FirstChoiceId) => {
+    if (id === 'idea') {
+      setProducerHandoff({ prompt: '', aspect: '16:9', files: [], source: 'idea' })
+      navigate('/producer/new')
+    } else setOpen(id)
+  }
 
   const s = state && state.ws === workspaceId ? state.s : undefined
   if (!s || s.dismissed || !gate.canEdit) return null
@@ -82,18 +90,16 @@ export function OnboardingChecklist() {
   }
 
   const owner = ws?.role === 'owner'
+  // the sample recording: on the web (a desktop's own server has none), and not once it is in the Library
+  const sample = s.sampleRecording && !desktop
   const action = (id: OnboardingStepId) => {
     switch (id) {
-      case 'upload':
-        return (
-          <button className="btn sm" onClick={pick} disabled={uploading}>
-            {uploading ? <Spinner size={13} /> : null} Upload
-          </button>
-        )
+      case 'video':
+        return null
+      case 'post':
+        return s.steps.video ? <Link className="btn sm" to="/exports">Your videos</Link> : null
       case 'brand':
         return <Link className="btn sm" to="/brand">Set up</Link>
-      case 'producer':
-        return <button className="btn sm" onClick={() => navigate('/producer/new')}>Start</button>
       case 'invite':
         return owner ? <Link className="btn sm" to="/space">Invite</Link> : <span className="muted ps-onb-note">Ask an owner of this space</span>
     }
@@ -112,6 +118,28 @@ export function OnboardingChecklist() {
         )}
         <button className="btn ghost sm icon" onClick={() => void hide()} aria-label="Hide the checklist" title="Hide the checklist"><X size={14} /></button>
       </div>
+      {!s.steps.video && (
+        <>
+          <p className="ps-onb-ask">What did you come to do? Each starts with Producer’s own choices: nothing to set.</p>
+          <div className="ps-onb-ways">
+            {FIRST_CHOICES.map((c) => (
+              <button key={c.id} type="button" className="ps-onb-way" onClick={() => go(c.id)}>
+                <strong>{WAY_ICONS[c.id]} {c.title}</strong>
+                <span>{c.body}</span>
+              </button>
+            ))}
+          </div>
+          {sample && (
+            <div className="ps-onb-sample">
+              <Film size={15} aria-hidden="true" />
+              <span>{s.sampleRecordingId ? 'The sample recording is in your Library.' : 'No recording to hand? Try ours: a one-minute interview, public domain (NASA).'}</span>
+              <button type="button" className="btn sm" onClick={() => setOpen('sample')}>
+                {s.sampleRecordingId ? 'Clean up the sample' : 'Use the sample recording'}
+              </button>
+            </div>
+          )}
+        </>
+      )}
       <Progress value={done / total} />
       <ol className="ps-onb-steps">
         {ONBOARDING_STEPS.map((step) => {
@@ -128,6 +156,10 @@ export function OnboardingChecklist() {
           )
         })}
       </ol>
+      {(open === 'cleanup' || open === 'record' || open === 'sample') && (
+        <EditRecordingModal start={open === 'cleanup' ? undefined : open} onClose={() => { setOpen(undefined); load() }} />
+      )}
+      {open === 'shorts' && <MakeShortsModal onClose={() => { setOpen(undefined); load() }} />}
     </section>
   )
 }

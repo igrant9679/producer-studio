@@ -5,13 +5,14 @@
 import type { AssetRecord } from '@producer/core'
 import clsx from 'clsx'
 import { Check, Circle, Library, Upload } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, mediaUrl } from '../lib/api'
 import { useSession } from '../lib/session'
 import { toastError } from '../lib/toast'
 import { keepZoomsFor, type WaitingZoom } from '../editor/cursorZoomActions'
 import { recorderDeps } from '../lib/recorder'
+import { onboardingApi } from '../lib/studioApi'
 import { RecordNow } from './RecordNow'
 import { uploadFiles, waitForAssetReady } from './stores'
 import { Modal, Progress, Spinner, Thumb, useAsync, useFilePicker } from './ui'
@@ -29,10 +30,10 @@ export const nameOf = (file: string) => file.replace(/\.[a-z0-9]{2,5}$/i, '').tr
 type Stage = { step: 'pick' } | { step: 'library' } | { step: 'record' } | { step: 'working'; message: string; progress?: number }
 
 /** `start: 'record'` opens straight on the recorder (Home's Record yourself, step 28: the way in on a phone). */
-export function EditRecordingModal({ onClose, start }: { onClose: () => void; start?: 'record' }) {
+export function EditRecordingModal({ onClose, start }: { onClose: () => void; /** 'sample': the one-minute sample recording (step 31a). */ start?: 'record' | 'sample' }) {
   const navigate = useNavigate()
   const workspaceId = useSession((s) => s.workspaceId)
-  const [stage, setStage] = useState<Stage>(start === 'record' ? { step: 'record' } : { step: 'pick' })
+  const [stage, setStage] = useState<Stage>(start === 'record' ? { step: 'record' } : start === 'sample' ? { step: 'working', message: 'Adding the sample recording' } : { step: 'pick' })
   const [over, setOver] = useState(false)
   const open = async (rec: AssetRecord) => {
     if (!workspaceId) return
@@ -73,6 +74,17 @@ export function EditRecordingModal({ onClose, start }: { onClose: () => void; st
     return true
   }
   const pick = useFilePicker('video/*', false, (files) => files[0] && void upload(files[0]))
+  // the sample recording: added to the Library (once), then opened like any other
+  const sampleAsked = useRef(false)
+  useEffect(() => {
+    if (start !== 'sample' || !workspaceId || sampleAsked.current) return
+    sampleAsked.current = true
+    onboardingApi.sampleRecording(workspaceId).then(open, (e) => {
+      toastError(e)
+      setStage({ step: 'pick' })
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [start, workspaceId])
   if (stage.step === 'record' && workspaceId) return <RecordNow workspaceId={workspaceId} onBack={() => setStage({ step: 'pick' })} onUse={(f, x) => upload(f, x, true)} />
   if (stage.step === 'library' && workspaceId) return <PickRecording workspaceId={workspaceId} onClose={() => setStage({ step: 'pick' })} onPick={(rec) => void open(rec)} />
   return (

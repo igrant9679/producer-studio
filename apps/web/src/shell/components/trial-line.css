@@ -1,0 +1,19 @@
+/* The free trial in view (step 31b): one line; near its end, what happens next. */
+.ps-trial { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 20px; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--bg-2); font-size: 0.875rem; }
+.ps-usage-sec .ps-trial { margin: 12px 0 0; }
+.ps-trial-icon { flex: none; color: var(--accent); }
+.ps-trial-text { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 3px; }
+.ps-trial-text span { color: var(--text-2); line-height: 1.45; font-size: 0.8125rem; }
+.ps-trial-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ps-trial-near, .ps-trial-aiUsed { border-color: var(--amber-line); background: var(--amber-soft); }
+.ps-trial-near .ps-trial-icon, .ps-trial-aiUsed .ps-trial-icon { color: var(--amber); }
+.ps-trial-ended { border-color: var(--danger-line); background: var(--danger-soft); }
+.ps-trial-ended .ps-trial-icon { color: var(--danger); }
+/* the four ways in (step 31a) */
+.ps-onb-ask { margin: 0 0 10px; font-size: 0.875rem; }
+.ps-onb-ways { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin: 4px 0 12px; }
+.ps-onb-way { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-2); color: inherit; text-align: left; cursor: pointer; font: inherit; font-size: 0.8125rem; }
+.ps-onb-way:hover, .ps-onb-way:focus-visible { border-color: var(--accent); background: var(--accent-soft); }
+.ps-onb-way strong { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; }
+.ps-onb-way span { color: var(--text-2); line-height: 1.4; }
+.ps-onb-sample { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; font-size: 0.8125rem; color: var(--text-2); }

@@ -45,6 +45,8 @@ export function mailEnabled(): boolean {
 export async function sendMail(mail: Mail): Promise<boolean> {
   const t = current()
   if (!t) return false
+  // ".invalid" can never receive mail (the nightly rehearsal's accounts use it): not sent, so nothing bounces
+  if (/\.invalid>?$/i.test(mail.to.trim())) return false
   try {
     await t.transport.send({ ...mail, from: t.from, ...(t.replyTo ? { replyTo: t.replyTo } : {}) })
     return true
