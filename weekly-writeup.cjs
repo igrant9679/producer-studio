@@ -7,8 +7,8 @@ const {
   Table, TableCell, TableRow, TextRun, WidthType,
 } = require('docx')
 
-const UPDATED = '17 December 2026';
-const PERIOD = '20 November to 17 December 2026'
+const UPDATED = '19 December 2026';
+const PERIOD = '20 November to 19 December 2026'
 
 // ---------------------------------------------------------------- content
 
@@ -101,6 +101,7 @@ const AT_A_GLANCE = [
   ['18 Dec', 'The next roadmap (steps 30 to 34) written', 'Approved 18 Dec'],
   ['18 Dec', 'Email: invitations, password resets and notices sent from notifications@producerstudio.app through Resend, with an optional reply-to address', 'Live 18 Dec'],
   ['18 Dec', 'Step 30, the Windows app catches up: desktop 0.10.0 with everything since 0.9.2, Find it in your footage looking at pictures on the computer, and memberships in the app', 'Released 18 Dec'],
+  ['19 Dec', 'Step 31, a trial member’s first ten minutes: Home asks what you came to do, a one-minute sample recording, the trial’s days and AI in view, emails before the trial or a membership ends, trials counted on Live site, and the nightly rehearsal signs up a trial member', 'Live 19 Dec'],
 ]
 
 const SECTIONS = [
@@ -572,6 +573,19 @@ const SECTIONS = [
       ['The scoring: ', 'a program on this computer runs Producer’s own AI on three 20-minute recordings and four drawn scenes: which take is kept, shorts picked twice to see if they agree, graphics and cutaways, the words to post, and what it cost. I have only run it with made-up answers, so there are no scores yet. It stops before it reaches the limit.'],
       ['Tested: ', '3,308 automatic tests pass in Producer. I planted 55 deliberate faults in the crash reports’ code. The tests catch all but one, a lock for two reports arriving at the same instant, which needs the live kind of database to show. On a local copy I made three pages crash: each was reported once, with the right line of code and nothing private.'],
       ['Worth knowing: ', 'a crash is only reported by people using this version or later. An error whose wording isn’t the browser’s own has its message left out, because it could hold something private; the line of code is still there.'],
+    ],
+  },
+  {
+    title: 'A trial member’s first ten minutes, roadmap step 31 (live)',
+    intro: 'Deployed at 5:52 PM on 19 December (f9942a0) while no jobs were running. As agreed, I stopped after this step.',
+    bullets: [
+      ['The first screen: ', 'a new space’s Home asks what you came to do: clean up a recording, make shorts from a long one, record yourself now, or a video from an idea. Each opens with Producer’s own choices made, nothing to set. Someone with no recording to hand can use ours: a one-minute NASA interview, public domain, added to their Library once. The checklist below is now: your first video, ready to post, brand kit, invite.'],
+      ['The trial in view: ', 'Home and Usage say “Free trial: 9 days and $6.40 of AI left”. Near the end, once the AI is used up, or after it ends, the line says what happens next, with Settings → AI and Membership beside it. On day 14, if the website hasn’t said the member paid, the space is kept and keeps working, and the server’s AI stops, as it does for a paid member.'],
+      ['Emails: ', 'sent once each to a space’s owners, from notifications@producerstudio.app: the trial has used most of its AI, the trial has three days left, a membership ended (what read-only means and until when), a week before an ended space is listed for deletion, and when it has been deleted. The website doesn’t need to send these.'],
+      ['Measured: ', 'Operator → Live site has a Free trials part: how many trials began in the last four weeks, how many made a first video, downloaded one, shared or sent one, and how long the first video took. Downloads are counted from now on.'],
+      ['Rehearsed: ', 'each night the rehearsal now ends by signing up a trial member exactly as the website does, signing in with the website’s one-time link, and checking the trial line, the four ways in and the sample recording. It uses no AI. It needs PROVISION_SECRET on Railway, which is set; without it the step says so and is skipped.'],
+      ['Tested: ', 'Every automatic test passes in Producer (3,469). I broke nine parts on purpose (the day-14 stop, each email sent once, retrying a refused email, the deleted email, no email to the rehearsal’s address, downloads counted, ready to post, the trial counts and the rehearsal’s reset), and a test caught every one after I added two that were missing.'],
+      ['Worth knowing: ', 'on this new computer, Node 26 hides the test browser’s storage, so 249 website tests fail unless Node’s own storage is switched off; with it off they all pass. GitHub and Railway use their own Node and aren’t affected.'],
     ],
   },
   {
@@ -1242,6 +1256,7 @@ const HISTORY = [
   ['18 Dec 2026', 'Email set up by the owner (Resend, notifications@producerstudio.app, DNS records in Railway, verified); a reply-to setting added on request (309ae77, “add the reply-to setting”, “yes, deploy it”).'],
   ['18 Dec 2026', 'Roadmap steps 30 to 34 approved with every recommendation (“approved with every recommendation, go ahead with step 30”): the order as written, the rehearsal’s limit at $30 a month, email before the first members (done), connect Claude or ChatGPT before step 33, stop once after step 31.'],
   ['18 Dec 2026', 'Step 30, the Windows app catches up, built, tested and released as desktop 0.10.0 (04a0a2d).'],
+  ['19 Dec 2026', 'Step 31, a trial member’s first ten minutes, built, tested and deployed (f9942a0, “go ahead with step 31”). Stopped after it, as agreed.'],
 ]
 
 // ---------------------------------------------------------------- layout

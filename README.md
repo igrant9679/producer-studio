@@ -26,6 +26,7 @@ Writeups for the owner, kept apart from the app's code: this `reports` branch ne
   for one check on a real phone; 29 needs the website to send `trialing` for a free trial.
 - **[plans/roadmap-steps-30-34.md](plans/roadmap-steps-30-34.md)**: the next roadmap (the Windows app catches up, a trial
   member's first ten minutes, the rehearsal takes over the list, Producer in your AI chat, a brand kit from your
-  website), written and approved on 18 December with every recommendation; step 30 is live (04a0a2d, desktop 0.10.0).
+  website), written and approved on 18 December with every recommendation; step 30 is live (04a0a2d, desktop 0.10.0),
+  and so is step 31, a trial member's first ten minutes (f9942a0, 19 December). Stopped after 31, as agreed.
 - `weekly-writeup.cjs` makes the document: its content is the data at the top. Edit it, then run
   `node weekly-writeup.cjs Producer-Studio-weekly.docx` with the `docx` npm package on the module path.
