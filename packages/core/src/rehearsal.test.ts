@@ -1,6 +1,6 @@
 // The nightly rehearsal's checks and its line (roadmap step 26): code that says whether what came out is right.
 import { describe, expect, it } from 'vitest'
-import { firstFailure, heardShare, nightLine, nightStatus, scoreTakes, shortsAgreement, usageCost, wholeSentences, type RehearsalNight, type RehearsalStep } from './rehearsal'
+import { REHEARSAL_EVERY_NIGHT, codeMoment, firstFailure, heardShare, nightBudget, nightLine, nightStatus, planNight, scoreTakes, shortsAgreement, spelledNumbers, turnHistory, turnsLine, usageCost, wholeSentences, type RehearsalNight, type RehearsalStep } from './rehearsal'
 import { estimateCost } from './usage'
 import type { TranscriptWord } from './types'
 
@@ -117,5 +117,85 @@ describe('what the AI cost', () => {
         { metric: 'job.ms', subject: 'export.render', amount: 99_999 },
       ]),
     ).toBeCloseTo(0.0042, 9)
+  })
+})
+
+describe('turns (roadmap step 32)', () => {
+  const ran = (day: string, ids: RehearsalStep['id'][], usd = 0.5) => ({ day, steps: ids.map((id) => step(id, 'passed', { usd })) })
+
+  it('shares what is left of the month over the nights left, tonight included', () => {
+    expect(nightBudget(30, 0, '2026-12-01')).toBeCloseTo(30 / 31, 2)
+    expect(nightBudget(30, 20, '2026-12-27')).toBe(2)
+    expect(nightBudget(30, 40, '2026-12-27')).toBe(0)
+  })
+
+  it('knows when each turn last ran, and what its steps cost then', () => {
+    const h = turnHistory([ran('2026-12-20', ['cleanup', 'post', 'picture'], 0.3), ran('2026-12-18', ['cleanup'], 1), ran('2026-12-19', ['neon'], 0.8)])
+    expect(h.recording).toEqual({ day: '2026-12-20', usd: 0.9 })
+    expect(h.neon).toEqual({ day: '2026-12-19', usd: 0.8 })
+    expect(h.shorts).toBeUndefined()
+  })
+
+  it('runs the steps that need no AI every night, and the most overdue turns within the night’s share', () => {
+    // the four main jobs ran five days ago (overdue 1.25 times); every feature has never run, so they go first
+    const nights = [ran('2026-12-15', ['cleanup', 'post', 'picture', 'shorts', 'graphics', 'idea'], 0.2)]
+    const p = planNight({ day: '2026-12-20', nights, capUsd: 30, spentUsd: 0 })
+    expect(p.turns[0]).toBe('neon')
+    for (const s of REHEARSAL_EVERY_NIGHT) expect(p.steps).toContain(s)
+    expect(p.steps.indexOf('neon')).toBeLessThan(p.steps.indexOf('export'))
+    // with every feature run recently, the main jobs come round, cheapest-known first by how overdue they are
+    const recent = ['neon', 'papercut', 'pixelart', 'chart3d', 'mathboard', 'physics', 'studio3d', 'website', 'rules', 'look'] as const
+    const later = planNight({ day: '2026-12-20', nights: [...nights, ran('2026-12-19', [...recent], 0.1)], capUsd: 30, spentUsd: 0 })
+    expect(later.turns).toEqual(['recording', 'shorts', 'graphics'].slice(0, later.turns.length))
+    expect(later.turns.length).toBeGreaterThan(0)
+  })
+
+  it('doesn’t run a turn that isn’t due', () => {
+    const all = ['cleanup', 'post', 'picture', 'shorts', 'graphics', 'idea', 'neon', 'papercut', 'pixelart', 'chart3d', 'mathboard', 'physics', 'studio3d', 'website', 'rules', 'look'] as const
+    const p = planNight({ day: '2026-12-20', nights: [ran('2026-12-19', [...all])], capUsd: 30, spentUsd: 0 })
+    expect(p.turns).toEqual([])
+    expect(p.steps).toEqual([...REHEARSAL_EVERY_NIGHT])
+    expect(turnsLine(p)).toBe('No turn tonight.')
+  })
+
+  it('runs one turn when what is left of the month covers it, more only within the night’s share, none when it is spent', () => {
+    const one = planNight({ day: '2026-12-01', nights: [], capUsd: 3, spentUsd: 0 })
+    expect(one.turns).toEqual(['recording'])
+    const spent = planNight({ day: '2026-12-20', nights: [], capUsd: 30, spentUsd: 30 })
+    expect(spent.turns).toEqual([])
+    expect(spent.note).toMatch(/spent/)
+    expect(spent.steps).toEqual([...REHEARSAL_EVERY_NIGHT])
+    const late = planNight({ day: '2026-12-31', nights: [], capUsd: 30, spentUsd: 25 })
+    expect(late.turns.length).toBeGreaterThan(1)
+    expect(late.turns.length).toBeLessThanOrEqual(3)
+  })
+
+  it('runs the turns asked for (Run now with a turn), due or not', () => {
+    const p = planNight({ day: '2026-12-20', nights: [ran('2026-12-19', ['website'])], capUsd: 30, spentUsd: 0, only: ['website'] })
+    expect(p.turns).toEqual(['website'])
+    expect(turnsLine(p)).toBe('Tonight’s turn: A website as B-roll.')
+  })
+
+  it('counts the night’s steps from its plan', () => {
+    const n = night({ status: 'running', steps: [step('upload', 'passed')], plan: { turns: [], steps: [...REHEARSAL_EVERY_NIGHT], budgetUsd: 1 } })
+    expect(nightLine(n)).toBe(`Running: 1 of ${REHEARSAL_EVERY_NIGHT.length} steps done so far.`)
+  })
+
+  it('finds a stretch of whole sentences for a short made with no AI', () => {
+    const w = words('so we began. This is the first sentence of the talk and it goes on for a while. Then another one ends here. more', 0)
+    // the recording's first word starts a sentence; the longest stretch of whole sentences up to max is taken
+    const m = codeMoment(w, 10, 30)!
+    expect(m.start).toBe(0)
+    expect(m.text.endsWith('here.')).toBe(true)
+    // too long from the start: the next sentence's start, ending on a sentence's end
+    const n = codeMoment(w, 10, 16)!
+    expect(n.start).toBe(3)
+    expect(n.text.startsWith('This')).toBe(true)
+    expect(n.text.endsWith('while.')).toBe(true)
+    expect(codeMoment(w, 100, 200)).toBeNull()
+  })
+
+  it('finds numbers spelt out, leaving “one” alone', () => {
+    expect(spelledNumbers('No one saw the three moons, or Twelve. 4 is fine')).toEqual(['three', 'twelve'])
   })
 })

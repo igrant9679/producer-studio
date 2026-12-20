@@ -44,7 +44,8 @@ export const opsApi = {
   deleteEnded: (workspaceId: string, name: string) => req<{ ok: true }>('POST', `/operator/memberships/${enc(workspaceId)}/delete`, { name }),
   /** The nightly rehearsal (step 26): the week's nights, the month's AI, Run now and Stop. */
   rehearsal: () => req<RehearsalView>('GET', '/operator/rehearsal'),
-  rehearse: () => req<RehearsalView>('POST', '/operator/rehearsal/run', {}),
+  /** Run now; with turns (step 32), those turns tonight, due or not. */
+  rehearse: (turns: string[] = []) => req<RehearsalView>('POST', '/operator/rehearsal/run', turns.length ? { turns } : {}),
   stopRehearsal: () => req<{ ok: true }>('POST', '/operator/rehearsal/stop', {}),
 
   audit: (o: { q?: string; kind?: string; userId?: string; workspaceId?: string; cursor?: string } = {}) => req<Page<AuditEntry>>('GET', `/operator/audit${qs({ limit: 50, ...o })}`),

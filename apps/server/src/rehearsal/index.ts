@@ -1,11 +1,13 @@
 // The nightly rehearsal (roadmap step 26), its timetable and its record: once a UTC day, from REHEARSAL_HOUR_UTC and
 // only while no member's job is running or waiting, the server runs a Night (night.ts) in its own space. A month's AI
-// is capped (REHEARSAL_MONTHLY_USD); a week of nights, and what they made, is kept. A night that fails is mailed to
+// is capped (REHEARSAL_MONTHLY_USD). Since step 32 a night runs the steps that need no AI every night and the ones
+// that do in turns (core planNight), within the night's share of what is left of the month; once it is spent, the
+// nights carry on without AI. Five weeks of nights are kept (each turn's last run and cost), what they made a week. A night that fails is mailed to
 // the operators when mail is on, and leads the Operator page. Started by the worker; cloud only.
 import fs from 'node:fs'
 import path from 'node:path'
 import { and, desc, eq, inArray, lt } from 'drizzle-orm'
-import { REHEARSAL_KEEP_DAYS, firstFailure, nightLine, nightStatus, REHEARSAL_STEP_TITLES, type RehearsalNight, type RehearsalScore, type RehearsalStep, type RehearsalView } from '@producer/core'
+import { REHEARSAL_HISTORY_DAYS, REHEARSAL_KEEP_DAYS, firstFailure, nightLine, nightStatus, planNight, REHEARSAL_STEP_TITLES, type RehearsalNight, type RehearsalPlan, type RehearsalScore, type RehearsalStep, type RehearsalTurnId, type RehearsalView } from '@producer/core'
 import { ctx } from '../context'
 import { assets, jobs, memberships, projects, rehearsalNights, workspaces } from '../db/schema'
 import { newId } from '../ids'
@@ -42,6 +44,7 @@ const toNight = (r: Row): RehearsalNight => ({
   status: r.status as RehearsalNight['status'],
   ...(r.reason ? { reason: r.reason } : {}),
   steps: (r.steps ?? []) as RehearsalStep[],
+  ...(r.plan ? { plan: r.plan as unknown as RehearsalPlan } : {}),
   score: (r.score ?? null) as RehearsalScore | null,
   usd: r.usd,
   ...(r.startedBy ? { startedBy: r.startedBy } : {}),
@@ -94,7 +97,7 @@ export async function rehearsalHealth(): Promise<{ day: string; result: string }
  * Start a night now. 'schedule' when the timetable starts it (once a day); an operator's id when they press Run now,
  * which runs today's again. Refused while one runs.
  */
-export async function startRehearsal(by: string): Promise<{ id: string } | { refused: string }> {
+export async function startRehearsal(by: string, o: { turns?: RehearsalTurnId[] } = {}): Promise<{ id: string } | { refused: string }> {
   const off = rehearsalOff()
   if (off) return { refused: off }
   if (current) return { refused: 'A rehearsal is running already.' }
@@ -103,11 +106,16 @@ export async function startRehearsal(by: string): Promise<{ id: string } | { ref
   if (by !== 'schedule') await db.delete(rehearsalNights).where(and(eq(rehearsalNights.day, day), inArray(rehearsalNights.status, ['passed', 'failed', 'stopped', 'skipped'])))
   const id = newId('rh')
   const now = Date.now()
-  const inserted = await db.insert(rehearsalNights).values({ id, day, status: 'running', steps: [], score: null, usd: 0, startedBy: by, startedAt: now }).onConflictDoNothing().returning({ id: rehearsalNights.id })
+  const plan = await tonightsPlan(day, o.turns)
+  const inserted = await db
+    .insert(rehearsalNights)
+    .values({ id, day, status: 'running', steps: [], plan: plan as unknown as Record<string, unknown>, score: null, usd: 0, startedBy: by, startedAt: now })
+    .onConflictDoNothing()
+    .returning({ id: rehearsalNights.id })
   if (!inserted.length) return { refused: 'Today’s rehearsal has started already.' }
   const abort = new AbortController()
   current = { id, abort }
-  void runNight(id, day, now, abort.signal)
+  void runNight(id, day, now, abort.signal, plan)
     .catch((err) => log.error('rehearsal failed to run', { err }))
     .finally(() => {
       if (current?.id === id) current = null
@@ -123,7 +131,19 @@ export function stopRehearsal(reason: string): boolean {
   return true
 }
 
-async function runNight(id: string, day: string, startedAt: number, signal: AbortSignal) {
+/** Tonight's turns and steps, from the nights kept and what is left of the month's AI (or the turns asked for). */
+async function tonightsPlan(day: string, only?: RehearsalTurnId[]): Promise<RehearsalPlan> {
+  const rows = await ctx().db.select({ day: rehearsalNights.day, steps: rehearsalNights.steps }).from(rehearsalNights)
+  return planNight({
+    day,
+    nights: rows.map((r) => ({ day: r.day, steps: (r.steps ?? []) as RehearsalStep[] })),
+    capUsd: ctx().config.rehearsal.monthlyUsd,
+    spentUsd: await rehearsalSpentThisMonth(),
+    ...(only?.length ? { only } : {}),
+  })
+}
+
+async function runNight(id: string, day: string, startedAt: number, signal: AbortSignal, plan: RehearsalPlan) {
   const db = ctx().db
   const cap = ctx().config.rehearsal.monthlyUsd
   let night: Night | undefined
@@ -143,11 +163,11 @@ async function runNight(id: string, day: string, startedAt: number, signal: Abor
   const ctl: NightControl = {
     stopped,
     busy: membersBusy,
-    quiet: async () => {
+    quiet: async (ai) => {
       for (;;) {
         stopped()
-        const spent = await rehearsalSpentThisMonth()
-        if (spent >= cap) throw new Stop(`this month’s ${money(cap)} for its AI is spent (${money(spent)}); it starts again on ${nextMonth()}`)
+        const spent = ai ? await rehearsalSpentThisMonth() : 0
+        if (ai && spent >= cap) throw new Stop(`this month’s ${money(cap)} for its AI is spent (${money(spent)}); it starts again on ${nextMonth()}`)
         if (!(await membersBusy())) return
         if (Date.now() - startedAt > NIGHT_MS) throw new Stop('members’ jobs kept the server busy')
         await sleep(30_000)
@@ -159,7 +179,7 @@ async function runNight(id: string, day: string, startedAt: number, signal: Abor
     await ensureRehearsalSpace()
     await clearOld()
     call = await Caller.open()
-    night = new Night(call, ctl, readRecordings(), day)
+    night = new Night(call, ctl, readRecordings(), day, plan)
     await night.run()
     status = nightStatus(night.steps)
   } catch (e) {
@@ -199,13 +219,14 @@ async function tellOperators(n: RehearsalNight) {
 }
 
 /**
- * A week is kept: older nights go, and everything the rehearsal's space made before then, through the app's own
- * delete path (projects to the bin and deleted; clips and exports to the bin, and the bin emptied).
+ * Nights are kept five weeks (what each turn last cost, and when); what the rehearsal's space made, a week, deleted
+ * through the app's own delete path (projects to the bin and deleted; clips and exports to the bin, and the bin
+ * emptied).
  */
 async function clearOld() {
   const db = ctx().db
+  await db.delete(rehearsalNights).where(lt(rehearsalNights.startedAt, Date.now() - REHEARSAL_HISTORY_DAYS * DAY_MS))
   const cutoff = Date.now() - REHEARSAL_KEEP_DAYS * DAY_MS
-  await db.delete(rehearsalNights).where(lt(rehearsalNights.startedAt, cutoff))
   const oldProjects = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.workspaceId, REHEARSAL_SPACE), lt(projects.createdAt, cutoff)))
   const oldAssets = await db.select({ id: assets.id }).from(assets).where(and(eq(assets.workspaceId, REHEARSAL_SPACE), lt(assets.createdAt, cutoff)))
   if (!oldProjects.length && !oldAssets.length) return
@@ -227,7 +248,8 @@ async function clearOld() {
 
 /**
  * The timetable, every few minutes: start today's night once its hour has come and no member's job is running; say
- * why when the month's AI is spent, or members kept the server busy the whole window.
+ * why when members kept the server busy the whole window. A month whose AI is spent still has its nights: they run
+ * the steps that need no AI (the plan says so).
  */
 export async function rehearsalTick(now = Date.now()): Promise<void> {
   if (rehearsalOff() || current) return
@@ -240,8 +262,6 @@ export async function rehearsalTick(now = Date.now()): Promise<void> {
   if (today) return
   const skip = (reason: string) =>
     db.insert(rehearsalNights).values({ id: newId('rh'), day, status: 'skipped', reason, steps: [], score: null, usd: 0, startedBy: 'schedule', startedAt: now, finishedAt: now }).onConflictDoNothing()
-  const spent = await rehearsalSpentThisMonth()
-  if (spent >= c.monthlyUsd) return void (await skip(`this month’s ${money(c.monthlyUsd)} for its AI is spent (${money(spent)}); it starts again on ${nextMonth(now)}`))
   if (await membersBusy()) {
     if (now > opens + WINDOW_MS) await skip(`members’ jobs kept the server busy from ${String(c.hourUtc).padStart(2, '0')}:00 to ${String((c.hourUtc + 4) % 24).padStart(2, '0')}:00 UTC`)
     return

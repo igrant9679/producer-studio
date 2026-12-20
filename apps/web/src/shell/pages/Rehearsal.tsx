@@ -1,8 +1,8 @@
 // Operator → Nightly rehearsal (roadmap step 26): every night the server runs Producer's main jobs on three public-domain
 // recordings in its own space and checks what came out (apps/server/src/rehearsal/). A line per night, each step's
 // checks, time and AI cost, the month's AI against its limit, Run now and Stop. A failed last night leads the page
-// (RehearsalBanner).
-import { REHEARSAL_STEP_TITLES, nightLine, type RehearsalNight, type RehearsalStep, type RehearsalView } from '@producer/core'
+// (RehearsalBanner). Since step 32: the night's turns, its sheet of frames, and Run now with a chosen turn.
+import { REHEARSAL_STEP_TITLES, REHEARSAL_TURNS, nightLine, turnsLine, type RehearsalNight, type RehearsalStep, type RehearsalTurnId, type RehearsalView } from '@producer/core'
 import { CheckCircle2, CircleSlash, FlaskConical, XCircle } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { opsApi } from '../../lib/opsApi'
@@ -48,6 +48,21 @@ function StepIcon({ s }: { s: RehearsalStep['status'] }) {
   if (s === 'passed') return <CheckCircle2 size={15} aria-label="Passed" style={{ color: 'var(--success-text, #1f8a4c)' }} />
   if (s === 'failed') return <XCircle size={15} aria-label="Failed" style={{ color: 'var(--danger-text)' }} />
   return <CircleSlash size={15} aria-label="Not run" className="muted" />
+}
+
+/** The night's sheet of frames: six of each video it exported, a row each (kept a week, with what the night made). */
+function Sheet({ night }: { night: RehearsalNight }) {
+  const [gone, setGone] = useState(false)
+  const sheet = night.steps.find((s) => s.sheet)?.sheet
+  if (!sheet || gone) return null
+  return (
+    <figure style={{ margin: '10px 0 0' }}>
+      <a href={sheet.url} target="_blank" rel="noreferrer">
+        <img src={sheet.url} alt={`Six frames from each video made on ${dayName(night.day)}`} onError={() => setGone(true)} style={{ maxWidth: '100%', borderRadius: 6, display: 'block' }} />
+      </a>
+      <figcaption className="ps-audit-meta">Top to bottom: {sheet.rows.join(' · ')}</figcaption>
+    </figure>
+  )
 }
 
 function Steps({ night }: { night: RehearsalNight }) {
@@ -117,6 +132,7 @@ export function Rehearsal() {
   const [error, setError] = useState<string>()
   const [open, setOpen] = useState<string>()
   const [busy, setBusy] = useState(false)
+  const [turn, setTurn] = useState<RehearsalTurnId | ''>('')
 
   const load = useCallback(() => {
     opsApi
@@ -154,7 +170,7 @@ export function Rehearsal() {
   return (
     <>
       <p className="muted" style={{ margin: '0 0 12px' }}>
-        Every night from {hour}, when no member’s job is running, the server runs Producer’s main jobs on three short public-domain recordings, in its own space, with the server’s AI: it cleans up a recording with retakes put in on purpose, picks shorts, puts graphics with a drawn picture over footage, makes a video from an idea, exports, runs the finish check, writes the words to post and draws a quote card. Code checks what came out. If a member’s job starts, the rehearsal stops its job and tries again when the server is quiet. A week of nights is kept, with what they made.
+        Every night from {hour}, when no member’s job is running, the server runs Producer’s jobs on three short public-domain recordings, in its own space, and code checks what came out. What needs no AI runs every night: uploading, hearing what is said, a short cut and captioned by code, exports, the finish check, a trial member’s first minutes and a sheet of frames. What uses the server’s AI runs in turns, a turn or two a night within the night’s share of the month’s limit: cleaning up a recording (with its words to post and quote card), shorts, graphics and the graphics library, a video from an idea, each drawing style, maths, physics, a website, named shots and 3D finishes, rules and the AI’s look. The main jobs come round about every four days, the rest about every ten. If a member’s job starts, the rehearsal stops its job and tries again when the server is quiet. Five weeks of nights are kept, and a week of what they made.
       </p>
       {!v.enabled && <div className="ps-alert info" style={{ marginBottom: 12 }}>Not running on this server: {v.off}</div>}
       <div className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 16 }}>
@@ -168,9 +184,22 @@ export function Rehearsal() {
             Stop it
           </button>
         ) : (
-          <button className="btn primary" disabled={busy || !v.enabled} onClick={() => void act(() => opsApi.rehearse())}>
-            Run now
-          </button>
+          <>
+            <label className="row" style={{ gap: 6, alignItems: 'center' }}>
+              <span className="muted">Turn</span>
+              <select className="input" value={turn} disabled={busy || !v.enabled} onChange={(e) => setTurn(e.target.value as RehearsalTurnId | '')} aria-label="Which turn to run">
+                <option value="">The ones due</option>
+                {REHEARSAL_TURNS.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button className="btn primary" disabled={busy || !v.enabled} onClick={() => void act(() => opsApi.rehearse(turn ? [turn] : []))}>
+              Run now
+            </button>
+          </>
         )}
       </div>
       {v.spaceId && <p className="muted" style={{ margin: '0 0 12px' }}>What each night made is in the space called “Nightly rehearsal” in your spaces: you are one of its owners.</p>}
@@ -194,8 +223,14 @@ export function Rehearsal() {
                   )}
                 </div>
                 <div style={{ marginTop: 2 }}>{nightLine(n)}</div>
+                {n.plan && <div className="ps-audit-meta">{turnsLine(n.plan)}</div>}
                 <Score night={n} />
-                {open === n.id && <Steps night={n} />}
+                {open === n.id && (
+                  <>
+                    <Sheet night={n} />
+                    <Steps night={n} />
+                  </>
+                )}
               </li>
             )
           })}

@@ -839,6 +839,8 @@ export const rehearsalNights = pgTable('rehearsal_nights', {
   status: text('status').notNull(),
   reason: text('reason'),
   steps: jsonb('steps').$type<unknown[]>().notNull(),
+  /** v42 (step 32): the night's turns and steps (core RehearsalPlan). */
+  plan: jsonb('plan').$type<Record<string, unknown> | null>(),
   score: jsonb('score').$type<Record<string, unknown> | null>(),
   usd: doublePrecision('usd').notNull(),
   startedBy: text('started_by'),

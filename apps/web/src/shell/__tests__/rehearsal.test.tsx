@@ -34,7 +34,7 @@ const failed: RehearsalNight = {
 }
 const passed: RehearsalNight = { ...failed, id: 'rh1', day: '2026-12-16', status: 'passed', usd: 0.58, score: null, steps: [{ ...failed.steps[0]! }] }
 let view: RehearsalView
-const calls: Array<{ method: string; path: string }> = []
+const calls: Array<{ method: string; path: string; body?: string }> = []
 
 beforeEach(() => {
   view = { enabled: true, hourUtc: 8, capUsd: 20, monthUsd: 1.2, spaceId: 'ws_rehearsal', running: false, nights: [failed, passed] }
@@ -43,7 +43,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       const path = new URL(url, 'http://x').pathname
-      calls.push({ method: init?.method ?? 'GET', path })
+      calls.push({ method: init?.method ?? 'GET', path, ...(typeof init?.body === 'string' ? { body: init.body } : {}) })
       const body = path === '/api/operator/rehearsal' || path === '/api/operator/rehearsal/run' ? view : path.startsWith('/api/operator/users') ? [] : {}
       return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
     }),
@@ -96,6 +96,28 @@ describe('the nightly rehearsal on the Operator page', () => {
     expect(await screen.findByText('Running: 1 of 11 steps done so far.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Stop it' }))
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/operator/rehearsal/stop')).toBe(true))
+    window.history.pushState({}, '', '/')
+  })
+
+  it('shows a night’s turns and its sheet of frames, and runs a chosen turn (step 32)', async () => {
+    const turned: RehearsalNight = {
+      ...passed,
+      id: 'rh4',
+      day: '2026-12-21',
+      plan: { turns: ['neon', 'shorts'], steps: ['upload', 'shorts', 'neon', 'export', 'sheet'], budgetUsd: 0.97 },
+      steps: [{ ...passed.steps[0]! }, { id: 'sheet', status: 'passed', startedAt: at, ms: 4000, usd: 0, checks: [{ what: 'A sheet of frames was made', ok: true }], jobs: [], sheet: { assetId: 'a9', url: '/api/media/a9/src', rows: ['The short with captions', 'The Neon video'] } }],
+    }
+    view = { ...view, nights: [turned, passed] }
+    window.history.pushState({}, '', '/operator?tab=rehearsal')
+    render(<MemoryRouter><OperatorPage /></MemoryRouter>)
+    expect(await screen.findByText('Tonight’s turns: Neon, on the beat and Make shorts.')).toBeTruthy()
+    fireEvent.click(screen.getAllByRole('button', { name: 'See the steps' })[0]!)
+    const img = await screen.findByRole('img', { name: 'Six frames from each video made on Monday 21 December' })
+    expect(img.getAttribute('src')).toBe('/api/media/a9/src')
+    expect(screen.getByText('Top to bottom: The short with captions · The Neon video')).toBeTruthy()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Which turn to run' }), { target: { value: 'website' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Run now' }))
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/operator/rehearsal/run' && c.body === JSON.stringify({ turns: ['website'] }))).toBe(true))
     window.history.pushState({}, '', '/')
   })
 

@@ -4,11 +4,11 @@
 // recording never came is not run; its space is outside members' limits and the Live site counts; operators only.
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { uid, type Job, type LiveSite, type RehearsalStep, type RehearsalView } from '@producer/core'
+import { REHEARSAL_EVERY_NIGHT, uid, type Job, type LiveSite, type RehearsalPlan, type RehearsalStep, type RehearsalStepId, type RehearsalView } from '@producer/core'
 import { ctx } from '../context'
 import { jobs, memberships, rehearsalNights, sessions, usageDaily, users, workspaces } from '../db/schema'
 import { assertStorageRoom, resetLimits } from '../limits'
-import { recoverRehearsal, rehearsalHealth, rehearsalTick, startRehearsal } from '../rehearsal'
+import { recoverRehearsal, rehearsalHealth, rehearsalTick, startRehearsal, stopRehearsal } from '../rehearsal'
 import { Night, Pause, membersBusy, readRecordings, type NightControl } from '../rehearsal/night'
 import { Caller, REHEARSAL_SPACE, REHEARSAL_USER, ensureRehearsalSpace } from '../rehearsal/space'
 import { builtinAiEnabled, utcDay } from '../services/metering'
@@ -113,15 +113,35 @@ describe('the timetable', () => {
     expect(await membersBusy()).toBe(false)
   })
 
-  it('stops for the month when its AI limit is spent', async () => {
+  it('runs only the steps that need no AI once the month’s AI is spent (step 32)', async () => {
     ctx().config.rehearsal.monthlyUsd = 1
     await ctx().db.insert(usageDaily).values({ workspaceId: REHEARSAL_SPACE, userId: REHEARSAL_USER, day: utcDay(), metric: 'ai.cost_microusd', subject: 'openrouter|x', amount: 1_500_000, updatedAt: Date.now() })
     const now = Date.parse(`${utcDay()}T09:00:00Z`)
     await rehearsalTick(now)
+    stopRehearsal('stopped by the test')
+    let n: typeof rehearsalNights.$inferSelect | undefined
+    for (let i = 0; i < 100; i++) {
+      ;[n] = await nightsOn(utcDay())
+      if (n?.status !== 'running') break
+      await new Promise((r) => setTimeout(r, 100))
+    }
+    const plan = n!.plan as unknown as RehearsalPlan
+    expect(plan.turns).toEqual([])
+    expect(plan.steps).toEqual([...REHEARSAL_EVERY_NIGHT])
+    expect(plan.note).toMatch(/spent/)
+    expect(n!.status).toBe('stopped')
+  }, 30_000)
+
+  it('runs the turns an operator asks for, due or not', async () => {
+    const r = await O.client.json<RehearsalView>('POST', '/api/operator/rehearsal/run', { turns: ['website', 'nonsense'] })
+    stopRehearsal('stopped by the test')
+    expect(r.status).toBe(200)
     const [n] = await nightsOn(utcDay())
-    expect(n!.status).toBe('skipped')
-    expect(n!.reason).toMatch(/^this month’s \$1\.00 for its AI is spent \(\$1\.50\); it starts again on 1 /)
-  })
+    const plan = n!.plan as unknown as RehearsalPlan
+    expect(plan.turns).toEqual(['website'])
+    expect(plan.steps).toContain('website')
+    for (let i = 0; i < 100 && (await nightsOn(utcDay()))[0]?.status === 'running'; i++) await new Promise((x) => setTimeout(x, 100))
+  }, 30_000)
 
   it('runs on the website’s server only, and not when switched off', async () => {
     ctx().config.rehearsal.on = false
@@ -158,6 +178,8 @@ function routes(answer: (method: string, path: string, body: unknown) => unknown
   }
   return fake
 }
+/** The eleven steps a night ran before step 32. */
+const OLD_STEPS: RehearsalStepId[] = ['upload', 'transcribe', 'cleanup', 'shorts', 'graphics', 'idea', 'export', 'check', 'post', 'picture', 'trial']
 const quiet = (over: Partial<NightControl> = {}): NightControl & { saved: RehearsalStep[] } => {
   const saved: RehearsalStep[] = []
   return { saved, stopped: () => undefined, quiet: async () => undefined, busy: async () => false, saveStep: async (s) => void saved.push(s), ...over }
@@ -167,7 +189,7 @@ describe('a night’s steps', () => {
   it('doesn’t run a step whose recording never came, and says why', async () => {
     const fake = routes((m, p) => (p === '/api/uploads' ? new Error('Uploads are switched off') : {}))
     const ctl = quiet()
-    const night = new Night(fake as never, ctl, readRecordings(), '2026-12-17')
+    const night = new Night(fake as never, ctl, readRecordings(), '2026-12-17', { steps: OLD_STEPS })
     await night.run()
     // the video from an idea needs no recording: it runs (and fails here, the stand-in made no project)
     expect(night.steps.map((s) => `${s.id} ${s.status}`)).toEqual([
@@ -189,6 +211,23 @@ describe('a night’s steps', () => {
     expect(ctl.saved).toHaveLength(11)
   }, 30_000)
 
+  it('runs the steps of its plan only, and says why one that needs an export isn’t run', async () => {
+    const fake = routes((m, p) => (p === '/api/uploads' ? new Error('Uploads are switched off') : {}))
+    const night = new Night(fake as never, quiet(), readRecordings(), '2026-12-17', { steps: ['upload', 'transcribe', 'captions', 'export', 'look', 'sheet'] })
+    await night.run()
+    expect(night.steps.map((s) => `${s.id} ${s.status}`)).toEqual(['upload failed', 'transcribe skipped', 'captions skipped', 'export skipped', 'look skipped', 'sheet skipped'])
+    expect(night.steps[2]!.error).toBe('Not run: the recording for the short wasn’t heard')
+    expect(night.steps[5]!.error).toBe('Not run: nothing was exported')
+  }, 30_000)
+
+  it('asks for quiet with the AI’s limit only for the steps that use the AI', async () => {
+    const asked: boolean[] = []
+    const fake = routes((m, p) => (p === '/api/uploads' ? new Error('Uploads are switched off') : {}))
+    const night = new Night(fake as never, quiet({ quiet: async (ai) => void asked.push(ai) }), readRecordings(), '2026-12-17', { steps: ['upload', 'idea'] })
+    await night.run()
+    expect(asked).toEqual([false, true])
+  }, 30_000)
+
   it('stops its job for a member’s job, then does the step again', async () => {
     let busy = 2
     let started = 0
@@ -199,7 +238,7 @@ describe('a night’s steps', () => {
       return new Error('not in this test')
     })
     const ctl = quiet({ busy: async () => busy-- > 0, stopped: () => undefined })
-    const night = new Night(fake as never, ctl, readRecordings(), '2026-12-17')
+    const night = new Night(fake as never, ctl, readRecordings(), '2026-12-17', { steps: OLD_STEPS })
     // only the idea step: the rest have nothing uploaded
     await expect((night as unknown as { step(id: string): Promise<unknown> }).step('idea')).rejects.toBeInstanceOf(Pause)
     expect(fake.calls.filter((c) => c.endsWith('/cancel'))).toHaveLength(1)

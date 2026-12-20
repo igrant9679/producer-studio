@@ -1,5 +1,5 @@
 // Idempotent schema creation + a schema_version table for later migrations. Runs identically on PGlite and Postgres.
-export const SCHEMA_VERSION = 41
+export const SCHEMA_VERSION = 42
 
 export const DDL_V1 = `
 CREATE TABLE IF NOT EXISTS schema_version (id integer PRIMARY KEY, version integer NOT NULL, updated_at double precision NOT NULL);
@@ -1088,6 +1088,14 @@ ALTER TABLE workspace_plans ADD COLUMN IF NOT EXISTS trial_started_at double pre
 ALTER TABLE workspace_plans ADD COLUMN IF NOT EXISTS ended_at double precision;
 `
 
+/**
+ * v42 (roadmap step 32, the rehearsal takes over the list): what a night set out to do, its turns and steps
+ * (core RehearsalPlan). Nights are now kept five weeks (what they made, still one).
+ */
+export const DDL_V42 = `
+ALTER TABLE rehearsal_nights ADD COLUMN IF NOT EXISTS plan jsonb;
+`
+
 /** v41: membership notices, each sent once per space (roadmap step 31c). */
 export const DDL_V41 = `
 CREATE TABLE IF NOT EXISTS membership_notices (
@@ -1140,4 +1148,5 @@ export const MIGRATIONS: Array<[number, string]> = [
   [39, DDL_V39],
   [40, DDL_V40],
   [41, DDL_V41],
+  [42, DDL_V42],
 ]

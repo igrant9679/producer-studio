@@ -5,26 +5,202 @@
 import { estimateCost } from './usage'
 import type { TranscriptWord } from './types'
 
-/** The steps of a night, in the order they run. */
-export const REHEARSAL_STEPS = ['upload', 'transcribe', 'cleanup', 'shorts', 'graphics', 'idea', 'export', 'check', 'post', 'picture', 'trial'] as const
+/**
+ * Every step a night can run, in the order they run (roadmap step 32): the ones that need no AI run every night, the
+ * others in turns (REHEARSAL_TURNS), a turn or two a night within the night's share of the month's AI.
+ */
+export const REHEARSAL_STEPS = [
+  'upload',
+  'transcribe',
+  'captions',
+  'cleanup',
+  'shorts',
+  'graphics',
+  'idea',
+  'neon',
+  'papercut',
+  'pixelart',
+  'chart3d',
+  'mathboard',
+  'physics',
+  'studio3d',
+  'website',
+  'rules',
+  'export',
+  'check',
+  'post',
+  'picture',
+  'look',
+  'sheet',
+  'trial',
+] as const
 export type RehearsalStepId = (typeof REHEARSAL_STEPS)[number]
 
 export const REHEARSAL_STEP_TITLES: Record<RehearsalStepId, string> = {
   upload: 'Uploading three recordings',
   transcribe: 'Hearing what is said',
+  captions: 'A short with captions, cut by code',
   cleanup: 'Cleaning up a recording',
   shorts: 'Making shorts',
-  graphics: 'Graphics with a drawn picture',
+  graphics: 'Graphics with a drawn picture, and the graphics library',
   idea: 'A video from an idea',
+  neon: 'Drawn in Neon, on the music’s beat',
+  papercut: 'Drawn in Papercut',
+  pixelart: 'Drawn in Pixel art',
+  chart3d: 'Drawn as a 3D chart',
+  mathboard: 'Maths in a drawing (Blackboard maths)',
+  physics: 'Physics in a drawing',
+  studio3d: '3D studio: a named shot, then a new finish',
+  website: 'A website as B-roll',
+  rules: 'The space’s rules, and a rule suggested from corrections',
   export: 'Exporting',
   check: 'The finish check',
   post: 'Words to post',
   picture: 'A quote card',
+  look: 'The AI’s look at the frames',
+  sheet: 'A sheet of frames',
   trial: 'A trial member’s first minutes',
 }
 
-/** A night keeps a week: older nights, and what they made, are deleted. */
+/** The steps that need no AI: they run every night, also once the month's AI is spent. */
+export const REHEARSAL_EVERY_NIGHT: readonly RehearsalStepId[] = ['upload', 'transcribe', 'captions', 'export', 'check', 'sheet', 'trial']
+
+export type RehearsalTurnId = 'recording' | 'shorts' | 'graphics' | 'idea' | 'neon' | 'papercut' | 'pixelart' | 'chart3d' | 'mathboard' | 'physics' | 'studio3d' | 'website' | 'rules' | 'look'
+
+/** Something that uses the AI, run in turn: its steps, how often it should come round, and what it costs. */
+export interface RehearsalTurn {
+  id: RehearsalTurnId
+  title: string
+  steps: readonly RehearsalStepId[]
+  /** It is due again this many days after it last ran (the main jobs more often than the features). */
+  every: number
+  /** What it costs before it has run once (after that, what it cost the last time). */
+  usd: number
+}
+
+export const REHEARSAL_TURNS: readonly RehearsalTurn[] = [
+  { id: 'recording', title: 'Clean up a recording, its words and quote card', steps: ['cleanup', 'post', 'picture'], every: 4, usd: 0.9 },
+  { id: 'shorts', title: 'Make shorts', steps: ['shorts'], every: 4, usd: 0.4 },
+  { id: 'graphics', title: 'Graphics over footage', steps: ['graphics'], every: 4, usd: 1 },
+  { id: 'idea', title: 'A video from an idea', steps: ['idea'], every: 4, usd: 0.9 },
+  { id: 'neon', title: 'Neon, on the beat', steps: ['neon'], every: 10, usd: 0.9 },
+  { id: 'papercut', title: 'Papercut', steps: ['papercut'], every: 10, usd: 0.9 },
+  { id: 'pixelart', title: 'Pixel art', steps: ['pixelart'], every: 10, usd: 0.9 },
+  { id: 'chart3d', title: '3D chart', steps: ['chart3d'], every: 10, usd: 0.9 },
+  { id: 'mathboard', title: 'Maths', steps: ['mathboard'], every: 10, usd: 0.9 },
+  { id: 'physics', title: 'Physics', steps: ['physics'], every: 10, usd: 0.9 },
+  { id: 'studio3d', title: 'Named shots and 3D finishes', steps: ['studio3d'], every: 10, usd: 1 },
+  { id: 'website', title: 'A website as B-roll', steps: ['website'], every: 10, usd: 0.4 },
+  { id: 'rules', title: 'Rules and suggested rules', steps: ['rules'], every: 10, usd: 0.4 },
+  { id: 'look', title: 'The AI’s look at the frames', steps: ['look'], every: 10, usd: 0.3 },
+]
+
+/** What a night set out to do: its turns, its steps in order, and the AI it had to spend. */
+export interface RehearsalPlan {
+  turns: RehearsalTurnId[]
+  steps: RehearsalStepId[]
+  /** The night's share of what is left of the month's AI, in US dollars. */
+  budgetUsd: number
+  /** Why it has fewer turns than were due, in words (the month's AI spent, say). */
+  note?: string
+}
+
+/** Nights are kept five weeks, so each turn's last run and cost are known; what they made, a week. */
+export const REHEARSAL_HISTORY_DAYS = 35
 export const REHEARSAL_KEEP_DAYS = 7
+
+const DAY = 86_400_000
+const dayNumber = (day: string) => Math.floor(Date.parse(`${day}T00:00:00Z`) / DAY)
+
+/** The night's share of what is left of the month's AI: what is left over the nights left, tonight included. */
+export function nightBudget(capUsd: number, spentUsd: number, day: string): number {
+  const d = new Date(`${day}T00:00:00Z`)
+  const days = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()
+  const left = days - d.getUTCDate() + 1
+  return Math.max(0, Math.round(((capUsd - spentUsd) / left) * 100) / 100)
+}
+
+/** When each turn last ran (a step of it passed or failed) and what its steps cost then, from the nights kept. */
+export function turnHistory(nights: ReadonlyArray<Pick<RehearsalNight, 'day' | 'steps'>>): Partial<Record<RehearsalTurnId, { day: string; usd: number }>> {
+  const out: Partial<Record<RehearsalTurnId, { day: string; usd: number }>> = {}
+  for (const n of [...nights].sort((a, b) => a.day.localeCompare(b.day))) {
+    for (const t of REHEARSAL_TURNS) {
+      const ran = n.steps.filter((s) => t.steps.includes(s.id) && s.status !== 'skipped')
+      if (ran.length) out[t.id] = { day: n.day, usd: Math.round(ran.reduce((x, s) => x + s.usd, 0) * 1000) / 1000 }
+    }
+  }
+  return out
+}
+
+/**
+ * Tonight's plan. A turn is due when it has never run or ran `every` days ago or more; the most overdue go first (by
+ * how many times over `every` they are, so the main jobs come round more often than the features). The first due
+ * turn runs whenever what is left of the month's AI covers it; more join while the night's share still covers them
+ * all, up to `max`. The steps that need no AI run every night.
+ */
+export function planNight(o: { day: string; nights: ReadonlyArray<Pick<RehearsalNight, 'day' | 'steps'>>; capUsd: number; spentUsd: number; max?: number; only?: RehearsalTurnId[] }): RehearsalPlan {
+  const max = o.max ?? 3
+  const budgetUsd = nightBudget(o.capUsd, o.spentUsd, o.day)
+  const left = Math.max(0, o.capUsd - o.spentUsd)
+  const hist = turnHistory(o.nights.filter((n) => n.day < o.day))
+  const today = dayNumber(o.day)
+  const due = REHEARSAL_TURNS.map((t, i) => {
+    const last = hist[t.id]
+    const overdue = last ? (today - dayNumber(last.day)) / t.every : Infinity
+    return { t, i, overdue, usd: last && last.usd > 0 ? last.usd : t.usd }
+  })
+    .filter((x) => (o.only ? o.only.includes(x.t.id) : x.overdue >= 1))
+    .sort((a, b) => (b.overdue === a.overdue ? a.i - b.i : b.overdue - a.overdue))
+  const turns: RehearsalTurnId[] = []
+  let sum = 0
+  for (const x of due) {
+    if (turns.length >= max) break
+    const fits = turns.length === 0 ? x.usd <= left : sum + x.usd <= budgetUsd
+    if (!fits) continue
+    turns.push(x.t.id)
+    sum += x.usd
+  }
+  const want = new Set<RehearsalStepId>([...REHEARSAL_EVERY_NIGHT, ...turns.flatMap((id) => REHEARSAL_TURNS.find((t) => t.id === id)!.steps)])
+  const note = !due.length ? undefined : left <= 0 ? 'this month’s AI for the rehearsal is spent: only the steps that need no AI run' : !turns.length ? 'what is left of this month’s AI doesn’t cover a turn' : undefined
+  return { turns, steps: REHEARSAL_STEPS.filter((s) => want.has(s)), budgetUsd, ...(note ? { note } : {}) }
+}
+
+/** Tonight's turns in words, for the Operator page. */
+export function turnsLine(plan: RehearsalPlan | undefined): string {
+  if (!plan) return ''
+  const names = plan.turns.map((id) => REHEARSAL_TURNS.find((t) => t.id === id)?.title ?? id)
+  if (!names.length) return `No turn tonight${plan.note ? `: ${plan.note}` : ''}.`
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  return `Tonight’s ${names.length === 1 ? 'turn' : 'turns'}: ${list}.`
+}
+
+/**
+ * A stretch of a recording a short can be made of with no AI: the first that starts at the start of a sentence and
+ * ends at the end of one, `min` to `max` seconds long (null: none).
+ */
+export function codeMoment(words: readonly TranscriptWord[], min = 15, max = 40): { start: number; end: number; text: string } | null {
+  const spoken = words.filter((w) => plain(w.w))
+  for (let i = 0; i < spoken.length; i++) {
+    if (i > 0 && !ENDS_SENTENCE.test(spoken[i - 1].w.trim())) continue
+    let best = -1
+    for (let j = i; j < spoken.length; j++) {
+      const len = spoken[j].end - spoken[i].start
+      if (len > max) break
+      if (len >= min && ENDS_SENTENCE.test(spoken[j].w.trim())) best = j
+    }
+    if (best >= 0) return { start: spoken[i].start, end: spoken[best].end, text: spoken.slice(i, best + 1).map((w) => w.w.trim()).join(' ') }
+  }
+  return null
+}
+
+/** Spelt-out numbers from two to twenty ("one" is left out: "no one", "one of") (a rule the rehearsal saves: "write every number as digits"). */
+export function spelledNumbers(text: string): string[] {
+  const N = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty']
+  return text
+    .split(/\s+/)
+    .map((w) => plain(w))
+    .filter((w) => N.includes(w))
+}
 
 /** One thing code checked. */
 export interface RehearsalCheck {
@@ -56,6 +232,8 @@ export interface RehearsalStep {
   error?: string
   /** How many times it was started: a member's job coming along stops it, and it is done again when they finish. */
   tries?: number
+  /** The sheet of frames (step 32): a picture in the rehearsal's space, a row of frames for each video, in `rows`' order. */
+  sheet?: { assetId: string; url: string; rows: string[] }
 }
 
 export type RehearsalNightStatus = 'running' | 'passed' | 'failed' | 'stopped' | 'skipped'
@@ -78,6 +256,8 @@ export interface RehearsalNight {
   /** Why it stopped or was not run. */
   reason?: string
   steps: RehearsalStep[]
+  /** What it set out to do (nights from step 32 on). */
+  plan?: RehearsalPlan
   score: RehearsalScore | null
   usd: number
   /** 'schedule', or the operator who pressed Run now. */
@@ -119,9 +299,11 @@ const minutes = (ms: number) => (ms < 90_000 ? `${Math.max(1, Math.round(ms / 10
 /** A night in one sentence, as the Operator page lists it. */
 export function nightLine(n: RehearsalNight): string {
   const took = n.finishedAt ? minutes(n.finishedAt - n.startedAt) : ''
-  if (n.status === 'running') return `Running: ${n.steps.length} of ${REHEARSAL_STEPS.length} steps done so far.`
+  // a night from before step 32 had no plan, and eleven steps
+  const of = n.plan?.steps.length ?? 11
+  if (n.status === 'running') return `Running: ${n.steps.length} of ${of} steps done so far.`
   if (n.status === 'skipped') return `Not run: ${n.reason ?? 'no reason was given'}.`
-  if (n.status === 'stopped') return `Stopped after ${n.steps.length} of ${REHEARSAL_STEPS.length} steps: ${n.reason ?? 'no reason was given'}.`
+  if (n.status === 'stopped') return `Stopped after ${n.steps.length} of ${of} steps: ${n.reason ?? 'no reason was given'}.`
   const bad = n.steps.filter((s) => s.status === 'failed')
   if (!bad.length) return `All ${n.steps.length} steps passed in ${took}. ${spent(n.usd)}`
   const first = bad[0]

@@ -1370,6 +1370,27 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   too complex", so every member's Add graphics had been falling back to what code finds. The answer now asks for every
   field (empty when the kind doesn't use it; `AnswerSchema` in `ai/graphics.ts`) and `tidyBeat` takes the empties out;
   `test/graphics-answer.test.ts` keeps the schema free of optional fields.
+- **The rehearsal takes over the list** (roadmap step 32, migration v42 `rehearsal_nights.plan`). A night now has a
+  plan (core `planNight`): the steps that need no AI run every night (`REHEARSAL_EVERY_NIGHT`: upload, transcribe,
+  `captions` (a short from a.mp4 cut and captioned by code, a stretch of whole sentences found by `codeMoment`), export,
+  the finish check, `sheet` and `trial`), and those that use the AI run in turns (`REHEARSAL_TURNS`): the main jobs
+  (recording = cleanup + post + picture, shorts, graphics, idea) due every 4 days, the features every 10: `neon`
+  (composed music, on the beat), `papercut`, `pixelart`, `chart3d`, `mathboard` (a formula or graph used: a MathJax
+  error fails the drawing, so the scene is stood in for and the check fails), `physics` (`env.physics` used),
+  `studio3d` (a named shot, `orbit`, kept on every drawn scene; then one scene's finish set to `clean` and assembled
+  again with `replace`: only that scene's asset changes and no AI is spent), `website` (`REHEARSAL_WEBSITE`, a
+  Wikipedia page, recorded as a scene), `rules` (the rehearsal space's corrections and rules cleared, the rule "Write
+  every number as digits" saved and the script checked by `spelledNumbers`; a note correction made in two scenes is
+  offered as a rule and saves) and `look` (the AI's look at the short with captions, its cost against `lookPrice`).
+  Graphics also keep what they put on in the library (`POST /api/workspaces/:id/graphics/keep`) and, once it holds 3,
+  check that the same recording's graphics are offered from it. The most overdue turns go first (days since over
+  `every`); the first runs whenever what is left of the month's AI covers it (its cost the last time it ran, else its
+  estimate), more join while the night's share (`nightBudget`: what is left over the nights left) covers them, up to 3.
+  Once the month's AI is spent the nights still run, without turns (`quiet(ai)` checks the cap only for AI steps).
+  `sheet` tiles six frames of each export (a row each, 320×180) into one JPEG uploaded to the space; the step keeps
+  `{assetId, url, rows}` and Operator → Nightly rehearsal shows it with the night's turns (`turnsLine`). Run now can
+  take `{turns}` (up to 3), run whether due or not. Nights are kept five weeks (`REHEARSAL_HISTORY_DAYS`, each turn's
+  last run and cost); what they made, a week.
 - **What happens on the live site** (roadmap step 25, 16 Dec 2026; no migration). Operator → **Live site** adds up what
   the server keeps anyway, a week at a time for four weeks (finished jobs are kept `JOB_RETENTION_DAYS`, 30): uploads
   (`assets.origin = 'upload'`, files, spaces, `meta.duration`), every job kind started / done / failed / stopped / going

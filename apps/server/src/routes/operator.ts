@@ -5,7 +5,7 @@
 import { Hono } from 'hono'
 import { type SQL, and, count, desc, eq, gt, ilike, inArray, max, or, sql, sum } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import type { EndedMembership, EndedMemberships, OperatorJob, OperatorUser, OperatorUserDetail, StorageUsageRow } from '@producer/core'
+import { REHEARSAL_TURNS, type EndedMembership, type EndedMemberships, type OperatorJob, type OperatorUser, type OperatorUserDetail, type RehearsalTurnId, type StorageUsageRow } from '@producer/core'
 import { type AppEnv, appUrl, clientIp, endSessions } from '../auth'
 import { ctx } from '../context'
 import { assets, auditLog, devices, jobs, memberships, sessions, users, workspacePlans, workspaces } from '../db/schema'
@@ -321,10 +321,13 @@ operatorRoutes.get('/rehearsal', async (c) => {
   return c.json(await rehearsalView(u.id))
 })
 
-/** Run now: today's again (an earlier finished night today is replaced). */
+/** Run now: today's again (an earlier finished night today is replaced); with `turns`, those turns (step 32), due or not. */
 operatorRoutes.post('/rehearsal/run', async (c) => {
   const u = requireOperator(c)
-  const r = await startRehearsal(u.id)
+  const body = (await c.req.json().catch(() => ({}))) as { turns?: unknown }
+  const known = new Set<string>(REHEARSAL_TURNS.map((t) => t.id))
+  const turns = Array.isArray(body.turns) ? body.turns.filter((t): t is RehearsalTurnId => typeof t === 'string' && known.has(t)).slice(0, 3) : []
+  const r = await startRehearsal(u.id, { turns })
   if ('refused' in r) throw new HttpError(409, 'conflict', r.refused)
   await audit(c, { kind: 'operator.rehearsal.run', targetId: r.id })
   return c.json(await rehearsalView(u.id))
