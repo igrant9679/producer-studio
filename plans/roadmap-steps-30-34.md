@@ -1,6 +1,6 @@
 # The next roadmap, steps 30 to 34: ready for the first members
 
-*Written 18 December 2026, the day step 29 went live. Status: **approved 18 December with every recommendation** ("approved with every recommendation, go ahead with step 30"); email went live the same day (Resend, notifications@producerstudio.app); **step 30 live 18 December (04a0a2d), desktop 0.10.0 released; step 31 live 19 December (f9942a0).** Stopped here, as agreed, to look at the first fortnight of nights before step 32.
+*Written 18 December 2026, the day step 29 went live. Status: **approved 18 December with every recommendation** ("approved with every recommendation, go ahead with step 30"); email went live the same day (Resend, notifications@producerstudio.app); **step 30 live 18 December (04a0a2d), desktop 0.10.0 released; step 31 live 19 December (f9942a0).** Stopped here, as agreed, to look at the first fortnight of nights before step 32; **step 32 started 19 December** at your word, before the fortnight was up.
 Steps 25 to 29 are in [roadmap-steps-25-29.md](roadmap-steps-25-29.md).*
 
 ## The short version
@@ -135,6 +135,60 @@ signed sign-up the website uses, kept and reused), so a break in it shows the ne
 - Nothing to run beyond the trial's own $10.
 - **The sample recording** must be ours to use: a public-domain one, as the rehearsal uses.
 - **Email** stays off until you set it (decision 3). The notices still show in the app.
+
+## Step 32 in detail: The rehearsal takes over your list
+
+*Written 19 December 2026, when you said "Start step 32" (going ahead before the fortnight of nights we had agreed to
+look at first). Built on the `step-32` branch; not deployed.*
+
+### One change from the outline
+
+The outline said the main jobs need little AI and could run every night for about $1. They don't: cleaning up a
+recording, shorts, graphics, a video from an idea, the words to post and the quote card all use the AI, and together
+they are most of a night's $3.52. At $30 a month that is eight nights, not thirty. So the main jobs that use the AI
+take turns too, more often than the features.
+
+### What it is
+
+- **Every night, no AI:** upload the three recordings, hear what is said, a short cut and captioned by code, export
+  everything made that night (with the WebM and GIF), the finish check, a trial member's first minutes, and a sheet of
+  frames.
+- **In turns, with the AI:** fourteen turns, the most overdue first, within the night's share of what is left of the
+  month's limit (what is left, over the nights left). The four main jobs come round about every four days, the ten
+  features about every ten. Once the month's limit is spent, the nights carry on without turns.
+
+| Turn | What code checks |
+|---|---|
+| Clean up a recording, its words and quote card | as before (takes picked, retakes scored, nothing unsaid, readable card) |
+| Make shorts | as before (15 to 75 s, whole sentences, how alike two pickings are) |
+| Graphics over footage | as before, plus: kept in the graphics library, and once it holds some, offered from it again |
+| A video from an idea | as before |
+| Neon, Papercut, Pixel art, 3D chart | every drawn scene drawn in that style, none stood in for; Neon also has music with a beat and a scene drawn to it |
+| Maths | as above, and a formula or graph is used (a formula MathJax can't read fails the drawing) |
+| Physics | as above, and the physics engine is used |
+| Named shots and 3D finishes | 3D studio scenes keep the shot they were given; a new finish on one scene renders only that scene again, with no AI |
+| A website as B-roll | a public page (Wikipedia's page on the Moon's phases) recorded as a scene, with its title |
+| Rules and suggested rules | a rule ("write every number as digits") is given to the writer and followed; a correction made in two scenes is offered as a rule and saves |
+| The AI's look at the frames | it looked, and cost about its price |
+
+- **Every export is also checked** for anything broken (stand-ins, black, freezes, silence, missing letters, words off
+  the edge), as before.
+- **The sheet of frames:** six frames of each video, a row each, on Operator → Nightly rehearsal under the night. Whether
+  a style looks good stays your call; the sheet is there for when you want to glance.
+- **Run now** can run a chosen turn straight away, due or not.
+
+### Cost
+
+Nothing new to pay for: it stays within the monthly limit. With $30 every night has a turn or two; with the default
+$20 the last nights of a month run without AI.
+
+### What comes off your list, and when
+
+Eleven "try this on the live site" items, once each has passed a night: a website, physics, maths, a new style, music
+on the beat, a 3D finish, a named shot, a suggested rule, the graphics library, a rule, and the AI's look. Because the
+features come round every ten days or so, that is about two weeks after the deploy. The outline guessed thirty items
+down to ten; it is closer to thirty-six down to twenty-five, because most of what remains needs your own recordings,
+your phone, your accounts or your opinion.
 
 ## Steps 32 to 34 in short
 
