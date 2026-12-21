@@ -19,3 +19,34 @@
   .ps-contrast-row { grid-template-columns: 44px minmax(0, 1fr) auto; }
   .ps-contrast-row .ps-contrast-ratio { display: none; }
 }
+/* the buttons stay together: Save never ends up on a row of its own */
+.ps-brand-intro { flex: 1 1 320px; }
+.ps-brand-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex: none; max-width: 100%; }
+/* Fill in from your website (step 34): the page's picture beside what was found on it. */
+.ps-bfs { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 18px; align-items: start; }
+.ps-bfs-page { margin: 0; position: sticky; top: 0; }
+.ps-bfs-page img { width: 100%; display: block; border-radius: 10px; border: 1px solid var(--border); }
+.ps-bfs-page figcaption { font-size: 0.75rem; margin-top: 6px; overflow-wrap: anywhere; }
+.ps-bfs-rows { display: grid; gap: 14px; }
+.ps-bfs-row { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; align-items: start; }
+.ps-bfs-row > input { margin-top: 3px; }
+.ps-bfs-value { margin-top: 3px; }
+.ps-bfs-value p { margin: 0 0 8px; }
+.ps-bfs-from, .ps-bfs-note { font-size: 0.75rem; margin: 4px 0 0; }
+.ps-bfs-note { margin: -6px 0 0 28px; }
+.ps-bfs-colours { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 12px; }
+.ps-bfs-colours li { display: flex; gap: 8px; align-items: flex-start; font-size: 0.8125rem; }
+button.ps-suggest-dot { border: 0; padding: 0; cursor: pointer; }
+button.ps-suggest-dot:hover { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.ps-bfs-colours .muted { display: block; font-size: 0.6875rem; }
+.ps-bfs-logo { display: inline-grid; place-items: center; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--border); max-width: 100%; }
+.ps-bfs-logo img { max-width: 200px; max-height: 64px; display: block; }
+.ps-bfs-tick { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; cursor: pointer; }
+.ps-bfs-tick input { margin-top: 3px; }
+.ps-bfs-tick .muted { display: block; font-size: 0.75rem; }
+.ps-bfs-status { display: flex; gap: 8px; align-items: center; margin: 14px 0 0; }
+@media (max-width: 640px) {
+  .ps-bfs { grid-template-columns: minmax(0, 1fr); }
+  .ps-bfs-page { position: static; }
+  .ps-bfs-page img { max-height: 160px; object-fit: cover; object-position: top; }
+}

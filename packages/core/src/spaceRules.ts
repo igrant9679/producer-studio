@@ -21,7 +21,7 @@ export const RULE_AREA_NAMES: Record<RuleWhere, string> = {
 }
 
 /** Where a rule was saved from (shown on the rules page: "from the rewrite box, in Launch video"). */
-export type RuleSource = 'rewrite' | 'assistant' | 'brief' | 'voice-studio' | 'settings' | 'suggestion' | 'ready-to-post'
+export type RuleSource = 'rewrite' | 'assistant' | 'brief' | 'voice-studio' | 'settings' | 'suggestion' | 'ready-to-post' | 'website'
 export const RULE_SOURCE_NAMES: Record<RuleSource, string> = {
   rewrite: 'the rewrite box',
   assistant: 'the assistant',
@@ -30,6 +30,7 @@ export const RULE_SOURCE_NAMES: Record<RuleSource, string> = {
   settings: 'the rules page',
   suggestion: 'a suggestion from your corrections',
   'ready-to-post': 'Ready to post',
+  website: 'your website, on the Brand kit page',
 }
 
 export interface RuleFrom {

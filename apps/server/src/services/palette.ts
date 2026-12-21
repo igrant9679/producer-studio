@@ -68,6 +68,22 @@ function rgbToHexOf(hex: string): string | null {
   return rgb ? rgbToHex(...rgb) : null
 }
 
+/** Leaves out the colours that only lie between two others (a smooth edge from one to the other). */
+export function withoutBlends(colours: string[]): string[] {
+  const rgb = colours.map((c) => hexToRgb(c)!)
+  return colours.filter((_, i) => {
+    if (i < 2) return true
+    for (let a = 0; a < i; a++)
+      for (let b = a + 1; b < i; b++) {
+        const [p, q, x] = [rgb[a], rgb[b], rgb[i]]
+        const len = dist(p, q) ** 2
+        const k = Math.max(0, Math.min(1, x.reduce((s, v, j) => s + (v - p[j]) * (q[j] - p[j]), 0) / (len || 1)))
+        if (dist(x, p.map((v, j) => v + (q[j] - v) * k)) < MERGE / 2) return false
+      }
+    return true
+  })
+}
+
 /** Side of the square a raster logo is shrunk to before quantising. */
 const SAMPLE = 64
 
@@ -78,8 +94,19 @@ export async function logoPalette(row: AssetRow, max = 6): Promise<string[]> {
   try {
     const src = await localSource(row, work)
     if (row.mime === SVG_MIME) return paletteFromSvg(fs.readFileSync(src, 'utf8').slice(0, 2_000_000), max)
+    return await imageColours(src, max)
+  } finally {
+    fs.rm(work, { recursive: true, force: true }, () => undefined)
+  }
+}
+
+/** The main colours of a picture file (PNG, JPEG, WebP), most used first; none when it is all see-through. */
+export async function imageColours(file: string, max = 6, opts: { /** Pixels as they are, never blended: a small mark's edges would add greys of their own. */ sharp?: boolean } = {}): Promise<string[]> {
+  const work = tmpDir('palette')
+  try {
     const out = path.join(work, 'pixels.rgba')
-    await ffmpeg(['-i', src, '-frames:v', '1', '-vf', `scale=${SAMPLE}:${SAMPLE}:flags=area`, '-f', 'rawvideo', '-pix_fmt', 'rgba', out], { timeoutMs: 30_000 })
+    const scale = opts.sharp ? `scale=${SAMPLE * 3}:${SAMPLE * 3}:flags=neighbor` : `scale=${SAMPLE}:${SAMPLE}:flags=area`
+    await ffmpeg(['-i', file, '-frames:v', '1', '-vf', scale, '-f', 'rawvideo', '-pix_fmt', 'rgba', out], { timeoutMs: 30_000 })
     return paletteFromPixels(new Uint8Array(fs.readFileSync(out)), max)
   } finally {
     fs.rm(work, { recursive: true, force: true }, () => undefined)

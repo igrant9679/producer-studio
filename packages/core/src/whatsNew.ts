@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'brand-from-website',
+    at: '2026-12-21T13:04:49-05:00',
+    title: 'Your brand kit, filled in from your website',
+    text: 'Give your website’s address and Producer reads its colours, fonts, logo and name, each shown with where it came from. Untick what isn’t right, then save. It can also say how the site talks, as a rule for your AI.',
+    where: 'Brand kit → Fill in from your website',
+  },
+  {
     id: 'ai-chat-finished-shorts',
     at: '2026-12-21T12:38:28-05:00',
     title: 'Finished shorts from your AI chat',

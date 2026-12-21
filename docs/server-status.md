@@ -1504,6 +1504,27 @@ the job `media.import`, pictures in MCP answers, the public page `/ai-apps`, and
 `/.well-known/openai-apps-challenge` (`OPENAI_APPS_CHALLENGE`, 404 while unset). How it works:
 `docs/integrations/agents.md`; the listings' text and test cases: `docs/integrations/listings.md`. No migration.
 
+### A brand kit from your website (roadmap step 34, 21 Dec 2026)
+
+Brand kit → **Fill in from your website**: a suggestion for the kit, each value with where it was found. Nothing is saved by
+it; the page fills in the kit on screen and the person presses Save changes. No migration.
+
+- `POST /api/workspaces/:id/brand/site {url, tone?}` (editor+) → a `brand.site` job whose result is core's `SiteBrand`. The
+  address is checked first (400 when it isn't public); 501 without the export's Chrome. Counted with the space's queued jobs.
+- `media/brandPage.ts` opens the page with `withPublicPage` (`media/webCapture.ts`: the guard, the consent banner and the
+  sign-in and human-check walls that website recordings use too) and reads it. `core/brandSite.ts` turns that into the
+  suggestion, with no AI: colours ordered as `brandPalette` uses them (main, an accent at 3:1 or better on it, words at 4.5:1 or
+  better; one the page lacks is made and has no `places`), `withMainColour` when the person picks another main one, the same
+  font or the nearest included one (a site's font files are never copied), and the name.
+- The logo is a picture of what the page draws with everything else hidden, up to 800 px, never the site's file; the site's icon
+  when the header has none or draws nothing. It and a picture of the page are under `ws/<id>/brand-site/<job>/` (GET
+  `.../brand/site/:jobId/{page.jpg,logo.png}`), cleared after a day when the space reads another site. The logo becomes an
+  asset only when the person takes it (the web page uploads it).
+- `tone`: `ai/brandTone.ts`, one small call on the space's AI, one rule of 200 characters at most, and an example kept only when
+  it is on the page word for word. The page's words are treated as a sample, never instructions. Not a kit field: offered with
+  "Save as a rule" (source `website`). No AI, or a failure, gives a note and the rest still stands.
+- A reCAPTCHA badge in the corner of a full page no longer counts as a human check, for website recordings as well.
+
 ## Known gaps
 
 (Reviewed 24 Nov 2026: entries proven by production since are gone. Production runs Postgres and S3 on Railway, and

@@ -1,12 +1,13 @@
 import type { BrandFont, BrandKitDoc, BrandKitSummary, TextStyle } from '@producer/core'
 import { CAPTION_PRESETS, DEFAULT_KIT_ID, FONTS, contrastPairs, isHexColour, relativeLuminance } from '@producer/core'
 import clsx from 'clsx'
-import { ImagePlus, Palette, Pipette, Plus, RotateCcw, Save, Star, Trash2, Type, Upload, X } from 'lucide-react'
+import { Globe, ImagePlus, Palette, Pipette, Plus, RotateCcw, Save, Star, Trash2, Type, Upload, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api, mediaUrl } from '../../lib/api'
 import { brandApi, familyFromFileName, registerBrandFonts, weightFromFileName } from '../../lib/brandApi'
 import { useSession } from '../../lib/session'
 import { toast, toastError } from '../../lib/toast'
+import { BrandFromSite } from '../BrandFromSite'
 import { PlaySample, useVoices } from '../components/VoiceCard'
 import { ConfirmDialog, Modal, Spinner, useFilePicker, usePageTitle } from '../ui'
 import './brand.css'
@@ -99,6 +100,7 @@ export default function BrandPage() {
   const [pending, setPending] = useState<Pending>()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [kitBusy, setKitBusy] = useState(false)
+  const [fromSite, setFromSite] = useState(false)
   const canEdit = ws?.role !== 'viewer'
 
   // the space's kits and uploaded fonts
@@ -402,14 +404,17 @@ export default function BrandPage() {
   return (
     <div className="ps-page">
       <div className="ps-page-head">
-        <div>
+        <div className="ps-brand-intro">
           <span className="eyebrow">{ws?.name}</span>
           <h1>Brand kit</h1>
           <p>Colours, fonts, logo and defaults used by Producer AI and offered in the editor for every project in this space. Keep a kit per brand or client; the default is used unless another is picked.</p>
         </div>
         <span className="spacer" />
-        {dirty && <button className="btn ghost" onClick={discard} disabled={!saved}><RotateCcw size={14} /> Discard</button>}
-        <button className="btn primary" onClick={() => void save()} disabled={!dirty || saving || !canEdit || !saved || badColour >= 0}>{saving ? <Spinner /> : <Save size={15} />} {dirty ? 'Save changes' : 'Saved'}</button>
+        <div className="ps-brand-actions">
+          {canEdit && <button className="btn" onClick={() => setFromSite(true)}><Globe size={14} /> Fill in from your website</button>}
+          {dirty && <button className="btn ghost" onClick={discard} disabled={!saved}><RotateCcw size={14} /> Discard</button>}
+          <button className="btn primary" onClick={() => void save()} disabled={!dirty || saving || !canEdit || !saved || badColour >= 0}>{saving ? <Spinner /> : <Save size={15} />} {dirty ? 'Save changes' : 'Saved'}</button>
+        </div>
       </div>
       {kitBar}
       {!canEdit && <div className="ps-alert info" style={{ marginBottom: 18 }}>You have view-only access to this space’s brand kit.</div>}
@@ -566,6 +571,9 @@ export default function BrandPage() {
         </aside>
       </div>
 
+      {fromSite && kitSpace && (
+        <BrandFromSite workspaceId={kitSpace} kit={doc} onFill={(d) => { setLogoErr(false); setSuggest(undefined); setDoc(d) }} onClose={() => setFromSite(false)} />
+      )}
       {pending && (
         <Modal
           title="Save your changes first?"

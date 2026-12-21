@@ -556,6 +556,8 @@ on('POST', '/api/invites/([^/]+)/accept', (m) => {
   return json(ws)
 })
 on('GET', '/api/workspaces/([^/]+)/brand', (m) => json(brands[m[1]] ?? { name: '', colors: [], fonts: { headline: 'Space Grotesk', body: 'Inter' } }))
+// a brand kit from a website (step 34): needs the server's browser, so the demo says so
+on('POST', '/api/workspaces/([^/]+)/brand/site', () => json({ error: 'Reading a website isn’t part of this demo.' }, 501))
 // "Memory", part 4a: the space's rules for its AI (server routes/rules.ts)
 const mockRules: Record<string, SpaceRule[]> = {}
 on('GET', '/api/workspaces/([^/]+)/rules', (m) => json({ rules: (mockRules[m[1]] ?? []).map((r) => ({ ...r, createdByName: r.createdBy === demoUser.id ? demoUser.name : 'Someone' })), canAdd: !editorOnly(m[1]) }))

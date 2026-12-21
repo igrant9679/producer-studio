@@ -160,8 +160,31 @@ export interface CaptureResult {
 
 const plain = (msg: string, status = 422) => new HttpError(status, 'invalid', msg)
 
-/** Records a scroll through a public page as an MP4 at outFile. Throws a plain HttpError when it can't. */
-export async function captureWebsite(o: CaptureOptions): Promise<CaptureResult> {
+export interface PublicPageOptions {
+  url: string
+  width: number
+  height: number
+  signal?: AbortSignal
+  /** The most it may take in all, and what to say when it takes longer. */
+  limitMs: number
+  tooLong: string
+  guard?: GuardOptions
+  onOpening?: () => void
+}
+export interface PublicPage {
+  page: Page
+  /** The host asked for. */
+  host: string
+  /** Requests the guard refused so far. */
+  refused: string[]
+}
+
+/**
+ * Opens a public page in its own Chrome behind the guard, its consent banner declined, and hands it to `use`; the browser
+ * is gone when this returns. Throws a plain HttpError for an address that isn't public, a page that doesn't open, one
+ * behind a sign-in and one that checks for people.
+ */
+export async function withPublicPage<T>(o: PublicPageOptions, use: (p: PublicPage) => Promise<T>): Promise<T> {
   const executablePath = ctx().config.chromePath
   if (!executablePath || !fs.existsSync(executablePath)) throw new HttpError(503, 'server', 'Showing a website needs the export’s browser, which isn’t on this server yet.')
   let checked
@@ -171,10 +194,7 @@ export async function captureWebsite(o: CaptureOptions): Promise<CaptureResult> 
     if (err instanceof AddressRefused) throw plain(err.message)
     throw err
   }
-  const width = Math.max(320, Math.min(3840, Math.round(o.width)))
-  const height = Math.max(240, Math.min(3840, Math.round(o.height)))
-  const fps = Math.max(1, Math.min(WEB_CAPTURE_MAX_FPS, Math.round(o.fps) || 30))
-  const duration = Math.max(1, Math.min(WEB_CAPTURE_MAX_SECONDS, o.duration))
+  const { width, height } = o
   const proxy = await startGuardProxy({ ...o.guard, maxBytes: MAX_BYTES })
   const puppeteer = (await import('puppeteer-core')).default
   let browser: Browser | undefined
@@ -182,12 +202,12 @@ export async function captureWebsite(o: CaptureOptions): Promise<CaptureResult> 
   const timer = setTimeout(() => {
     tooLong = true
     if (browser) void shut(browser)
-  }, CAPTURE_LIMIT_MS)
+  }, o.limitMs)
   const onAbort = () => { if (browser) void shut(browser) }
   o.signal?.addEventListener('abort', onAbort, { once: true })
   const fail = (err: unknown): never => {
     if (o.signal?.aborted) throw new CancelledError()
-    if (tooLong) throw new HttpError(504, 'server', 'The website took longer than eight minutes to record.')
+    if (tooLong) throw new HttpError(504, 'server', o.tooLong)
     throw err
   }
   try {
@@ -220,7 +240,7 @@ export async function captureWebsite(o: CaptureOptions): Promise<CaptureResult> 
     const page = await browser.newPage()
     await guardPage(browser, page)
     await page.setViewport({ width, height, deviceScaleFactor: 1 })
-    o.onProgress?.(0.02)
+    o.onOpening?.()
     let res
     try {
       res = await page.goto(checked.url.href, { waitUntil: 'load', timeout: 30_000 })
@@ -237,29 +257,8 @@ export async function captureWebsite(o: CaptureOptions): Promise<CaptureResult> 
     await declineConsent(page)
     const wall = await page.evaluate(WALL_JS)
     if (wall) throw plain(wall === 'signin' ? 'This page asks for a sign-in, which Producer doesn’t do. Try a public page.' : 'This page asks to check you’re human, which Producer doesn’t get past. Try another page.')
-    o.onProgress?.(0.1)
-    // scroll down once so pictures that load as they come into view load, then back to the top
-    const info = (await page.evaluate(`(${PREPARE_JS})(${MAX_SCREENS})`)) as { height: number; title: string }
-    await page.waitForNetworkIdle({ idleTime: 600, timeout: 6_000 }).catch(() => undefined)
-    await page.evaluate('window.scrollTo(0, 0)')
-    const sections = ((await page.evaluate(`(${SECTIONS_JS})(${MAX_SCREENS})`)) as PageSection[]).filter((s) => s.text.trim() && s.top >= 0).sort((a, b) => a.top - b.top)
-    const words = o.words ?? []
-    let picks: ScrollPick[] | undefined
-    if (o.choose) {
-      o.onProgress?.(0.12)
-      const chosen = await o.choose({ sections, words, duration })
-      if (chosen) picks = chosen.flatMap((c) => (sections[c.section] ? [{ section: sections[c.section], t: c.t, word: c.word }] : []))
-    }
-    const keys = planScroll({ sections, pageHeight: info.height, viewportH: height, duration, words, ...(picks ? { picks } : {}) })
-    o.onProgress?.(0.15)
-    await record(page, keys, { fps, duration, outFile: o.outFile, signal: o.signal, onProgress: (f) => o.onProgress?.(0.15 + f * 0.85) })
-    return { title: String(info.title || checked.host).slice(0, 200), url: page.url(), keys, refused: proxy.refused.length, chosenBy: picks ? 'ai' : 'code' }
+    return await use({ page, host: checked.host, refused: proxy.refused })
   } catch (err) {
-    try {
-      fs.rmSync(o.outFile, { force: true })
-    } catch {
-      fs.rm(o.outFile, { force: true, maxRetries: 5, retryDelay: 200 }, () => undefined)
-    }
     if (proxy.refused.length) log.info('web capture refused requests', { refused: proxy.refused.slice(0, 10) })
     return fail(err)
   } finally {
@@ -267,6 +266,43 @@ export async function captureWebsite(o: CaptureOptions): Promise<CaptureResult> 
     o.signal?.removeEventListener('abort', onAbort)
     if (browser) await shut(browser)
     await proxy.close()
+  }
+}
+
+/** Records a scroll through a public page as an MP4 at outFile. Throws a plain HttpError when it can't. */
+export async function captureWebsite(o: CaptureOptions): Promise<CaptureResult> {
+  const width = Math.max(320, Math.min(3840, Math.round(o.width)))
+  const height = Math.max(240, Math.min(3840, Math.round(o.height)))
+  const fps = Math.max(1, Math.min(WEB_CAPTURE_MAX_FPS, Math.round(o.fps) || 30))
+  const duration = Math.max(1, Math.min(WEB_CAPTURE_MAX_SECONDS, o.duration))
+  try {
+    return await withPublicPage({ url: o.url, width, height, signal: o.signal, guard: o.guard, limitMs: CAPTURE_LIMIT_MS, tooLong: 'The website took longer than eight minutes to record.', onOpening: () => o.onProgress?.(0.02) }, async ({ page, host, refused }) => {
+      o.onProgress?.(0.1)
+      // scroll down once so pictures that load as they come into view load, then back to the top
+      const info = (await page.evaluate(`(${PREPARE_JS})(${MAX_SCREENS})`)) as { height: number; title: string }
+      await page.waitForNetworkIdle({ idleTime: 600, timeout: 6_000 }).catch(() => undefined)
+      await page.evaluate('window.scrollTo(0, 0)')
+      const sections = ((await page.evaluate(`(${SECTIONS_JS})(${MAX_SCREENS})`)) as PageSection[]).filter((s) => s.text.trim() && s.top >= 0).sort((a, b) => a.top - b.top)
+      const words = o.words ?? []
+      let picks: ScrollPick[] | undefined
+      if (o.choose) {
+        o.onProgress?.(0.12)
+        const chosen = await o.choose({ sections, words, duration })
+        if (chosen) picks = chosen.flatMap((c) => (sections[c.section] ? [{ section: sections[c.section], t: c.t, word: c.word }] : []))
+      }
+      const keys = planScroll({ sections, pageHeight: info.height, viewportH: height, duration, words, ...(picks ? { picks } : {}) })
+      o.onProgress?.(0.15)
+      await record(page, keys, { fps, duration, outFile: o.outFile, signal: o.signal, onProgress: (f) => o.onProgress?.(0.15 + f * 0.85) })
+      return { title: String(info.title || host).slice(0, 200), url: page.url(), keys, refused: refused.length, chosenBy: picks ? 'ai' : 'code' }
+    })
+  } catch (err) {
+    // the browser is gone by now, and the encoder has let go: no half-written video is left behind
+    try {
+      fs.rmSync(o.outFile, { force: true })
+    } catch {
+      fs.rm(o.outFile, { force: true, maxRetries: 5, retryDelay: 200 }, () => undefined)
+    }
+    throw err
   }
 }
 
@@ -295,7 +331,7 @@ async function guardPage(browser: Browser, page: Page) {
   })
 }
 
-const DECLINE = /^(reject( all)?( cookies)?|decline( all)?( cookies)?|deny( all)?|refuse( all)?|disagree|(use |allow )?(only )?(strictly )?(necessary|essential)( cookies)?( only)?|continue without (accepting|agreeing)|no,? thanks|i do not accept|do not accept|reject (all )?optional( cookies)?)$/i
+const DECLINE = /^(reject( all)?( cookies)?|decline( all)?( cookies)?|deny( all)?|refuse( all)?|disagree|(use |allow )?(only )?(strictly )?(necessary|essential)( cookies)?( only)?|continue without (accepting|agreeing)|no,? thanks|i do not accept|do not accept|(reject|decline|refuse) (all )?(optional|additional|non-?essential)( cookies)?)$/i
 
 /** Declines a consent banner: a visible "Reject all" / "Only necessary" button in the page or its frames, else hides it. */
 async function declineConsent(page: Page) {
@@ -334,16 +370,17 @@ async function declineConsent(page: Page) {
 /** A sign-in wall or a human check on the page: 'signin', 'human' or ''. */
 const WALL_JS = `(() => {
   const seen = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
-  if ([...document.querySelectorAll('iframe')].some((f) => /recaptcha|hcaptcha|challenges\\.cloudflare\\.com|turnstile|arkoselabs|funcaptcha/i.test(f.src) && seen(f))) return 'human';
+  const text = (document.body && document.body.innerText || '').length;
+  // a page of its own around one is a form or a badge in the corner (reCAPTCHA's invisible kind), not a wall
+  if (text < 1500 && [...document.querySelectorAll('iframe')].some((f) => /recaptcha|hcaptcha|challenges\\.cloudflare\\.com|turnstile|arkoselabs|funcaptcha/i.test(f.src) && seen(f))) return 'human';
   if (/just a moment|attention required|are you a robot|verify you are human|access denied/i.test(document.title)) return 'human';
   const pw = [...document.querySelectorAll('input[type="password"]')].filter(seen);
-  const text = (document.body && document.body.innerText || '').length;
   if (pw.length && text < 4000) return 'signin';
   return '';
 })()`
 
 /** Scrolls down the page once (pictures that load on view load), and says how tall it is and its title. */
-const PREPARE_JS = `async (screens) => {
+export const PREPARE_JS = `async (screens) => {
   document.documentElement.style.setProperty('scroll-behavior', 'auto', 'important');
   const end = Math.min(document.scrollingElement.scrollHeight, innerHeight * screens);
   for (let y = 0; y < end; y += Math.round(innerHeight * 0.8)) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 120)); }

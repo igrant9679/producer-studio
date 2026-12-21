@@ -25,7 +25,7 @@ export interface OnboardingState {
 export const ONBOARDING_STEPS: ReadonlyArray<{ id: OnboardingStepId; title: string; body: string }> = [
   { id: 'video', title: 'Make your first video', body: 'Clean up a recording, make shorts, record yourself or start from an idea, then export it.' },
   { id: 'post', title: 'Get it ready to post', body: 'Download it, share a link for comments, or send it to Publisher with its words and thumbnail.' },
-  { id: 'brand', title: 'Set your brand kit', body: 'Colours, fonts, logo and voice, used by every video in this space.' },
+  { id: 'brand', title: 'Set your brand kit', body: 'Colours, fonts, logo and voice, used by every video in this space. Producer can read them from your website.' },
   { id: 'invite', title: 'Invite a teammate', body: 'Editors make and change videos; viewers watch and comment.' },
 ]
 

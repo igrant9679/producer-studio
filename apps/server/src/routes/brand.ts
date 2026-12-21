@@ -8,12 +8,18 @@ import { BRAND_FONT_MAX_BYTES, DEFAULT_KIT_ID, FONT_MIME, MAX_EXTRA_KITS, cleanF
 import { type AppEnv, requireUser } from '../auth'
 import { ctx } from '../context'
 import { brandFonts, brandKits, extraBrandKits } from '../db/schema'
+import { jobDto } from '../dto'
 import { changedMeanwhile, checkIfMatch, matchRequired, setEtag } from '../etag'
 import { HttpError, body, notFound, requireRole } from '../http'
 import { newId } from '../ids'
+import { enqueue } from '../jobs/queue'
+import { assertQueueRoom, limitAi } from '../limits'
+import { BRAND_SITE_JOB, SITE_PICTURES, brandSiteGuard, sitePictureKey } from '../media/brandPage'
+import { AddressRefused, checkAddress } from '../media/webGuard'
 import { loadAsset } from '../services/assets'
 import { checkKitDoc, defaultKitSummary, extraSummary, fontDto, listBrandFonts, listKits, loadExtraKit } from '../services/brand'
 import { logoPalette } from '../services/palette'
+import { websiteAvailable } from './website'
 import { BrandSchema, saveDefaultKit, storedDefaultKit } from './workspaces'
 
 export const brandRoutes = new Hono<AppEnv>()
@@ -135,6 +141,43 @@ brandRoutes.post('/:id/brand/palette', async (c) => {
   const colors = await logoPalette(row, b.max ?? 6)
   if (!colors.length) throw new HttpError(422, 'invalid', 'No colours found in that image (is it fully transparent?)')
   return c.json({ colors })
+})
+
+// ---- from a website (step 34) ----
+
+/** Reads a public website's brand (the 'brand.site' job): a suggestion for the kit, which nothing here saves. */
+brandRoutes.post('/:id/brand/site', async (c) => {
+  const u = requireUser(c)
+  const id = c.req.param('id')
+  await requireRole(u.id, id, 'editor')
+  const b = await body(c, z.object({ url: z.string().trim().min(1).max(2048), tone: z.boolean().default(false) }))
+  const can = websiteAvailable()
+  if (!can.available) throw new HttpError(501, 'server', 'Reading a website needs the export’s browser, which isn’t on this server yet.')
+  // a private or unknown address is refused before anything waits its turn
+  try {
+    await checkAddress(b.url, brandSiteGuard())
+  } catch (err) {
+    if (err instanceof AddressRefused) throw new HttpError(400, 'invalid', err.message)
+    throw err
+  }
+  await assertQueueRoom(id)
+  if (b.tone) await limitAi(u.id, id)
+  const j = await enqueue(BRAND_SITE_JOB, { workspaceId: id, url: b.url, tone: b.tone }, { workspaceId: id, userId: u.id, message: 'Opening the page' })
+  return c.json(jobDto(j))
+})
+
+/** A reading's pictures: the top of the page, and the logo. */
+brandRoutes.get('/:id/brand/site/:jobId/:file', async (c) => {
+  const u = requireUser(c)
+  const id = c.req.param('id')
+  await requireRole(u.id, id, 'viewer')
+  const jobId = c.req.param('jobId')
+  const file = c.req.param('file')
+  if (!/^[\w-]{1,80}$/.test(jobId) || !Object.hasOwn(SITE_PICTURES, file)) throw notFound('No such picture')
+  const name = file as keyof typeof SITE_PICTURES
+  const key = sitePictureKey(id, jobId, name)
+  if (!(await ctx().storage.stat(key))) throw notFound('That picture is gone. Read the website again.')
+  return new Response(Readable.toWeb(await ctx().storage.getStream(key)) as unknown as ReadableStream, { headers: { 'Content-Type': SITE_PICTURES[name], 'Cache-Control': 'private, max-age=3600' } })
 })
 
 // ---- font files ----

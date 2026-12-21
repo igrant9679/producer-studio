@@ -1,5 +1,5 @@
 // Brand kits, their font files and colours from a logo (A-21). Contract: packages/core/src/brand.ts.
-import type { BrandFont, BrandKitDoc, BrandKitList, BrandKitSummary, Project, TemplateSummary } from '@producer/core'
+import type { BrandFont, BrandKitDoc, BrandKitList, BrandKitSummary, Job, Project, SiteBrand, TemplateSummary } from '@producer/core'
 import { HttpError, noteStatus, req } from './api'
 
 const base = (ws: string) => `/workspaces/${ws}`
@@ -14,6 +14,9 @@ export const brandApi = {
   makeDefault: (ws: string, kitId: string) => req<BrandKitList>('POST', `${base(ws)}/brand-kits/${kitId}/default`),
   /** The main colours of a logo image in the space. */
   palette: (ws: string, assetId: string) => req<{ colors: string[] }>('POST', `${base(ws)}/brand/palette`, { assetId }),
+  /** Read a public website's brand (step 34): a suggestion to check; nothing is saved. `tone`: the space's AI says how it talks. */
+  readSite: (ws: string, url: string, tone: boolean) => req<Job<SiteBrand>>('POST', `${base(ws)}/brand/site`, { url, tone }),
+  sitePicture: (ws: string, jobId: string, file: 'page.jpg' | 'logo.png') => `/api${base(ws)}/brand/site/${jobId}/${file}`,
   fonts: (ws: string) => req<BrandFont[]>('GET', `${base(ws)}/brand/fonts`),
   deleteFont: (ws: string, fontId: string) => req<{ ok: true }>('DELETE', `${base(ws)}/brand/fonts/${fontId}`),
   /** Upload a font file as `family` (the server checks it is a WOFF2, WOFF, TTF or OTF). */

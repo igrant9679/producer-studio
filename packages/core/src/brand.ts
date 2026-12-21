@@ -16,6 +16,8 @@ export const MAX_EXTRA_KITS = 24
 // POST   /api/workspaces/:id/brand-kits/:kitId/default      -> BrandKitList (editor+; the kit becomes the default, the
 //        old default stays as another kit)
 // POST   /api/workspaces/:id/brand/palette {assetId}        -> {colors}  colours from a logo image in the space
+// POST   /api/workspaces/:id/brand/site {url, tone?}        -> Job<SiteBrand> (editor+; brandSite.ts); its pictures:
+//        GET .../brand/site/:jobId/{page.jpg,logo.png}
 // GET    /api/workspaces/:id/brand/fonts                    -> BrandFont[]  (viewer+)
 // POST   /api/workspaces/:id/brand/fonts?family=&weight=&italic=  raw font bytes -> BrandFont (editor+; ≤ 5 MB)
 // DELETE /api/workspaces/:id/brand/fonts/:fontId            -> {ok} (editor+)
