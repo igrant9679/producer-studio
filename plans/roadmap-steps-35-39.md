@@ -1,6 +1,6 @@
 # The next roadmap, steps 35 to 39: before the first members, and after them
 
-*Written 21 December 2026, the day step 34 went live. Status: **approved 21 December with every recommendation** ("Approved with every recommendation, start step 35 and keep going without intervention from me"): steps 35 to 37 straight through, then a stop before 38.
+*Written 21 December 2026, the day step 34 went live. Status: **approved 21 December with every recommendation** ("Approved with every recommendation, start step 35 and keep going without intervention from me"): steps 35 to 37 straight through, then a stop before 38. Step 35 is live as `f4144bd` with desktop 0.11.0 released; step 36 as `c67f723`; step 37 as `edc09b3` (pushed 21 Dec, 21:57 UTC). Stopped before step 38, as agreed.
 Steps 30 to 34 are in [roadmap-steps-30-34.md](roadmap-steps-30-34.md).*
 
 ## The short version
