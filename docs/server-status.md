@@ -1395,6 +1395,18 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   `{assetId, url, rows}` and Operator → Nightly rehearsal shows it with the night's turns (`turnsLine`). Run now can
   take `{turns}` (up to 3), run whether due or not. Nights are kept five weeks (`REHEARSAL_HISTORY_DAYS`, each turn's
   last run and cost); what they made, a week.
+- **A rehearsal that lasts the month** (roadmap step 36, 21 Dec 2026; no migration). Each turn's code has a fingerprint
+  (`rehearsal/code.ts`: `TURN_FILES`, the files and folders its feature lives in, relative to the repository's root;
+  `fingerprint` hashes their paths and bytes with CRLF made LF, tests left out; `turnCodes` once per process), and a
+  night keeps it on each step of a turn (`RehearsalStep.code`). Core `turnSchedule` places every turn: one whose code is
+  the same as when it last passed comes round `UNCHANGED_STRETCH` (2) times less often, at most every `STRETCH_MAX_DAYS`
+  (30, inside the five weeks kept); one whose code changed is due the next night, after the turns that never ran
+  (`plan.changed`, said in `turnsLine`); nights from before step 36 have no code and keep the plain `every`. A test checks
+  that every path in `TURN_FILES` exists, so a renamed file can't leave a turn fingerprinting nothing. The view adds
+  `turns` (`TurnSchedule[]`: last ran, cost or estimate, every, due in, changed) and `runsOut` (core `moneyRunsOut`: the
+  day this month's money is spent at the average of this month's nights, null when it lasts the month); Operator →
+  Nightly rehearsal shows them as "The turns" and beside the month's AI. Drawing turns had already gone down to one
+  drawn scene on 21 Dec (`a3bf201`), and a night that can't afford its most overdue turn already took the next.
 - **What happens on the live site** (roadmap step 25, 16 Dec 2026; no migration). Operator → **Live site** adds up what
   the server keeps anyway, a week at a time for four weeks (finished jobs are kept `JOB_RETENTION_DAYS`, 30): uploads
   (`assets.origin = 'upload'`, files, spaces, `meta.duration`), every job kind started / done / failed / stopped / going

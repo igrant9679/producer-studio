@@ -105,6 +105,8 @@ export interface RehearsalPlan {
   budgetUsd: number
   /** Why it has fewer turns than were due, in words (the month's AI spent, say). */
   note?: string
+  /** The turns that came because their code changed since they last passed (step 36b). */
+  changed?: RehearsalTurnId[]
 }
 
 /** Nights are kept five weeks, so each turn's last run and cost are known; what they made, a week. */
@@ -125,22 +127,85 @@ export function nightBudget(capUsd: number, spentUsd: number, day: string): numb
 /** A turn this cheap joins any night, and one that failed having spent no more than this is tried again the next. */
 export const SMALL_TURN_USD = 0.15
 
+/** A turn's last run: when, what its steps cost, whether they all passed, and its code then (step 36b). */
+export interface TurnRun {
+  day: string
+  usd: number
+  passed: boolean
+  code?: string
+}
+
 /**
  * When each turn last ran (a step of it passed or failed) and what its steps cost then, from the nights kept. One that
  * failed before it had spent much counts as not run, so it comes round the next night rather than days later.
  */
-export function turnHistory(nights: ReadonlyArray<Pick<RehearsalNight, 'day' | 'steps'>>): Partial<Record<RehearsalTurnId, { day: string; usd: number }>> {
-  const out: Partial<Record<RehearsalTurnId, { day: string; usd: number }>> = {}
+export function turnHistory(nights: ReadonlyArray<Pick<RehearsalNight, 'day' | 'steps'>>): Partial<Record<RehearsalTurnId, TurnRun>> {
+  const out: Partial<Record<RehearsalTurnId, TurnRun>> = {}
   for (const n of [...nights].sort((a, b) => a.day.localeCompare(b.day))) {
     for (const t of REHEARSAL_TURNS) {
       const ran = n.steps.filter((s) => t.steps.includes(s.id) && s.status !== 'skipped')
       if (!ran.length) continue
       const usd = Math.round(ran.reduce((x, s) => x + s.usd, 0) * 1000) / 1000
-      if (usd <= SMALL_TURN_USD && ran.some((s) => s.status === 'failed')) delete out[t.id]
-      else out[t.id] = { day: n.day, usd }
+      const passed = ran.every((s) => s.status === 'passed')
+      const code = ran.find((s) => s.code)?.code
+      if (usd <= SMALL_TURN_USD && !passed) delete out[t.id]
+      else out[t.id] = { day: n.day, usd, passed, ...(code ? { code } : {}) }
     }
   }
   return out
+}
+
+/** A turn whose code hasn't changed since it last passed comes round this many times less often (step 36b)… */
+export const UNCHANGED_STRETCH = 2
+/** …but at least this often, so its last run is still among the nights kept (REHEARSAL_HISTORY_DAYS). */
+export const STRETCH_MAX_DAYS = 30
+
+/** Where a turn stands tonight: when it last ran and what it cost, how often it comes round, and when it is next due. */
+export interface TurnSchedule {
+  id: RehearsalTurnId
+  title: string
+  lastDay?: string
+  /** What it cost last time, or what it is expected to cost before it has run (`estimate`). */
+  usd: number
+  estimate: boolean
+  /** Days between runs: `every`, or longer while its code is unchanged. */
+  every: number
+  /** Days until it is due (0 or less: due tonight). */
+  dueIn: number
+  /** Its code changed since it last passed: due the next night (step 36b). */
+  changed: boolean
+  /** How overdue it is, for the order (never run: Infinity, changed code: next after those). */
+  overdue: number
+}
+
+/**
+ * Every turn's place in the timetable on `day`. With `codes` (each turn's code now, as the server fingerprints it):
+ * one whose code is the same as when it last passed waits UNCHANGED_STRETCH times as long, up to STRETCH_MAX_DAYS;
+ * one whose code changed is due straight away, after the turns that never ran.
+ */
+export function turnSchedule(o: { day: string; nights: ReadonlyArray<Pick<RehearsalNight, 'day' | 'steps'>>; codes?: Partial<Record<RehearsalTurnId, string>> }): TurnSchedule[] {
+  const hist = turnHistory(o.nights.filter((n) => n.day < o.day))
+  const today = dayNumber(o.day)
+  return REHEARSAL_TURNS.map((t) => {
+    const last = hist[t.id]
+    const now = o.codes?.[t.id]
+    const known = !!(now && last?.code && last.passed)
+    const changed = known && now !== last!.code
+    const every = known && !changed ? Math.max(t.every, Math.min(t.every * UNCHANGED_STRETCH, STRETCH_MAX_DAYS)) : t.every
+    const since = last ? today - dayNumber(last.day) : Infinity
+    const overdue = !last ? Infinity : changed ? 1e6 : since / every
+    return {
+      id: t.id,
+      title: t.title,
+      ...(last ? { lastDay: last.day } : {}),
+      usd: last && last.usd > 0 ? last.usd : t.usd,
+      estimate: !(last && last.usd > 0),
+      every,
+      dueIn: !last || changed ? 0 : every - since,
+      changed,
+      overdue,
+    }
+  })
 }
 
 /**
@@ -150,18 +215,13 @@ export function turnHistory(nights: ReadonlyArray<Pick<RehearsalNight, 'day' | '
  * all, and the small ones (SMALL_TURN_USD) whenever the month does, up to `max`. The steps that need no AI run every
  * night.
  */
-export function planNight(o: { day: string; nights: ReadonlyArray<Pick<RehearsalNight, 'day' | 'steps'>>; capUsd: number; spentUsd: number; max?: number; only?: RehearsalTurnId[] }): RehearsalPlan {
+export function planNight(o: { day: string; nights: ReadonlyArray<Pick<RehearsalNight, 'day' | 'steps'>>; capUsd: number; spentUsd: number; max?: number; only?: RehearsalTurnId[]; codes?: Partial<Record<RehearsalTurnId, string>> }): RehearsalPlan {
   const max = o.max ?? 3
   const budgetUsd = nightBudget(o.capUsd, o.spentUsd, o.day)
   const left = Math.max(0, o.capUsd - o.spentUsd)
-  const hist = turnHistory(o.nights.filter((n) => n.day < o.day))
-  const today = dayNumber(o.day)
-  const due = REHEARSAL_TURNS.map((t, i) => {
-    const last = hist[t.id]
-    const overdue = last ? (today - dayNumber(last.day)) / t.every : Infinity
-    return { t, i, overdue, usd: last && last.usd > 0 ? last.usd : t.usd }
-  })
-    .filter((x) => (o.only ? o.only.includes(x.t.id) : x.overdue >= 1))
+  const due = turnSchedule(o)
+    .map((x, i) => ({ ...x, i }))
+    .filter((x) => (o.only ? o.only.includes(x.id) : x.overdue >= 1))
     .sort((a, b) => (b.overdue === a.overdue ? a.i - b.i : b.overdue - a.overdue))
   const turns: RehearsalTurnId[] = []
   let sum = 0
@@ -171,12 +231,29 @@ export function planNight(o: { day: string; nights: ReadonlyArray<Pick<Rehearsal
     const small = x.usd <= SMALL_TURN_USD
     if (sum + x.usd > left || !(small || !dear || sum + x.usd <= budgetUsd)) continue
     dear ||= !small
-    turns.push(x.t.id)
+    turns.push(x.id)
     sum += x.usd
   }
   const want = new Set<RehearsalStepId>([...REHEARSAL_EVERY_NIGHT, ...turns.flatMap((id) => REHEARSAL_TURNS.find((t) => t.id === id)!.steps)])
   const note = !due.length ? undefined : left <= 0 ? 'this month’s AI for the rehearsal is spent: only the steps that need no AI run' : !turns.length ? 'what is left of this month’s AI doesn’t cover a turn' : undefined
-  return { turns, steps: REHEARSAL_STEPS.filter((s) => want.has(s)), budgetUsd, ...(note ? { note } : {}) }
+  const changed = turns.filter((id) => due.find((x) => x.id === id)?.changed)
+  return { turns, steps: REHEARSAL_STEPS.filter((s) => want.has(s)), budgetUsd, ...(note ? { note } : {}), ...(changed.length ? { changed } : {}) }
+}
+
+/**
+ * When this month's money for the rehearsal runs out at the rate its nights have spent it so far (step 36d): the day,
+ * or null when it lasts the month (or no night has spent anything yet).
+ */
+export function moneyRunsOut(o: { day: string; capUsd: number; spentUsd: number; nights: ReadonlyArray<Pick<RehearsalNight, 'day' | 'usd'>> }): string | null {
+  const month = o.day.slice(0, 7)
+  const these = o.nights.filter((n) => n.day.startsWith(month) && n.day <= o.day)
+  if (!these.length) return null
+  const rate = these.reduce((x, n) => x + n.usd, 0) / these.length
+  if (rate <= 0) return null
+  const left = o.capUsd - o.spentUsd
+  if (left <= 0) return o.day
+  const out = new Date((dayNumber(o.day) + Math.ceil(left / rate)) * DAY).toISOString().slice(0, 10)
+  return out.startsWith(month) ? out : null
 }
 
 /** Tonight's turns in words, for the Operator page. */
@@ -185,7 +262,9 @@ export function turnsLine(plan: RehearsalPlan | undefined): string {
   const names = plan.turns.map((id) => REHEARSAL_TURNS.find((t) => t.id === id)?.title ?? id)
   if (!names.length) return `No turn tonight${plan.note ? `: ${plan.note}` : ''}.`
   const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-  return `Tonight’s ${names.length === 1 ? 'turn' : 'turns'}: ${list}.`
+  const changed = (plan.changed ?? []).map((id) => REHEARSAL_TURNS.find((t) => t.id === id)?.title ?? id)
+  const why = !changed.length ? '' : ` (${changed.length === 1 ? `${changed[0]}’s code` : 'their code'} changed)`
+  return `Tonight’s ${names.length === 1 ? 'turn' : 'turns'}: ${list}${why}.`
 }
 
 /**
@@ -248,6 +327,8 @@ export interface RehearsalStep {
   tries?: number
   /** The sheet of frames (step 32): a picture in the rehearsal's space, a row of frames for each video, in `rows`' order. */
   sheet?: { assetId: string; url: string; rows: string[] }
+  /** A fingerprint of the code its turn checks, when it ran (step 36b): a turn comes round sooner when it changes. */
+  code?: string
 }
 
 export type RehearsalNightStatus = 'running' | 'passed' | 'failed' | 'stopped' | 'skipped'
@@ -295,6 +376,10 @@ export interface RehearsalView {
   spaceId?: string
   running: boolean
   nights: RehearsalNight[]
+  /** Every turn's place in the timetable today (step 36d). */
+  turns?: TurnSchedule[]
+  /** When this month's money runs out at its current rate (null: it lasts the month). */
+  runsOut?: string | null
 }
 
 /** The status of a finished night from its steps. */

@@ -121,6 +121,30 @@ describe('the nightly rehearsal on the Operator page', () => {
     window.history.pushState({}, '', '/')
   })
 
+  it('shows each turn’s place in the timetable and when the month’s money runs out (step 36d)', async () => {
+    const t = (id: string, title: string, o: Record<string, unknown>) => ({ id, title, usd: 0.5, estimate: false, every: 4, dueIn: 0, changed: false, overdue: 1, ...o })
+    view = {
+      ...view,
+      runsOut: '2026-12-24',
+      turns: [
+        t('shorts', 'Make shorts', { lastDay: '2026-12-19', usd: 0.03, every: 8, dueIn: 5 }),
+        t('rules', 'Rules and suggested rules', { lastDay: '2026-12-21', changed: true }),
+        t('neon', 'Neon, on the beat', { usd: 1.5, estimate: true, every: 20 }),
+      ],
+    } as RehearsalView
+    window.history.pushState({}, '', '/operator?tab=rehearsal')
+    render(<MemoryRouter><OperatorPage /></MemoryRouter>)
+    expect(await screen.findByText(/at this rate it runs out on 24 December/)).toBeTruthy()
+    const table = screen.getByRole('table', { name: 'The turns' })
+    const rows = [...table.querySelectorAll('tbody tr')].map((r) => [...r.querySelectorAll('td')].map((c) => c.textContent))
+    expect(rows).toEqual([
+      ['Make shorts', '19 December', '$0.03', '8 days', 'in 5 days'],
+      ['Rules and suggested rules', '21 December', '$0.50', '4 days', 'next night: its code changed'],
+      ['Neon, on the beat', '–', 'about $1.50', '20 days', 'next night: not run yet'],
+    ])
+    window.history.pushState({}, '', '/')
+  })
+
   it('says why it is off on a server that doesn’t rehearse', async () => {
     view = { enabled: false, off: 'It is switched off on this server (REHEARSAL=off).', hourUtc: 8, capUsd: 20, monthUsd: 0, running: false, nights: [] }
     window.history.pushState({}, '', '/operator?tab=rehearsal')

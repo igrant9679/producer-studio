@@ -7,7 +7,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { and, desc, eq, inArray, lt } from 'drizzle-orm'
-import { REHEARSAL_HISTORY_DAYS, REHEARSAL_KEEP_DAYS, firstFailure, nightLine, nightStatus, planNight, REHEARSAL_STEP_TITLES, type RehearsalNight, type RehearsalPlan, type RehearsalScore, type RehearsalStep, type RehearsalTurnId, type RehearsalView } from '@producer/core'
+import { REHEARSAL_HISTORY_DAYS, REHEARSAL_KEEP_DAYS, firstFailure, moneyRunsOut, nightLine, nightStatus, planNight, turnSchedule, REHEARSAL_STEP_TITLES, type RehearsalNight, type RehearsalPlan, type RehearsalScore, type RehearsalStep, type RehearsalTurnId, type RehearsalView } from '@producer/core'
 import { ctx } from '../context'
 import { assets, jobs, memberships, projects, rehearsalNights, workspaces } from '../db/schema'
 import { newId } from '../ids'
@@ -18,6 +18,7 @@ import { cancelJob } from '../jobs/queue'
 import { utcDay } from '../services/metering'
 import { Night, Pause, RECORDINGS_DIR, Stop, membersBusy, readRecordings, rehearsalSpentThisMonth, type NightControl } from './night'
 import { Caller, REHEARSAL_SPACE, ensureRehearsalSpace } from './space'
+import { turnCodes } from './code'
 
 /** How long after its hour a night may still start; and the most a night may take. */
 const WINDOW_MS = 4 * 3600_000
@@ -64,15 +65,23 @@ export async function rehearsalView(operatorId?: string): Promise<RehearsalView>
   if (operatorId) await joinSpace(operatorId)
   const off = rehearsalOff()
   const rows = await ctx().db.select().from(rehearsalNights).orderBy(desc(rehearsalNights.startedAt)).limit(REHEARSAL_KEEP_DAYS + 3)
+  // every night kept, for each turn's place in the timetable and the month's rate of spending (step 36d)
+  const all = await ctx().db.select({ day: rehearsalNights.day, steps: rehearsalNights.steps, usd: rehearsalNights.usd }).from(rehearsalNights)
+  const kept = all.map((r) => ({ day: r.day, steps: (r.steps ?? []) as RehearsalStep[], usd: r.usd }))
+  const day = utcDay()
+  const monthUsd = Math.round((await rehearsalSpentThisMonth()) * 100) / 100
   return {
     enabled: !off,
     ...(off ? { off } : {}),
     hourUtc: c.rehearsal.hourUtc,
     capUsd: c.rehearsal.monthlyUsd,
-    monthUsd: Math.round((await rehearsalSpentThisMonth()) * 100) / 100,
+    monthUsd,
     ...(rows.length || current ? { spaceId: REHEARSAL_SPACE } : {}),
     running: !!current,
     nights: rows.map(toNight),
+    // JSON has no Infinity: a turn that never ran is the most overdue there is
+    turns: turnSchedule({ day, nights: kept, codes: turnCodes() }).map((t) => ({ ...t, overdue: Number.isFinite(t.overdue) ? t.overdue : 1e9 })),
+    runsOut: moneyRunsOut({ day, capUsd: c.rehearsal.monthlyUsd, spentUsd: monthUsd, nights: kept }),
   }
 }
 
@@ -139,6 +148,7 @@ async function tonightsPlan(day: string, only?: RehearsalTurnId[]): Promise<Rehe
     nights: rows.map((r) => ({ day: r.day, steps: (r.steps ?? []) as RehearsalStep[] })),
     capUsd: ctx().config.rehearsal.monthlyUsd,
     spentUsd: await rehearsalSpentThisMonth(),
+    codes: turnCodes(),
     ...(only?.length ? { only } : {}),
   })
 }

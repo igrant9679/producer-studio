@@ -2,7 +2,7 @@
 // recordings in its own space and checks what came out (apps/server/src/rehearsal/). A line per night, each step's
 // checks, time and AI cost, the month's AI against its limit, Run now and Stop. A failed last night leads the page
 // (RehearsalBanner). Since step 32: the night's turns, its sheet of frames, and Run now with a chosen turn.
-import { REHEARSAL_STEP_TITLES, REHEARSAL_TURNS, nightLine, turnsLine, type RehearsalNight, type RehearsalStep, type RehearsalTurnId, type RehearsalView } from '@producer/core'
+import { REHEARSAL_STEP_TITLES, REHEARSAL_TURNS, nightLine, turnsLine, type RehearsalNight, type RehearsalStep, type RehearsalTurnId, type RehearsalView, type TurnSchedule } from '@producer/core'
 import { CheckCircle2, CircleSlash, FlaskConical, XCircle } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { opsApi } from '../../lib/opsApi'
@@ -170,13 +170,13 @@ export function Rehearsal() {
   return (
     <>
       <p className="muted" style={{ margin: '0 0 12px' }}>
-        Every night from {hour}, when no member’s job is running, the server runs Producer’s jobs on three short public-domain recordings, in its own space, and code checks what came out. What needs no AI runs every night: uploading, hearing what is said, a short cut and captioned by code, exports, the finish check, a trial member’s first minutes and a sheet of frames. What uses the server’s AI runs in turns, a turn or two a night within the night’s share of the month’s limit: cleaning up a recording (with its words to post and quote card), shorts, graphics and the graphics library, a video from an idea, each drawing style, maths, physics, a website, named shots and 3D finishes, rules and the AI’s look. The main jobs come round every four to seven days, the rest every ten to twenty (a drawn scene costs the most). If a member’s job starts, the rehearsal stops its job and tries again when the server is quiet. Five weeks of nights are kept, and a week of what they made.
+        Every night from {hour}, when no member’s job is running, the server runs Producer’s jobs on three short public-domain recordings, in its own space, and code checks what came out. What needs no AI runs every night: uploading, hearing what is said, a short cut and captioned by code, exports, the finish check, a trial member’s first minutes and a sheet of frames. What uses the server’s AI runs in turns, a turn or two a night within the night’s share of the month’s limit: cleaning up a recording (with its words to post and quote card), shorts, graphics and the graphics library, a video from an idea, each drawing style, maths, physics, a website, named shots and 3D finishes, rules and the AI’s look. The main jobs come round every four to seven days, the rest every ten to twenty (a drawn scene costs the most), half as often while the code they check hasn’t changed, and the next night when it has. If a member’s job starts, the rehearsal stops its job and tries again when the server is quiet. Five weeks of nights are kept, and a week of what they made.
       </p>
       {!v.enabled && <div className="ps-alert info" style={{ marginBottom: 12 }}>Not running on this server: {v.off}</div>}
       <div className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 16 }}>
         <span>
           AI this month: <strong>{money(v.monthUsd)}</strong> of {money(v.capUsd)}
-          {v.monthUsd >= v.capUsd ? <span className="muted"> · spent: no more nights this month</span> : null}
+          {v.monthUsd >= v.capUsd ? <span className="muted"> · spent: no more nights this month</span> : v.runsOut !== undefined ? <span className="muted"> · {runsOutLine(v.runsOut)}</span> : null}
         </span>
         <span style={{ flex: 1 }} />
         {v.running ? (
@@ -202,6 +202,7 @@ export function Rehearsal() {
           </>
         )}
       </div>
+      {v.turns?.length ? <TurnTable turns={v.turns} /> : null}
       {v.spaceId && <p className="muted" style={{ margin: '0 0 12px' }}>What each night made is in the space called “Nightly rehearsal” in your spaces: you are one of its owners.</p>}
       {!v.nights.length ? (
         <EmptyState icon={<FlaskConical size={24} />} title="No night yet" body={v.enabled ? `The first runs after ${hour}, or now with Run now.` : 'Nothing runs while it is off on this server.'} />
@@ -237,5 +238,58 @@ export function Rehearsal() {
         </ul>
       )}
     </>
+  )
+}
+
+// ---- the turns' timetable and the month's money (step 36d) ----
+
+const dayWords = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+
+/** "lasts the month" or "at this rate it runs out on 24 December". */
+export function runsOutLine(day: string | null): string {
+  return day ? `at this rate it runs out on ${dayWords(day)}` : 'at this rate it lasts the month'
+}
+
+/** When a turn is next due, in words. */
+export function dueWords(t: TurnSchedule): string {
+  if (t.changed) return 'next night: its code changed'
+  if (!t.lastDay) return 'next night: not run yet'
+  if (t.dueIn <= 0) return 'due now'
+  return t.dueIn === 1 ? 'in 1 day' : `in ${t.dueIn} days`
+}
+
+/** Every turn: when it last ran, what it cost, how often it comes round and when it is next due. */
+export function TurnTable({ turns }: { turns: TurnSchedule[] }) {
+  return (
+    <details style={{ margin: '0 0 12px' }}>
+      <summary>The turns: when each last ran, what it cost and when it is next due</summary>
+      <p className="muted" style={{ margin: '8px 0' }}>
+        A turn whose code hasn’t changed since it last passed comes round half as often (at most every 30 days); one whose code changed in a deploy comes the next night.
+      </p>
+      <div className="ps-table-wrap">
+      <table className="ps-table" aria-label="The turns">
+        <thead>
+          <tr>
+            <th scope="col">Turn</th>
+            <th scope="col">Last ran</th>
+            <th scope="col">Cost</th>
+            <th scope="col">Every</th>
+            <th scope="col">Next</th>
+          </tr>
+        </thead>
+        <tbody>
+          {turns.map((t) => (
+            <tr key={t.id}>
+              <td>{t.title}</td>
+              <td>{t.lastDay ? dayWords(t.lastDay) : '–'}</td>
+              <td>{t.estimate ? `about ${money(t.usd)}` : money(t.usd)}</td>
+              <td>{t.every} days</td>
+              <td>{dueWords(t)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      </div>
+    </details>
   )
 }

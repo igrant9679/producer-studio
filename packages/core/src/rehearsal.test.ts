@@ -1,6 +1,6 @@
 // The nightly rehearsal's checks and its line (roadmap step 26): code that says whether what came out is right.
 import { describe, expect, it } from 'vitest'
-import { REHEARSAL_EVERY_NIGHT, codeMoment, firstFailure, heardShare, nightBudget, nightLine, nightStatus, planNight, scoreTakes, shortsAgreement, spelledNumbers, turnHistory, turnsLine, usageCost, wholeSentences, type RehearsalNight, type RehearsalStep } from './rehearsal'
+import { REHEARSAL_EVERY_NIGHT, REHEARSAL_TURNS, STRETCH_MAX_DAYS, codeMoment, moneyRunsOut, turnSchedule, firstFailure, heardShare, nightBudget, nightLine, nightStatus, planNight, scoreTakes, shortsAgreement, spelledNumbers, turnHistory, turnsLine, usageCost, wholeSentences, type RehearsalNight, type RehearsalStep } from './rehearsal'
 import { estimateCost } from './usage'
 import type { TranscriptWord } from './types'
 
@@ -131,8 +131,8 @@ describe('turns (roadmap step 32)', () => {
 
   it('knows when each turn last ran, and what its steps cost then', () => {
     const h = turnHistory([ran('2026-12-20', ['cleanup', 'post', 'picture'], 0.3), ran('2026-12-18', ['cleanup'], 1), ran('2026-12-19', ['neon'], 0.8)])
-    expect(h.recording).toEqual({ day: '2026-12-20', usd: 0.9 })
-    expect(h.neon).toEqual({ day: '2026-12-19', usd: 0.8 })
+    expect(h.recording).toEqual({ day: '2026-12-20', usd: 0.9, passed: true })
+    expect(h.neon).toEqual({ day: '2026-12-19', usd: 0.8, passed: true })
     expect(h.shorts).toBeUndefined()
   })
 
@@ -177,13 +177,47 @@ describe('turns (roadmap step 32)', () => {
     const failed = (usd: number) => turnHistory([ran('2026-12-10', ['website'], 0.1), { day: '2026-12-20', steps: [step('website', 'failed', { usd })] }])
     expect(failed(0).website).toBeUndefined()
     // one that spent its money is not paid for again every night
-    expect(failed(1.2).website).toEqual({ day: '2026-12-20', usd: 1.2 })
+    expect(failed(1.2).website).toEqual({ day: '2026-12-20', usd: 1.2, passed: false })
   })
 
   it('adds the small turns to a night that already has a dear one', () => {
     const done = ran('2026-12-21', ['neon', 'papercut', 'rules', 'look'], 0.5)
     const p = planNight({ day: '2026-12-22', nights: [ran('2026-12-19', ['cleanup', 'shorts', 'graphics', 'idea']), done], capUsd: 30, spentUsd: 18.86 })
     expect(p.turns).toEqual(['pixelart', 'website'])
+  })
+
+  it('follows the code (step 36b): unchanged code waits twice as long, changed code comes the next night', () => {
+    const coded = (day: string, ids: RehearsalStep['id'][], code: string, status: RehearsalStep['status'] = 'passed') => ({ day, steps: ids.map((id) => step(id, status, { usd: 0.5, code })) })
+    // Shorts passed four days ago on code "a": due (every 4) without codes, not while its code is still "a"
+    const nights = [coded('2026-12-16', ['shorts'], 'a')]
+    const shorts = (codes?: Record<string, string>) => turnSchedule({ day: '2026-12-20', nights, codes }).find((t) => t.id === 'shorts')!
+    expect(shorts()).toMatchObject({ every: 4, dueIn: 0, changed: false })
+    expect(shorts({ shorts: 'a' })).toMatchObject({ every: 8, dueIn: 4, changed: false })
+    expect(shorts({ shorts: 'b' })).toMatchObject({ every: 4, dueIn: 0, changed: true })
+    // a drawing style (every 20) stretches only to 30 days, so its last run stays among the nights kept
+    const neon = turnSchedule({ day: '2026-12-20', nights: [coded('2026-12-19', ['neon'], 'n')], codes: { neon: 'n' } }).find((t) => t.id === 'neon')!
+    expect(neon.every).toBe(STRETCH_MAX_DAYS)
+    // a turn that failed last time isn't stretched
+    expect(turnSchedule({ day: '2026-12-20', nights: [coded('2026-12-16', ['shorts'], 'a', 'failed')], codes: { shorts: 'a' } }).find((t) => t.id === 'shorts')!.every).toBe(4)
+    // tonight: the changed one is picked, and the line says why
+    const all = ['cleanup', 'post', 'picture', 'shorts', 'graphics', 'idea', 'neon', 'papercut', 'pixelart', 'chart3d', 'mathboard', 'physics', 'studio3d', 'website', 'rules', 'look'] as const
+    const codes = Object.fromEntries(REHEARSAL_TURNS.map((t) => [t.id, 'same']))
+    const p = planNight({ day: '2026-12-20', nights: [coded('2026-12-19', [...all], 'same')], capUsd: 30, spentUsd: 0, codes: { ...codes, rules: 'new' } })
+    expect(p.turns).toEqual(['rules'])
+    expect(p.changed).toEqual(['rules'])
+    expect(turnsLine(p)).toBe('Tonight’s turn: Rules and suggested rules (Rules and suggested rules’s code changed).')
+    // nights from before step 36 have no code: as before
+    expect(planNight({ day: '2026-12-20', nights: [ran('2026-12-19', all.filter((id) => id !== 'shorts')), ran('2026-12-15', ['shorts'])], capUsd: 30, spentUsd: 0, codes }).turns).toEqual(['shorts'])
+  })
+
+  it('says when the month’s money runs out at the rate it is being spent (step 36d)', () => {
+    const n = (day: string, usd: number) => ({ day, usd })
+    // $18.86 over five nights is $3.77 a night: $11.14 left lasts three more nights
+    const nights = [n('2026-12-17', 3.52), n('2026-12-18', 3.55), n('2026-12-19', 3.73), n('2026-12-20', 4.77), n('2026-12-21', 3.29), n('2026-11-30', 9)]
+    expect(moneyRunsOut({ day: '2026-12-21', capUsd: 30, spentUsd: 18.86, nights })).toBe('2026-12-24')
+    expect(moneyRunsOut({ day: '2026-12-21', capUsd: 100, spentUsd: 18.86, nights })).toBeNull()
+    expect(moneyRunsOut({ day: '2026-12-21', capUsd: 30, spentUsd: 30, nights })).toBe('2026-12-21')
+    expect(moneyRunsOut({ day: '2026-12-01', capUsd: 30, spentUsd: 0, nights: [] })).toBeNull()
   })
 
   it('runs the turns asked for (Run now with a turn), due or not', () => {

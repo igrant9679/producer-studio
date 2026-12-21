@@ -96,6 +96,7 @@ import { monthStart } from '../services/metering'
 import { probe } from '../media/process'
 import { runOk } from '../media/proc'
 import { Caller, REHEARSAL_SPACE, RouteError } from './space'
+import { turnCodes, turnOfStep } from './code'
 
 /** The recordings and what is known about them (rehearsal/recordings.json beside the server's src). */
 export interface Recording {
@@ -274,6 +275,9 @@ export class Night {
   }
 
   private async record(s: RehearsalStep) {
+    // the code its turn checks, as this server has it (step 36b)
+    const turn = turnOfStep(s.id)
+    if (turn) s = { ...s, code: turnCodes()[turn] }
     this.steps.push(s)
     await this.ctl.saveStep(s)
   }

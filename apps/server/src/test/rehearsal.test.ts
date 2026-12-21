@@ -2,10 +2,15 @@
 // starts a night only when the hour has come, the month's AI isn't spent and no member's job runs; a night cut short
 // by a restart says so; the steps run in order, a member's job pauses a step to be tried again, and a step whose
 // recording never came is not run; its space is outside members' limits and the Live site counts; operators only.
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { REHEARSAL_EVERY_NIGHT, uid, type Job, type LiveSite, type RehearsalPlan, type RehearsalStep, type RehearsalStepId, type RehearsalView, type ScriptScene } from '@producer/core'
+import { REHEARSAL_EVERY_NIGHT, REHEARSAL_TURNS, uid, type Job, type LiveSite, type RehearsalPlan, type RehearsalStep, type RehearsalStepId, type RehearsalView, type ScriptScene } from '@producer/core'
+import { SERVER_ROOT } from '../config'
 import { ctx } from '../context'
+import { TURN_FILES, fingerprint, turnCodes } from '../rehearsal/code'
 import { jobs, memberships, rehearsalNights, sessions, usageDaily, users, workspaces } from '../db/schema'
 import { assertStorageRoom, resetLimits } from '../limits'
 import { recoverRehearsal, rehearsalHealth, rehearsalTick, startRehearsal, stopRehearsal } from '../rehearsal'
@@ -210,6 +215,9 @@ describe('a night’s steps', () => {
     expect(night.steps[1]!.error).toBe('Not run: no recording was uploaded')
     expect(night.steps[10]!.error).toBe('Not run: the website’s sign-up isn’t set up on this server (PROVISION_SECRET)')
     expect(ctl.saved).toHaveLength(11)
+    // a step of a turn keeps the code its turn checks (step 36b); the steps of every night don't
+    expect(night.steps[5]!.code).toBe(turnCodes().idea)
+    expect(night.steps[0]!.code).toBeUndefined()
   }, 30_000)
 
   it('runs the steps of its plan only, and says why one that needs an export isn’t run', async () => {
@@ -284,6 +292,36 @@ describe('a night’s steps', () => {
   }, 30_000)
 })
 
+describe('what each turn checks, as code (step 36b)', () => {
+  it('points at files that are there, so a renamed one can’t leave a turn checking nothing', () => {
+    const root = path.resolve(SERVER_ROOT, '..', '..')
+    for (const t of REHEARSAL_TURNS) {
+      expect(TURN_FILES[t.id].length, t.id).toBeGreaterThan(0)
+      for (const f of TURN_FILES[t.id]) expect(fs.existsSync(path.join(root, f)), `${t.id}: ${f}`).toBe(true)
+    }
+    const codes = turnCodes()
+    expect(Object.keys(codes).sort()).toEqual(REHEARSAL_TURNS.map((t) => t.id).sort())
+    for (const c of Object.values(codes)) expect(c).toMatch(/^[0-9a-f]{12}$/)
+  })
+
+  it('changes when a file does, and not for its line endings or its tests', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ps-code-'))
+    try {
+      fs.mkdirSync(path.join(dir, 'f'))
+      fs.writeFileSync(path.join(dir, 'f', 'a.ts'), 'one\ntwo\n')
+      fs.writeFileSync(path.join(dir, 'b.ts'), 'x')
+      const first = fingerprint(dir, ['f', 'b.ts', 'gone.ts'])
+      fs.writeFileSync(path.join(dir, 'f', 'a.ts'), 'one\r\ntwo\r\n')
+      fs.writeFileSync(path.join(dir, 'f', 'a.test.ts'), 'a test')
+      expect(fingerprint(dir, ['f', 'b.ts', 'gone.ts'])).toBe(first)
+      fs.writeFileSync(path.join(dir, 'b.ts'), 'y')
+      expect(fingerprint(dir, ['f', 'b.ts', 'gone.ts'])).not.toBe(first)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('the Operator page’s routes', () => {
   it('are for operators only', async () => {
     expect((await M.client.json('GET', '/api/operator/rehearsal')).status).toBe(404)
@@ -296,6 +334,10 @@ describe('the Operator page’s routes', () => {
     const v = (await O.client.json<RehearsalView>('GET', '/api/operator/rehearsal')).body
     expect(v).toMatchObject({ enabled: true, hourUtc: 8, capUsd: 20, monthUsd: 0, running: false })
     expect(v.nights.map((n) => n.id)).toEqual(['rh9'])
+    // every turn's place in the timetable, and the month's money at its rate (step 36d)
+    expect(v.turns?.map((t) => t.id)).toEqual(REHEARSAL_TURNS.map((t) => t.id))
+    expect(v.turns?.every((t) => Number.isFinite(t.overdue))).toBe(true)
+    expect(v.runsOut).toBeNull()
     expect((await O.client.json('POST', '/api/operator/rehearsal/stop', {})).status).toBe(409)
     const [row] = await ctx().db.select().from(rehearsalNights).where(and(eq(rehearsalNights.id, 'rh9')))
     expect(row!.status).toBe('running')
