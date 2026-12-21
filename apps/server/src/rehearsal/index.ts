@@ -68,7 +68,9 @@ export async function rehearsalView(operatorId?: string): Promise<RehearsalView>
   // every night kept, for each turn's place in the timetable and the month's rate of spending (step 36d)
   const all = await ctx().db.select({ day: rehearsalNights.day, steps: rehearsalNights.steps, usd: rehearsalNights.usd }).from(rehearsalNights)
   const kept = all.map((r) => ({ day: r.day, steps: (r.steps ?? []) as RehearsalStep[], usd: r.usd }))
-  const day = utcDay()
+  const today = utcDay()
+  // the timetable for the next night: tomorrow's once today's has run (today's own night counts as having run)
+  const day = kept.some((n) => n.day === today) ? new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : today
   const monthUsd = Math.round((await rehearsalSpentThisMonth()) * 100) / 100
   return {
     enabled: !off,
@@ -81,7 +83,7 @@ export async function rehearsalView(operatorId?: string): Promise<RehearsalView>
     nights: rows.map(toNight),
     // JSON has no Infinity: a turn that never ran is the most overdue there is
     turns: turnSchedule({ day, nights: kept, codes: turnCodes() }).map((t) => ({ ...t, overdue: Number.isFinite(t.overdue) ? t.overdue : 1e9 })),
-    runsOut: moneyRunsOut({ day, capUsd: c.rehearsal.monthlyUsd, spentUsd: monthUsd, nights: kept }),
+    runsOut: moneyRunsOut({ day: today, capUsd: c.rehearsal.monthlyUsd, spentUsd: monthUsd, nights: kept }),
   }
 }
 

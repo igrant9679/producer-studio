@@ -14,6 +14,7 @@ import { AuditList } from './AuditPage'
 import { Crashes } from './Crashes'
 import { LiveSite } from './LiveSite'
 import { Rehearsal, RehearsalBanner } from './Rehearsal'
+import { BackupBanner, Backups } from './Backups'
 import { EndedSpaces } from './EndedSpaces'
 import './activity.css'
 
@@ -341,6 +342,8 @@ function Storage() {
   }
   return (
     <>
+      <Backups />
+      <h2 style={{ fontSize: '1rem' }}>Storage per space</h2>
       <SearchBox label="Find a space" placeholder="Space name or id" onSearch={(q) => void load(q)} />
       {error ? (
         <div className="ps-alert" role="alert">{error}</div>
@@ -659,6 +662,7 @@ export default function OperatorPage() {
         </div>
       </div>
       {tab !== 'rehearsal' && <RehearsalBanner onOpen={() => setTab('rehearsal')} />}
+      {tab !== 'storage' && <BackupBanner onOpen={() => setTab('storage')} />}
       <Tabs id="ps-operator" tabs={TABS} value={tab} onChange={setTab} label="Operator tools" />
       <TabPanel tabs="ps-operator" value={tab}>
         {tab === 'people' ? <People /> : tab === 'live' ? <LiveSite /> : tab === 'rehearsal' ? <Rehearsal /> : tab === 'memberships' ? <EndedSpaces /> : tab === 'jobs' ? <Jobs /> : tab === 'crashes' ? <Crashes /> : tab === 'storage' ? <Storage /> : tab === 'library' ? <MediaLibrary /> : tab === 'ai' ? <ServerAi /> : <Audit />}

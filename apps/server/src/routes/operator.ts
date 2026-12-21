@@ -11,6 +11,7 @@ import { ctx } from '../context'
 import { assets, auditLog, devices, jobs, memberships, sessions, users, workspacePlans, workspaces } from '../db/schema'
 import { HttpError, body, invalid, notFound, requireRole } from '../http'
 import { rehearsalView, startRehearsal, stopRehearsal } from '../rehearsal'
+import { backupsView, startBackupWork } from '../services/backups'
 import { cancelJob, getJob, requeueJob } from '../jobs/queue'
 import { mailEnabled, sendMail } from '../mail'
 import { resetMail } from '../mail/messages'
@@ -338,6 +339,26 @@ operatorRoutes.post('/rehearsal/stop', async (c) => {
   if (!stopRehearsal(`an operator stopped it (${u.email})`)) throw new HttpError(409, 'conflict', 'No rehearsal is running.')
   await audit(c, { kind: 'operator.rehearsal.stop' })
   return c.json({ ok: true })
+})
+
+// ---------------- backups (roadmap step 37) ----------------
+
+/** The copies kept and the restore checks, newest first, and where they go. */
+operatorRoutes.get('/backups', async (c) => {
+  requireOperator(c)
+  c.header('Cache-Control', 'no-store')
+  return c.json(await backupsView())
+})
+
+/** Back up now (`{ kind: 'backup' }`) or Check a restore now (`{ kind: 'drill' }`): started in the background. */
+operatorRoutes.post('/backups/run', async (c) => {
+  const u = requireOperator(c)
+  const body = (await c.req.json().catch(() => ({}))) as { kind?: unknown }
+  const kind = body.kind === 'drill' ? 'drill' : 'backup'
+  const r = startBackupWork(kind, u.id)
+  if ('refused' in r) throw new HttpError(409, 'conflict', r.refused)
+  await audit(c, { kind: kind === 'drill' ? 'operator.backup.drill' : 'operator.backup.run' })
+  return c.json(await backupsView())
 })
 
 // ---------------- ended memberships (roadmap step 29) ----------------

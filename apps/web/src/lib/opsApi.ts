@@ -1,6 +1,6 @@
 // Client for the operations routes (contract: packages/core/src/operations.ts): a space's audit log (P-8) and the
 // operator tools (P-10). Kept beside lib/api.ts so the two change independently.
-import type { AuditEntry, CrashGroup, EndedMemberships, LiveSite, LibraryItemStatus, LibraryKind, OperatorJob, OperatorUser, OperatorUserDetail, OrphanScan, Page, PlatformAiProvider, PlatformAiSettings, RehearsalView, StorageUsageRow } from '@producer/core'
+import type { AuditEntry, BackupsView, CrashGroup, EndedMemberships, LiveSite, LibraryItemStatus, LibraryKind, OperatorJob, OperatorUser, OperatorUserDetail, OrphanScan, Page, PlatformAiProvider, PlatformAiSettings, RehearsalView, StorageUsageRow } from '@producer/core'
 import { req } from './api'
 
 const enc = encodeURIComponent
@@ -47,6 +47,9 @@ export const opsApi = {
   /** Run now; with turns (step 32), those turns tonight, due or not. */
   rehearse: (turns: string[] = []) => req<RehearsalView>('POST', '/operator/rehearsal/run', turns.length ? { turns } : {}),
   stopRehearsal: () => req<{ ok: true }>('POST', '/operator/rehearsal/stop', {}),
+  /** Backups (step 37): the copies and restore checks, Back up now and Check a restore now. */
+  backups: () => req<BackupsView>('GET', '/operator/backups'),
+  backup: (kind: 'backup' | 'drill') => req<BackupsView>('POST', '/operator/backups/run', { kind }),
 
   audit: (o: { q?: string; kind?: string; userId?: string; workspaceId?: string; cursor?: string } = {}) => req<Page<AuditEntry>>('GET', `/operator/audit${qs({ limit: 50, ...o })}`),
 }

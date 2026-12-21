@@ -110,6 +110,12 @@ export interface Config {
    * the most its AI may cost in a month on the server's key (default $20, the owner's choice on 16 Dec 2026).
    */
   rehearsal: { on: boolean; hourUtc: number; monthlyUsd: number }
+  /**
+   * Backups (roadmap step 37, services/backups.ts): cloud on Postgres only. BACKUPS=off switches them off;
+   * BACKUP_HOUR_UTC is when the night's copy is made. BACKUP_S3_* is the second place they are kept (any S3-compatible
+   * store, another provider than S3_* is best); until it is set they go to the server's own storage under backups/.
+   */
+  backups: { on: boolean; hourUtc: number; s3?: { bucket: string; endpoint?: string; region: string; accessKeyId?: string; secretAccessKey?: string; forcePathStyle: boolean } }
   /** The janitor (P-11): days finished jobs, tombstones and audit entries are kept (0 = forever). */
   retention: { jobDays: number; tombstoneDays: number; auditDays: number }
   /**
@@ -289,6 +295,22 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       on: mode === 'cloud' && !/^(0|off|false|no)$/i.test(env.REHEARSAL?.trim() ?? ''),
       hourUtc: Math.min(23, envInt(env, 'REHEARSAL_HOUR_UTC', 8)),
       monthlyUsd: env.REHEARSAL_MONTHLY_USD?.trim() ? Math.max(0, Number(env.REHEARSAL_MONTHLY_USD.trim()) || 0) : 20,
+    },
+    backups: {
+      on: mode === 'cloud' && !/^(0|off|false|no)$/i.test(env.BACKUPS?.trim() ?? ''),
+      hourUtc: Math.min(23, envInt(env, 'BACKUP_HOUR_UTC', 7)),
+      ...(env.BACKUP_S3_BUCKET?.trim()
+        ? {
+            s3: {
+              bucket: env.BACKUP_S3_BUCKET.trim(),
+              endpoint: env.BACKUP_S3_ENDPOINT?.trim() || undefined,
+              region: env.BACKUP_S3_REGION?.trim() || 'auto',
+              accessKeyId: env.BACKUP_S3_ACCESS_KEY_ID?.trim() || undefined,
+              secretAccessKey: env.BACKUP_S3_SECRET_ACCESS_KEY?.trim() || undefined,
+              forcePathStyle: /^(1|true|yes)$/i.test(env.BACKUP_S3_FORCE_PATH_STYLE ?? ''),
+            },
+          }
+        : {}),
     },
     retention: {
       jobDays: envInt(env, 'JOB_RETENTION_DAYS', 30),

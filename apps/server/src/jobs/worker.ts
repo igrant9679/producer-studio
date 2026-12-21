@@ -467,6 +467,12 @@ export function startWorker(opts: { concurrency: number; quickConcurrency?: numb
   firstRehearse.unref()
   const rehearsing = setInterval(rehearse, 5 * 60_000)
   rehearsing.unref()
+  // backups (step 37): tonight's copy once its hour has come, and the weekly restore check, looked at every ten minutes
+  const backUp = () => void import('../services/backups').then((b) => b.backupTick()).catch((err) => log.warn('the backup timetable failed', { err }))
+  const firstBackUp = setTimeout(backUp, 2 * 60_000)
+  firstBackUp.unref()
+  const backingUp = setInterval(backUp, 10 * 60_000)
+  backingUp.unref()
   firstAsk.unref()
   asking.unref()
   hb.unref()
@@ -492,6 +498,8 @@ export function startWorker(opts: { concurrency: number; quickConcurrency?: numb
     clearInterval(telling)
     clearTimeout(firstRehearse)
     clearInterval(rehearsing)
+    clearTimeout(firstBackUp)
+    clearInterval(backingUp)
     // a release stops the night's rehearsal; its line says so
     await import('../rehearsal').then((r) => r.stopRehearsal('the server was stopped for a release')).catch(() => undefined)
     // a deploy is not a failed attempt: the jobs go back in the queue first, then their processes are stopped

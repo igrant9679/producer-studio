@@ -1407,6 +1407,26 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   day this month's money is spent at the average of this month's nights, null when it lasts the month); Operator →
   Nightly rehearsal shows them as "The turns" and beside the month's AI. Drawing turns had already gone down to one
   drawn scene on 21 Dec (`a3bf201`), and a night that can't afford its most overdue turn already took the next.
+  The timetable shown is the next night's: once today's night has run, its turns count as run.
+- **Backups you have seen work** (roadmap step 37, 21 Dec 2026; no migration; `services/backups.ts`, core `backups.ts`).
+  Every night from `BACKUP_HOUR_UTC` (7) the worker's ten-minute timer (`backupTick`) copies the database and a list of
+  every file in storage. The copy is one read-only, repeatable-read transaction: each public table but `sessions`, in
+  primary-key order, as `row_to_json` lines in a gzip file (`#t <table>` before each table, `#end {"tables":{...}}`
+  last, so a copy cut short is known); no pg_dump in the image, and the same code runs on PGlite. The list of files is
+  `{k,s}` lines from `storage.list('')`. Both go to the second place, `BACKUP_S3_*` (any S3-compatible store, best with
+  another provider than `S3_*`), under `producer-backups/db|files/<day>.jsonl.gz`; until it is set, to the server's own
+  storage under `backups/` (outside `ws/`, so the orphan scan never sees them), and Operator says so. Copies older than
+  `BACKUP_KEEP_DAYS` (30) go after each copy. One try a night by the timetable: a failed one waits for the next night or
+  Back up now. Once a week (`DRILL_EVERY_DAYS`), and with Check a restore now, the newest good copy is restored into a
+  throwaway PGlite made by Producer's own migrations (`session_replication_role = replica`, every table emptied, rows put
+  back with `json_populate_recordset`, 500 at a time), then checked by code: every table has the rows the copy says,
+  every project passes `validateProject`, every ready asset's `source_key` and every brand font's file is in the list of
+  files, there are spaces and people; tables this version no longer has are noted and left out. The throwaway database
+  is deleted. The last 14 copies and checks are kept in `platform_settings` (`'backups'`). `GET /api/operator/backups`
+  and `POST /api/operator/backups/run` (`{kind:'backup'|'drill'}`, started in the background, audited) serve
+  Operator → Storage → Backups; a failed copy, no copy for two days, a failed check, or none for two weeks leads the
+  Operator page (core `backupProblem`). Cloud only; `BACKUPS=off` switches it off. Sign-ins are left out of the copy, so
+  after a real restore everyone signs in again; secrets stay encrypted with `SECRETS_KEY`, which a restore needs too.
 - **What happens on the live site** (roadmap step 25, 16 Dec 2026; no migration). Operator → **Live site** adds up what
   the server keeps anyway, a week at a time for four weeks (finished jobs are kept `JOB_RETENTION_DAYS`, 30): uploads
   (`assets.origin = 'upload'`, files, spaces, `meta.duration`), every job kind started / done / failed / stopped / going

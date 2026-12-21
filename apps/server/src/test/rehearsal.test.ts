@@ -330,13 +330,16 @@ describe('the Operator page’s routes', () => {
 
   it('show the nights and the month’s AI, and refuse to start one while one runs', async () => {
     const now = Date.now()
-    await ctx().db.insert(rehearsalNights).values({ id: 'rh9', day: utcDay(), status: 'running', steps: [], usd: 0, startedAt: now })
+    const rules: RehearsalStep = { id: 'rules', status: 'passed', startedAt: now, ms: 1000, usd: 0.05, checks: [], jobs: [] }
+    await ctx().db.insert(rehearsalNights).values({ id: 'rh9', day: utcDay(), status: 'running', steps: [rules], usd: 0, startedAt: now })
     const v = (await O.client.json<RehearsalView>('GET', '/api/operator/rehearsal')).body
     expect(v).toMatchObject({ enabled: true, hourUtc: 8, capUsd: 20, monthUsd: 0, running: false })
     expect(v.nights.map((n) => n.id)).toEqual(['rh9'])
     // every turn's place in the timetable, and the month's money at its rate (step 36d)
     expect(v.turns?.map((t) => t.id)).toEqual(REHEARSAL_TURNS.map((t) => t.id))
     expect(v.turns?.every((t) => Number.isFinite(t.overdue))).toBe(true)
+    // it is the next night's timetable: a turn today's night ran shows as run today, not as never run
+    expect(v.turns?.find((t) => t.id === 'rules')).toMatchObject({ lastDay: utcDay(), usd: 0.05, estimate: false })
     expect(v.runsOut).toBeNull()
     expect((await O.client.json('POST', '/api/operator/rehearsal/stop', {})).status).toBe(409)
     const [row] = await ctx().db.select().from(rehearsalNights).where(and(eq(rehearsalNights.id, 'rh9')))
