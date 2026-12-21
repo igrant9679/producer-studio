@@ -1,6 +1,6 @@
 # The next roadmap, steps 30 to 34: ready for the first members
 
-*Written 18 December 2026, the day step 29 went live. Status: **approved 18 December with every recommendation** ("approved with every recommendation, go ahead with step 30"); email went live the same day (Resend, notifications@producerstudio.app); **step 30 live 18 December (04a0a2d), desktop 0.10.0 released; step 31 live 19 December (f9942a0).** Stopped here, as agreed, to look at the first fortnight of nights before step 32; **step 32 live 20 December (a6e93c9), its fixes 21 December (a3bf201)**, at your word before the fortnight was up; **step 33 built and pushed live 21 December.**
+*Written 18 December 2026, the day step 29 went live. Status: **approved 18 December with every recommendation** ("approved with every recommendation, go ahead with step 30"); email went live the same day (Resend, notifications@producerstudio.app); **step 30 live 18 December (04a0a2d), desktop 0.10.0 released; step 31 live 19 December (f9942a0).** Stopped here, as agreed, to look at the first fortnight of nights before step 32; **step 32 live 20 December (a6e93c9), its fixes 21 December (a3bf201)**, at your word before the fortnight was up; **step 33 live 21 December (b4a4973); step 34 pushed live 21 December (7fae2cb).**
 Steps 25 to 29 are in [roadmap-steps-25-29.md](roadmap-steps-25-29.md).*
 
 ## The short version
@@ -241,6 +241,42 @@ your phone, your accounts or your opinion.
 - Nothing to run: no AI of the space's. Downloads and exports count towards the space's processing and storage as they do now.
 - **Drive can refuse** a file that many people have downloaded that day; the answer says so.
 - **What I can't check here:** a real chat. That needs you to connect Claude or ChatGPT once (decision 4).
+
+## Step 34 in detail: A brand kit from your website
+
+*Written 21 December 2026, when you said "Start step 34". Pushed to the live site the same day as 7fae2cb.*
+
+### What it is
+
+On the Brand kit page, **Fill in from your website**: type the address, and about fifteen seconds later Producer shows
+what it found, each with where it came from. Untick what you don't want, press **Fill in the kit**, look it over, and
+press **Save changes**. Until then the kit is as it was.
+
+### How each part works
+
+- **Opening the page.** The same guarded browser as "A website as B-roll": public addresses only, every request checked, no
+  downloads, consent banners declined. A page behind a sign-in or a "are you human" check isn't got past; the answer says so.
+- **Colours.** Read by code from what is on the page: buttons first, then the logo, links, the page's own theme colour and
+  the backgrounds. They are put in the order the kit uses them: the first is a scene's background, the second its labels, the
+  third its words, so the third is always one that can be read on the first. Each says where it was found. Press another
+  colour to make it the first; the rest are arranged again for it.
+- **Fonts.** The headline and body fonts the page uses. If Producer has the same one, it is picked. If not, the nearest one it
+  has, and it says so: a website's font files are licensed to that website, so Producer doesn't copy them. You can
+  upload the file yourself if you have a licence, as now.
+- **Logo.** The one in the page's header, as a picture with a clear background; the site's icon if there is none.
+- **Name.** What the site calls itself.
+- **How it talks.** Your AI reads the page's headings and paragraphs and writes one rule ("Write in short, warm sentences;
+  speak to the reader as you"), with a line from the page that shows it. You can change it, and **Save as a rule** adds it to
+  the space's rules, which every AI that writes already follows. Nothing changes in the brand kit itself for this.
+- **What is kept:** nothing but a small picture of the page and of the logo while you decide, cleared within days.
+
+### Cost and risks
+
+- A cent or two of the space's AI for how it talks, and only when that box is ticked. The rest needs no AI.
+- Some sites refuse automated browsers. The answer says so, and the kit is filled in by hand as now.
+- A page can be read wrongly (an advert's colour, a partner's logo). That is why it is a suggestion, with a picture of the page
+  beside it.
+- No database change.
 
 ## Steps 32 to 34 in short
 
