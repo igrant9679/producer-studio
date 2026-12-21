@@ -1,6 +1,6 @@
 # The next roadmap, steps 35 to 39: before the first members, and after them
 
-*Written 21 December 2026, the day step 34 went live. Status: **waiting for your approval.**
+*Written 21 December 2026, the day step 34 went live. Status: **approved 21 December with every recommendation** ("Approved with every recommendation, start step 35 and keep going without intervention from me"): steps 35 to 37 straight through, then a stop before 38.
 Steps 30 to 34 are in [roadmap-steps-30-34.md](roadmap-steps-30-34.md).*
 
 ## The short version
