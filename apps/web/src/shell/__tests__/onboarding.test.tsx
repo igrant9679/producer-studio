@@ -78,13 +78,13 @@ describe('<OnboardingChecklist>', () => {
     expect(made.mock.calls[0][0]).toMatchObject({ workspaceId: 'ws_team', name: expect.stringMatching(/^Sample recording/) })
   })
 
-  it('offers no sample recording in the desktop app, nor where the server has none', async () => {
+  it('offers the sample recording in the desktop app too (step 35a), but not where the server has none', async () => {
     vi.spyOn(onboardingApi, 'get').mockResolvedValue({ ...fresh, sampleRecording: true })
     useSystem.setState({ info: { mode: 'desktop' } as never })
     try {
       show()
       await screen.findByRole('region', { name: 'Get started' })
-      expect(screen.queryByRole('button', { name: 'Use the sample recording' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Use the sample recording' })).toBeTruthy()
     } finally {
       useSystem.setState({ info: undefined })
     }

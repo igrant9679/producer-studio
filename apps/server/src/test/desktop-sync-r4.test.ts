@@ -605,7 +605,7 @@ describe('a membership that ended on the website, on a linked desktop (step 30b)
     expect(r.status).toBe(200)
     return r.body
   }
-  const spaceHere = async () => ((await desk.json('GET', '/api/workspaces')).body as Array<{ id: string; readOnly?: { endedAt: number; until: number } }>).find((w) => w.id === A.workspaceId)!
+  const spaceHere = async () => ((await desk.json('GET', '/api/workspaces')).body as Array<{ id: string; readOnly?: { endedAt: number; until: number }; trial?: { startedAt: number; endsAt: number; usedUsd: number; limitUsd: number } }>).find((w) => w.id === A.workspaceId)!
   const rename = async (id: string, name: string) => {
     const cur = (await desk.json('GET', `/api/projects/${id}`)).body
     return desk.json('PUT', `/api/projects/${id}`, { project: { ...cur.project, name }, baseVersion: cur.version })
@@ -665,10 +665,30 @@ describe('a membership that ended on the website, on a linked desktop (step 30b)
     await sync()
     expect((await A.http.json('GET', `/api/projects/${id}`)).body.project.name).toBe('Renewed')
 
+    // on a free trial (step 35a): its days and AI left show here as the website counts them, offline too
+    expect((await spaceHere()).trial).toBeUndefined()
+    await website('PUT', `/api/provision/memberships/${externalId}`, { status: 'trialing' })
+    await sync()
+    const trial = (await spaceHere()).trial!
+    expect(trial).toMatchObject({ usedUsd: 0 })
+    expect(trial.limitUsd).toBeGreaterThan(0)
+    expect(trial.endsAt - trial.startedAt).toBe(14 * 24 * 3600_000)
+    expect((await A.http.json('GET', '/api/workspaces')).body.find((w: { id: string }) => w.id === A.workspaceId).trial).toEqual(trial)
+    const { setMirroredTrials } = await import('../services/membership')
+    proxy.down = true
+    try {
+      setMirroredTrials({})
+      await loadReadOnly()
+      expect((await spaceHere()).trial).toEqual(trial)
+    } finally {
+      proxy.down = false
+    }
+
     // ended again, then unlinked: what stays here is this computer's own, with no membership
     await website('PUT', `/api/provision/memberships/${externalId}`, { status: 'expired' })
     await sync()
     expect((await spaceHere()).readOnly).toBeDefined()
+    expect((await spaceHere()).trial).toBeUndefined()
     expect((await desk.json('POST', '/api/sync/unlink')).status).toBe(200)
     expect((await spaceHere()).readOnly).toBeUndefined()
     expect((await rename(id, 'Unlinked')).status).toBe(200)

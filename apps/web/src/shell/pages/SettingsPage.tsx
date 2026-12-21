@@ -1,6 +1,6 @@
 import type { AiSettings, Device, DesktopSettings } from '@producer/core'
 import clsx from 'clsx'
-import { Activity, AlertTriangle, Bot, Bug, CheckCircle2, Cloud, CloudOff, Cpu, Download, FolderOpen, HardDrive, Info, Laptop, ListChecks, LogIn, Mic, Paintbrush, RefreshCw, Save, Send, Sparkles, SpellCheck, Unlink, User } from 'lucide-react'
+import { Activity, AlertTriangle, Bot, Bug, CheckCircle2, Cloud, CloudOff, Cpu, Download, ExternalLink, FolderOpen, HardDrive, Info, Laptop, ListChecks, LogIn, Mic, Paintbrush, RefreshCw, Save, Send, Sparkles, SpellCheck, Unlink, User } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { HttpError } from '../../lib/api'
@@ -63,6 +63,27 @@ function errText(e: unknown): string {
   }
   if (e instanceof TypeError) return 'Couldn’t reach the cloud. Check the URL and your connection.'
   return e instanceof Error ? e.message : String(e)
+}
+
+// ---------------- desktop: AI apps connect to the website (step 35a) ----------------
+/** An AI app (Claude, ChatGPT) reaches Producer on the website, not on this computer: say so, and open it there. */
+export function DesktopAgents() {
+  const sync = useSystem((s) => s.sync)
+  const site = sync?.linked && sync.cloudUrl ? sync.cloudUrl.replace(/\/+$/, '') : undefined
+  return (
+    <div className="ps-agents">
+      <p className="ps-agent-lead" style={{ marginTop: 0 }}>
+        Claude, ChatGPT and other AI apps connect to Producer on the website, not to this computer. Connect one there, in Settings → Agents, and what it makes in a linked space comes here with the next sync.
+      </p>
+      {site ? (
+        <button className="btn sm" onClick={() => void desktopBridge()?.openExternal(`${site}/settings#agents`)}>
+          <ExternalLink size={13} /> Open Settings → Agents on the website
+        </button>
+      ) : (
+        <p className="muted" style={{ margin: 0 }}>Link this computer to your account first, under Account &amp; sync above.</p>
+      )}
+    </div>
+  )
 }
 
 // ---------------- desktop: account & sync ----------------
@@ -539,11 +560,9 @@ export default function SettingsPage() {
             </Section>
           )}
 
-          {!desktop && (
-            <Section id="agents" icon={<Bot size={18} />} title="Agents" sub="Let Claude, or another AI app you use, work in this space for you.">
-              <AgentSettings />
-            </Section>
-          )}
+          <Section id="agents" icon={<Bot size={18} />} title="Agents" sub="Let Claude, or another AI app you use, work in this space for you.">
+            {desktop ? <DesktopAgents /> : <AgentSettings />}
+          </Section>
 
           {!desktop && (
             <Section id="crashes" icon={<Bug size={18} />} title="When a page breaks" sub="Producer tells its own server, so it can be fixed.">

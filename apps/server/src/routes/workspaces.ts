@@ -13,7 +13,7 @@ import { HttpError, body, memberRole, notFound, requireRole, roleAtLeast } from 
 import { newId, randomToken } from '../ids'
 import { jobsDeleted } from '../jobs/queue'
 import { changedMeanwhile, checkIfMatch, etagOf, matchRequired, setEtag } from '../etag'
-import { checkSeat, makeClaim, mirroredReadOnly, planOf, provisioningOn, readOnlyFrom, trialInfoOf } from '../services/membership'
+import { checkSeat, makeClaim, mirroredReadOnly, mirroredTrial, planOf, provisioningOn, readOnlyFrom, trialInfoOf } from '../services/membership'
 
 export async function createWorkspace(userId: string, name: string, personal = false): Promise<Workspace> {
   const id = newId('ws')
@@ -57,10 +57,12 @@ export async function listWorkspaces(userId: string): Promise<Workspace[]> {
       }
     }
   } else {
-    // a linked desktop: what the website said at the last sync (step 30b)
+    // a linked desktop: what the website said at the last sync (steps 30b and 35a)
     for (const r of rows) {
       const ro = mirroredReadOnly(r.w.id)
       if (ro) ended.set(r.w.id, ro)
+      const t = mirroredTrial(r.w.id)
+      if (t) trials.set(r.w.id, t)
     }
   }
   // personal workspace first

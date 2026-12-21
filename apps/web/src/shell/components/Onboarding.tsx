@@ -16,7 +16,6 @@ import { EditRecordingModal } from '../EditRecording'
 import { MakeShortsModal } from '../MakeShorts'
 import { setProducerHandoff } from '../producer/handoff'
 import { liveBus } from '../stores'
-import { useIsDesktop } from '../system'
 import { Progress, useEditGate } from '../ui'
 import './onboarding.css'
 import './trial-line.css'
@@ -35,7 +34,6 @@ export function OnboardingChecklist() {
   const navigate = useNavigate()
   const [state, setState] = useState<{ ws: string; s: OnboardingState }>()
   const [open, setOpen] = useState<'cleanup' | 'shorts' | 'record' | 'sample'>()
-  const desktop = useIsDesktop()
 
   const load = useCallback(() => {
     if (!workspaceId) return
@@ -90,8 +88,9 @@ export function OnboardingChecklist() {
   }
 
   const owner = ws?.role === 'owner'
-  // the sample recording: on the web (a desktop's own server has none), and not once it is in the Library
-  const sample = s.sampleRecording && !desktop
+  // the sample recording: wherever the server has it (the website, and the desktop app since 0.11.0), and not once it is
+  // in the Library
+  const sample = s.sampleRecording
   const action = (id: OnboardingStepId) => {
     switch (id) {
       case 'video':

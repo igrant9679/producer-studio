@@ -161,6 +161,15 @@ export function mirroredReadOnly(workspaceId: string): ReadOnly | null {
   return mirrored.get(workspaceId) ?? null
 }
 
+/** And which of them are on a free trial, with its days and AI as the website counts them (step 35a). */
+let mirroredTrials = new Map<string, TrialInfo>()
+export function setMirroredTrials(spaces: Record<string, TrialInfo>) {
+  mirroredTrials = new Map(Object.entries(spaces))
+}
+export function mirroredTrial(workspaceId: string): TrialInfo | null {
+  return mirroredTrials.get(workspaceId) ?? null
+}
+
 const day = (t: number) => new Date(t).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 /** What a person is told when they try to change something in a read-only space. */

@@ -3,6 +3,7 @@
 //   server/node_modules/       only those external packages + their dependency closure (this platform's binaries only)
 //   server/scripts/            tts-worker.mjs, mcp-server.mjs, look-worker.mjs (plain Node scripts, run with Electron-as-Node)
 //   server/skill/              vendored producer-pipeline skill (looks + house rules)
+//   server/samples/            the one-minute public-domain sample recording a new space can start with
 //   server/runtime.js          packages/core runtime bundle used by exports (no esbuild at runtime)
 //   server/vendor/anidoodle/   the AI-drawing sandbox's media bundle (Apache-2.0) with its LICENSE and NOTICE
 //   server/vendor/three/       three.js for the sandbox's 3D drawing styles (MIT) with its LICENSE
@@ -73,6 +74,9 @@ fs.cpSync(path.join(serverSrc, 'skill'), path.join(out, 'skill'), { recursive: t
 // the music composer runs as its own process (plain JS, not bundled); the sound effects are files
 fs.cpSync(path.join(serverSrc, 'scripts', 'music'), path.join(out, 'scripts', 'music'), { recursive: true, filter: (f) => !f.endsWith('.d.ts') })
 fs.cpSync(path.join(serverSrc, 'sfx'), path.join(out, 'sfx'), { recursive: true })
+// the one-minute sample recording a new space can start with (public domain, step 35a)
+fs.mkdirSync(path.join(out, 'samples'), { recursive: true })
+fs.copyFileSync(path.join(serverSrc, 'samples', 'sample.mp4'), path.join(out, 'samples', 'sample.mp4'))
 // the AI-drawing sandbox's media (anidoodle, Apache-2.0): the browser bundle, read from disk, with its licence
 fs.mkdirSync(path.join(out, 'vendor', 'anidoodle'), { recursive: true })
 for (const f of ['anidoodle.js', 'LICENSE', 'NOTICE', 'PROVENANCE.md']) fs.copyFileSync(path.join(serverSrc, 'vendor', 'anidoodle', f), path.join(out, 'vendor', 'anidoodle', f))

@@ -68,9 +68,9 @@ export async function onboardingState(userId: string, workspaceId: string): Prom
 /** One minute of a public-domain NASA interview (cut from the nightly rehearsal's a.mp4), beside the server's src. */
 export const SAMPLE_RECORDING_FILE = path.join(SERVER_ROOT, 'samples', 'sample.mp4')
 
-/** Offered on the hosted site: a desktop doesn't carry the file (and its spaces sync from the website). */
+/** Offered wherever the file is: the website, and the desktop app since 0.11.0 (staged beside the server, step 35a). */
 export function sampleRecordingOn(): boolean {
-  return ctx().config.mode !== 'desktop' && fs.existsSync(SAMPLE_RECORDING_FILE)
+  return fs.existsSync(SAMPLE_RECORDING_FILE)
 }
 
 async function sampleRecordingIn(workspaceId: string, id: unknown) {

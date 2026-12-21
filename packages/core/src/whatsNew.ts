@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'desktop-0110',
+    at: '2026-12-21T16:29:06-05:00',
+    title: 'Desktop app 0.11.0: everything since 0.10.0',
+    text: 'The Windows app gets the first screen that asks what you came to do, with the sample recording, your brand kit filled in from your website, and a free trial’s days and AI left. Settings → Agents says where to connect an AI app. Download it from GitHub; it doesn’t update itself yet.',
+    where: 'github.com/igrant9679/producer-studio/releases',
+  },
+  {
     id: 'brand-from-website',
     at: '2026-12-21T13:04:49-05:00',
     title: 'Your brand kit, filled in from your website',

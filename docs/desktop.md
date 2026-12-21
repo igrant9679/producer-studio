@@ -259,7 +259,12 @@ fresh ticket for the same id and is sent again); cloud assets download on demand
   answer (`desktop/membership.ts`, kv `readOnlySpaces`), so `requireRole` refuses changes here as the website does, with
   the same note and the same exceptions (export, renew, leave), offline and after a restart too. The Members page's
   membership and **Renew the membership** are the cloud's (`desktop/settings-proxy.ts`; the claim opens the website in
-  the browser). A space only on this computer has no membership; unlinking forgets the website's word.
+  the browser). A space only on this computer has no membership; unlinking forgets the website's word. Since 0.11.0
+  (step 35a) the same answer's `trial` is kept too (kv `trialSpaces`, `mirroredTrial`), so a space on a free trial shows
+  its days and AI left on Home and Usage as the website counts them.
+- **Since 0.11.0 (step 35a):** the one-minute sample recording is staged (`server/samples/sample.mp4`, checked by the
+  release workflow) and offered on a new space's first screen; **Fill in from your website** on Brand kit runs in the
+  bundled chrome-headless-shell; Settings → Agents says AI apps connect to the website and opens its Settings → Agents.
 - **Find it in your footage** (step 30a, since 0.10.0, with the bundled picture model). This computer looks only at
   clips whose files are here: a clip only in the cloud is never downloaded to be looked at (`footage_index.status`
   'away', asked about again a day later, `setLookElsewhere`). For a cloud space, search and its counts are the cloud's
