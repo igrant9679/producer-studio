@@ -1,6 +1,6 @@
 # The next roadmap, steps 30 to 34: ready for the first members
 
-*Written 18 December 2026, the day step 29 went live. Status: **approved 18 December with every recommendation** ("approved with every recommendation, go ahead with step 30"); email went live the same day (Resend, notifications@producerstudio.app); **step 30 live 18 December (04a0a2d), desktop 0.10.0 released; step 31 live 19 December (f9942a0).** Stopped here, as agreed, to look at the first fortnight of nights before step 32; **step 32 started 19 December** at your word, before the fortnight was up.
+*Written 18 December 2026, the day step 29 went live. Status: **approved 18 December with every recommendation** ("approved with every recommendation, go ahead with step 30"); email went live the same day (Resend, notifications@producerstudio.app); **step 30 live 18 December (04a0a2d), desktop 0.10.0 released; step 31 live 19 December (f9942a0).** Stopped here, as agreed, to look at the first fortnight of nights before step 32; **step 32 live 20 December (a6e93c9), its fixes 21 December (a3bf201)**, at your word before the fortnight was up; **step 33 built and pushed live 21 December.**
 Steps 25 to 29 are in [roadmap-steps-25-29.md](roadmap-steps-25-29.md).*
 
 ## The short version
@@ -189,6 +189,58 @@ on the beat, a 3D finish, a named shot, a suggested rule, the graphics library, 
 features come round every ten days or so, that is about two weeks after the deploy. The outline guessed thirty items
 down to ten; it is closer to thirty-six down to twenty-five, because most of what remains needs your own recordings,
 your phone, your accounts or your opinion.
+
+## Step 33 in detail: Producer in your AI chat
+
+*Written 21 December 2026, when you said "Start step 33". Pushed to the live site the same day as b4a4973.*
+
+### What it is
+
+- **"Bring this video in: <link>."** Claude or ChatGPT gives Producer a link; the video becomes a recording in your space.
+- **"Make three shorts from it."** The chat picks the moments, Producer cuts them, exports them, watches and listens to
+  the finished files, and gives back a review link and a picture of each.
+- **The listings.** A public page about the connection, and everything the two directories ask for, written out ready to
+  paste. You send it.
+
+### How each part works
+
+**A video by link** (a new tool, `import_video`).
+- A direct address of a file, a Google Drive share link, or a Dropbox share link. A Drive or Dropbox link has to be open
+  to "anyone with the link"; when it isn't, the answer says so and what to change.
+- Not YouTube, TikTok and the like: their terms don't allow downloading. The answer says to use the original file.
+- The same guard as the website recorder: only public addresses, every redirect checked again, and the connection made to
+  the very address that was checked.
+- The same limits as an upload: the largest file, the space's storage, videos and sound only. What arrives is checked to be
+  one, whatever it is called.
+
+**Finished shorts** (a new tool, `finish_videos`).
+- For up to ten videos at once: export, finish check, review link, picture. It answers within half a minute; if work is
+  still going, the chat calls it again and it carries on where it was. Nothing is exported twice.
+- When the check finds a fault that Producer can fix (a word clipped at a cut, say), there is no link yet: the chat fixes
+  it and calls again, or says to finish it as it is.
+- The link is a review link: whoever has it can watch, approve or leave notes. Making one can be turned off.
+- No AI of the space's is used: the chat's own AI does the picking.
+
+**The listings.**
+- A public page, `producerstudio.app/ai-apps`: what it does, how to connect, things to ask, what the app can see, what it
+  can't do, how to disconnect, and where to get help.
+- `docs/integrations/listings.md`: the text for every box, five things to test and three it should refuse, how to set up
+  the test account, and what is still yours.
+- ChatGPT asks for a file on the site to prove it is yours. The site serves it once its token is set on Railway.
+
+### Found while reading the directories' rules
+
+- **Claude's directory doesn't list apps that make voices with AI.** Producer offers agents a voiceover tool. Either leave
+  it out for a listed connection, or ask Anthropic for written permission. My recommendation: leave it out when you are
+  ready to submit; making a voiceover in Producer itself stays. Your decision, and only needed before you submit to Claude.
+- **Your privacy policy needs a paragraph** about connecting an AI app (what the app is sent, and that its maker's own policy
+  applies). It is written out in the listings doc, for you to add on meyousocial.com.
+
+### Cost and risks
+
+- Nothing to run: no AI of the space's. Downloads and exports count towards the space's processing and storage as they do now.
+- **Drive can refuse** a file that many people have downloaded that day; the answer says so.
+- **What I can't check here:** a real chat. That needs you to connect Claude or ChatGPT once (decision 4).
 
 ## Steps 32 to 34 in short
 
