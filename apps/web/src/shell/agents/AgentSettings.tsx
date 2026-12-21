@@ -2,12 +2,13 @@
 // reading and editing this space as them. An app signs the person in (13c: the steps for each, then /connect asks), or
 // takes a key, shown once, when it can't. The list says what each may do and when it was last used. Anyone connects
 // their own; owners see and remove everyone's.
-import { AGENT_ACCESS, AGENT_KEY_NAME_MAX, claudeCodeCommand, claudeCodeSignIn, CLAUDE_CODE_LOGIN, type AgentAccess, type AgentKeyView } from '@producer/core'
+import { AGENT_ACCESS, AGENT_KEY_NAME_MAX, AI_APPS_PATH, AI_APP_STEPS, claudeCodeCommand, claudeCodeSignIn, CLAUDE_CODE_LOGIN, type AgentAccess, type AgentKeyView } from '@producer/core'
 import { AlertTriangle, Bot, Copy, KeyRound, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { api } from '../../lib/api'
 import { currentWorkspace, useSession } from '../../lib/session'
 import { toast, toastError } from '../../lib/toast'
+import { GuideText } from '../../help/GuideBrowser'
 import { ConfirmDialog, Modal, Spinner, TabPanel, Tabs, useAsync } from '../ui'
 import { copyText, relativeTime } from '../util'
 import './agents.css'
@@ -62,20 +63,9 @@ function HowTo({ url, onClose, onKey }: { url: string; onClose: () => void; onKe
         style={{ margin: '16px 0 10px' }}
       />
       <TabPanel tabs="agent-how" value={app}>
-        {app === 'claude' && (
+        {(app === 'claude' || app === 'chatgpt') && (
           <ol className="ps-agent-steps">
-            <li>On claude.ai or in the Claude app, open <b>Connectors</b>, then <b>Add</b> → <b>Add custom connector</b>.</li>
-            <li>Paste the address, call it Producer Studio, press <b>Continue</b>, then <b>Add</b>.</li>
-            <li>Press <b>Connect</b>. This site opens: choose the space and press <b>Allow</b>.</li>
-            <li>Then ask it, for example: “List my Producer projects.”</li>
-          </ol>
-        )}
-        {app === 'chatgpt' && (
-          <ol className="ps-agent-steps">
-            <li>On the web, open <b>chatgpt.com/plugins</b>, press <b>+</b> and choose <b>Add custom MCP server</b>.</li>
-            <li>Call it Producer Studio, paste the address as the <b>Server URL</b> and choose <b>OAuth</b>.</li>
-            <li>Accept its warning and press <b>Create as a plugin</b>. This site opens: choose the space and press <b>Allow</b>.</li>
-            <li>In a chat, type <b>@</b> and pick Producer Studio, then ask. Your ChatGPT plan or workspace may not allow custom servers.</li>
+            {AI_APP_STEPS[app].map((s) => <li key={s}><GuideText text={s} /></li>)}
           </ol>
         )}
         {app === 'code' && (
@@ -92,6 +82,7 @@ function HowTo({ url, onClose, onKey }: { url: string; onClose: () => void; onKe
           </p>
         )}
       </TabPanel>
+      <p className="ps-agent-hint ps-agent-more"><a href={AI_APPS_PATH} target="_blank" rel="noreferrer">Things to ask, and what the app can see</a></p>
     </Modal>
   )
 }
@@ -185,7 +176,7 @@ export function AgentSettings() {
   return (
     <div className="ps-agents">
       <p className="ps-agent-lead">
-        Connect Claude, ChatGPT or another AI app you already use to {space ? <b>{space}</b> : 'this space'}, then ask it to find your recordings, read what is said, cut and caption projects, make shorts, run your recipes, export them and write the posts. Every change to a project shows in the editor and in version history, where you can go back. A video it sends to Publisher still waits for approval there. It can’t delete projects or media, invite people, change settings or spend this space’s AI.
+        Connect Claude, ChatGPT or another AI app you already use to {space ? <b>{space}</b> : 'this space'}, then ask it to bring in a video by its link, find your recordings, read what is said, cut and caption projects, make shorts, run your recipes, export them and write the posts. Every change to a project shows in the editor and in version history, where you can go back. A video it sends to Publisher still waits for approval there. It can’t delete projects or media, invite people, change settings or spend this space’s AI.
       </p>
       {data.keys.length > 0 && (
         <ul className="ps-agent-keys">

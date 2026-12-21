@@ -1497,6 +1497,13 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   route returns 503 `{code:'server', error:'AI is not configured on this server'}` before starting a stream/job.
   `GET /api/system` reports `ai.available`.
 
+### Producer in your AI chat (roadmap step 33, 21 Dec 2026)
+
+A video by its link, finished shorts in one ask, and what the directories need. Tools `import_video` and `finish_videos`,
+the job `media.import`, pictures in MCP answers, the public page `/ai-apps`, and
+`/.well-known/openai-apps-challenge` (`OPENAI_APPS_CHALLENGE`, 404 while unset). How it works:
+`docs/integrations/agents.md`; the listings' text and test cases: `docs/integrations/listings.md`. No migration.
+
 ## Known gaps
 
 (Reviewed 24 Nov 2026: entries proven by production since are gone. Production runs Postgres and S3 on Railway, and

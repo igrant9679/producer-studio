@@ -63,6 +63,12 @@ export function usable(row: AssetRow): AssetRow {
 
 export const link = (base: string | undefined, id: string) => (base ? { url: `${base}/edit/${id}` } : {})
 
+/** Whether one call has waited as long as it may. */
+export function untilLate(): () => boolean {
+  const until = Date.now() + waitMs
+  return () => Date.now() >= until
+}
+
 /** Waits for a job for a while; the job as it is when the time is up. */
 export async function settle(id: string): Promise<JobRow> {
   const until = Date.now() + waitMs

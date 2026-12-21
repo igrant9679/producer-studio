@@ -103,7 +103,7 @@ describe('the tools offered', () => {
     }
     const all = new Map(agentTools('edit').map((t) => [t.name, t]))
     expect(all.get('share_export')!.annotations).toMatchObject({ readOnlyHint: false, openWorldHint: true })
-    expect(all.get('send_to_publisher')!.annotations).toMatchObject({ openWorldHint: true })
+    expect(all.get('send_to_publisher')!.annotations).toMatchObject({ openWorldHint: true, destructiveHint: true })
     expect(all.get('make_shorts')!.annotations).toMatchObject({ readOnlyHint: false, openWorldHint: false })
     expect(all.get('list_exports')!.annotations).toMatchObject({ readOnlyHint: true })
   })

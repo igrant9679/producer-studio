@@ -85,6 +85,13 @@ One POST address for both eras, plain JSON answers, no sessions and no streams (
   `replaceEdited`), `send_to_publisher` (`publisher.send`; refused as Ready to post refuses). Reading: `list_exports`,
   `get_post`, `get_results` (step 19: how the videos sent to Publisher did, what the better ones have in common; a hint
   for picking moments). What the routes do too is shared: `startTrack`, `startSend`, `shareExport`.
+- **In a chat** (`agents/chat.ts`, step 33): `import_video` (a video by its link, the `media.import` job in
+  `media/linkImport.ts`; the same link within an hour is the same recording) and `finish_videos` (up to ten projects:
+  each is exported, checked and shared with `askApproval`, and once all of them stand still the answer carries a JPEG of
+  each, as MCP `image` content). It keeps no state: every call looks at what is there (an export newer than the project, its
+  check, its live link) and does the next thing, so the app calls it again until `finished`. A sure fault that
+  `fix_findings` can put right holds the link back (`to fix`) unless `asTheyAre`. A failed export isn't tried again by
+  itself.
 - **Review notes** (`agents/review.ts`, step 18): `get_review_notes` (reading: whether the video is approved, and each
   note at its moment of the edit as it is now, last one first is the order to work in) and `finish_note` (mark one done,
   with a reply only when the person asked for it: everyone with the link sees replies, so it is marked as reaching out).
@@ -101,8 +108,26 @@ One POST address for both eras, plain JSON answers, no sessions and no streams (
   "Before AI". Someone else's save in between (409): the project is read again and the change made on it, up to four times.
 - A transcript or a voiceover is a job. A call waits 25 seconds for it, then answers with the job's id for `get_job`.
 - **Rules to keep:** no tool calls the space's AI or spends its money; none deletes a project or media, invites or changes
-  settings; nothing is posted (Publisher waits for a person), and `share_export` and `send_to_publisher` are marked as
-  reaching outside (`openWorldHint`); a project, recording or job of another space is "not in this space".
+  settings; nothing is posted (Publisher waits for a person), and `share_export`, `send_to_publisher`,
+  `import_video` and `finish_videos` are marked as reaching outside (`openWorldHint`); what takes something away, writes over
+  words or can't be taken back is `destructiveHint` (`REMOVES`); a project, recording or job of another space is "not in this space".
 
-Tests: `apps/server/src/test/agents.test.ts`, `recipes.test.ts`, `agents-finish.test.ts`, `agents-signin.test.ts`,
+## A video by link (`media/linkImport.ts`, step 33)
+
+- `fileLink` says what a link is: a Google Drive or Dropbox share link becomes the address of the file itself; a folder, a
+  Google document and sites for watching (YouTube, TikTok, Loom…) are refused, each with what to do instead.
+- `fetchLink` goes through `media/webGuard.ts` (public addresses only, the connection made to the address checked, each of up
+  to 8 redirects checked again), holds to `MAX_UPLOAD_MB`, and refuses pages, text (a playlist could name local files),
+  pictures and empty files. Drive's "too large to scan" page is answered once, only at Drive's own address.
+- The file has to probe and play before it is kept. It is then an ordinary upload of the space, counted in its storage, with
+  `meta.linkedFrom` (the site's name, never the whole link: a share link is a key). A run stopped by a restart carries on
+  with the same recording.
+
+## The public page and the directories (step 33)
+
+`/ai-apps` (`routes/aiApps.ts`, words in core `aiApps.ts`, cloud only) is what Claude's and ChatGPT's directories link to.
+The steps to connect are shared with Settings → Agents (`AI_APP_STEPS`). Everything a listing asks for is in
+[listings.md](listings.md).
+
+Tests: `apps/server/src/test/agents.test.ts`, `agents-chat.test.ts`, `linkImport.test.ts`, `recipes.test.ts`, `agents-finish.test.ts`, `agents-signin.test.ts`,
 `apps/web/src/shell/__tests__/agents.test.tsx`, `connect.test.tsx`.

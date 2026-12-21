@@ -139,7 +139,7 @@ export const FINISH_TITLES: Record<string, string> = {
 }
 
 /** Tools whose work can be seen outside Producer. */
-export const REACHES_OUT = new Set(['share_export', 'send_to_publisher', 'finish_note'])
+export const REACHES_OUT = new Set(['share_export', 'send_to_publisher', 'finish_note', 'import_video', 'finish_videos'])
 
 // ---- exports ---------------------------------------------------------------------------------------------------------
 
@@ -220,7 +220,7 @@ export async function finishRead(a: Agent, name: keyof typeof FINISH_READ, raw: 
 // ---- the finish check ------------------------------------------------------------------------------------------------
 
 /** The check of this export there is already (done, or on its way): an export never changes. */
-async function checkOf(a: Agent, ex: ExportRow): Promise<string | undefined> {
+export async function checkOf(a: Agent, ex: ExportRow): Promise<string | undefined> {
   const [j] = await ctx()
     .db.select({ id: jobs.id, status: jobs.status, joins: sql<string | null>`${jobs.result} ->> 'joins'` })
     .from(jobs)
@@ -231,7 +231,7 @@ async function checkOf(a: Agent, ex: ExportRow): Promise<string | undefined> {
   return j && (j.status === 'queued' || j.status === 'running' || (j.status === 'done' && j.joins !== null)) ? j.id : undefined
 }
 
-async function startCheck(a: Agent, ex: ExportRow): Promise<string> {
+export async function startCheck(a: Agent, ex: ExportRow): Promise<string> {
   await assertQueueRoom(a.workspaceId)
   return (await enqueue('export.check', { exportId: ex.id }, { workspaceId: a.workspaceId, userId: a.user.id, projectId: ex.projectId, message: 'Waiting to check the export' })).id
 }

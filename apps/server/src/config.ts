@@ -38,6 +38,8 @@ export interface Config {
   /** PGlite data dir (dev). 'memory://' for tests. */
   pgliteDir: string
   publicUrl?: string
+  /** The token OpenAI gives to prove this site is ours before its app directory lists it (public: it is served to anyone). */
+  openaiAppsChallenge?: string
   maxUploadBytes: number
   /** Days trashed media is kept before it is removed for good (0 = until the trash is emptied). */
   mediaTrashDays: number
@@ -235,6 +237,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     databaseUrl: env.DATABASE_URL || undefined,
     pgliteDir: env.PGLITE_DIR ?? path.join(dataDir, 'pg'),
     publicUrl: env.PUBLIC_URL || undefined,
+    openaiAppsChallenge: env.OPENAI_APPS_CHALLENGE?.trim() || undefined,
     maxUploadBytes: envInt(env, 'MAX_UPLOAD_MB', 4096, 1) * 1024 * 1024,
     mediaTrashDays: envInt(env, 'MEDIA_TRASH_DAYS', 30),
     exportRetentionDays: envInt(env, 'EXPORT_RETENTION_DAYS', 0),

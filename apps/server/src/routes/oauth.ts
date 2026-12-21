@@ -35,6 +35,11 @@ const resource = read((c) => ({
   scopes_supported: SCOPES,
   bearer_methods_supported: ['header'],
 }))
+// ChatGPT's directory reads its token here before it lists the app (roadmap step 33): exactly that, as plain text
+wellKnownRoutes.get('/openai-apps-challenge', (c) => {
+  const token = ctx().config.openaiAppsChallenge
+  return cloud() && token ? c.text(token) : c.json({ error: 'not_found' }, 404)
+})
 wellKnownRoutes.get('/oauth-protected-resource', resource)
 wellKnownRoutes.get('/oauth-protected-resource/api/mcp', resource)
 wellKnownRoutes.get(

@@ -25,8 +25,18 @@ export interface AgentTool {
   annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint?: boolean; openWorldHint: boolean }
 }
 
+/** A picture beside the words, for a chat that can show or look at one. */
+export interface ToolPicture {
+  /** What it is of. */
+  name: string
+  /** Base64. */
+  data: string
+  mimeType: string
+}
+
 export interface ToolAnswer {
   text: string
+  pictures?: ToolPicture[]
   isError?: boolean
 }
 
@@ -153,5 +163,5 @@ async function call(id: Id, params: Record<string, unknown>, server: McpServer):
   if (args !== undefined && args !== null && !obj(args)) return { error: rpcError(id, E.params, 'arguments has to be an object') }
   const r = await server.callTool(name, (args as Record<string, unknown> | null | undefined) ?? {})
   if (!r) return { error: rpcError(id, E.params, `Unknown tool: ${name}`) }
-  return { result: { content: [{ type: 'text', text: r.text }], ...(r.isError ? { isError: true } : {}) } }
+  return { result: { content: [{ type: 'text', text: r.text }, ...(r.pictures ?? []).flatMap((p) => [{ type: 'text', text: `A picture of “${p.name}”:` }, { type: 'image', data: p.data, mimeType: p.mimeType }])], ...(r.isError ? { isError: true } : {}) } }
 }

@@ -66,6 +66,8 @@ import { withActor } from './services/metering'
 import { presenceOf } from './services/presence'
 import { bodyLimitFor, cloudHeaders } from './security'
 import { serveStatic } from './static'
+import { aiAppsPage } from './routes/aiApps'
+import { AI_APPS_PATH } from '@producer/core'
 
 /** Postgres/PGlite unique_violation (23505), possibly wrapped by Drizzle as the error's `cause`. */
 function isUniqueViolation(err: unknown): boolean {
@@ -196,6 +198,9 @@ export function createApp() {
   app.route('/api/crashes', crashRoutes)
 
   app.all('/api/*', (c) => c.json({ error: `No route for ${c.req.method} ${c.req.path}`, code: 'not_found', requestId: requestIdOf(c) }, 404))
+
+  // the public page AI apps' directories link to
+  app.get(AI_APPS_PATH, aiAppsPage)
 
   // SPA (production build) with index.html fallback for client routes (/edit/:id, /r/:token, ...)
   app.get('*', async (c) => {

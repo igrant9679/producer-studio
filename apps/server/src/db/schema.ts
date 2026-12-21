@@ -158,6 +158,8 @@ export interface AssetMeta {
   jobId?: string
   /** A recorded website (part 6c, media/website.ts): where it was recorded from and the person's word it was theirs to show. */
   website?: { url: string; page: string; title: string; confirmed: true; /** The words it was timed to (media/website.ts wordsKey). */ for?: string; /** The space's AI was asked to choose the stops. */ ai?: boolean }
+  /** Brought in by its link (roadmap step 33, media/linkImport.ts): where from. The link itself isn't kept here. */
+  linkedFrom?: string
   /** An export's sidecar caption file, stored next to it. */
   captions?: { key: string; format: 'srt' | 'vtt' }
   /** Every language's captions (step 11a), for the post kit: a file per caption track that says its language. */

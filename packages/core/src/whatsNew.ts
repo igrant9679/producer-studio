@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'ai-chat-finished-shorts',
+    at: '2026-12-21T12:38:28-05:00',
+    title: 'Finished shorts from your AI chat',
+    text: 'Give Claude or ChatGPT a link to a video (the file itself, or a Google Drive or Dropbox share link) and ask for shorts. It brings the video in, makes them, exports and checks them, and answers with a review link and a picture of each.',
+    where: 'Settings → Agents',
+  },
+  {
     id: 'trial-first-minutes',
     at: '2026-12-19T17:39:16-05:00',
     title: 'A new space asks what you came to do',

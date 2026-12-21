@@ -261,6 +261,15 @@ describe('agents and the joins', () => {
     const said = r.data.found.filter((f: { what: string }) => f.what.includes('delta'))
     expect(said).toHaveLength(1)
     expect(said[0]).toMatchObject({ fix: expect.any(String) })
+    // finish_videos (step 33) holds the review link back while a fault has a fix, unless told to leave it
+    const [ex] = await ctx().db.select().from(exportsTable).where(eq(exportsTable.id, exportId))
+    const at = Date.now()
+    await ctx().db.insert(jobs).values({ id: ex.jobId ?? `j_render_${exportId}`, kind: 'export.render', status: 'done', progress: 1, input: { format: 'mp4' }, result: { exportId }, workspaceId, userId: ex.createdBy, projectId, createdAt: at, updatedAt: at } as never).onConflictDoUpdate({ target: jobs.id, set: { createdAt: at } })
+    const held = (await tool('finish_videos', { projectIds: [projectId] })).data
+    expect(held).toMatchObject({ finished: false, videos: [{ stands: 'to fix', exportId, next: expect.stringMatching(/fix_findings/) }] })
+    expect(held.videos[0].found.map((x: { id: string }) => x.id)).toContain(said[0].id)
+    expect(held.videos[0].reviewLink).toBeUndefined()
+    expect((await tool('finish_videos', { projectIds: [projectId], asTheyAre: true })).data).toMatchObject({ finished: true, videos: [{ stands: 'finished', reviewLink: expect.stringContaining('/r/') }] })
     const f = await tool('fix_findings', { projectId, exportId, ids: [said[0].id, 'nothing'] })
     expect(f.isError, f.text).toBe(false)
     expect(f.data).toMatchObject({ fixed: [said[0].id], notFixed: ['nothing'] })

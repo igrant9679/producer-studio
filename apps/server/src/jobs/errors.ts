@@ -45,6 +45,7 @@ const WHAT: Record<string, string> = {
   'export.check': 'Checking the export',
   'export.look': 'The AI looking at the export',
   'media.website': 'Recording the website',
+  'media.import': 'Bringing in the video',
   'media.cutaway': 'Finding footage',
   'ai.record.script': 'Writing your script',
   'ai.captions.translate': 'Translating captions',

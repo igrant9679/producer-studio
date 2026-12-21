@@ -623,18 +623,20 @@ export const GUIDES: Guide[] = [
   {
     id: 'agents',
     title: 'Let Claude or ChatGPT work in Producer',
-    summary: 'Connect an AI app so it can find your recordings, make shorts and export for you.',
+    summary: 'Connect an AI app, give it a link to a video and get finished shorts back.',
     pages: ['/settings'],
-    keywords: 'claude chatgpt agent mcp connector ai app automation claude code',
+    keywords: 'claude chatgpt agent mcp connector ai app automation claude code link google drive dropbox import',
     edition: 'web',
     start: { label: 'Open Settings → Agents', to: '/settings#agents' },
     steps: [
       'Open **Settings** → **Agents** and press **Connect an AI app**.',
       'Pick your app (**Claude**, **ChatGPT**, **Claude Code** or **Another app**) and follow its steps to add the address.',
       'Your AI app opens a Producer page: choose the **Space** and **What it may do**, and press **Allow**.',
+      'Then ask in your AI app, for example: “Make three shorts from this video” with a link to the file, or a Google Drive or Dropbox share link. It answers with a review link and a picture of each.',
     ],
     notes: [
       'It can never delete projects or media, invite people, change settings or spend your space’s AI.',
+      'A share link has to open for anyone who has it. Links to YouTube and other sites for watching don’t work: use the original file.',
       'Disconnect it any time in Settings → Agents. The desktop app has Claude Code built in instead.',
     ],
     ui: {

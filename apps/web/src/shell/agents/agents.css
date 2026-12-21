@@ -16,6 +16,7 @@
 .ps-agent-access span { display: grid; gap: 1px; color: var(--text-2); font-size: 0.8125rem; }
 .ps-agent-access strong { color: var(--text); font-size: 0.875rem; }
 .ps-agent-hint { margin: 0; color: var(--text-3); font-size: 0.8125rem; }
+.ps-agent-more { margin-top: 14px; }
 .ps-agent-row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
 .ps-agent-copy { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; }
 .ps-agent-copy > span { color: var(--text-2); font-size: 0.8125rem; }
