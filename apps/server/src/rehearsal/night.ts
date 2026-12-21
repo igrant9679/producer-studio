@@ -155,18 +155,33 @@ interface Made {
 export const REHEARSAL_WEBSITE = 'https://en.wikipedia.org/wiki/Lunar_phase'
 
 /** A video from an idea in one drawing style (step 32): what it is about, and what the style should show. */
-const STYLED: Record<'neon' | 'papercut' | 'pixelart' | 'chart3d' | 'mathboard' | 'physics' | 'studio3d', { style: string; label: string; title: string; idea: string; uses?: RegExp; usesWhat?: string }> = {
+const STYLED: Record<'neon' | 'papercut' | 'pixelart' | 'chart3d' | 'mathboard' | 'physics' | 'studio3d', { style: string; label: string; title: string; idea: string; uses?: RegExp; usesWhat?: string; /** The scene to draw, when one is about this. */ about?: RegExp }> = {
   neon: { style: 'neon', label: 'Neon', title: 'Why cities glow at night', idea: 'Street lamps, signs and windows send light up into the sky. Dust and water in the air scatter it back down, so a city glows orange on the clouds above it.' },
   papercut: { style: 'papercut', label: 'Papercut', title: 'How a seed becomes a tree', idea: 'A seed holds a tiny plant and its food. With water and warmth it splits, sends a root down and a shoot up, and year by year the shoot grows into a trunk.' },
   pixelart: { style: 'pixelart', label: 'Pixel art', title: 'How a computer adds', idea: 'Inside a computer, numbers are rows of ones and zeros. Tiny switches add two rows column by column, carrying a one to the next column when both are one.' },
   chart3d: { style: 'chart3d', label: '3D chart', title: 'How far the planets are', idea: 'Mercury is about 58 million kilometres from the Sun, the Earth 150 million, Mars 228 million and Jupiter 778 million: each a big step further out.' },
-  mathboard: { style: 'mathboard', label: 'Blackboard maths', title: 'How compound interest grows', idea: 'Money that earns 10% a year grows by its interest, and next year the interest earns interest too: after n years it is the start times 1.1 to the power n, so it doubles in about seven years.', uses: /env\.(math|graph|tracker)\s*\(/, usesWhat: 'It writes a formula or draws a graph' },
-  physics: { style: 'clean', label: 'physics', title: 'Why a tall tower falls', idea: 'Stack blocks into a tall thin tower and give it a push: once its middle leans past its base, gravity pulls it over and the blocks tumble and pile up on the ground.', uses: /env\.physics(3d)?\s*\(/, usesWhat: 'It uses the physics engine' },
+  mathboard: { style: 'mathboard', label: 'Blackboard maths', title: 'How compound interest grows', idea: 'Money that earns 10% a year grows by its interest, and next year the interest earns interest too: after n years it is the start times 1.1 to the power n, so it doubles in about seven years.', uses: /env\.(math|graph|tracker)\s*\(/, usesWhat: 'It writes a formula or draws a graph', about: /formula|equation|graph|curve|power|chart/i },
+  physics: { style: 'clean', label: 'physics', title: 'Why a tall tower falls', idea: 'Stack blocks into a tall thin tower and give it a push: once its middle leans past its base, gravity pulls it over and the blocks tumble and pile up on the ground.', uses: /env\.physics(3d)?\s*\(/, usesWhat: 'It uses the physics engine', about: /fall|tumbl|toppl|collaps|pile/i },
   studio3d: { style: 'studio3d', label: '3D studio', title: 'How a lighthouse warns ships', idea: 'A lighthouse turns a bright lamp behind a lens, so its beam sweeps the sea. Each lighthouse flashes in its own pattern, so sailors know where they are.' },
 }
 
 const JOB_LIMIT_MS = 45 * 60_000
 type Drawn = Extract<SceneVisual, { kind: 'drawn' }>
+
+/**
+ * The script with `n` drawn scenes and the rest as animated text: each drawing costs about $1.50 of AI, and one shows
+ * whether the style works. The ones `about` matches are kept first; when the writer chose none, the first scene is drawn.
+ */
+export function drawOnly(scenes: ScriptScene[], n: number, style: string, about?: RegExp): ScriptScene[] {
+  const drawn = scenes.filter((s) => s.visual?.kind === 'drawn')
+  const pool = drawn.length ? drawn : scenes.slice(0, 1)
+  const fits = (s: ScriptScene) => (about?.test(`${s.headline} ${s.narration} ${s.visual?.kind === 'drawn' ? s.visual.prompt : ''}`) ? 0 : 1)
+  const keep = new Set([...pool].sort((a, b) => fits(a) - fits(b)).slice(0, n).map((s) => s.id))
+  return scenes.map((s) => {
+    if (keep.has(s.id)) return s.visual?.kind === 'drawn' ? s : { ...s, visual: { kind: 'drawn', prompt: `${s.headline}. ${s.narration}`.slice(0, 1500), style } }
+    return s.visual?.kind === 'drawn' ? { ...s, visual: { kind: 'motion' } } : s
+  })
+}
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** What the space's AI has cost this month (usage rows priced), to take a step's cost as the difference. */
@@ -534,20 +549,11 @@ export class Night {
 
   private async idea(): Promise<RehearsalCheck[]> {
     const [title, idea] = IDEAS[new Date(`${this.day}T00:00:00Z`).getUTCDay() % IDEAS.length]
-    const made = await this.call.json<ProjectDocResponse>('POST', '/api/projects', { workspaceId: REHEARSAL_SPACE, name: `${this.day} ${title}`, kind: 'producer', width: 1920, height: 1080 })
     const brief = { title, source: 'idea', idea, lengthSec: 20, aspect: '16:9', visualKinds: ['drawn', 'motion'], drawingStyle: 'clean', music: 'off' }
-    const s = await this.job<{ script: { scenes: Array<Record<string, unknown> & { visual?: { kind: string }; headline?: string; narration?: string }> } }>(
-      () => this.call.json('POST', '/api/ai/produce/script', { projectId: made.project.id, assetIds: [], brief }),
-      'ai.produce.script',
-    )
-    const scenes = s.script.scenes
-    // a drawn scene is what is rehearsed: when the writer chose none, the first scene is drawn
-    if (scenes.length && !scenes.some((x) => x.visual?.kind === 'drawn'))
-      scenes[0] = { ...scenes[0], visual: { kind: 'drawn', prompt: `${scenes[0].headline ?? ''}. ${scenes[0].narration ?? ''}`.slice(0, 1500), style: 'clean' } as { kind: string } }
-    await this.job(() => this.call.json('POST', '/api/ai/produce/assemble', { projectId: made.project.id, scenes, brief }), 'ai.produce.assemble')
-    const got = await this.call.json<ProjectDocResponse>('GET', `/api/projects/${made.project.id}`)
-    const d = projectDuration(got.project)
-    this.made.projects.idea = made.project.id
+    const v = await this.ideaVideo(`${this.day} ${title}`, brief, (x) => drawOnly(x, 1, 'clean'))
+    const scenes = v.written
+    const d = projectDuration(v.got.project)
+    this.made.projects.idea = v.id
     this.made.names.idea = 'The video from an idea'
     return [
       { what: 'The script was written', ok: scenes.length > 0, detail: `${scenes.length} ${scenes.length === 1 ? 'scene' : 'scenes'}` },
@@ -701,11 +707,9 @@ export class Night {
     const neon = id === 'neon'
     const brief = { title: o.title, source: 'idea', idea: o.idea, lengthSec: 20, aspect: '16:9', visualKinds: ['drawn', 'motion'], drawingStyle: o.style, music: neon ? 'auto' : 'off', ...(neon ? { onBeat: true } : {}) }
     const v = await this.ideaVideo(`${this.day} ${o.title}`, brief, (scenes) => {
-      // a drawn scene is what is rehearsed: when the writer chose none, the first scene is drawn
-      if (scenes.length && !scenes.some((x) => x.visual?.kind === 'drawn'))
-        scenes[0] = { ...scenes[0], visual: { kind: 'drawn', prompt: `${scenes[0].headline}. ${scenes[0].narration}`.slice(0, 1500), style: o.style } }
-      // the 3D studio's turn also checks a named shot: every drawn scene is given one
-      return id === 'studio3d' ? scenes.map((x) => (x.visual?.kind === 'drawn' ? { ...x, visual: { ...x.visual, shot: 'orbit' } } : x)) : scenes
+      // the 3D studio's turn draws two (a new finish must leave the other alone), each given a named shot
+      if (id === 'studio3d') return drawOnly(scenes, 2, o.style).map((x) => (x.visual?.kind === 'drawn' ? { ...x, visual: { ...x.visual, shot: 'orbit' } } : x))
+      return drawOnly(scenes, 1, o.style, o.about)
     })
     this.made.projects[id] = v.id
     this.made.names[id] = `The ${o.label} video`
@@ -746,7 +750,8 @@ export class Night {
   /** A public page recorded as a scene of a video from an idea. */
   private async website(): Promise<RehearsalCheck[]> {
     const [title, idea] = IDEAS[0]
-    const brief = { title, source: 'idea', idea, lengthSec: 20, aspect: '16:9', visualKinds: ['motion', 'website'], music: 'off' }
+    // a website is the person's choice for a scene, not one of the kinds the writer may pick from
+    const brief = { title, source: 'idea', idea, lengthSec: 20, aspect: '16:9', visualKinds: ['motion'], music: 'off' }
     let at = ''
     const v = await this.ideaVideo(`${this.day} ${title} (a website)`, brief, (scenes) => {
       const i = scenes.length > 1 ? 1 : 0

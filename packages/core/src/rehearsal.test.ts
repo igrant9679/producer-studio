@@ -159,8 +159,11 @@ describe('turns (roadmap step 32)', () => {
   })
 
   it('runs one turn when what is left of the month covers it, more only within the night’s share, none when it is spent', () => {
+    // a share of 10 cents: the small turns, and one dear one
     const one = planNight({ day: '2026-12-01', nights: [], capUsd: 3, spentUsd: 0 })
-    expect(one.turns).toEqual(['recording'])
+    expect(one.turns).toEqual(['recording', 'shorts', 'graphics'])
+    const small = ['cleanup', 'shorts', 'website', 'rules', 'look'] as const
+    expect(planNight({ day: '2026-12-01', nights: [ran('2026-11-30', [...small])], capUsd: 3, spentUsd: 0 }).turns).toEqual(['graphics'])
     const spent = planNight({ day: '2026-12-20', nights: [], capUsd: 30, spentUsd: 30 })
     expect(spent.turns).toEqual([])
     expect(spent.note).toMatch(/spent/)
@@ -168,6 +171,19 @@ describe('turns (roadmap step 32)', () => {
     const late = planNight({ day: '2026-12-31', nights: [], capUsd: 30, spentUsd: 25 })
     expect(late.turns.length).toBeGreaterThan(1)
     expect(late.turns.length).toBeLessThanOrEqual(3)
+  })
+
+  it('tries a turn again the next night when it failed before it had spent much', () => {
+    const failed = (usd: number) => turnHistory([ran('2026-12-10', ['website'], 0.1), { day: '2026-12-20', steps: [step('website', 'failed', { usd })] }])
+    expect(failed(0).website).toBeUndefined()
+    // one that spent its money is not paid for again every night
+    expect(failed(1.2).website).toEqual({ day: '2026-12-20', usd: 1.2 })
+  })
+
+  it('adds the small turns to a night that already has a dear one', () => {
+    const done = ran('2026-12-21', ['neon', 'papercut', 'rules', 'look'], 0.5)
+    const p = planNight({ day: '2026-12-22', nights: [ran('2026-12-19', ['cleanup', 'shorts', 'graphics', 'idea']), done], capUsd: 30, spentUsd: 18.86 })
+    expect(p.turns).toEqual(['pixelart', 'website'])
   })
 
   it('runs the turns asked for (Run now with a turn), due or not', () => {

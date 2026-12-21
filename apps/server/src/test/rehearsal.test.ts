@@ -4,12 +4,13 @@
 // recording never came is not run; its space is outside members' limits and the Live site counts; operators only.
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { REHEARSAL_EVERY_NIGHT, uid, type Job, type LiveSite, type RehearsalPlan, type RehearsalStep, type RehearsalStepId, type RehearsalView } from '@producer/core'
+import { REHEARSAL_EVERY_NIGHT, uid, type Job, type LiveSite, type RehearsalPlan, type RehearsalStep, type RehearsalStepId, type RehearsalView, type ScriptScene } from '@producer/core'
 import { ctx } from '../context'
 import { jobs, memberships, rehearsalNights, sessions, usageDaily, users, workspaces } from '../db/schema'
 import { assertStorageRoom, resetLimits } from '../limits'
 import { recoverRehearsal, rehearsalHealth, rehearsalTick, startRehearsal, stopRehearsal } from '../rehearsal'
-import { Night, Pause, membersBusy, readRecordings, type NightControl } from '../rehearsal/night'
+import { BriefSchema, SceneSchema } from '../routes/ai'
+import { Night, Pause, drawOnly, membersBusy, readRecordings, type NightControl } from '../rehearsal/night'
 import { Caller, REHEARSAL_SPACE, REHEARSAL_USER, ensureRehearsalSpace } from '../rehearsal/space'
 import { builtinAiEnabled, utcDay } from '../services/metering'
 import { setup, signup, type Client, type TestEnv } from './helpers'
@@ -227,6 +228,44 @@ describe('a night’s steps', () => {
     await night.run()
     expect(asked).toEqual([false, true])
   }, 30_000)
+
+  it('sends briefs and scenes the app’s own routes accept, and pays for no more drawings than it needs', async () => {
+    const written = ['s1', 's2', 's3'].map((id) => ({ id, title: id, headline: id === 's2' ? 'It falls' : 'A formula', narration: 'Something is said.', footage: [], visual: { kind: 'drawn', prompt: 'x', style: 'clean' } }))
+    const drawn: Record<string, number> = {}
+    let kinds: string[] = []
+    for (const id of ['idea', 'neon', 'papercut', 'pixelart', 'chart3d', 'mathboard', 'physics', 'studio3d', 'website', 'rules'] as const) {
+      const fake = routes((m, p, b) => {
+        const x = b as { brief?: unknown; scenes?: unknown[] }
+        if (p === '/api/projects') return { project: { id: 'p1' }, version: 1 }
+        if (p.endsWith('/rules')) return { rule: { id: 'r1' } }
+        if (p === '/api/ai/produce/script') {
+          kinds = BriefSchema.parse(x.brief).visualKinds ?? []
+          return { id: 'script', kind: 'ai.produce.script', status: 'queued' }
+        }
+        if (p === '/api/jobs/script') return { id: 'script', status: 'done', createdAt: 0, updatedAt: 1, result: { script: { scenes: written.map((s) => (kinds.includes('drawn') ? s : { ...s, visual: { kind: 'motion' } })) } } }
+        if (p === '/api/ai/produce/assemble') {
+          BriefSchema.parse(x.brief)
+          const scenes = SceneSchema.array().parse(x.scenes)
+          drawn[id] = scenes.filter((s) => s.visual?.kind === 'drawn').length
+          if (id === 'website') expect(scenes[1]!.visual).toMatchObject({ kind: 'website', confirmed: true })
+          return new Error('reached the assembly')
+        }
+        return new Error('reached the end')
+      })
+      const night = new Night(fake as never, quiet(), readRecordings(), '2026-12-22', { steps: [id] })
+      await expect((night as unknown as { step(id: string): Promise<unknown> }).step(id)).rejects.toThrow(/reached|undefined/)
+      expect(fake.calls).toContain('GET /api/jobs/script')
+    }
+    expect(drawn).toEqual({ idea: 1, neon: 1, papercut: 1, pixelart: 1, chart3d: 1, mathboard: 1, physics: 1, studio3d: 2, website: 0 })
+  }, 60_000)
+
+  it('draws the scene the style is about, and the first when the writer chose none', () => {
+    const scene = (id: string, headline: string, kind: 'drawn' | 'motion') => ({ id, title: id, headline, narration: 'n', footage: [], visual: kind === 'drawn' ? { kind, prompt: 'x' } : { kind } }) as ScriptScene
+    const kinds = (s: ScriptScene[]) => s.map((x) => x.visual?.kind)
+    expect(kinds(drawOnly([scene('a', 'Stack it', 'drawn'), scene('b', 'It tumbles', 'drawn')], 1, 'clean', /tumbl/i))).toEqual(['motion', 'drawn'])
+    expect(kinds(drawOnly([scene('a', 'One', 'motion'), scene('b', 'Two', 'motion')], 1, 'neon'))).toEqual(['drawn', 'motion'])
+    expect(drawOnly([], 1, 'neon')).toEqual([])
+  })
 
   it('stops its job for a member’s job, then does the step again', async () => {
     let busy = 2

@@ -277,7 +277,7 @@ aiRoutes.post('/write', async (c) => {
   })
 })
 
-const BriefSchema = z.object({
+export const BriefSchema = z.object({
   title: z.string().max(200),
   audience: z.string().max(500).default(''),
   goal: z.string().max(1000).default(''),
@@ -327,7 +327,7 @@ aiRoutes.post('/produce/script', async (c) => {
   return c.json(jobDto(j))
 })
 
-const SceneSchema = z.object({
+export const SceneSchema = z.object({
   id: z.string().min(1).max(20),
   title: z.string().max(200),
   headline: z.string().max(300),

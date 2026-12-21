@@ -127,7 +127,7 @@ describe('share-link management (A-16)', () => {
     expect((await anon.req('GET', page.body.videoUrl)).status).toBe(200)
     expect((await anon.req('GET', `/api/share/${link.token}`, undefined, { 'x-share-key': key })).status).toBe(200)
     // a forged key or a changed password
-    expect((await anon.json('GET', `/api/share/${link.token}?k=${encodeURIComponent(key.replace(/.$/, 'x'))}`)).status).toBe(401)
+    expect((await anon.json('GET', `/api/share/${link.token}?k=${encodeURIComponent(key.replace(/.$/, (ch: string) => (ch === 'x' ? 'y' : 'x')))}`)).status).toBe(401)
     await A.client.json('PATCH', `/api/share/${link.token}`, { password: 'another one' })
     expect((await anon.json('GET', `/api/share/${link.token}?k=${encodeURIComponent(key)}`)).status).toBe(401)
     await A.client.json('PATCH', `/api/share/${link.token}`, { password: null })

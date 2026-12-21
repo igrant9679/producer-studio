@@ -78,21 +78,23 @@ export interface RehearsalTurn {
   usd: number
 }
 
+/** What a turn costs is mostly its drawn scenes: about $1.50 each (measured 20 and 21 Dec 2026), so the turns that draw
+ * draw one scene (the 3D studio's two) and come round less often. */
 export const REHEARSAL_TURNS: readonly RehearsalTurn[] = [
-  { id: 'recording', title: 'Clean up a recording, its words and quote card', steps: ['cleanup', 'post', 'picture'], every: 4, usd: 0.9 },
-  { id: 'shorts', title: 'Make shorts', steps: ['shorts'], every: 4, usd: 0.4 },
-  { id: 'graphics', title: 'Graphics over footage', steps: ['graphics'], every: 4, usd: 1 },
-  { id: 'idea', title: 'A video from an idea', steps: ['idea'], every: 4, usd: 0.9 },
-  { id: 'neon', title: 'Neon, on the beat', steps: ['neon'], every: 10, usd: 0.9 },
-  { id: 'papercut', title: 'Papercut', steps: ['papercut'], every: 10, usd: 0.9 },
-  { id: 'pixelart', title: 'Pixel art', steps: ['pixelart'], every: 10, usd: 0.9 },
-  { id: 'chart3d', title: '3D chart', steps: ['chart3d'], every: 10, usd: 0.9 },
-  { id: 'mathboard', title: 'Maths', steps: ['mathboard'], every: 10, usd: 0.9 },
-  { id: 'physics', title: 'Physics', steps: ['physics'], every: 10, usd: 0.9 },
-  { id: 'studio3d', title: 'Named shots and 3D finishes', steps: ['studio3d'], every: 10, usd: 1 },
-  { id: 'website', title: 'A website as B-roll', steps: ['website'], every: 10, usd: 0.4 },
-  { id: 'rules', title: 'Rules and suggested rules', steps: ['rules'], every: 10, usd: 0.4 },
-  { id: 'look', title: 'The AI’s look at the frames', steps: ['look'], every: 10, usd: 0.3 },
+  { id: 'recording', title: 'Clean up a recording, its words and quote card', steps: ['cleanup', 'post', 'picture'], every: 4, usd: 0.1 },
+  { id: 'shorts', title: 'Make shorts', steps: ['shorts'], every: 4, usd: 0.05 },
+  { id: 'graphics', title: 'Graphics over footage', steps: ['graphics'], every: 4, usd: 0.9 },
+  { id: 'idea', title: 'A video from an idea', steps: ['idea'], every: 7, usd: 1.5 },
+  { id: 'neon', title: 'Neon, on the beat', steps: ['neon'], every: 20, usd: 1.5 },
+  { id: 'papercut', title: 'Papercut', steps: ['papercut'], every: 20, usd: 1.5 },
+  { id: 'pixelart', title: 'Pixel art', steps: ['pixelart'], every: 20, usd: 1.5 },
+  { id: 'chart3d', title: '3D chart', steps: ['chart3d'], every: 20, usd: 1.5 },
+  { id: 'mathboard', title: 'Maths', steps: ['mathboard'], every: 20, usd: 1.5 },
+  { id: 'physics', title: 'Physics', steps: ['physics'], every: 20, usd: 1.5 },
+  { id: 'studio3d', title: 'Named shots and 3D finishes', steps: ['studio3d'], every: 20, usd: 3 },
+  { id: 'website', title: 'A website as B-roll', steps: ['website'], every: 10, usd: 0.1 },
+  { id: 'rules', title: 'Rules and suggested rules', steps: ['rules'], every: 10, usd: 0.05 },
+  { id: 'look', title: 'The AI’s look at the frames', steps: ['look'], every: 10, usd: 0.05 },
 ]
 
 /** What a night set out to do: its turns, its steps in order, and the AI it had to spend. */
@@ -120,13 +122,22 @@ export function nightBudget(capUsd: number, spentUsd: number, day: string): numb
   return Math.max(0, Math.round(((capUsd - spentUsd) / left) * 100) / 100)
 }
 
-/** When each turn last ran (a step of it passed or failed) and what its steps cost then, from the nights kept. */
+/** A turn this cheap joins any night, and one that failed having spent no more than this is tried again the next. */
+export const SMALL_TURN_USD = 0.15
+
+/**
+ * When each turn last ran (a step of it passed or failed) and what its steps cost then, from the nights kept. One that
+ * failed before it had spent much counts as not run, so it comes round the next night rather than days later.
+ */
 export function turnHistory(nights: ReadonlyArray<Pick<RehearsalNight, 'day' | 'steps'>>): Partial<Record<RehearsalTurnId, { day: string; usd: number }>> {
   const out: Partial<Record<RehearsalTurnId, { day: string; usd: number }>> = {}
   for (const n of [...nights].sort((a, b) => a.day.localeCompare(b.day))) {
     for (const t of REHEARSAL_TURNS) {
       const ran = n.steps.filter((s) => t.steps.includes(s.id) && s.status !== 'skipped')
-      if (ran.length) out[t.id] = { day: n.day, usd: Math.round(ran.reduce((x, s) => x + s.usd, 0) * 1000) / 1000 }
+      if (!ran.length) continue
+      const usd = Math.round(ran.reduce((x, s) => x + s.usd, 0) * 1000) / 1000
+      if (usd <= SMALL_TURN_USD && ran.some((s) => s.status === 'failed')) delete out[t.id]
+      else out[t.id] = { day: n.day, usd }
     }
   }
   return out
@@ -136,7 +147,8 @@ export function turnHistory(nights: ReadonlyArray<Pick<RehearsalNight, 'day' | '
  * Tonight's plan. A turn is due when it has never run or ran `every` days ago or more; the most overdue go first (by
  * how many times over `every` they are, so the main jobs come round more often than the features). The first due
  * turn runs whenever what is left of the month's AI covers it; more join while the night's share still covers them
- * all, up to `max`. The steps that need no AI run every night.
+ * all, and the small ones (SMALL_TURN_USD) whenever the month does, up to `max`. The steps that need no AI run every
+ * night.
  */
 export function planNight(o: { day: string; nights: ReadonlyArray<Pick<RehearsalNight, 'day' | 'steps'>>; capUsd: number; spentUsd: number; max?: number; only?: RehearsalTurnId[] }): RehearsalPlan {
   const max = o.max ?? 3
@@ -153,10 +165,12 @@ export function planNight(o: { day: string; nights: ReadonlyArray<Pick<Rehearsal
     .sort((a, b) => (b.overdue === a.overdue ? a.i - b.i : b.overdue - a.overdue))
   const turns: RehearsalTurnId[] = []
   let sum = 0
+  let dear = false
   for (const x of due) {
     if (turns.length >= max) break
-    const fits = turns.length === 0 ? x.usd <= left : sum + x.usd <= budgetUsd
-    if (!fits) continue
+    const small = x.usd <= SMALL_TURN_USD
+    if (sum + x.usd > left || !(small || !dear || sum + x.usd <= budgetUsd)) continue
+    dear ||= !small
     turns.push(x.t.id)
     sum += x.usd
   }

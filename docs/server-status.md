@@ -1374,7 +1374,8 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   plan (core `planNight`): the steps that need no AI run every night (`REHEARSAL_EVERY_NIGHT`: upload, transcribe,
   `captions` (a short from a.mp4 cut and captioned by code, a stretch of whole sentences found by `codeMoment`), export,
   the finish check, `sheet` and `trial`), and those that use the AI run in turns (`REHEARSAL_TURNS`): the main jobs
-  (recording = cleanup + post + picture, shorts, graphics, idea) due every 4 days, the features every 10: `neon`
+  (recording = cleanup + post + picture, shorts, graphics) due every 4 days, idea every 7, the drawing styles every 20 and
+  the rest every 10: `neon`
   (composed music, on the beat), `papercut`, `pixelart`, `chart3d`, `mathboard` (a formula or graph used: a MathJax
   error fails the drawing, so the scene is stood in for and the check fails), `physics` (`env.physics` used),
   `studio3d` (a named shot, `orbit`, kept on every drawn scene; then one scene's finish set to `clean` and assembled
@@ -1385,7 +1386,10 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   Graphics also keep what they put on in the library (`POST /api/workspaces/:id/graphics/keep`) and, once it holds 3,
   check that the same recording's graphics are offered from it. The most overdue turns go first (days since over
   `every`); the first runs whenever what is left of the month's AI covers it (its cost the last time it ran, else its
-  estimate), more join while the night's share (`nightBudget`: what is left over the nights left) covers them, up to 3.
+  estimate), more join while the night's share (`nightBudget`: what is left over the nights left) covers them, and small
+  ones (`SMALL_TURN_USD`) whenever the month does, up to 3. A turn that failed having spent no more than that is tried
+  again the next night. Measured 20 and 21 Dec 2026: a drawn scene costs about $1.50 and everything else next to nothing
+  (graphics $0.90), so a drawing turn draws one scene (`drawOnly`; `studio3d` two) and the rest are animated text.
   Once the month's AI is spent the nights still run, without turns (`quiet(ai)` checks the cap only for AI steps).
   `sheet` tiles six frames of each export (a row each, 320×180) into one JPEG uploaded to the space; the step keeps
   `{assetId, url, rows}` and Operator → Nightly rehearsal shows it with the night's turns (`turnsLine`). Run now can
