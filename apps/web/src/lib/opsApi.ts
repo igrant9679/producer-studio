@@ -1,6 +1,6 @@
 // Client for the operations routes (contract: packages/core/src/operations.ts): a space's audit log (P-8) and the
 // operator tools (P-10). Kept beside lib/api.ts so the two change independently.
-import type { AuditEntry, BackupsView, CrashGroup, EndedMemberships, LiveSite, LibraryItemStatus, LibraryKind, OperatorJob, OperatorUser, OperatorUserDetail, OrphanScan, Page, PlatformAiProvider, PlatformAiSettings, RehearsalView, StorageUsageRow } from '@producer/core'
+import type { AuditEntry, BackupsView, CrashGroup, DemosView, EndedMemberships, LiveSite, LibraryItemStatus, LibraryKind, OperatorJob, OperatorUser, OperatorUserDetail, OrphanScan, Page, PlatformAiProvider, PlatformAiSettings, RehearsalView, StorageUsageRow } from '@producer/core'
 import { req } from './api'
 
 const enc = encodeURIComponent
@@ -50,6 +50,13 @@ export const opsApi = {
   /** Backups (step 37): the copies and restore checks, Back up now and Check a restore now. */
   backups: () => req<BackupsView>('GET', '/operator/backups'),
   backup: (kind: 'backup' | 'drill') => req<BackupsView>('POST', '/operator/backups/run', { kind }),
+
+  /** Demo videos (step 38): made by the server, watched and downloaded here, shown on the first screen by choice. */
+  demos: () => req<DemosView>('GET', '/operator/demos'),
+  makeDemos: (ids: string[]) => req<DemosView>('POST', '/operator/demos/make', { ids }),
+  stopDemos: () => req<DemosView>('POST', '/operator/demos/stop', {}),
+  demoRecording: (assetId: string) => req<DemosView>('PUT', '/operator/demos/recording', { assetId, agreed: true }),
+  showDemo: (id: string, shown: boolean) => req<DemosView>('PUT', `/operator/demos/${enc(id)}/shown`, { shown }),
 
   audit: (o: { q?: string; kind?: string; userId?: string; workspaceId?: string; cursor?: string } = {}) => req<Page<AuditEntry>>('GET', `/operator/audit${qs({ limit: 50, ...o })}`),
 }

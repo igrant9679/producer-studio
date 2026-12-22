@@ -7,7 +7,7 @@ import { ctx } from './context'
 import { jobs, rateWindows } from './db/schema'
 import { HttpError } from './http'
 import { monthStart, storageOf, sumUsage } from './services/metering'
-import { isRehearsalSpace } from './rehearsal/ids'
+import { isHouseSpace } from './services/house'
 
 function inWords(ms: number): string {
   const s = Math.max(1, Math.ceil(ms / 1000))
@@ -111,8 +111,8 @@ export async function assertAiTokens(workspaceId: string | undefined, userId: st
   if (ctx().config.mode !== 'cloud') return
   const from = monthStart()
   const metrics = ['ai.input_tokens', 'ai.output_tokens'] as const
-  // the nightly rehearsal's space has its own monthly limit in dollars (rehearsal/)
-  if (workspaceId && l.aiTokensPerMonthPerWorkspace && !isRehearsalSpace(workspaceId)) {
+  // Producer's own spaces have their own monthly limits in dollars (rehearsal/, demos/)
+  if (workspaceId && l.aiTokensPerMonthPerWorkspace && !isHouseSpace(workspaceId)) {
     const used = await sumUsage({ workspaceId, metrics: [...metrics], fromDay: from })
     if (used >= l.aiTokensPerMonthPerWorkspace)
       throw new HttpError(429, 'quota', `This space has used this month’s ${nf(l.aiTokensPerMonthPerWorkspace)} AI tokens. It starts again in ${inWords(untilNextMonth())}, or use your own key in Settings → AI.`)
@@ -165,7 +165,7 @@ export const QUEUED_KINDS: JobKind[] = ['export.render', 'ai.tts', 'ai.transcrib
 export async function assertQueueRoom(workspaceId: string) {
   if (ctx().config.mode !== 'cloud') return
   const { queuedJobsPerWorkspace: limit, jobMinutesPerMonthPerWorkspace: minutes } = ctx().config.limits
-  if (minutes && !isRehearsalSpace(workspaceId)) {
+  if (minutes && !isHouseSpace(workspaceId)) {
     const used = (await sumUsage({ workspaceId, metrics: ['job.ms'], fromDay: monthStart() })) / MINUTE
     if (used >= minutes) throw new HttpError(429, 'quota', `This space has used this month’s ${nf(minutes)} minutes of processing. It starts again in ${inWords(untilNextMonth())}.`)
   }
@@ -183,7 +183,7 @@ const gb = (b: number) => `${(b / 1024 ** 3).toFixed(b < 10 * 1024 ** 3 ? 1 : 0)
 /** Refuse an upload that would take the space past its storage limit. */
 export async function assertStorageRoom(workspaceId: string, addBytes: number) {
   const limit = ctx().config.limits.storageBytesPerWorkspace
-  if (ctx().config.mode !== 'cloud' || !limit || isRehearsalSpace(workspaceId)) return
+  if (ctx().config.mode !== 'cloud' || !limit || isHouseSpace(workspaceId)) return
   const used = (await storageOf([workspaceId])).get(workspaceId)?.bytes ?? 0
   if (used + Math.max(0, addBytes) > limit)
     throw new HttpError(413, 'quota', `This space is using ${gb(used)} of its ${gb(limit)} storage, so this file doesn’t fit. Delete clips or exports you no longer need.`)

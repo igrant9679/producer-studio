@@ -17,6 +17,7 @@ import { MakeShortsModal } from '../MakeShorts'
 import { setProducerHandoff } from '../producer/handoff'
 import { liveBus } from '../stores'
 import { Progress, useEditGate } from '../ui'
+import { SeeItDone } from './SeeItDone'
 import './onboarding.css'
 import './trial-line.css'
 
@@ -128,6 +129,7 @@ export function OnboardingChecklist() {
               </button>
             ))}
           </div>
+          <SeeItDone />
           {sample && (
             <div className="ps-onb-sample">
               <Film size={15} aria-hidden="true" />

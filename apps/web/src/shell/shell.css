@@ -180,8 +180,8 @@
   .ps-seg { max-width: 100%; }
   .ps-seg button { flex: 0 1 auto; min-width: 0; white-space: normal; text-align: center; justify-content: center; line-height: 1.15; padding: 4px 8px; }
 }
-.ps-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
-.ps-tabs button { position: relative; height: calc(var(--h-control) + 6px); padding: 0 14px; border: 0; background: transparent; color: var(--text-3); cursor: pointer; font-weight: 600; font-size: 0.875rem; display: inline-flex; gap: 8px; align-items: center; }
+.ps-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+.ps-tabs button { position: relative; height: calc(var(--h-control) + 6px); padding: 0 14px; border: 0; background: transparent; color: var(--text-3); cursor: pointer; font-weight: 600; font-size: 0.875rem; display: inline-flex; gap: 8px; align-items: center; white-space: nowrap; }
 .ps-tabs button:hover { color: var(--text); }
 .ps-tabs button.on { color: var(--text); }
 .ps-tabs button.on::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }

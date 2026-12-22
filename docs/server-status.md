@@ -1559,6 +1559,32 @@ it; the page fills in the kit on screen and the person presses Save changes. No 
   "Save as a rule" (source `website`). No AI, or a failure, gives a note and the rest still stands.
 - A reCAPTCHA badge in the corner of a full page no longer counts as a human check, for website recordings as well.
 
+### Producer shows itself (roadmap step 38, 22 Dec 2026)
+
+Operator → **Demo videos**: five videos of 30–60 s (clean up a recording, shorts, graphics over footage, a video from an
+idea, a brand kit from your website), each made by Producer doing the job on its own screens. No migration: state is
+`platform_settings` key `demos`; files are `demos/<id>/<at>/{video.mp4,poster.jpg,<part>.png}`.
+
+- **What each says and shows** is `core/demos.ts` (`DEMOS`: title, screen, result and end parts, one voice line each);
+  `buildDemoProject` lays it out as an ordinary project, on overlay tracks (the main track packs clips together).
+- **Making one** (`demos/make.ts`): the lines are spoken by the built-in voice; `demos/walks.ts` presses the app's own buttons,
+  found by the words on them, in a headless Chrome signed in as `u_demos` in `ws_demos`; the result is exported and played;
+  the video is exported at 1080p and put through the finish check. The screen is kept as stills, and the pointer, zooms and
+  fades are drawn afterwards (`demos/timeline.ts`), so waiting for a job is never in the video.
+- **A renamed button stops a demo** with the part it was on and a picture of the screen (`demos/<id>/stopped.png`); the video made
+  before stays. A demo is marked out of date when the files its screens come from change (`codeOf`).
+- **Order and cost**: one at a time, the brand kit first; it waits for members' jobs and for the rehearsal, and the rehearsal
+  waits for it. `DEMOS_MONTHLY_USD` (default 10) caps the server's AI for them. All five cost about $3.40, nearly all of it
+  the drawn scenes of the video from an idea.
+- **The recording** three of them use is uploaded on the page (1–10 minutes, wide, with sound) with a tick that the person in it
+  agrees to be in an advertisement. NASA's interviews, used by the rehearsal, can't be: NASA doesn't allow the likeness of its
+  astronauts or staff in advertising.
+- **Who sees them**: operators, until one is ticked "Show it on Producer's first screen". Then `GET /api/demos` and
+  `/api/demos/:id/{video,poster}` serve it to people signed in, and the first screen says "See it done". Nothing is public.
+- `ws_demos` is a house space like the rehearsal's (`services/house.ts`): not in Live site's numbers, nor held to a member's
+  limits. What the demos leave behind is deleted after a week, except each demo's own project. In lists of clips `u_demos` sees
+  only uploads, so leftovers don't show on screen.
+
 ## Known gaps
 
 (Reviewed 24 Nov 2026: entries proven by production since are gone. Production runs Postgres and S3 on Railway, and

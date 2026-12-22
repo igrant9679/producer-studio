@@ -1,0 +1,22 @@
+/* Operator → Demo videos, and "See it done" on a new space's first screen (roadmap step 38). */
+.ps-demos { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 14px; }
+.ps-demos > li { display: grid; grid-template-columns: minmax(240px, 380px) minmax(0, 1fr); gap: 18px; padding: 14px; align-items: start; }
+.ps-demos video, .ps-demo-none { width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; background: var(--bg-2); border: 1px solid var(--border); }
+.ps-demo-none { display: grid; place-content: center; justify-items: center; gap: 6px; color: var(--text-3); font-size: 0.8125rem; }
+.ps-demo-text { display: grid; gap: 7px; font-size: 0.8125rem; min-width: 0; }
+.ps-demo-text h3, .ps-demo-rec h3 { margin: 0; font-size: 0.9375rem; }
+.ps-demo-text p, .ps-demo-rec p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.ps-demo-do { flex-wrap: wrap; gap: 6px; }
+.ps-demo-bad { color: var(--danger-text); }
+.ps-demo-bad svg, .ps-demo-old svg, .ps-demo-rec p svg { vertical-align: -2px; }
+.ps-demo-rec, .ps-demo-running { padding: 14px; margin-top: 14px; display: grid; gap: 9px; font-size: 0.8125rem; justify-items: start; }
+.ps-demo-running > .ps-progress { justify-self: stretch; }
+.ps-demo-running > .muted { font-size: 0.75rem; }
+.ps-demo-rec ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 5px; line-height: 1.5; max-width: 74ch; }
+.ps-demo-rec summary, .ps-demo-text summary { cursor: pointer; }
+.ps-demo-agree { display: flex; align-items: center; gap: 8px; font-size: 0.8125rem; }
+.ps-demo-stills { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin-top: 8px; }
+.ps-demo-stills img { width: 100%; border-radius: 6px; border: 1px solid var(--border); display: block; }
+.ps-demo-watch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 0; font-size: 0.8125rem; }
+.ps-demo-player { width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; background: #000; display: block; }
+@media (max-width: 760px) { .ps-demos > li { grid-template-columns: minmax(0, 1fr); } }

@@ -502,6 +502,7 @@ export function startWorker(opts: { concurrency: number; quickConcurrency?: numb
     clearInterval(backingUp)
     // a release stops the night's rehearsal; its line says so
     await import('../rehearsal').then((r) => r.stopRehearsal('the server was stopped for a release')).catch(() => undefined)
+    await import('../demos').then((d) => d.stopDemos('the server was stopped for a release')).catch(() => undefined)
     // a deploy is not a failed attempt: the jobs go back in the queue first, then their processes are stopped
     const ids = runningJobIds()
     await requeueForShutdown(ids, workerId).catch((err) => log.warn('requeue on shutdown failed', { err }))

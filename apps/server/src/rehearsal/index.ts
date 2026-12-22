@@ -9,7 +9,7 @@ import path from 'node:path'
 import { and, desc, eq, inArray, lt } from 'drizzle-orm'
 import { REHEARSAL_HISTORY_DAYS, REHEARSAL_KEEP_DAYS, firstFailure, moneyRunsOut, nightLine, nightStatus, planNight, turnSchedule, REHEARSAL_STEP_TITLES, type RehearsalNight, type RehearsalPlan, type RehearsalScore, type RehearsalStep, type RehearsalTurnId, type RehearsalView } from '@producer/core'
 import { ctx } from '../context'
-import { assets, jobs, memberships, projects, rehearsalNights, workspaces } from '../db/schema'
+import { assets, jobs, projects, rehearsalNights } from '../db/schema'
 import { newId } from '../ids'
 import { log } from '../log'
 import { sendMail } from '../mail'
@@ -17,7 +17,7 @@ import { compose } from '../mail/messages'
 import { cancelJob } from '../jobs/queue'
 import { utcDay } from '../services/metering'
 import { Night, Pause, RECORDINGS_DIR, Stop, membersBusy, readRecordings, rehearsalSpentThisMonth, type NightControl } from './night'
-import { Caller, REHEARSAL_SPACE, ensureRehearsalSpace } from './space'
+import { Caller, REHEARSAL_SPACE, ensureRehearsalSpace, joinHouseSpace } from './space'
 import { turnCodes } from './code'
 
 /** How long after its hour a night may still start; and the most a night may take. */
@@ -62,7 +62,7 @@ const nextMonth = (now = Date.now()) => {
 /** The Operator page's view; the operator looking is made an owner of the space, so its videos open for them. */
 export async function rehearsalView(operatorId?: string): Promise<RehearsalView> {
   const c = ctx().config
-  if (operatorId) await joinSpace(operatorId)
+  if (operatorId) await joinHouseSpace(REHEARSAL_SPACE, operatorId)
   const off = rehearsalOff()
   const rows = await ctx().db.select().from(rehearsalNights).orderBy(desc(rehearsalNights.startedAt)).limit(REHEARSAL_KEEP_DAYS + 3)
   // every night kept, for each turn's place in the timetable and the month's rate of spending (step 36d)
@@ -85,13 +85,6 @@ export async function rehearsalView(operatorId?: string): Promise<RehearsalView>
     turns: turnSchedule({ day, nights: kept, codes: turnCodes() }).map((t) => ({ ...t, overdue: Number.isFinite(t.overdue) ? t.overdue : 1e9 })),
     runsOut: moneyRunsOut({ day: today, capUsd: c.rehearsal.monthlyUsd, spentUsd: monthUsd, nights: kept }),
   }
-}
-
-/** An operator made an owner of the rehearsal's space, once it exists. */
-async function joinSpace(userId: string) {
-  const db = ctx().db
-  const [ws] = await db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.id, REHEARSAL_SPACE)).limit(1)
-  if (ws) await db.insert(memberships).values({ workspaceId: REHEARSAL_SPACE, userId, role: 'owner', createdAt: Date.now() }).onConflictDoNothing()
 }
 
 /** The last finished night, in a word, for the health page (null: none yet, or switched off). */
@@ -134,6 +127,8 @@ export async function startRehearsal(by: string, o: { turns?: RehearsalTurnId[] 
     })
   return { id }
 }
+
+export const rehearsalRunning = () => !!current
 
 /** Stop the running night (an operator, or the server stopping for a release); its job is cancelled. */
 export function stopRehearsal(reason: string): boolean {
@@ -274,7 +269,8 @@ export async function rehearsalTick(now = Date.now()): Promise<void> {
   if (today) return
   const skip = (reason: string) =>
     db.insert(rehearsalNights).values({ id: newId('rh'), day, status: 'skipped', reason, steps: [], score: null, usd: 0, startedBy: 'schedule', startedAt: now, finishedAt: now }).onConflictDoNothing()
-  if (await membersBusy()) {
+  // a demo video being made (step 38) is waited for like a member's job
+  if ((await membersBusy()) || (await import('../demos')).demosRunning()) {
     if (now > opens + WINDOW_MS) await skip(`members’ jobs kept the server busy from ${String(c.hourUtc).padStart(2, '0')}:00 to ${String((c.hourUtc + 4) % 24).padStart(2, '0')}:00 UTC`)
     return
   }

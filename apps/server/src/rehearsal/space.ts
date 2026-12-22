@@ -15,39 +15,55 @@ export { REHEARSAL_SPACE, REHEARSAL_USER, isRehearsalSpace } from './ids'
 const EMAIL = 'nightly-rehearsal@producer.invalid'
 
 
+/** One of Producer's own spaces: the rehearsal's, or the demo videos' (step 38, demos/). */
+export interface HouseSpace {
+  spaceId: string
+  userId: string
+  email: string
+  name: string
+}
+export const ensureRehearsalSpace = () => ensureHouseSpace({ spaceId: REHEARSAL_SPACE, userId: REHEARSAL_USER, email: EMAIL, name: 'Nightly rehearsal' })
+
+/** An operator made an owner of one of those spaces, once it exists, so what is in it opens for them. */
+export async function joinHouseSpace(spaceId: string, userId: string) {
+  const db = ctx().db
+  const [ws] = await db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.id, spaceId)).limit(1)
+  if (ws) await db.insert(memberships).values({ workspaceId: spaceId, userId, role: 'owner', createdAt: Date.now() }).onConflictDoNothing()
+}
+
 /**
  * The account and the space, made the first time, with the server's own AI switched on for it (its AI has its own
- * monthly limit). The operators are owners of it too, so they can open what each night made.
+ * monthly limit). The operators are owners of it too, so they can open what was made there.
  */
-export async function ensureRehearsalSpace(): Promise<{ userId: string; workspaceId: string }> {
+export async function ensureHouseSpace(h: HouseSpace): Promise<{ userId: string; workspaceId: string }> {
   const db = ctx().db
   const now = Date.now()
   await db
     .insert(users)
     .values({
-      id: REHEARSAL_USER,
-      email: EMAIL,
-      name: 'Nightly rehearsal',
+      id: h.userId,
+      email: h.email,
+      name: h.name,
       passwordHash: `${UNSET_PASSWORD_PREFIX}${crypto.randomBytes(24).toString('base64url')}`,
       avatarColor: '#7c5cff',
       emailVerifiedAt: now,
       createdAt: now,
     })
     .onConflictDoNothing()
-  await db.insert(workspaces).values({ id: REHEARSAL_SPACE, name: 'Nightly rehearsal', personal: false, createdBy: REHEARSAL_USER, createdAt: now }).onConflictDoNothing()
+  await db.insert(workspaces).values({ id: h.spaceId, name: h.name, personal: false, createdBy: h.userId, createdAt: now }).onConflictDoNothing()
   const operators = ctx().config.operatorEmails.length
     ? await db.select({ id: users.id }).from(users).where(inArray(users.email, ctx().config.operatorEmails))
     : []
-  for (const userId of [REHEARSAL_USER, ...operators.map((o) => o.id)]) {
+  for (const userId of [h.userId, ...operators.map((o) => o.id)]) {
     const [m] = await db
       .select({ role: memberships.role })
       .from(memberships)
-      .where(and(eq(memberships.workspaceId, REHEARSAL_SPACE), eq(memberships.userId, userId)))
+      .where(and(eq(memberships.workspaceId, h.spaceId), eq(memberships.userId, userId)))
       .limit(1)
-    if (!m) await db.insert(memberships).values({ workspaceId: REHEARSAL_SPACE, userId, role: 'owner', createdAt: now }).onConflictDoNothing()
+    if (!m) await db.insert(memberships).values({ workspaceId: h.spaceId, userId, role: 'owner', createdAt: now }).onConflictDoNothing()
   }
-  await setBuiltinAi(REHEARSAL_SPACE, true, REHEARSAL_USER)
-  return { userId: REHEARSAL_USER, workspaceId: REHEARSAL_SPACE }
+  await setBuiltinAi(h.spaceId, true, h.userId)
+  return { userId: h.userId, workspaceId: h.spaceId }
 }
 
 /** What a route said when it refused (its own words), for the night's line. */
@@ -77,10 +93,15 @@ export class Caller {
   private constructor(private readonly token: string) {}
 
   static async open(userId = REHEARSAL_USER, hours = 8): Promise<Caller> {
+    return (await Caller.openWithToken(userId, hours)).call
+  }
+
+  /** The same, with the session's token: the demo videos sign a browser in with it (demos/screen.ts). */
+  static async openWithToken(userId: string, hours: number): Promise<{ call: Caller; token: string }> {
     const token = randomToken(32)
     const now = Date.now()
-    await ctx().db.insert(sessions).values({ id: sha256(token), userId, createdAt: now, expiresAt: now + hours * 3600_000, userAgent: 'Producer nightly rehearsal' })
-    return new Caller(token)
+    await ctx().db.insert(sessions).values({ id: sha256(token), userId, createdAt: now, expiresAt: now + hours * 3600_000, userAgent: userId === REHEARSAL_USER ? 'Producer nightly rehearsal' : 'Producer' })
+    return { call: new Caller(token), token }
   }
 
   async close() {

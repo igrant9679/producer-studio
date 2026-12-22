@@ -12,6 +12,8 @@ import { assets, auditLog, devices, jobs, memberships, sessions, users, workspac
 import { HttpError, body, invalid, notFound, requireRole } from '../http'
 import { rehearsalView, startRehearsal, stopRehearsal } from '../rehearsal'
 import { backupsView, startBackupWork } from '../services/backups'
+import { demoFile, demosView, setDemoRecording, showDemo, startDemos, stopDemos } from '../demos'
+import { serveObject } from '../media/serve'
 import { cancelJob, getJob, requeueJob } from '../jobs/queue'
 import { mailEnabled, sendMail } from '../mail'
 import { resetMail } from '../mail/messages'
@@ -359,6 +361,60 @@ operatorRoutes.post('/backups/run', async (c) => {
   if ('refused' in r) throw new HttpError(409, 'conflict', r.refused)
   await audit(c, { kind: kind === 'drill' ? 'operator.backup.drill' : 'operator.backup.run' })
   return c.json(await backupsView())
+})
+
+// ---------------- demo videos (roadmap step 38) ----------------
+
+/** The five demos: what is made, what it cost, whether its screens have changed since, and the recording they use. */
+operatorRoutes.get('/demos', async (c) => {
+  const u = requireOperator(c)
+  c.header('Cache-Control', 'no-store')
+  return c.json(await demosView(u.id))
+})
+
+/** Make one, or several one after another: `{ ids: [...] }`. In the background; it uses the server's AI. */
+operatorRoutes.post('/demos/make', async (c) => {
+  const u = requireOperator(c)
+  const b = (await c.req.json().catch(() => ({}))) as { ids?: unknown }
+  const ids = Array.isArray(b.ids) ? b.ids.filter((x): x is string => typeof x === 'string').slice(0, 10) : []
+  await startDemos(ids, u.id)
+  await audit(c, { kind: 'operator.demos.make', target: ids.join(', ') })
+  return c.json(await demosView(u.id))
+})
+
+operatorRoutes.post('/demos/stop', async (c) => {
+  const u = requireOperator(c)
+  if (!stopDemos('an operator stopped it')) throw new HttpError(409, 'conflict', 'No demo is being made.')
+  await audit(c, { kind: 'operator.demos.stop' })
+  return c.json(await demosView(u.id))
+})
+
+/** The recording three of them use: `{ assetId, agreed: true }`, agreed by the person in it. */
+operatorRoutes.put('/demos/recording', async (c) => {
+  const u = requireOperator(c)
+  const b = (await c.req.json().catch(() => ({}))) as { assetId?: unknown; agreed?: unknown }
+  if (typeof b.assetId !== 'string') throw new HttpError(400, 'invalid', 'Say which recording.')
+  if (b.agreed !== true) throw new HttpError(400, 'invalid', 'The person in it has to agree to be shown in an advertisement.')
+  await setDemoRecording(u.id, b.assetId)
+  await audit(c, { kind: 'operator.demos.recording', targetId: b.assetId })
+  return c.json(await demosView(u.id))
+})
+
+/** Show one on Producer's own first screen, or stop: `{ shown }`. Nothing goes on the website from here. */
+operatorRoutes.put('/demos/:id/shown', async (c) => {
+  const u = requireOperator(c)
+  const b = (await c.req.json().catch(() => ({}))) as { shown?: unknown }
+  const id = c.req.param('id')
+  await showDemo(u.id, id, b.shown === true)
+  await audit(c, { kind: 'operator.demos.show', targetId: id, data: { shown: b.shown === true } })
+  return c.json(await demosView(u.id))
+})
+
+/** A made demo's file: video, poster, or a screen's picture by its part. `?download=1` saves it. */
+operatorRoutes.on(['GET', 'HEAD'], '/demos/:id/:file', async (c) => {
+  requireOperator(c)
+  const f = await demoFile(c.req.param('id'), c.req.param('file'))
+  return serveObject(c, { key: f.key, contentType: f.contentType, ...(c.req.query('download') ? { filename: f.filename } : {}) }, { cache: 'private, max-age=3600' })
 })
 
 // ---------------- ended memberships (roadmap step 29) ----------------

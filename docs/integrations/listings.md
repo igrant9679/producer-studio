@@ -73,6 +73,8 @@ ChatGPT's rules have no such line. Not changed in the code: say which.
 Send at claude.ai/directory/manage → MCP connector (any paid plan).
 
 - **Slug**: `producer-studio`. It can't be changed later.
+- **Pictures and video**: Operator → Demo videos makes both. “Make shorts from a long recording” is the nearest to what the tools do; each
+  demo has its video, a poster and a picture of each screen (2880 × 1620) to download.
 - **Categories** (1 to 5): media or video, design, productivity, marketing: take the nearest the form offers.
 - **Use cases**: shorts from a long recording; cleaning up a recording; making a reviewer's changes; finding a moment in
   footage.

@@ -6,6 +6,7 @@ import * as z from 'zod/v4'
 import { type EmptyTrashResult, type TrashResult, type UploadTicket, followNames } from '@producer/core'
 import { type AppEnv, requireUser } from '../auth'
 import { ctx } from '../context'
+import { DEMO_SPACE, DEMO_USER } from '../demos/ids'
 import { assets } from '../db/schema'
 import { assetEditable, assetRecord, jobDto } from '../dto'
 import { changedMeanwhile, checkIfMatch, matchRequired } from '../etag'
@@ -263,6 +264,8 @@ assetRoutes.get('/', async (c) => {
   // the library, or (?trashed=1) the media trash
   const conds = [eq(assets.workspaceId, workspaceId), c.req.query('trashed') === '1' ? isNotNull(assets.trashedAt) : isNull(assets.trashedAt)]
   if (kind) conds.push(eq(assets.kind, kind))
+  // on the screens of the demo videos, only what was uploaded: not the clips and exports of the demos made before
+  if (u.id === DEMO_USER && workspaceId === DEMO_SPACE) conds.push(eq(assets.origin, 'upload'))
   const from = afterCursor(assets.createdAt, assets.id, after)
   if (from) conds.push(from)
   const rows = await ctx()

@@ -48,6 +48,8 @@ if (config.role === 'all' || config.role === 'api') {
 if (config.role === 'all' || config.role === 'worker') {
   // a rehearsal a restart cut short says so, and its jobs left in the queue go before the worker claims them
   await (await import('./rehearsal')).recoverRehearsal().catch((err) => log.warn('rehearsal recovery failed', { err }))
+  // and so do the jobs of a demo video that was being made
+  await (await import('./demos')).recoverDemos().catch((err) => log.warn('demo recovery failed', { err }))
   startWorker({ concurrency: config.workerConcurrency })
   // WORKER_STUCK_EXIT_MINUTES: a worker stuck that long exits so the platform restarts it
   ;(await import('./routes/health')).startWorkerWatchdog()

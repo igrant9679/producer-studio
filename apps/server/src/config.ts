@@ -110,6 +110,9 @@ export interface Config {
    * the most its AI may cost in a month on the server's key (default $20, the owner's choice on 16 Dec 2026).
    */
   rehearsal: { on: boolean; hourUtc: number; monthlyUsd: number }
+  /** The demo videos (roadmap step 38, demos/): the most their AI may cost in a month on the server's key
+   * (DEMOS_MONTHLY_USD, default $10; all five cost about $4). */
+  demosMonthlyUsd: number
   /**
    * Backups (roadmap step 37, services/backups.ts): cloud on Postgres only. BACKUPS=off switches them off;
    * BACKUP_HOUR_UTC is when the night's copy is made. BACKUP_S3_* is the second place they are kept (any S3-compatible
@@ -296,6 +299,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       hourUtc: Math.min(23, envInt(env, 'REHEARSAL_HOUR_UTC', 8)),
       monthlyUsd: env.REHEARSAL_MONTHLY_USD?.trim() ? Math.max(0, Number(env.REHEARSAL_MONTHLY_USD.trim()) || 0) : 20,
     },
+    demosMonthlyUsd: env.DEMOS_MONTHLY_USD?.trim() ? Math.max(0, Number(env.DEMOS_MONTHLY_USD.trim()) || 0) : 10,
     backups: {
       on: mode === 'cloud' && !/^(0|off|false|no)$/i.test(env.BACKUPS?.trim() ?? ''),
       hourUtc: Math.min(23, envInt(env, 'BACKUP_HOUR_UTC', 7)),

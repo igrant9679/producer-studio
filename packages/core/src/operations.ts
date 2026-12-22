@@ -75,6 +75,10 @@ export type AuditKind =
   | 'operator.rehearsal.stop'
   | 'operator.backup.run'
   | 'operator.backup.drill'
+  | 'operator.demos.make'
+  | 'operator.demos.stop'
+  | 'operator.demos.recording'
+  | 'operator.demos.show'
   | 'operator.space.deleted'
   // a membership website's provisioning (routes/provision.ts) and what it leads to
   | 'signin.link'

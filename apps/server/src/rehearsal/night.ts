@@ -28,7 +28,7 @@
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
-import { and, eq, gte, inArray, ne, sql } from 'drizzle-orm'
+import { and, eq, gte, inArray, ne, notInArray, sql } from 'drizzle-orm'
 import {
   REHEARSAL_EVERY_NIGHT,
   SHORT_SECONDS,
@@ -92,6 +92,7 @@ import { ctx } from '../context'
 import { jobs, spaceCorrections, spaceRules, usageDaily } from '../db/schema'
 import { log } from '../log'
 import { loadAsset, tmpDir } from '../services/assets'
+import { HOUSE_SPACES } from '../services/house'
 import { monthStart } from '../services/metering'
 import { probe } from '../media/process'
 import { runOk } from '../media/proc'
@@ -186,11 +187,11 @@ export function drawOnly(scenes: ScriptScene[], n: number, style: string, about?
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** What the space's AI has cost this month (usage rows priced), to take a step's cost as the difference. */
-async function spentThisMonth(): Promise<number> {
+export async function spentThisMonth(workspaceId = REHEARSAL_SPACE): Promise<number> {
   const rows = await ctx()
     .db.select({ metric: usageDaily.metric, subject: usageDaily.subject, amount: sql<number>`sum(${usageDaily.amount})` })
     .from(usageDaily)
-    .where(and(eq(usageDaily.workspaceId, REHEARSAL_SPACE), gte(usageDaily.day, monthStart()), inArray(usageDaily.metric, ['ai.input_tokens', 'ai.output_tokens', 'ai.cost_microusd'])))
+    .where(and(eq(usageDaily.workspaceId, workspaceId), gte(usageDaily.day, monthStart()), inArray(usageDaily.metric, ['ai.input_tokens', 'ai.output_tokens', 'ai.cost_microusd'])))
     .groupBy(usageDaily.metric, usageDaily.subject)
   return usageCost(rows.map((r) => ({ ...r, amount: Number(r.amount) })))
 }
@@ -201,7 +202,7 @@ export async function membersBusy(): Promise<boolean> {
   const [row] = await ctx()
     .db.select({ n: sql<number>`count(*)::int` })
     .from(jobs)
-    .where(and(ne(jobs.workspaceId, REHEARSAL_SPACE), inArray(jobs.status, ['queued', 'running']), ne(jobs.kind, 'voice.relay')))
+    .where(and(notInArray(jobs.workspaceId, HOUSE_SPACES), inArray(jobs.status, ['queued', 'running']), ne(jobs.kind, 'voice.relay')))
   return Number(row?.n ?? 0) > 0
 }
 
