@@ -669,7 +669,9 @@ export of a 20 s 1080p project at 720p draft ~50 s.
   picture is a clip at full opacity (not a fade, a dip or a freeze frame; still stretches minus black ones), silence only
   where 0.3 s+ of transcript words should be heard, clipping (peak ≥ -0.1 dBFS) and a mix under -24 or over -9 LUFS
   (those two fixed by exporting again with the loudness set). Up to 8 black or still stretches are looked at again in
-  their clip's proxy (or source): a source black or still there drops the finding. The result carries the export's
+  their clip: its proxy first, then, when that isn't, the file the export was made from (`renderMediaKey`; since 22 Dec
+  2026: a proxy's half-second keyframes flicker in a still picture, so a recorded website's hold was called a fault). A
+  clip black or still there drops the finding. The result carries the export's
   request (Export again), the framing of the project's recordings, `changedSince` and notes; no database change. Web:
   `editor/FinishCheck.tsx` (Export ready's Check this video, the export dialog's "Check it when it's done" →
   `startExport(..., {check})`, the previous exports' check button, the Exports page → `/edit/:id?check=<exportId>`,

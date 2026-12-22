@@ -16,13 +16,14 @@ import {
   isAudioFormat,
 } from '@producer/core'
 import fs from 'node:fs'
+import path from 'node:path'
 import { ctx } from '../context'
 import { assets, exportsTable, jobs } from '../db/schema'
 import { notFound } from '../http'
 import type { JobContext } from '../jobs/worker'
 import { log } from '../log'
 import { ffmpeg, ffmpegProgress } from '../media/proc'
-import { probe } from '../media/process'
+import { probe, renderMediaKey } from '../media/process'
 import { loadAsset, localSource, tmpDir } from '../services/assets'
 import { hydrateAssets, loadProjectRow } from '../services/projects'
 import { listenToJoins } from './listenJoins'
@@ -145,20 +146,26 @@ export async function exportCheckJob(jc: JobContext): Promise<FinishCheckResult>
       }
       jc.check()
     }
-    // a picture that is black or still in its source is meant: look at those stretches of the clips again
+    // a picture that is black or still in its source is meant: look at those stretches of the clips again, in the
+    // small proxy first, then in the file the export was made from (a proxy's keyframes flicker in a still picture)
     const drop = new Set<string>()
     const todo = sourceChecks.slice(0, SOURCE_CHECKS)
     if (sourceChecks.length > todo.length) notes.push(`${sourceChecks.length - todo.length} of the black or still stretches weren’t compared with their clips.`)
-    const files = new Map<string, string | null>()
+    const clips = new Map<string, typeof assets.$inferSelect | null>()
     for (const [k, c] of todo.entries()) {
       jc.progress(0.82 + (0.15 * k) / Math.max(1, todo.length), 'Comparing with the clips')
       try {
-        if (!files.has(c.assetId)) {
+        if (!clips.has(c.assetId)) {
           const a = (await ctx().db.select().from(assets).where(and(eq(assets.id, c.assetId), eq(assets.workspaceId, ex.workspaceId))).limit(1))[0]
-          files.set(c.assetId, a && a.status === 'ready' ? await localSource(a, work, a.proxyKey ?? a.sourceKey) : null)
+          clips.set(c.assetId, a && a.status === 'ready' ? a : null)
         }
-        const src = files.get(c.assetId)
-        if (src && (await sourceIsSo(src, c, jc.signal))) drop.add(c.findingId)
+        const a = clips.get(c.assetId)
+        if (!a) continue
+        const exported = renderMediaKey(a, request.quality === 'draft')
+        // each in its own folder: localSource names a download after the clip, whichever of its files it is
+        let so = await sourceIsSo(await localSource(a, path.join(work, 'proxy'), a.proxyKey ?? exported), c, jc.signal)
+        if (!so && a.proxyKey && a.proxyKey !== exported) so = await sourceIsSo(await localSource(a, path.join(work, 'exported'), exported), c, jc.signal)
+        if (so) drop.add(c.findingId)
       } catch (err) {
         if (jc.signal.aborted) throw err
         log.warn('finish check: a clip could not be compared', { err, assetId: c.assetId })
