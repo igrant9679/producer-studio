@@ -16,7 +16,7 @@ import { emitJob } from '../jobs/queue'
 import { CancelledError, type JobContext, QUICK_KINDS, workerState } from '../jobs/worker'
 import { log } from '../log'
 import { type ProbeResult, probe, renderMediaKey, sdrStillArgs } from '../media/process'
-import { ffmpeg, run } from '../media/proc'
+import { ffmpeg, run, type RunResult } from '../media/proc'
 import { type AssetRow, assetPrefix, createAssetFromFile, localSource, updateAsset } from '../services/assets'
 import { recordActivity } from '../services/activity'
 import { hydrateAssets, loadProjectRow } from '../services/projects'
@@ -565,20 +565,67 @@ export function renderArgs(dir: string, out: string, opts: { fps: number; qualit
   return args
 }
 
-export async function renderComposition(dir: string, out: string, opts: { fps: number; quality: ExportRequest['quality']; format: RenderFormat | 'png-sequence'; workers?: number; crf?: number; signal?: AbortSignal; progress?: (f: number) => void; project?: Project }) {
-  const args = renderArgs(dir, out, opts)
+/**
+ * How long the renderer may say nothing while it draws frames before it counts as stuck. It gives up on a frame itself
+ * after a minute, but then waits for its browser to close and its encoder to finish without any limit: on the live site
+ * three exports stood still like that in three days (23 and 25 Dec 2026), each for the 20 minutes a job is allowed.
+ */
+export const RENDER_QUIET_MS = 3 * 60_000
+const RENDER_TRIES = 2
+
+/** Run the renderer once; `quiet` when it was stopped because it stood still while drawing. */
+async function runRender(args: string[], env: NodeJS.ProcessEnv, o: { dir: string; quietMs: number; signal?: AbortSignal; progress?: (f: number) => void }): Promise<RunResult | 'quiet'> {
   let buf = ''
+  let at = 0
+  let heard = Date.now()
+  let quiet = false
+  const ac = new AbortController()
+  const stop = () => ac.abort()
+  o.signal?.addEventListener('abort', stop, { once: true })
+  if (o.signal?.aborted) stop()
+  const timer = setInterval(() => {
+    // drawing is a quarter to four fifths of its bar; reading long footage before that says little for a long time
+    if (at < 0.25 || at >= 0.8 || Date.now() - heard < o.quietMs) return
+    quiet = true
+    stop()
+  }, Math.min(5000, o.quietMs / 4))
+  try {
+    return await run(process.execPath, args, {
+      cwd: o.dir,
+      env,
+      signal: ac.signal,
+      onStdout: (s) => {
+        heard = Date.now()
+        buf = (buf + stripAnsi(s)).slice(-4000)
+        const f = parseRenderProgress(buf)
+        if (f === undefined) return
+        at = f
+        o.progress?.(f)
+      },
+      onStderr: () => void (heard = Date.now()),
+    })
+  } catch (err) {
+    if (quiet && !o.signal?.aborted) return 'quiet'
+    throw err
+  } finally {
+    clearInterval(timer)
+    o.signal?.removeEventListener('abort', stop)
+  }
+}
+
+export async function renderComposition(dir: string, out: string, opts: { fps: number; quality: ExportRequest['quality']; format: RenderFormat | 'png-sequence'; workers?: number; crf?: number; signal?: AbortSignal; progress?: (f: number) => void; project?: Project; quietMs?: number; cli?: string }) {
+  const args = renderArgs(dir, out, opts)
+  // tests stand in for the renderer
+  if (opts.cli) args[0] = opts.cli
   const gate = ffmpegGate(dir)
-  const r = await run(process.execPath, args, {
-    cwd: dir,
-    env: { ...hfEnv(), ...gate },
-    signal: opts.signal,
-    onStdout: (s) => {
-      buf = (buf + stripAnsi(s)).slice(-4000)
-      const f = parseRenderProgress(buf)
-      if (f !== undefined) opts.progress?.(f)
-    },
-  })
+  let r: RunResult | 'quiet' = 'quiet'
+  for (let n = 1; r === 'quiet'; n++) {
+    r = await runRender(args, { ...hfEnv(), ...gate }, { dir, quietMs: opts.quietMs ?? RENDER_QUIET_MS, signal: opts.signal, progress: opts.progress })
+    if (r !== 'quiet') break
+    log.warn('export: the renderer stood still while drawing and was stopped', { try: n, of: RENDER_TRIES, format: opts.format, workers: opts.workers })
+    if (n >= RENDER_TRIES) throw new HttpError(503, 'server', 'The renderer stopped partway, twice. Export it again.')
+    fs.rmSync(out, { recursive: true, force: true, maxRetries: 3 })
+  }
   const tried = gate.PS_FFMPEG_LOG ? gateFailures(gate.PS_FFMPEG_LOG) : []
   if (r.code !== 0 || !fs.existsSync(out)) {
     // the spinner's frames (one line each, joined by carriage returns) would push out what went wrong

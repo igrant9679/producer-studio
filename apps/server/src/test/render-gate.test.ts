@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { SERVER_ROOT } from '../config'
 import { HttpError } from '../http'
 import { publicJobError, rawJobError } from '../jobs/errors'
-import { extractionBytes, extractionFailure, extractionSlots, ffmpegGate, ffmpegSaid, freeBytes, gateFailures } from '../render/export'
+import { extractionBytes, extractionFailure, extractionSlots, ffmpegGate, ffmpegSaid, freeBytes, gateFailures, renderComposition } from '../render/export'
 import { setup } from './helpers'
 
 beforeAll(async () => {
@@ -205,4 +205,51 @@ describe('what the export says and checks', () => {
     if (process.platform === 'win32') expect(env).toEqual({})
     else expect(fs.readFileSync(env.HYPERFRAMES_FFMPEG_PATH!, 'utf8')).toMatch(/^#!\/bin\/sh\nexec .*hf-ffmpeg\.mjs' "\$@"\n$/)
   })
+})
+
+describe('a renderer that gets stuck', () => {
+  /** Draws, then says nothing and never ends, for its first `stuck` runs; `at`: how far its bar gets before that. */
+  function fakeRenderer(stuck: number, at = 48) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ps-stuck-'))
+    const cli = path.join(dir, 'cli.mjs')
+    fs.writeFileSync(
+      cli,
+      [
+        "import fs from 'node:fs'",
+        `const count = ${JSON.stringify(path.join(dir, 'count'))}`,
+        "const n = (fs.existsSync(count) ? Number(fs.readFileSync(count, 'utf8')) : 0) + 1",
+        'fs.writeFileSync(count, String(n))',
+        `console.log('  ████░░░░  ${at}%  Streaming frame 50/120')`,
+        `if (n <= ${stuck}) setInterval(() => undefined, 1000)`,
+        "else setTimeout(() => { fs.writeFileSync(process.argv[process.argv.indexOf('-o') + 1], 'a video'); console.log('  ████████  100%  Done') }, 100)",
+      ].join('\n'),
+    )
+    const out = path.join(dir, 'out.mp4')
+    const tries = () => Number(fs.readFileSync(path.join(dir, 'count'), 'utf8'))
+    const render = (o: { signal?: AbortSignal; quietMs?: number } = {}) => renderComposition(dir, out, { fps: 30, quality: 'standard', format: 'mp4', cli, quietMs: 1500, ...o })
+    return { out, tries, render }
+  }
+
+  it('is stopped and started again', async () => {
+    const f = fakeRenderer(1)
+    await f.render()
+    expect(f.tries()).toBe(2)
+    expect(fs.readFileSync(f.out, 'utf8')).toBe('a video')
+  }, 20_000)
+
+  it('is given up on the second time, in words for the person', async () => {
+    const f = fakeRenderer(9)
+    const err = await f.render().catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(HttpError)
+    expect(publicJobError('export.render', err)).toContain('stopped partway, twice')
+    expect(f.tries()).toBe(2)
+  }, 20_000)
+
+  it('is left alone while it reads the footage, which can be quiet for long; a cancel still ends it', async () => {
+    const f = fakeRenderer(9, 10)
+    const ac = new AbortController()
+    setTimeout(() => ac.abort(), 3500)
+    await expect(f.render({ signal: ac.signal, quietMs: 800 })).rejects.toThrow(/cancel/i)
+    expect(f.tries()).toBe(1)
+  }, 20_000)
 })
