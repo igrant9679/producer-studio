@@ -4,6 +4,7 @@ import {
   DEMO_FRAME,
   DEMO_IDEA,
   DEMO_LEAD,
+  DEMO_KIT_COLOURS,
   DEMO_LOOK,
   DEMO_MAX_SECONDS,
   DEMO_RESULT_SECONDS,
@@ -94,6 +95,10 @@ describe('words and look', () => {
     expect(look.body).toBe('Poppins')
     expect(demoLook(null, FONTS)).toEqual(DEMO_LOOK)
     expect(demoContrast(DEMO_LOOK.accent, DEMO_LOOK.canvas)).toBeGreaterThan(4.5)
+    // the kit worn before the site is read: its accent and its words read on its main colour, and the look keeps its violet
+    expect(demoContrast(DEMO_KIT_COLOURS[1]!, DEMO_KIT_COLOURS[0]!)).toBeGreaterThan(4.5)
+    expect(demoContrast(DEMO_KIT_COLOURS[2]!, DEMO_KIT_COLOURS[0]!)).toBeGreaterThan(10)
+    expect(demoLook({ colors: DEMO_KIT_COLOURS, fonts: { headline: 'Inter', body: 'Inter' } }, FONTS)).toEqual(DEMO_LOOK)
     expect(demoContrast(DEMO_LOOK.ink, DEMO_LOOK.canvas)).toBeGreaterThan(10)
   })
 })

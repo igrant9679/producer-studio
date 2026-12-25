@@ -216,6 +216,34 @@ describe('what members see', () => {
     expect(await names(O.client)).toContain('Demo screen: idea')
   })
 
+  it('the demos’ browser reaches a bucket only through this server; a member still goes straight to it', async () => {
+    const { Caller } = await import('../rehearsal/space')
+    const { token } = await Caller.openWithToken('u_demos', 1)
+    const D = Object.assign(Object.create(Object.getPrototypeOf(O.client)), O.client, { cookie: `ps_session=${token}` }) as Client
+    const store = ctx().storage
+    const was = { presignPut: store.presignPut, presignGet: store.presignGet }
+    store.presignPut = async (key) => `https://bucket.test/put/${key}`
+    store.presignGet = async (key) => `https://bucket.test/get/${key}`
+    try {
+      const png = new Uint8Array([137, 80, 78, 71])
+      const ticket = async (c: Client, workspaceId: string) => (await c.json('POST', '/api/uploads', { workspaceId, filename: 'logo.png', mime: 'image/png', size: png.length })).body as { assetId: string; url: string }
+      const own = await ticket(D, DEMO_SPACE)
+      expect(own.url).toBe(`/api/uploads/${own.assetId}/data`)
+      expect((await D.req('PUT', own.url, png, { 'content-type': 'image/png' })).status).toBe(200)
+      expect((await ticket(M.client, M.workspaceId)).url).toMatch(/^https:\/\/bucket\.test\/put\//)
+      // the operator looking at the demos' space is on the website's own address
+      expect((await ticket(O.client, DEMO_SPACE)).url).toMatch(/^https:\/\/bucket\.test\/put\//)
+      // what it plays, too: a colour look and a level are worked out in the browser, which another origin forbids
+      await ctx().db.update(assets).set({ status: 'ready' }).where(eq(assets.id, own.assetId))
+      const played = await D.req('GET', `/api/media/${own.assetId}/source`)
+      expect(played.status).toBe(200)
+      expect(new Uint8Array(await played.arrayBuffer())).toEqual(png)
+      expect((await O.client.req('GET', `/api/media/${own.assetId}/source`)).status).toBe(302)
+    } finally {
+      Object.assign(store, was)
+    }
+  })
+
   it('the demos’ space isn’t counted on Live site, nor held to a member’s limits', async () => {
     const { liveSite } = await import('../services/liveSite')
     const counts = async () => JSON.stringify((await liveSite()).weeks.map(({ from, to, ...w }) => (void [from, to], w)))

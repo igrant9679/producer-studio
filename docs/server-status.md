@@ -1584,6 +1584,10 @@ idea, a brand kit from your website), each made by Producer doing the job on its
 - `ws_demos` is a house space like the rehearsal's (`services/house.ts`): not in Live site's numbers, nor held to a member's
   limits. What the demos leave behind is deleted after a week, except each demo's own project. In lists of clips `u_demos` sees
   only uploads, so leftovers don't show on screen.
+- **The demos' browser opens the server as `127.0.0.1`**, which the bucket's CORS refuses (as it should). So what `u_demos`
+  uploads and plays goes through the server, not by signed links (`routes/assets.ts`). Found on the live site on 25 Dec: the
+  brand kit's logo wasn't uploaded and the demo stopped at "Save changes". A stopped demo now also gives the last error
+  Producer showed while it waited.
 
 ## Known gaps
 

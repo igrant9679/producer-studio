@@ -138,11 +138,14 @@ export class Screen {
   /** Wait for it, however long the job behind it takes. Not in the video. `or`: what ends the wait as a failure. */
   async until(t: Target, o: { minutes?: number; or?: Target } = {}) {
     const end = Date.now() + (o.minutes ?? 0.5) * 60_000
+    // an error Producer shows is gone in seconds, long before the wait is over: kept, to say what went wrong
+    let error = ''
     for (;;) {
       this.stopped()
       if (await this.sees(t)) return void (await this.settle())
+      error = String(await this.page.evaluate(`(document.querySelector('.toast.error')?.innerText ?? '').replace(/\\s+/g, ' ').trim().slice(0, 220)`).catch(() => '')) || error
       if (o.or && (await this.sees(o.or))) throw new Error(`Producer said ${said(o.or)} where ${said(t)} was expected: ${await this.words()}`)
-      if (Date.now() > end) throw new Error(`${said(t)} didn’t come up on the screen. It showed: ${await this.words()}${this.pageError ? ` (the page reported: ${this.pageError})` : ''}`)
+      if (Date.now() > end) throw new Error(`${said(t)} didn’t come up on the screen.${error ? ` Producer said: ${error}` : ''} It showed: ${await this.words()}${this.pageError ? ` (the page reported: ${this.pageError})` : ''}`)
       await nap(500)
     }
   }

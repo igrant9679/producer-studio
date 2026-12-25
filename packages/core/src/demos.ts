@@ -147,6 +147,8 @@ export const DEMO_IDEA = {
 export const DEMO_SITE = 'meyousocial.com'
 /** The colour of the website the brand kit demo makes the main one, when it finds it there. */
 export const DEMO_MAIN = '#111827'
+/** The kit the demos' space wears until that demo has read the site: main, accent, words on it, also there. */
+export const DEMO_KIT_COLOURS = [DEMO_MAIN, '#F97352', '#FFFFFF', '#6D28D9']
 
 // ---- timing ----
 

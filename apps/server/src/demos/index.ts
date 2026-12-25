@@ -4,7 +4,7 @@
 // platform_settings; the files are in storage under demos/.
 import path from 'node:path'
 import { and, eq, inArray, ne } from 'drizzle-orm'
-import { DEMOS, DEMO_LOOK, demoBlocked, demoOf, demoRecordingProblem, type AssetRecord, type BrandKitDoc, type DemoFailed, type DemoId, type DemoMade, type DemosView, type ShownDemo } from '@producer/core'
+import { DEMOS, DEMO_KIT_COLOURS, DEMO_LOOK, demoBlocked, demoOf, demoRecordingProblem, type AssetRecord, type BrandKitDoc, type DemoFailed, type DemoId, type DemoMade, type DemosView, type ShownDemo } from '@producer/core'
 import { SERVER_ROOT } from '../config'
 import { ctx } from '../context'
 import { assets, jobs, platformSettings, projects } from '../db/schema'
@@ -221,7 +221,7 @@ async function wearTheBrand() {
   const call = await Caller.open(DEMO_USER, 1)
   try {
     const kit = await call.json<BrandKitDoc>('GET', `/api/workspaces/${DEMO_SPACE}/brand`)
-    if (!kit.colors.length || kit.name === 'My brand') await call.json('PUT', `/api/workspaces/${DEMO_SPACE}/brand`, { name: 'MeYouSocial', colors: [DEMO_LOOK.accent, '#E5482F', DEMO_LOOK.ink], fonts: { headline: DEMO_LOOK.headline, body: DEMO_LOOK.body } })
+    if (!kit.colors.length || kit.name === 'My brand') await call.json('PUT', `/api/workspaces/${DEMO_SPACE}/brand`, { name: 'MeYouSocial', colors: DEMO_KIT_COLOURS, fonts: { headline: DEMO_LOOK.headline, body: DEMO_LOOK.body } })
   } finally {
     await call.close().catch(() => undefined)
   }

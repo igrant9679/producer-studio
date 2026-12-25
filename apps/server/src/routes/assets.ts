@@ -109,6 +109,12 @@ uploadRoutes.post('/', async (c) => {
   return c.json(await uploadTicket(row, b.size, b.multipart, b.partMb))
 })
 
+/**
+ * The demo videos' own browser opens this server as 127.0.0.1, an address the bucket's CORS rightly refuses: what its
+ * account uploads goes through this server (and what it plays comes through it, below).
+ */
+const throughServer = (row: Pick<AssetRow, 'createdBy' | 'workspaceId'>) => row.createdBy === DEMO_USER && row.workspaceId === DEMO_SPACE
+
 /** Where the file goes: one signed PUT, or (`multipart`, P-5) a resumable upload in parts. */
 async function uploadTicket(row: AssetRow, size: number, multipart?: boolean, partMb?: number): Promise<UploadTicket> {
   const storage = ctx().storage
@@ -120,7 +126,7 @@ async function uploadTicket(row: AssetRow, size: number, multipart?: boolean, pa
   // sent in one piece this time: parts of an earlier try are no longer needed
   const old = await sessionOf(id)
   if (old) await dropSession(old)
-  return storage.presignPut
+  return storage.presignPut && !throughServer(row)
     ? { assetId: id, url: await storage.presignPut(key, mime, { size }), method: 'PUT', headers: { 'content-type': mime } }
     : { assetId: id, url: `/api/uploads/${id}/data`, method: 'PUT', headers: { 'content-type': mime } }
 }
@@ -506,5 +512,6 @@ mediaRoutes.on(['GET', 'HEAD'], '/:assetId/:variant', async (c) => {
     void recordUsage([{ workspaceId: row.workspaceId, userId: u.id, metric: 'export.downloads', amount: 1 }]).catch(() => undefined)
   }
   // the editor fetch()es the waveform: through this server, not a redirect to a bucket that may not allow CORS
-  return serveObject(c, target, variant === 'waveform' ? { redirect: false } : {})
+  // and so does everything the demo videos' browser plays: a colour look or a level can't be drawn from another origin
+  return serveObject(c, target, variant === 'waveform' || u.id === DEMO_USER ? { redirect: false } : {})
 })
