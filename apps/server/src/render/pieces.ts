@@ -180,8 +180,10 @@ export function pieceCommands(piece: DrawnPiece, o: PieceOptions): PiecePlan {
   // footage nothing touches stays a decoded JPEG; anything else becomes one again at the end
   let space: 'jpeg' | 'yuv' | 'rgb' = 'rgb'
   let n = 1
+  // each reader and the filters size themselves for every core they can see (48 on the live site) unless told
+  const one = ['-threads', '1']
   const overlay = (list: string) => {
-    inputs.push('-f', 'concat', '-safe', '0', '-i', list)
+    inputs.push(...one, '-f', 'concat', '-safe', '0', '-i', list)
     graph.push(
       `[${tail}]${space === 'yuv' ? 'null' : TO_YUV}[b${n}]`,
       `[${n}:v]scale=out_range=pc:out_color_matrix=bt601:${SWS},format=yuva444p[p${n}]`,
@@ -198,11 +200,11 @@ export function pieceCommands(piece: DrawnPiece, o: PieceOptions): PiecePlan {
     const from = piece.at - piece.before / o.fps
     const count = piece.count + piece.before
     read = [
-      ...(from > 0 ? ['-ss', from.toFixed(6)] : []), '-i', s.file, '-map', '0:v:0', '-an',
+      ...(o.threads ? ['-threads', String(o.threads), '-filter_threads', String(o.threads)] : []), ...(from > 0 ? ['-ss', from.toFixed(6)] : []), '-i', s.file, '-map', '0:v:0', '-an',
       '-vf', [...s.colours, `fps=${o.fps}`, `tpad=stop_mode=clone:stop=${count}`].join(','),
       '-frames:v', String(count), '-q:v', '2', '-c:v', 'mjpeg', '-f', 'image2pipe', '-',
     ]
-    inputs.push('-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(o.fps), '-i', '-')
+    inputs.push(...one, '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(o.fps), '-i', '-')
     const rects = piece.rects.map((r) => ({ x: r.x * o.scale, y: r.y * o.scale, w: r.w * o.scale, h: r.h * o.scale }))
     const place = placeFilters(rects, piece.covers, piece.fill, o.size)
     graph.push(`[0:v]${piece.before ? `trim=start_frame=${piece.before},setpts=PTS-STARTPTS,` : ''}${place.join(',')}[v]`)
@@ -222,21 +224,71 @@ export function pieceCommands(piece: DrawnPiece, o: PieceOptions): PiecePlan {
     overlay(o.lists[0])
   }
   graph.push(`[${tail}]${space === 'jpeg' ? '' : `${AS_JPEG},`}${FROM_JPEG}[out]`)
-  return { read, write: [...inputs, '-filter_complex', graph.join(';'), '-map', '[out]', '-frames:v', String(piece.count), ...encoderArgs(o.quality, o.fps, o.threads), o.out] }
+  return { read, write: [...(o.threads ? ['-filter_complex_threads', String(o.threads)] : []), ...inputs, '-filter_complex', graph.join(';'), '-map', '[out]', '-frames:v', String(piece.count), ...encoderArgs(o.quality, o.fps, o.threads), o.out] }
 }
 
-/** Run a piece: one ffmpeg, or one reading into another. */
-export async function runPiece(plan: PiecePlan, dir: string, signal?: AbortSignal): Promise<void> {
+/**
+ * How long a piece may go without another frame before its ffmpeg counts as stuck, and how often it is tried. On the live
+ * site an ffmpeg putting pictures together now and then never ended (23 and 25 Dec 2026: five exports of eighteen), and
+ * nothing watched it: the export stood still until the 20 minutes a job is allowed.
+ */
+export const PIECE_QUIET_MS = 60_000
+const PIECE_TRIES = 2
+
+/** Run a piece, once more when its ffmpeg gets stuck. */
+export async function runPiece(plan: PiecePlan, dir: string, signal?: AbortSignal, o: { quietMs?: number } = {}): Promise<void> {
+  for (let n = 1; ; n++) {
+    const ac = new AbortController()
+    const stop = () => ac.abort()
+    signal?.addEventListener('abort', stop, { once: true })
+    if (signal?.aborted) stop()
+    let frame = ''
+    let moved = Date.now()
+    let stuck = false
+    let rest = ''
+    // ffmpeg goes on reporting while it stands still: only another frame counts
+    const report = (s: string) => {
+      const lines = (rest + s).split('\n')
+      rest = lines.pop()!
+      for (const l of lines) {
+        const f = /^frame=\s*(\d+)/.exec(l)?.[1]
+        if (f === undefined || f === frame) continue
+        frame = f
+        moved = Date.now()
+      }
+    }
+    const quietMs = o.quietMs ?? PIECE_QUIET_MS
+    const timer = setInterval(() => {
+      if (Date.now() - moved < quietMs) return
+      stuck = true
+      stop()
+    }, Math.min(5000, quietMs / 4))
+    try {
+      return await runOnce(plan, dir, ac.signal, report)
+    } catch (err) {
+      if (!stuck || signal?.aborted) throw err
+      log.warn('export: the ffmpeg of a piece stood still and was stopped', { try: n, of: PIECE_TRIES, piece: plan.write.at(-1), frame: Number(frame || 0) })
+      if (n >= PIECE_TRIES) throw new Error(`ffmpeg stood still at frame ${frame || 0} of a piece, ${PIECE_TRIES} times`)
+    } finally {
+      clearInterval(timer)
+      signal?.removeEventListener('abort', stop)
+    }
+  }
+}
+
+/** One ffmpeg, or one reading into another; `report` hears the writer's progress. */
+async function runOnce(plan: PiecePlan, dir: string, signal: AbortSignal, report: (s: string) => void): Promise<void> {
   const base = ['-hide_banner', '-loglevel', 'error', '-y']
+  const progress = ['-progress', 'pipe:1', '-nostats']
   if (!plan.read) {
-    await runOk(engineFfmpeg(), [...base, '-nostdin', ...plan.write], { cwd: dir, signal }, 'ffmpeg')
+    await runOk(engineFfmpeg(), [...base, '-nostdin', ...progress, ...plan.write], { cwd: dir, signal, onStdout: report }, 'ffmpeg')
     return
   }
   if (signal?.aborted) throw new CancelledError()
   await new Promise<void>((resolve, reject) => {
     const opts = { cwd: dir, env: childEnv(process.env), windowsHide: true, detached: process.platform !== 'win32' } as const
     const from = spawn(engineFfmpeg(), [...base, '-nostdin', ...plan.read!], { ...opts, stdio: ['ignore', 'pipe', 'pipe'] })
-    const to = spawn(engineFfmpeg(), [...base, ...plan.write], { ...opts, stdio: ['pipe', 'ignore', 'pipe'] })
+    const to = spawn(engineFfmpeg(), [...base, ...progress, ...plan.write], { ...opts, stdio: ['pipe', 'pipe', 'pipe'] })
     const said = ['', '']
     const codes: Array<number | undefined> = [undefined, undefined]
     let failed: unknown
@@ -258,6 +310,7 @@ export async function runPiece(plan: PiecePlan, dir: string, signal?: AbortSigna
     // either side may go first
     to.stdin.on('error', () => undefined)
     from.stdout.on('error', () => undefined)
+    to.stdout.on('data', (b: Buffer) => report(b.toString()))
     from.stderr.on('data', (b: Buffer) => (said[0] = (said[0] + b.toString()).slice(-2000)))
     to.stderr.on('data', (b: Buffer) => (said[1] = (said[1] + b.toString()).slice(-2000)))
     ;[from, to].forEach((c, i) => {

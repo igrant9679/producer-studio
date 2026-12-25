@@ -1588,12 +1588,15 @@ idea, a brand kit from your website), each made by Producer doing the job on its
   uploads and plays goes through the server, not by signed links (`routes/assets.ts`). Found on the live site on 25 Dec: the
   brand kit's logo wasn't uploaded and the demo stopped at "Save changes". A stopped demo now also gives the last error
   Producer showed while it waited.
-- **An export whose renderer stands still** is started again (`render/export.ts`, `RENDER_QUIET_MS`): three minutes without
-  another frame while it draws, once; the second time it fails and says so. Frames are what counts (`renderPulse`), not
-  words: HyperFrames prints "stage still running" every two minutes even when it is stuck, and the first guard (live on
-  25 Dec) took that for life and never fired. Reading footage and encoding aren't judged. Why it gets stuck isn't known: live
-  exports stood still on 23 and 25 Dec, four of them on the 25th. The log line "the renderer stands still while drawing" has
-  the last things it said. `render-stuck.real.test.ts` makes the real renderer hang.
+- **An export that stands still.** Five of the last 18 exports on the live site by 25 Dec stood still until the 20-minute
+  stop. The percentages three of them stopped at, against what each part of an export counts for, name the part: an ffmpeg
+  that lays drawn pictures together into a piece (`runPiece`, `render/pieces.ts`), with the browser's work done. A piece is
+  now stopped after a minute without another frame (`PIECE_QUIET_MS`) and made again, once; then the export is made whole.
+  Its readers and filters also keep to the piece's threads: they started one for every core they saw (48), as the
+  extractions had before 18 Nov. That this is what stopped them is likely, not proven: it was never seen here.
+- **A renderer that stands still** is started again too (`render/export.ts`, `RENDER_QUIET_MS`): three minutes without another
+  frame while it draws, once. Frames count, not words: HyperFrames prints "stage still running" every two minutes even
+  when it is stuck. `render-stuck.real.test.ts` makes the real renderer hang; the live site hasn't been seen to.
 
 ## Known gaps
 

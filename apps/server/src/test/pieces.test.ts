@@ -2,9 +2,11 @@
 // on real recordings is in docs/server-status.md → "Faster exports"; here, the parts each piece is built from, and
 // the check a server makes of its own ffmpeg before it makes exports this way.
 import fs from 'node:fs'
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ffmpeg } from '../media/proc'
 import { frameCount, worthParts } from '../render/passes'
 import { checkPieces, countFrames, encoderArgs, ffColour, lineExpr, pictureList, pieceCommands, placeFilters, runPiece } from '../render/pieces'
@@ -107,6 +109,68 @@ describe('pieces made by this machine’s ffmpeg', () => {
     const mean = [...Buffer.concat(bytes)].reduce((s, v) => s + v, 0) / 64
     expect(Math.abs(mean - 120)).toBeLessThan(6)
   }, 120_000)
+})
+
+describe('an ffmpeg that stands still', () => {
+  const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ps-still-'))
+  // twenty pictures, then nothing, with the line left open: ffmpeg waits for ever, and goes on reporting its last frame
+  let server: http.Server
+  let still: string[] = []
+  beforeAll(async () => {
+    await setup()
+    const some = path.join(dir(), 'some.mjpeg')
+    await ffmpeg(['-f', 'lavfi', '-i', 'color=c=black:s=64x64:r=30', '-frames:v', '20', some])
+    server = http.createServer((_, res) => void res.write(fs.readFileSync(some)))
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+    still = ['-f', 'mjpeg', '-framerate', '30', '-i', `http://127.0.0.1:${(server.address() as AddressInfo).port}/`, ...out]
+  }, 120_000)
+  afterAll(() => {
+    server?.closeAllConnections()
+    server?.close()
+  })
+  const input = ['-f', 'lavfi', '-i', 'color=c=black:s=64x64:r=30:d=2']
+  const out = [...encoderArgs('draft', 30, 2), 'out.mp4']
+  const good = [...input, ...out]
+
+  it('is stopped and the piece made again', async () => {
+    const d = dir()
+    let runs = 0
+    await runPiece({ get write() { return runs++ ? good : still } }, d, undefined, { quietMs: 2000 })
+    expect(await countFrames(path.join(d, 'out.mp4'))).toBe(60)
+  }, 60_000)
+
+  it('is given up on the second time, so the export is made whole', async () => {
+    await expect(runPiece({ write: still }, dir(), undefined, { quietMs: 1500 })).rejects.toThrow(/stood still at frame \d+ of a piece, 2 times/)
+  }, 60_000)
+
+  it('is watched the same when it reads footage from another', async () => {
+    const read = [...input, '-frames:v', '60', '-c:v', 'mjpeg', '-f', 'image2pipe', '-']
+    const from = ['-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', '30', '-i', '-']
+    const d = dir()
+    await runPiece({ read, write: [...from, ...out] }, d, undefined, { quietMs: 5000 })
+    expect(await countFrames(path.join(d, 'out.mp4'))).toBe(60)
+    await expect(runPiece({ read, write: still }, d, undefined, { quietMs: 1500 })).rejects.toThrow(/stood still/)
+  }, 60_000)
+
+  it('is left alone while it gets on, however slowly', async () => {
+    const d = dir()
+    // sixty frames over some five seconds, a frame or two at a time
+    await runPiece({ write: ['-readrate', '0.3', ...input, ...out] }, d, undefined, { quietMs: 2500 })
+    expect(await countFrames(path.join(d, 'out.mp4'))).toBe(60)
+  }, 60_000)
+
+  it('a cancel ends it at once, and it isn’t tried again', async () => {
+    const ac = new AbortController()
+    setTimeout(() => ac.abort(), 700)
+    await expect(runPiece({ write: still }, dir(), ac.signal, { quietMs: 30_000 })).rejects.toThrow(/cancel/i)
+  }, 60_000)
+
+  it('no part of a piece starts more threads than it is given', () => {
+    const o = { fps: 30, scale: 1, size: { w: 64, h: 64 }, quality: 'draft' as const, out: 'out.mp4', lists: ['a.txt'], cubes: [], threads: 2, background: '#000000' }
+    const { write } = pieceCommands({ kind: 'still', from: 0, count: 30, pictures: [{ picture: 0, frames: 30 }] } as never, o)
+    expect(write.slice(0, 2)).toEqual(['-filter_complex_threads', '2'])
+    expect(write.join(' ')).toContain('-threads 1 -f concat')
+  })
 })
 
 describe('pieces kept between exports', () => {

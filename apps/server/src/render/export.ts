@@ -567,8 +567,8 @@ export function renderArgs(dir: string, out: string, opts: { fps: number; qualit
 
 /**
  * How long the renderer may go without another frame while it draws before it counts as stuck. It gives up on a frame
- * itself after a minute, but then waits for its browser to close and its encoder to finish without any limit: on the live
- * site exports stood still like that on 23 and 25 Dec 2026, each until the 20 minutes a job is allowed.
+ * itself after a minute, but then waits for its browser to close and its encoder to finish without any limit. (The exports
+ * that stood still on the live site in Dec 2026 were a piece's ffmpeg, not this: PIECE_QUIET_MS in pieces.ts.)
  */
 export const RENDER_QUIET_MS = 3 * 60_000
 const RENDER_TRIES = 2
