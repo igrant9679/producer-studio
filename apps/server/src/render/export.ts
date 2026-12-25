@@ -566,27 +566,63 @@ export function renderArgs(dir: string, out: string, opts: { fps: number; qualit
 }
 
 /**
- * How long the renderer may say nothing while it draws frames before it counts as stuck. It gives up on a frame itself
- * after a minute, but then waits for its browser to close and its encoder to finish without any limit: on the live site
- * three exports stood still like that in three days (23 and 25 Dec 2026), each for the 20 minutes a job is allowed.
+ * How long the renderer may go without another frame while it draws before it counts as stuck. It gives up on a frame
+ * itself after a minute, but then waits for its browser to close and its encoder to finish without any limit: on the live
+ * site exports stood still like that on 23 and 25 Dec 2026, each until the 20 minutes a job is allowed.
  */
 export const RENDER_QUIET_MS = 3 * 60_000
 const RENDER_TRIES = 2
 
+/**
+ * Listens to what the renderer prints. While it draws, only another frame means it is getting anywhere: it goes on saying
+ * "stage still running" every two minutes whatever happens. Getting ready for the first frame, anything it says but that
+ * counts. The rest of its work (reading footage, encoding, putting the file together) can be quiet for long: not judged.
+ */
+export function renderPulse(): { hear(chunk: string, stream?: 'out' | 'err'): boolean; drawing(): boolean; said(): string } {
+  const rest = { out: '', err: '' }
+  let bar = ''
+  let frames = ''
+  let last: string[] = []
+  const framing = () => /\bframe \d+\/\d+/i.test(bar)
+  const drawing = () => framing() || /Starting frame capture/i.test(bar)
+  return {
+    /** True when this moved it on. */
+    hear(chunk, stream = 'out') {
+      const lines = (rest[stream] + stripAnsi(chunk)).split(/[\r\n]+/)
+      rest[stream] = lines.pop()!.slice(-8000)
+      let moved = false
+      for (const line of lines.map((l) => l.trim()).filter(Boolean)) {
+        last = [...last, line.slice(0, 400)].slice(-6)
+        const b = /\d{1,3}%\s+[A-Z].*/.exec(line)?.[0] ?? bar
+        const n = /"framesCompleted"\s*:\s*(\d+)/.exec(line)?.[1] ?? frames
+        if (b !== bar || n !== frames || (!framing() && !/"heartbeatIndex"/.test(line))) moved = true
+        bar = b
+        frames = n
+      }
+      return moved
+    },
+    drawing,
+    said: () => last.join(' | '),
+  }
+}
+
 /** Run the renderer once; `quiet` when it was stopped because it stood still while drawing. */
 async function runRender(args: string[], env: NodeJS.ProcessEnv, o: { dir: string; quietMs: number; signal?: AbortSignal; progress?: (f: number) => void }): Promise<RunResult | 'quiet'> {
   let buf = ''
-  let at = 0
   let heard = Date.now()
   let quiet = false
+  const pulse = renderPulse()
+  const hear = (s: string, stream: 'out' | 'err') => {
+    if (pulse.hear(s, stream)) heard = Date.now()
+  }
   const ac = new AbortController()
   const stop = () => ac.abort()
   o.signal?.addEventListener('abort', stop, { once: true })
   if (o.signal?.aborted) stop()
   const timer = setInterval(() => {
-    // drawing is a quarter to four fifths of its bar; reading long footage before that says little for a long time
-    if (at < 0.25 || at >= 0.8 || Date.now() - heard < o.quietMs) return
+    if (!pulse.drawing() || Date.now() - heard < o.quietMs) return
     quiet = true
+    log.warn('export: the renderer stands still while drawing', { said: pulse.said() })
     stop()
   }, Math.min(5000, o.quietMs / 4))
   try {
@@ -595,18 +631,17 @@ async function runRender(args: string[], env: NodeJS.ProcessEnv, o: { dir: strin
       env,
       signal: ac.signal,
       onStdout: (s) => {
-        heard = Date.now()
+        hear(s, 'out')
         buf = (buf + stripAnsi(s)).slice(-4000)
         const f = parseRenderProgress(buf)
         if (f === undefined) return
-        at = f
         o.progress?.(f)
       },
-      onStderr: () => void (heard = Date.now()),
+      onStderr: (s) => hear(s, 'err'),
     })
-  } catch (err) {
+  } catch (e) {
     if (quiet && !o.signal?.aborted) return 'quiet'
-    throw err
+    throw e
   } finally {
     clearInterval(timer)
     o.signal?.removeEventListener('abort', stop)

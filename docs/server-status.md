@@ -1588,10 +1588,12 @@ idea, a brand kit from your website), each made by Producer doing the job on its
   uploads and plays goes through the server, not by signed links (`routes/assets.ts`). Found on the live site on 25 Dec: the
   brand kit's logo wasn't uploaded and the demo stopped at "Save changes". A stopped demo now also gives the last error
   Producer showed while it waited.
-- **An export whose renderer stands still** is started again (`render/export.ts`, `RENDER_QUIET_MS`): three minutes without a
-  word while it draws frames, once; the second time it fails and says so. HyperFrames gives up on a frame after a minute, but
-  then waits for Chrome and its encoder with no limit: three live exports stood still until the 20-minute stop (rehearsals of
-  23 and 25 Dec, the first idea demo). Which of the two it is isn't known; the log line is "the renderer stood still".
+- **An export whose renderer stands still** is started again (`render/export.ts`, `RENDER_QUIET_MS`): three minutes without
+  another frame while it draws, once; the second time it fails and says so. Frames are what counts (`renderPulse`), not
+  words: HyperFrames prints "stage still running" every two minutes even when it is stuck, and the first guard (live on
+  25 Dec) took that for life and never fired. Reading footage and encoding aren't judged. Why it gets stuck isn't known: live
+  exports stood still on 23 and 25 Dec, four of them on the 25th. The log line "the renderer stands still while drawing" has
+  the last things it said. `render-stuck.real.test.ts` makes the real renderer hang.
 
 ## Known gaps
 

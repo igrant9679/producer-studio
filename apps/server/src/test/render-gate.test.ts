@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { SERVER_ROOT } from '../config'
 import { HttpError } from '../http'
 import { publicJobError, rawJobError } from '../jobs/errors'
-import { extractionBytes, extractionFailure, extractionSlots, ffmpegGate, ffmpegSaid, freeBytes, gateFailures, renderComposition } from '../render/export'
+import { extractionBytes, extractionFailure, extractionSlots, ffmpegGate, ffmpegSaid, freeBytes, gateFailures, renderComposition, renderPulse } from '../render/export'
 import { setup } from './helpers'
 
 beforeAll(async () => {
@@ -208,8 +208,8 @@ describe('what the export says and checks', () => {
 })
 
 describe('a renderer that gets stuck', () => {
-  /** Draws, then says nothing and never ends, for its first `stuck` runs; `at`: how far its bar gets before that. */
-  function fakeRenderer(stuck: number, at = 48) {
+  /** Draws, then says nothing and never ends, for its first `stuck` runs; `bar`: the last its bar says before that. */
+  function fakeRenderer(stuck: number, bar = '48%  Streaming frame 50/120') {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ps-stuck-'))
     const cli = path.join(dir, 'cli.mjs')
     fs.writeFileSync(
@@ -219,8 +219,11 @@ describe('a renderer that gets stuck', () => {
         `const count = ${JSON.stringify(path.join(dir, 'count'))}`,
         "const n = (fs.existsSync(count) ? Number(fs.readFileSync(count, 'utf8')) : 0) + 1",
         'fs.writeFileSync(count, String(n))',
-        `console.log('  ████░░░░  ${at}%  Streaming frame 50/120')`,
-        `if (n <= ${stuck}) setInterval(() => undefined, 1000)`,
+        `console.log('  ████░░░░  ${bar}')`,
+        // as HyperFrames does: it goes on saying that it is still running, on both streams, with the frames it had
+        "const beat = (i) => `[INFO] [Render:trace] ${JSON.stringify({ phase: 'capture_streaming', heartbeatIndex: i, framesCompleted: 50, message: 'stage still running' })}`",
+        'let i = 0',
+        `if (n <= ${stuck}) setInterval(() => { console.log(beat(++i)); console.error('[memory] sampled ' + i) }, 200)`,
         "else setTimeout(() => { fs.writeFileSync(process.argv[process.argv.indexOf('-o') + 1], 'a video'); console.log('  ████████  100%  Done') }, 100)",
       ].join('\n'),
     )
@@ -237,6 +240,34 @@ describe('a renderer that gets stuck', () => {
     expect(fs.readFileSync(f.out, 'utf8')).toBe('a video')
   }, 20_000)
 
+  it('is told from one that draws slowly by the frames it has done, not by what it says', () => {
+    const p = renderPulse()
+    const beat = (i: number, frames: number) => `[INFO] [Render:trace] {"phase":"capture_streaming","heartbeatIndex":${i},"framesCompleted":${frames},"message":"stage still running"}\n`
+    p.hear('  ██  10%  Extracting video frames\n')
+    expect(p.drawing()).toBe(false)
+    // getting ready for the first frame: anything but the heartbeat counts
+    expect(p.hear('  ██████  25%  Starting frame capture\n')).toBe(true)
+    expect(p.drawing()).toBe(true)
+    expect(p.hear('[initSession:screenshot] page.goto start (1ms)\n', 'err')).toBe(true)
+    p.hear(beat(1, 0), 'err')
+    expect(p.hear(beat(1, 0), 'err')).toBe(false)
+    expect(p.hear('  ███████  48%  Streaming frame 50/120\n')).toBe(true)
+    expect(p.drawing()).toBe(true)
+    expect(p.hear('  ███████  48%  Streaming frame 50/120\n')).toBe(false)
+    expect(p.hear(beat(2, 50), 'err')).toBe(true)
+    expect(p.hear(beat(3, 50), 'err')).toBe(false)
+    // a line that comes in two halves, with the other stream between them, is one line
+    const [a, b] = [beat(4, 50).slice(0, 40), beat(4, 50).slice(40)]
+    expect([p.hear(a, 'err'), p.hear('[memory] sampled\n'), p.hear(b, 'err')]).toEqual([false, false, false])
+    expect(p.hear(beat(5, 53), 'err')).toBe(true)
+    // the last frame is still drawing: closing the browser and the encoder is where it has no limit of its own
+    expect(p.hear('  ███████  80%  Streaming frame 120/120\n')).toBe(true)
+    expect(p.drawing()).toBe(true)
+    expect(p.said()).toContain('Streaming frame 120/120')
+    expect(p.hear('  ████████  90%  Assembling final video\n')).toBe(true)
+    expect(p.drawing()).toBe(false)
+  })
+
   it('is given up on the second time, in words for the person', async () => {
     const f = fakeRenderer(9)
     const err = await f.render().catch((e: unknown) => e)
@@ -245,8 +276,8 @@ describe('a renderer that gets stuck', () => {
     expect(f.tries()).toBe(2)
   }, 20_000)
 
-  it('is left alone while it reads the footage, which can be quiet for long; a cancel still ends it', async () => {
-    const f = fakeRenderer(9, 10)
+  it.each(['10%  Extracting video frames', '75%  Encoding video'])('is left alone at %s, which can be quiet for long; a cancel still ends it', async (bar) => {
+    const f = fakeRenderer(9, bar)
     const ac = new AbortController()
     setTimeout(() => ac.abort(), 3500)
     await expect(f.render({ signal: ac.signal, quietMs: 800 })).rejects.toThrow(/cancel/i)
