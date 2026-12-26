@@ -370,7 +370,7 @@ describe('the tools', () => {
     const all = agentTools('edit')
     const read = agentTools('read')
     expect(read.every((t) => t.annotations.readOnlyHint)).toBe(true)
-    expect(read.map((t) => t.name)).toEqual(['get_space', 'list_projects', 'get_timeline', 'get_transcript', 'list_recordings', 'search_footage', 'get_recording_lines', 'get_job', 'list_exports', 'get_post', 'get_results', 'list_recipes', 'get_review_notes', 'find_guide', 'get_names'])
+    expect(read.map((t) => t.name)).toEqual(['get_space', 'list_projects', 'get_timeline', 'get_transcript', 'list_recordings', 'search_footage', 'get_recording_lines', 'get_job', 'list_exports', 'get_post', 'get_results', 'get_rough_cut', 'list_recipes', 'get_review_notes', 'find_guide', 'get_names'])
     for (const name of Object.keys(TOOL_SCHEMAS)) expect(all.some((t) => t.name === name)).toBe(name !== 'offer_rule')
     for (const t of all) {
       expect(t.inputSchema.type).toBe('object')
@@ -382,7 +382,7 @@ describe('the tools', () => {
     // nothing that deletes a project or media, invites, pays or changes settings
     expect(all.filter((t) => /project|media|recording|space/.test(t.name)).map((t) => t.name)).toEqual(['get_space', 'list_projects', 'list_recordings', 'get_recording_lines', 'create_project', 'add_media', 'transcribe_recording'])
     const listed = await old('tools/list', undefined, { key: readKey })
-    expect(listed.body.result.tools).toHaveLength(15)
+    expect(listed.body.result.tools).toHaveLength(16)
     const refused = await tool('split_at', { projectId: 'x', time: 1 }, readKey)
     expect(refused).toMatchObject({ isError: true })
     expect(refused.text).toMatch(/only reads/)

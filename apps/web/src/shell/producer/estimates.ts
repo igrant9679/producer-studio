@@ -1,7 +1,7 @@
 // How long Producer's steps take, roughly (A-7): told before a step starts and while it runs. Rules of thumb from what
 // each step does on the server (transcription about 4× faster than real time, a voice a third of its length, AI
 // clips minutes), shown as an estimate, never a promise.
-import { estimateCost, is3dDrawingStyle, isBlenderStyle, isLottieStyle, type ScriptScene } from '@producer/core'
+import { drawnTokens, estimateCost, is3dDrawingStyle, isBlenderStyle, isLottieStyle, type ScriptScene } from '@producer/core'
 import { isIdea, narrationSeconds, readyAssetIds, type WizardState } from './wizardLogic'
 
 /** Seconds to transcribe what still needs it and write the script. */
@@ -42,27 +42,7 @@ export function drawnSeconds(style: string | undefined): number {
 /** Drawings the next assembly has to make: scenes drawn before (code and clip) are reused. */
 export const freshDrawings = (scenes: ScriptScene[]): number => scenes.filter((sc) => sc.visual?.kind === 'drawn' && !(sc.visual.code && sc.visual.assetId)).length
 
-/** A 3D scene's tokens while the model thought at its own default (before 14 Nov 2026): what the other styles are scaled from. */
-const DEFAULT_EFFORT_3D = { input: 80_000, output: 90_000 }
-
-/**
- * Tokens one drawing takes (writing the code, then up to three looks at its own frames, each answer with the model's
- * thinking).
- *
- * 3D (three.js): 80,000 in and 55,000 out. Measured at medium effort on the live site on 15 Nov 2026: three studio3d
- * scenes on claude-fable-5-2 took 10 requests, 221,054 tokens in and 123,016 out ($6.69 at list price), so about
- * 74,000 in and 41,000 out a scene. That is one run, and a scene that needs a fix or a third look takes more: the
- * output stays about a third above the measurement (three such scenes then read as roughly $8.50, not the $13 the
- * default-effort figures gave).
- *
- * 2D and motion-graphics code is shorter; neither they nor Blender have a measurement at medium effort, so they keep
- * the figures scaled from the default-effort 3D scene.
- */
-export function drawnTokens(style: string | undefined): { input: number; output: number } {
-  if (is3dDrawingStyle(style)) return { input: 80_000, output: 55_000 }
-  const k = isBlenderStyle(style) ? 1 : isLottieStyle(style) ? 0.35 : 0.55
-  return { input: Math.round(DEFAULT_EFFORT_3D.input * k), output: Math.round(DEFAULT_EFFORT_3D.output * k) }
-}
+export { drawnTokens }
 
 /** Roughly what the scenes still to draw cost on this model (0: nothing to draw, or a provider with no price, like the Claude app's own plan). */
 export function estimateDrawnCost(scenes: ScriptScene[], o: { drawingStyle?: string; provider: string; model: string }): { scenes: number; each: number; total: number } {

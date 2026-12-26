@@ -22,7 +22,7 @@ export const LIVE_GROUPS: ReadonlyArray<{ id: string; title: string; kinds: read
     title: 'Editing a recording',
     kinds: ['ai.recording.cut', 'media.voice', 'ai.recording.shorts', 'ai.recording.graphics', 'ai.recording.picture', 'media.conversation', 'recipe.run'],
   },
-  { id: 'idea', title: 'Videos from an idea', kinds: ['ai.produce.script', 'ai.produce.assemble'] },
+  { id: 'idea', title: 'Videos from an idea', kinds: ['ai.produce.script', 'ai.produce.rough', 'ai.produce.assemble'] },
   { id: 'export', title: 'Exports', kinds: ['export.render', 'export.check', 'export.look'] },
   { id: 'post', title: 'Posting', kinds: ['ai.export.post', 'ai.export.thumbs', 'ai.export.pictures', 'publisher.send', 'publisher.pictures'] },
 ]

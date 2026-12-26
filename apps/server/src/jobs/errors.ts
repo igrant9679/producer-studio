@@ -23,6 +23,7 @@ const WHAT: Record<string, string> = {
   'ai.transcribe': 'The transcription',
   'ai.tts': 'The voiceover',
   'ai.produce.script': 'Producer AI',
+  'ai.produce.rough': 'The rough cut',
   'ai.produce.assemble': 'Producer AI',
   'media.scenes': 'Finding scene changes',
   'media.stabilise': 'Stabilising',

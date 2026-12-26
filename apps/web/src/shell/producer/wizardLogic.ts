@@ -2,15 +2,21 @@
 import { videoParts, PRODUCE_LIMITS, type ProducerMeta, type ProjectDocResponse, type RuleSuggestion, type ScriptScene } from '@producer/core'
 
 export type Brief = NonNullable<ProducerMeta['brief']>
-export type StepId = 'upload' | 'brief' | 'generate' | 'review' | 'assemble'
+export type StepId = 'upload' | 'brief' | 'generate' | 'review' | 'rough' | 'assemble'
 
 export const STEPS: Array<{ id: StepId; label: string; hint: string }> = [
   { id: 'upload', label: 'Start', hint: 'Recordings or an idea' },
   { id: 'brief', label: 'Brief', hint: 'Audience, look & voice' },
   { id: 'generate', label: 'Write', hint: 'Plan & script' },
   { id: 'review', label: 'Review', hint: 'Edit the script' },
+  { id: 'rough', label: 'Rough cut', hint: 'Watch it first' },
   { id: 'assemble', label: 'Assemble', hint: 'Narrate & cut' },
 ]
+
+/** The steps of this video: a rough cut comes before a video made from an idea (step 39); footage is its own picture. */
+export function stepsFor(s: Pick<WizardState, 'brief'>): typeof STEPS {
+  return isIdea(s) ? STEPS : STEPS.filter((x) => x.id !== 'rough')
+}
 
 export interface WizardAsset {
   localId: string
@@ -43,7 +49,7 @@ export interface WizardState {
   transcribed: string[]
   run: {
     status: 'idle' | 'running' | 'error' | 'done'
-    phase?: 'create' | 'transcribe' | 'script' | 'assemble'
+    phase?: 'create' | 'transcribe' | 'script' | 'rough' | 'assemble'
     message?: string
     progress?: number
     error?: string
@@ -57,6 +63,8 @@ export interface WizardState {
   /** Brief and script edits saved to the project (ai.brief, ai.script) as they're typed. */
   draft?: { state: 'pending' | 'saving' | 'saved' | 'error'; error?: string }
   assembledVersion?: number
+  /** The voices on the scenes were made for a rough cut: nothing has been assembled from this script yet. */
+  roughed?: boolean
   /** draftKey() of what the last assembly was made from: later edits aren't in the video until it's assembled again. */
   assembledFrom?: string
   /** What assembly did differently from the script (a visual that couldn't be made and what stands in for it), with why. */
@@ -286,6 +294,7 @@ export function canAdvance(s: WizardState, step: StepId = s.step): { ok: boolean
     }
     case 'generate':
       return s.scenes.length ? { ok: true } : { ok: false, reason: 'The script is not ready yet' }
+    case 'rough':
     case 'review': {
       const r = validateScenes(s.scenes, !videoParts(s.brief).narration)
       if (r) return { ok: false, reason: r }
@@ -298,7 +307,7 @@ export function canAdvance(s: WizardState, step: StepId = s.step): { ok: boolean
 
 /** Furthest step the user may jump to via the stepper. */
 export function maxReachableStep(s: WizardState): number {
-  const order: StepId[] = ['upload', 'brief', 'generate', 'review', 'assemble']
+  const order = stepsFor(s).map((x) => x.id)
   let i = 0
   while (i < order.length - 1 && canAdvance(s, order[i]).ok) i++
   // Generate is a process step; if a script exists the user can hop straight to review.
@@ -307,7 +316,7 @@ export function maxReachableStep(s: WizardState): number {
 
 /** Whether the stepper (or the browser's Back and Forward) may show `step` now. Writing is a process, not a page. */
 export function canShowStep(s: WizardState, step: StepId): boolean {
-  const i = STEPS.findIndex((x) => x.id === step)
+  const i = stepsFor(s).findIndex((x) => x.id === step)
   return s.run.status !== 'running' && i >= 0 && i <= maxReachableStep(s) && step !== 'generate' && !(step === 'assemble' && !s.scenes.length)
 }
 
@@ -315,6 +324,11 @@ export function canShowStep(s: WizardState, step: StepId): boolean {
 export function stepFromSearch(q: URLSearchParams): StepId {
   const v = q.get('step')
   return STEPS.some((x) => x.id === v) ? (v as StepId) : 'upload'
+}
+
+/** This script was made into a video before (so another assembly can go into a copy, and a scene can be narrated again there). */
+export function assembledOnce(s: Pick<WizardState, 'assembledVersion' | 'scenes' | 'roughed'>): boolean {
+  return s.assembledVersion !== undefined || (!s.roughed && s.scenes.some((sc) => !!sc.voice))
 }
 
 export function moveScene(scenes: ScriptScene[], from: number, to: number): ScriptScene[] {
@@ -382,7 +396,7 @@ export function stateFromProject(res: ProjectDocResponse): WizardState {
   })
   const brief: Brief = ai.brief ?? { ...defaultBrief(), title: summary.name }
   const status = ai.status
-  const step: StepId = status === 'assembled' ? 'assemble' : scenes.length ? 'review' : assets.length || brief.source === 'idea' ? 'brief' : 'upload'
+  const step: StepId = status === 'assembled' ? 'assemble' : scenes.length ? (ai.rough && brief.source === 'idea' ? 'rough' : 'review') : assets.length || brief.source === 'idea' ? 'brief' : 'upload'
   return {
     step,
     projectId: summary.id,
@@ -394,5 +408,6 @@ export function stateFromProject(res: ProjectDocResponse): WizardState {
     transcribed: status && status !== 'draft' ? [...ids] : [],
     run: status === 'assembled' ? { status: 'done', phase: 'assemble', message: 'Video assembled' } : { status: 'idle' },
     draft: { state: 'saved' },
+    ...(ai.rough && status !== 'assembled' ? { roughed: true } : {}),
   }
 }

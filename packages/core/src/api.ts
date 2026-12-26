@@ -427,7 +427,7 @@ export interface LineUpRequest {
 // GET /api/events?workspaceId=         -> text/event-stream, events: `job` (Job), `asset` (AssetRecord), `project`
 //   ({id, version, deleted?}: created, saved, renamed, trashed/restored, template flag, deleted), `workspace`
 //   ({id, name?, deleted, members?, brand?}: renamed, deleted, members changed, brand kit saved), `sync`
-export type JobKind = 'asset.process' | 'ai.transcribe' | 'ai.tts' | 'ai.produce.script' | 'ai.produce.assemble' | 'export.render' | 'voice.relay' | 'voicestudio.install' | 'voicestudio.task' | 'media.scenes' | 'media.stabilise' | 'media.denoise' | 'media.bgremove' | 'media.track' | 'media.conversation' | 'media.smooth' | 'media.sketch' | 'asset.copy' | 'library.make' | 'library.custom' | 'project.music' | 'ai.recording.cut' | 'ai.recording.shorts' | 'recipe.run' | 'media.voice' | 'ai.recording.graphics' | 'ai.recording.picture' | 'ai.recording.picture.render' | 'export.check' | 'export.look' | 'media.website' | 'brand.site' | 'media.import' | 'media.cutaway' | 'ai.record.script' | 'ai.captions.translate' | 'ai.dub' | 'publisher.send' | 'ai.export.post' | 'ai.export.thumbs' | 'ai.export.pictures' | 'publisher.pictures'
+export type JobKind = 'asset.process' | 'ai.transcribe' | 'ai.tts' | 'ai.produce.script' | 'ai.produce.rough' | 'ai.produce.assemble' | 'export.render' | 'voice.relay' | 'voicestudio.install' | 'voicestudio.task' | 'media.scenes' | 'media.stabilise' | 'media.denoise' | 'media.bgremove' | 'media.track' | 'media.conversation' | 'media.smooth' | 'media.sketch' | 'asset.copy' | 'library.make' | 'library.custom' | 'project.music' | 'ai.recording.cut' | 'ai.recording.shorts' | 'recipe.run' | 'media.voice' | 'ai.recording.graphics' | 'ai.recording.picture' | 'ai.recording.picture.render' | 'export.check' | 'export.look' | 'media.website' | 'brand.site' | 'media.import' | 'media.cutaway' | 'ai.record.script' | 'ai.captions.translate' | 'ai.dub' | 'publisher.send' | 'ai.export.post' | 'ai.export.thumbs' | 'ai.export.pictures' | 'publisher.pictures'
 export type JobStatus = 'queued' | 'running' | 'done' | 'error' | 'cancelled'
 
 export interface Job<R = unknown> {
@@ -607,6 +607,35 @@ export interface ProduceAssembleRequest {
   intoCopy?: boolean
   /** Scene ids to narrate again with a fresh take, even where a voice for the same words exists (A-7). */
   renarrate?: string[]
+}
+
+// POST /api/ai/produce/rough ProduceRoughRequest -> Job<{ scenes, notes? }>: the video with its voice, music and free pictures,
+// and a sketch where a picture, clip or drawing would cost money (step 39, roughCut.ts). 409 { details: { reason:
+// 'rough' | 'assembling', jobId } } while one is being made. GET /api/ai/produce/rough?projectId= -> RoughCutView | null
+export interface ProduceRoughRequest {
+  projectId: string
+  scenes: ScriptScene[]
+  brief: NonNullable<ProducerMeta['brief']>
+  /** 'plain': no AI at all (stand-in sketches; stock as the library ranks it). */
+  sketch?: 'ai' | 'plain'
+  /** Scene ids to narrate again with a fresh take. */
+  renarrate?: string[]
+}
+
+// POST /api/ai/produce/revise ProduceReviseRequest -> ProduceRevised: one scene changed as a comment asks (not saved)
+export interface ProduceReviseRequest {
+  projectId: string
+  brief: NonNullable<ProducerMeta['brief']>
+  scenes: ScriptScene[]
+  sceneId: string
+  comment: string
+  /** Seconds into the scene. */
+  at?: number
+}
+export interface ProduceRevised {
+  scene: ScriptScene
+  /** What was changed, in a sentence. */
+  changed: string
 }
 
 // GET /api/ai/produce/:projectId/script-versions -> ScriptVersion[]: the brief and script as the project's saved

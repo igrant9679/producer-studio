@@ -14,6 +14,7 @@ import { JOB_LABELS } from './util'
 
 const DONE: Partial<Record<Job['kind'], string>> = {
   'ai.produce.script': 'Producer AI wrote the script',
+  'ai.produce.rough': 'Your rough cut is ready to watch',
   'ai.produce.assemble': 'Your Producer AI video is ready',
   'ai.transcribe': 'Transcript ready',
   'ai.tts': 'Voiceover ready',

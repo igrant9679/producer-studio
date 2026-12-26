@@ -141,8 +141,8 @@ export function jobForAgent(j: JobRow) {
 }
 
 /** A project the agent made, in the space's list and its activity. */
-export async function newProject(a: Agent, doc: Project): Promise<ProjectRow> {
-  const row = await insertProject({ workspaceId: a.workspaceId, userId: a.user.id, doc })
+export async function newProject(a: Agent, doc: Project, kind?: 'producer'): Promise<ProjectRow> {
+  const row = await insertProject({ workspaceId: a.workspaceId, userId: a.user.id, doc, ...(kind ? { kind } : {}) })
   const said = { id: row.id, version: row.version }
   ctx().bus.publish(row.workspaceId, 'project', said, { id: row.id, inline: said })
   await recordActivity({ workspaceId: row.workspaceId, projectId: row.id, actorId: a.user.id, kind: 'project.created', data: { project: row.name, agent: a.key.name } })

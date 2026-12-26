@@ -1,4 +1,4 @@
-import { AI_LOOKS, CAPTION_PLACES, CAPTION_PRESETS, CAPTION_SIZES, DRAWING_STYLES, FONTS, MUSIC_STYLES, PRODUCE_LIMITS, SFX_PREVIEW_ROLES, aiLookOf, captionStyleFromPreset, sfxKitFor, drawingStyleOf, is3dDrawingStyle, isBlenderStyle, shotFor, shotLabel, shotsFor, SHOTS, FINISHES, finishFor, finishLabel, finishOf, hasFinish, styleFinish, isLibraryMusic, libraryClipAbout, libraryKitFor, librarySongFor, musicChoice, musicStyleFor, videoParts, type LibraryClip, type LibraryEntry, type AnimationStyle, type AssetRecord, type DiagramType, type ProduceCapabilities, type RuleSuggestion, type SceneVisual, type ScriptScene, type SystemInfo, type TemplateSummary, type VisualKind, type Voice, websiteAddress } from '@producer/core'
+import { AI_LOOKS, CAPTION_PLACES, CAPTION_PRESETS, CAPTION_SIZES, DRAWING_STYLES, FONTS, MUSIC_STYLES, PRODUCE_LIMITS, SFX_PREVIEW_ROLES, aiLookOf, captionStyleFromPreset, sfxKitFor, drawingStyleOf, is3dDrawingStyle, isBlenderStyle, shotFor, shotLabel, shotsFor, SHOTS, FINISHES, finishFor, finishLabel, finishOf, hasFinish, styleFinish, isLibraryMusic, libraryClipAbout, libraryKitFor, librarySongFor, musicChoice, musicStyleFor, roughChanges, roughChangesLine, roughIsCurrent, videoParts, type LibraryClip, type LibraryEntry, type AnimationStyle, type AssetRecord, type DiagramType, type ProduceCapabilities, type RuleSuggestion, type SceneVisual, type ScriptScene, type SystemInfo, type TemplateSummary, type VisualKind, type Voice, websiteAddress } from '@producer/core'
 import clsx from 'clsx'
 import {
   AlertTriangle,
@@ -41,6 +41,8 @@ import { sysFetch, systemApi, useIsDesktop, useSystem } from '../system'
 import { Modal, Popover, Progress, RadioCards, Spinner, Thumb, useAsync, useFilePicker, usePageTitle } from '../ui'
 import { formatBytes, formatDuration, formatTime, ssGet } from '../util'
 import { ANIMATION_INFO, DIAGRAM_INFO, VISUAL_KIND_INFO, defaultVisual, diagramFromText, diagramToText, objectsFromText, objectsToText, withFinish, withPrompt, withShot } from './sceneVisuals'
+import RoughStep from './RoughStep'
+import { useRough } from './roughStore'
 import { useLibraryClips, useLibrarySongs } from './useLibrary'
 import { handoffSource, takeProducerHandoff } from './handoff'
 import {
@@ -61,8 +63,9 @@ import {
   sceneWords,
   staleBriefFields,
   stateFromProject,
-  STEPS,
   stepFromSearch,
+  stepsFor,
+  assembledOnce,
   storageKey,
   type WizardAsset,
   DEFAULT_TONE,
@@ -90,7 +93,7 @@ import {
   resumeProcessingAssets,
   resumeRun,
   runAssemble,
-  runGenerate,
+  runGenerate, runRough,
   saveDraft,
   uploadToWizard,
   useWizard,
@@ -107,13 +110,12 @@ import { RulesFollowed, SaveRuleButton } from '../rules/SaveRule'
 import { noteCorrection, RuleSuggestionCard } from '../rules/SuggestRule'
 import './producer.css'
 
-const ORDER: StepId[] = STEPS.map((s) => s.id)
-
 function Stepper({ s, onJump }: { s: WizardState; onJump: (id: StepId) => void }) {
-  const cur = ORDER.indexOf(s.step)
+  const steps = stepsFor(s)
+  const cur = steps.findIndex((x) => x.id === s.step)
   return (
-    <ol className="ps-stepper" aria-label="Steps">
-      {STEPS.map((st, i) => {
+    <ol className={clsx('ps-stepper', steps.length > 5 && 'six')} aria-label="Steps">
+      {steps.map((st, i) => {
         const done = i < cur || (st.id === 'assemble' && s.run.status === 'done' && s.run.phase === 'assemble')
         const reachable = canShowStep(s, st.id)
         return (
@@ -1383,7 +1385,7 @@ function MediaChoice({ v, media, onChange }: { v: Extract<SceneVisual, { kind: '
   )
 }
 
-function SceneCard({ scene, index, total, s, kinds, caps, voices, onChange, onMove, onDelete, onAddAfter, onRenarrate, dragProps }: {
+export function SceneCard({ scene, index, total, s, kinds, caps, voices, onChange, onMove, onDelete, onAddAfter, onRenarrate, dragProps }: {
   scene: ScriptScene
   index: number
   total: number
@@ -1525,6 +1527,62 @@ function StaleScript({ s, onRewrite }: { s: WizardState; onRewrite: () => void }
   )
 }
 
+/** What a scene of this video can show, and what this space's keys can make. */
+function useSceneKinds(s: WizardState) {
+  const idea = isIdea(s)
+  const workspaceId = s.workspaceId
+  const caps = useAsync(() => (idea && workspaceId ? api.produceCapabilities(workspaceId) : Promise.resolve(undefined)), [idea, workspaceId])
+  // a website is never the writer's: the person picks it for a scene and gives the address (part 6c)
+  const kinds: Array<Exclude<VisualKind, 'footage'>> = [...ALL_KINDS.filter((k) => kindStatus(k, caps.data).available), ...(idea && readyAssetIds(s).length ? (['media'] as const) : []), ...(caps.data?.kinds?.includes('website') ? (['website'] as const) : [])]
+  return { caps, kinds }
+}
+
+/** The rough cut, with this file's scene editor and costs in it. */
+function RoughStepHere({ s, onRough }: { s: WizardState; onRough: (opts?: { renarrate?: string[] }) => void }) {
+  const patch = useWizard((st) => st.patch)
+  const voices = useVoices(s.workspaceId)
+  const { caps, kinds } = useSceneKinds(s)
+  return (
+    <RoughStep
+      s={s}
+      onRough={onRough}
+      card={(sc, i) => (
+        <SceneCard
+          scene={sc}
+          index={i}
+          total={s.scenes.length}
+          s={s}
+          kinds={kinds}
+          caps={caps.data}
+          voices={voices}
+          onRenarrate={() => onRough({ renarrate: [sc.id] })}
+          onChange={(p) => patch((st) => ({ scenes: updateScene(st.scenes, sc.id, p) }))}
+          onMove={(to) => patch((st) => ({ scenes: moveScene(st.scenes, i, to) }))}
+          onDelete={() => patch((st) => ({ scenes: removeScene(st.scenes, sc.id) }))}
+          onAddAfter={() => patch((st) => (st.scenes.length < PRODUCE_LIMITS.scenes ? { scenes: insertScene(st.scenes, i + 1, newScene(undefined, sc, true)) } : {}))}
+          dragProps={{ draggable: false }}
+        />
+      )}
+    />
+  )
+}
+
+/** What Make it will cost, beside the button: AI drawings and AI clips not made yet. */
+function MakeCost({ s, workspaceId }: { s: WizardState; workspaceId: string }) {
+  const { caps } = useSceneKinds(s)
+  const clips = aiClipEstimate(s.scenes, caps.data, s.brief.motion === 'full', !!s.brief.longShots)
+  return (
+    <span className="ps-make-cost">
+      <DrawnCost scenes={s.scenes} drawingStyle={s.brief.drawingStyle} workspaceId={workspaceId} compact />
+      {clips && (
+        <span className="muted" role="note" style={{ fontSize: '0.7812rem', textAlign: 'right' }}>
+          {clips.clips} AI clip{clips.clips === 1 ? '' : 's'}{clips.cost !== undefined ? `: roughly ${money(clips.cost)}` : ', billed per second'}
+        </span>
+      )}
+    </span>
+  )
+}
+
 function ReviewStep({ s, onRewrite, onRenarrate }: { s: WizardState; onRewrite: () => void; onRenarrate: (sceneId: string) => void }) {
   const patch = useWizard((st) => st.patch)
   const voices = useVoices(s.workspaceId)
@@ -1533,10 +1591,7 @@ function ReviewStep({ s, onRewrite, onRenarrate }: { s: WizardState; onRewrite: 
   const set = (scenes: ScriptScene[]) => patch({ scenes })
   const firstAsset = readyAssetIds(s)[0]
   const idea = isIdea(s)
-  const workspaceId = s.workspaceId
-  const caps = useAsync(() => (idea && workspaceId ? api.produceCapabilities(workspaceId) : Promise.resolve(undefined)), [idea, workspaceId])
-  // a website is never the writer's: the person picks it for a scene and gives the address (part 6c)
-  const kinds: Array<Exclude<VisualKind, 'footage'>> = [...ALL_KINDS.filter((k) => kindStatus(k, caps.data).available), ...(idea && readyAssetIds(s).length ? (['media'] as const) : []), ...(caps.data?.kinds?.includes('website') ? (['website'] as const) : [])]
+  const { caps, kinds } = useSceneKinds(s)
   const totalWords = s.scenes.reduce((t, sc) => t + sceneWords(sc.narration), 0)
   const totalSecs = s.scenes.reduce((t, sc) => t + Math.max(narrationSeconds(sc.narration), sc.footage.reduce((a, f) => a + Math.max(0, f.end - f.start), 0)), 0)
   const clipCost = idea ? aiClipEstimate(s.scenes, caps.data, s.brief.motion === 'full', !!s.brief.longShots) : undefined
@@ -1632,7 +1687,7 @@ function AssembleStep({ s, onRun }: { s: WizardState; onRun: (opts?: { replace?:
   const done = r.status === 'done' && r.phase === 'assemble'
   const assembleOpts = { drawingStyle: s.brief.drawingStyle, renarrate: r.renarrate, whisper, music: !!musicStyleFor(s.brief.music, s.brief.tone), narration: videoParts(s.brief).narration }
   // assembled before (this session or a saved one): another assembly can go into a copy, leaving this video as it is
-  const assembledBefore = s.assembledVersion !== undefined || s.scenes.some((sc) => !!sc.voice)
+  const assembledBefore = assembledOnce(s)
   if (r.confirm === 'edited' && r.status !== 'running') {
     // re-assembling replaces the whole timeline: the person decides what happens to their edits
     const again = r.renarrate?.length ? { renarrate: r.renarrate } : {}
@@ -1951,10 +2006,14 @@ export default function ProducerWizard() {
   }, [templates.data, patch])
 
   const adv = useMemo(() => canAdvance(s), [s])
-  const idx = ORDER.indexOf(s.step)
+  const idx = stepsFor(s).findIndex((x) => x.id === s.step)
 
   const generate = () => workspaceId && void runGenerate(workspaceId, onProjectCreated)
   const assemble = (opts: { replace?: boolean; intoCopy?: boolean; renarrate?: string[] } = {}) => void runAssemble({ ...opts, onProject: onProjectCreated })
+  const rough = (opts: { renarrate?: string[] } = {}) => void runRough({ ...opts, onProject: onProjectCreated })
+  // whether the rough cut on show is this script's as it stands
+  const roughSeen = useRough((st) => (st.projectId === s.projectId ? st.view : undefined))
+  const changes = useMemo(() => (roughSeen ? roughChanges(roughSeen.rough, s.brief, s.scenes) : undefined), [roughSeen, s.brief, s.scenes])
   const rewrite = () => {
     setConfirmRegen(false)
     patch({ step: 'generate', scenes: [], run: { status: 'idle' } })
@@ -1965,6 +2024,10 @@ export default function ProducerWizard() {
   // writing the script is the step that needs the AI
   const needsWriter = s.step === 'brief' && !scripted && !!noAi
 
+  function make() {
+    go('assemble')
+    assemble()
+  }
   function next() {
     if (!adv.ok) return
     if (s.step === 'upload') {
@@ -1985,14 +2048,14 @@ export default function ProducerWizard() {
         generate()
       }
     } else if (s.step === 'generate') go('review')
-    else if (s.step === 'review') {
-      go('assemble')
-      assemble()
-    }
+    else if (s.step === 'review' && isIdea(s)) {
+      go('rough')
+      if (!changes || !roughIsCurrent(changes)) rough()
+    } else if (s.step === 'review' || s.step === 'rough') make()
   }
   function back() {
     if (s.run.status === 'running') return
-    const prev: Partial<Record<StepId, StepId>> = { brief: 'upload', generate: 'brief', review: 'brief', assemble: 'review' }
+    const prev: Partial<Record<StepId, StepId>> = { brief: 'upload', generate: 'brief', review: 'brief', rough: 'review', assemble: 'review' }
     const p = prev[s.step]
     if (p) go(p)
   }
@@ -2015,7 +2078,7 @@ export default function ProducerWizard() {
   }
   if (!workspaceId) return null
 
-  const primaryLabel = s.step === 'upload' ? 'Continue to brief' : s.step === 'brief' ? (scripted ? 'Back to script' : 'Write the script') : s.step === 'review' ? 'Assemble video' : null
+  const primaryLabel = s.step === 'upload' ? 'Continue to brief' : s.step === 'brief' ? (scripted ? 'Back to script' : 'Write the script') : s.step === 'review' ? (isIdea(s) ? 'See a rough cut' : 'Assemble video') : s.step === 'rough' ? 'Make it' : null
 
   return (
     <div className="ps-page narrow ps-wizard">
@@ -2058,10 +2121,11 @@ export default function ProducerWizard() {
         {s.step === 'upload' && <StartStep s={s} workspaceId={workspaceId} />}
         {s.step === 'brief' && <BriefStep s={s} templates={templates.data ?? []} tplLoading={templates.loading} />}
         {s.step === 'generate' && <GenerateStep s={s} onRun={generate} />}
-        {s.step === 'review' && <ReviewStep s={s} onRewrite={rewrite} onRenarrate={(id) => assemble({ renarrate: [id] })} />}
+        {s.step === 'review' && <ReviewStep s={s} onRewrite={rewrite} onRenarrate={(id) => (s.roughed ? rough({ renarrate: [id] }) : assemble({ renarrate: [id] }))} />}
+        {s.step === 'rough' && <RoughStepHere s={s} onRough={rough} />}
         {s.step === 'assemble' && <AssembleStep s={s} onRun={assemble} />}
 
-        {(primaryLabel || idx > 0) && s.step !== 'assemble' && !(s.step === 'generate' && s.run.status === 'running') && (
+        {(primaryLabel || idx > 0) && s.step !== 'assemble' && !((s.step === 'generate' || s.step === 'rough') && s.run.status === 'running') && (
           <div className="ps-wz-foot">
             {idx > 0 && s.step !== 'generate' ? (
               <button className="btn ghost" onClick={back} disabled={s.run.status === 'running'}><ArrowLeft size={15} /> Back</button>
@@ -2091,6 +2155,16 @@ export default function ProducerWizard() {
                 </button>
               ))}
             {s.step === 'review' && adv.ok && <DrawnCost scenes={s.scenes} drawingStyle={s.brief.drawingStyle} workspaceId={s.workspaceId ?? workspaceId} compact />}
+            {s.step === 'review' && isIdea(s) && (
+              <button className="btn" disabled={!adv.ok} onClick={make} title="Make the video now, without watching a rough cut first">Assemble video</button>
+            )}
+            {s.step === 'rough' && changes && !roughIsCurrent(changes) && (
+              <>
+                <span className="muted" role="status" style={{ fontSize: '0.7812rem' }}>{roughChangesLine(changes)}</span>
+                <button className="btn" disabled={!adv.ok} onClick={() => rough()}><RefreshCw size={14} /> Update the rough cut</button>
+              </>
+            )}
+            {s.step === 'rough' && adv.ok && <MakeCost s={s} workspaceId={s.workspaceId ?? workspaceId} />}
             {primaryLabel && (
               <button className="btn primary" disabled={!adv.ok || needsWriter} onClick={next}>
                 {primaryLabel} <ArrowRight size={15} />

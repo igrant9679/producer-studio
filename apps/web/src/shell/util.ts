@@ -69,6 +69,7 @@ export const JOB_LABELS: Record<JobKind, string> = {
   'ai.transcribe': 'Transcribing',
   'ai.tts': 'Generating voiceover',
   'ai.produce.script': 'Writing script',
+  'ai.produce.rough': 'Making a rough cut',
   'ai.produce.assemble': 'Assembling video',
   'export.render': 'Rendering export',
   'voice.relay': 'Generating on your desktop',

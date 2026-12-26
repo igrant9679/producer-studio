@@ -94,6 +94,12 @@ jobRoutes.post('/:id/retry', async (c) => {
     const going = await activeJob(j.projectId, 'ai.produce.assemble')
     if (going) throw new HttpError(409, 'conflict', 'This video is already being assembled.', { reason: 'assembling', jobId: going.id })
   }
+  if (j.kind === 'ai.produce.rough' && j.projectId) {
+    const { notMaking } = await import('../ai/roughCut')
+    await notMaking(j.projectId)
+    if (await activeJob(j.projectId, 'ai.produce.rough')) throw new HttpError(409, 'conflict', 'A rough cut of this video is already being made.')
+    if ((j.input as { sketch?: string }).sketch !== 'plain') await limitAi(u.id, j.workspaceId)
+  }
   if (QUEUED_KINDS.includes(j.kind as JobKind)) await assertQueueRoom(j.workspaceId)
   if (j.kind === 'ai.produce.script') {
     await requireProvider(j.workspaceId, 'script')

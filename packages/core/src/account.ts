@@ -84,6 +84,7 @@ export interface AccountSession {
 export const NOTIFY_JOB_KINDS = [
   'export.render',
   'ai.produce.script',
+  'ai.produce.rough',
   'ai.produce.assemble',
   'ai.transcribe',
   'ai.tts',

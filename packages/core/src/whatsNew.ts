@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'rough-cut',
+    at: '2026-12-25T22:27:29-05:00',
+    title: 'Watch a rough cut before the money is spent',
+    text: 'A video from an idea now shows you a rough cut first: the real voice, music and captions, with quick sketches where a drawing, AI picture or AI clip would cost money. Pause where something is wrong, say what to change, drop a scene, then make it. Claude or ChatGPT can do this for you too.',
+    where: 'New video → From an idea → See a rough cut',
+  },
+  {
     id: 'desktop-0110',
     at: '2026-12-21T16:29:06-05:00',
     title: 'Desktop app 0.11.0: everything since 0.10.0',

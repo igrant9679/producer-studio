@@ -62,7 +62,7 @@ import { type AssetRow, createAssetFromFile, localSource, tmpDir } from '../serv
 import { processAsset } from '../media/process'
 import { log } from '../log'
 import { getLook, headlineStyle, labelStyle, lookPalette, sizeForAspect } from '../services/looks'
-import { insertProject, loadProjectRow, saveProjectDoc, withFreshIds, type SaveOptions } from '../services/projects'
+import { insertProject, loadProjectRow, saveProjectDoc, withFreshIds, type ProjectRow, type SaveOptions } from '../services/projects'
 import { getBrand } from '../routes/workspaces'
 import { requireProvider } from './provider'
 import { MAX_REFERENCED, castIn, characterPicturePrompt, normalizeCast, withCast } from './cast'
@@ -535,6 +535,9 @@ export interface AssembleInput {
    * time in it. The scene before ends on that frame and cuts straight to this one.
    */
   flows?: Map<string, number>
+  /** A rough cut (step 39): by scene id, the sketch standing in for a picture, clip or drawing not made yet, and the
+   * line that says what will be made. */
+  sketches?: Map<string, { asset: Asset; note: string }>
 }
 
 /** How much faster a clip may play to end on the frame the next scene's clip starts on, when its own start must stay. */
@@ -646,7 +649,8 @@ export function buildProducerTimeline(inp: AssembleInput): Project {
     const dur = sceneLength(scene, inp.voices, isLast)
     const sceneStart = t
     const visual = scene.visual ?? { kind: 'footage' as const }
-    const gen = inp.generated?.get(scene.id)
+    const sketch = inp.sketches?.get(scene.id)
+    const gen = sketch ? undefined : inp.generated?.get(scene.id)
     const clip = (id: string) => inp.footage.get(id) ?? (gen?.id === id ? gen : undefined)
     // footage windows: the recordings' own, or the whole stock / AI clip made for this scene (filling the frame)
     let windows = visual.kind === 'footage' ? scene.footage.filter((f) => inp.footage.has(f.assetId) && f.end > f.start) : []
@@ -675,7 +679,7 @@ export function buildProducerTimeline(inp: AssembleInput): Project {
       windows = [{ assetId: own.id, start, end: Math.max(start + 0.5, visual.end ?? own.duration ?? start + dur) }]
     }
     const fit = madeClip || ownClip ? 'cover' : 'contain'
-    const still = gen?.kind === 'image' && (visual.kind === 'image' || visual.kind === 'photo') ? gen : own?.kind === 'image' ? own : undefined
+    const still = sketch ? sketch.asset : gen?.kind === 'image' && (visual.kind === 'image' || visual.kind === 'photo') ? gen : own?.kind === 'image' ? own : undefined
     const pieces: Item[] = []
     if (windows.length) {
       // cut to fill the scene; slow slightly or hold the last frame when short
@@ -698,7 +702,7 @@ export function buildProducerTimeline(inp: AssembleInput): Project {
     } else if (still) {
       // a still (AI-made or the person's own), brought to life with a slow pan and zoom
       addAsset(still)
-      pieces.push(createImageItem(still, 0, { name: `${scene.id} · ${still.name}`, duration: dur, fit: 'cover', effects: [{ id: uid('fx'), type: 'kenBurns', intensity: 70 }] }))
+      pieces.push(createImageItem(still, 0, { name: `${scene.id} · ${still.name}`, duration: dur, fit: 'cover', ...(sketch ? {} : { effects: [{ id: uid('fx'), type: 'kenBurns' as const, intensity: 70 }] }) }))
     } else {
       pieces.push(createShapeItem(0, { name: `${scene.id} · card`, duration: dur, width, height, fill: pal.canvas, radius: 0 }))
     }
@@ -752,6 +756,19 @@ export function buildProducerTimeline(inp: AssembleInput): Project {
           style: { ...defaultTextStyle(), fontFamily: pal.bodyFont, fontSize: Math.round(20 * scale), fontWeight: 500, color: '#ffffff', align: 'right', boxWidth: Math.round(width * 0.6), shadow: { color: 'rgba(0,0,0,0.7)', blur: 6, x: 0, y: 1 } },
           transform: { x: round(width * 0.2 - 30 * scale, 1), y: round(-height / 2 + 34 * scale, 1), scale: 1, rotation: 0 },
           animations: { in: { preset: 'fade', duration: 0.4 }, out: { preset: 'fade', duration: 0.3 } },
+        }),
+      )
+    }
+    if (sketch) {
+      const size = Math.round((vertical ? 26 : 24) * scale)
+      labels.items.push(
+        createTextItem(sceneStart, 'body', {
+          name: `${scene.id} sketch`,
+          text: sketch.note,
+          duration: round(dur, 3),
+          style: { ...defaultTextStyle(), fontFamily: pal.bodyFont, fontSize: size, fontWeight: 500, color: pal.ink, align: 'center', boxWidth: Math.round(width * 0.84), background: { color: pal.canvas, radius: 8, padding: Math.round(8 * scale), opacity: 0.85 } },
+          // the middle of the frame's lower half: clear of the headline above and the captions below
+          transform: { x: 0, y: round(height * 0.24, 1), scale: 1, rotation: 0 },
         }),
       )
     }
@@ -886,9 +903,11 @@ export interface AssembleJobInput {
   base?: string
   /** Scenes to narrate with a fresh take (A-7): the voice made before for the same words isn't reused. */
   renarrate?: string[]
+  /** The space's AI is asked nothing (an outside app started it): stock is used as the library ranks it. */
+  noAi?: boolean
 }
 
-type Voice = { asset: Asset; duration: number }
+export type Voice = { asset: Asset; duration: number }
 
 /**
  * A voice already made for this narration in this voice: the scene's own, else one made for this project (a failed
@@ -924,39 +943,22 @@ async function reuseVoice(jc: JobContext, o: { workspaceId: string; projectId: s
   return undefined
 }
 
-export async function produceAssemble(jc: JobContext): Promise<{ version: number; copyProjectId?: string; message?: string; notes?: string[] }> {
-  const input = jc.job.input as unknown as AssembleJobInput
-  const row = await loadProjectRow(input.projectId)
-  const doc = row.doc
-  const brief: Brief = input.brief ?? doc.ai?.brief ?? { title: doc.name, audience: '', goal: '', tone: 'warm', template: 'studio-dark', voice: 'af_heart', aspect: '16:9' }
-  // the timeline the person agreed to replace; edits saved after it are never overwritten
-  const base = input.base ?? timelineFingerprint(doc)
-  // the brief's brand kit (a kit deleted since: the space's default)
-  const { getBrandKit } = await import('../services/brand')
-  const brand = await getBrandKit(row.workspaceId, brief.brandKitId, { fallback: true })
-  if (!input.scenes?.length) throw invalid('No scenes to assemble')
-  // the kit's logo, for the cards and the stamp (a logo deleted or not ready since: the brand's name stands in)
-  const logoRow = brand?.logoAssetId
-    ? (await ctx().db.select().from(assets).where(and(eq(assets.workspaceId, row.workspaceId), eq(assets.id, brand.logoAssetId), eq(assets.status, 'ready'), isNull(assets.trashedAt))).limit(1))[0]
-    : undefined
-  const logo = logoRow?.kind === 'image' ? assetDoc(logoRow) : undefined
-  const footageIds = [...new Set(input.scenes.flatMap((s) => [...s.footage.map((f) => f.assetId), ...(s.visual?.kind === 'media' ? [s.visual.assetId] : [])]))]
-  const footageRows = await ctx().db.select().from(assets).where(and(eq(assets.workspaceId, row.workspaceId), inArray(assets.id, footageIds.length ? footageIds : ['-'])))
-  const footage = new Map(footageRows.map((r) => [r.id, assetDoc(r)]))
+/** Each scene's voice (one already made for the same words is used again) and the times of its words for the captions. */
+export async function narrate(jc: JobContext, o: { row: ProjectRow; brief: Brief; scenes: ScriptScene[]; renarrate?: string[] }): Promise<Map<string, Voice>> {
+  const { row, brief, scenes } = o
   // 1. voice per scene (reuse one already made for the same narration and voice)
   // (a video with no narration has none: its scenes last as long as their description would take to say)
-  const parts = videoParts(brief)
-  const spoken = parts.narration ? input.scenes : []
+  const spoken = videoParts(brief).narration ? scenes : []
   const voices = new Map<string, Voice>()
-  const prior = new Map((doc.ai?.script?.scenes ?? []).map((s) => [s.id, s]))
+  const prior = new Map((row.doc.ai?.script?.scenes ?? []).map((s) => [s.id, s]))
   for (let i = 0; i < spoken.length; i++) {
     const s = spoken[i]
     jc.check()
-    const sub = subContext(jc, (i / input.scenes.length) * 0.6, ((i + 1) / input.scenes.length) * 0.6, `Voicing ${s.id}`)
+    const sub = subContext(jc, (i / scenes.length) * 0.6, ((i + 1) / scenes.length) * 0.6, `Voicing ${s.id}`)
     // a scene may have its own narrator (voice, speed); one asked to be narrated again gets a fresh take
     const voice = s.narrator?.voice ?? brief.voice
     const speed = s.narrator?.speed ?? 1
-    const fresh = input.renarrate?.includes(s.id)
+    const fresh = o.renarrate?.includes(s.id)
     const reused = fresh ? undefined : await reuseVoice(jc, { workspaceId: row.workspaceId, projectId: row.id, text: s.narration, voice, speed, hint: (s.voice ?? prior.get(s.id)?.voice)?.assetId })
     if (reused) {
       voices.set(s.id, reused)
@@ -982,6 +984,40 @@ export async function produceAssemble(jc: JobContext): Promise<{ version: number
     if (transcript.engine !== 'estimate') transcript = scriptWords(s.narration, transcript)
     v.asset = { ...v.asset, transcript }
   }
+  return voices
+}
+
+/** A brief's brand kit (a kit deleted since: the space's default) and its logo (deleted or not ready: none, and the brand's name stands in). */
+export async function brandOf(workspaceId: string, brief: Brief): Promise<{ brand: Awaited<ReturnType<typeof import('../services/brand').getBrandKit>>; logo?: Asset }> {
+  const { getBrandKit } = await import('../services/brand')
+  const brand = await getBrandKit(workspaceId, brief.brandKitId, { fallback: true })
+  const row = brand?.logoAssetId
+    ? (await ctx().db.select().from(assets).where(and(eq(assets.workspaceId, workspaceId), eq(assets.id, brand.logoAssetId), eq(assets.status, 'ready'), isNull(assets.trashedAt))).limit(1))[0]
+    : undefined
+  return { brand, ...(row?.kind === 'image' ? { logo: assetDoc(row) } : {}) }
+}
+
+/** The recordings, clips and images of the person's own that the scenes show. */
+export async function footageOf(workspaceId: string, scenes: ScriptScene[]): Promise<Map<string, Asset>> {
+  const ids = [...new Set(scenes.flatMap((s) => [...s.footage.map((f) => f.assetId), ...(s.visual?.kind === 'media' ? [s.visual.assetId] : [])]))]
+  const rows = ids.length ? await ctx().db.select().from(assets).where(and(eq(assets.workspaceId, workspaceId), inArray(assets.id, ids))) : []
+  return new Map(rows.map((r) => [r.id, assetDoc(r)]))
+}
+
+export async function produceAssemble(jc: JobContext): Promise<{ version: number; copyProjectId?: string; message?: string; notes?: string[] }> {
+  const input = jc.job.input as unknown as AssembleJobInput
+  const row = await loadProjectRow(input.projectId)
+  const doc = row.doc
+  const brief: Brief = input.brief ?? doc.ai?.brief ?? { title: doc.name, audience: '', goal: '', tone: 'warm', template: 'studio-dark', voice: 'af_heart', aspect: '16:9' }
+  // the timeline the person agreed to replace; edits saved after it are never overwritten
+  const base = input.base ?? timelineFingerprint(doc)
+  if (!input.scenes?.length) throw invalid('No scenes to assemble')
+  // the kit and its logo, for the cards and the stamp
+  const { brand, logo } = await brandOf(row.workspaceId, brief)
+  const footage = await footageOf(row.workspaceId, input.scenes)
+  // 1 and 2. each scene's voice, and its words' times
+  const parts = videoParts(brief)
+  const voices = await narrate(jc, { row, brief, scenes: input.scenes, renarrate: input.renarrate })
   // 3. generated visuals (videos made from an idea): AI stills, stock clips, AI clips
   const frameSize = sizeForAspect(brief.aspect || getLook(brief.template).aspect)
   // 3a. the music first (part 5c): composed on the cuts, which the voices alone decide, so drawings land on its beat
@@ -989,7 +1025,8 @@ export async function produceAssemble(jc: JobContext): Promise<{ version: number
   const beatsFor = sceneBeats(music.music, brief, input.scenes, voices)
   const drawing = { ...frameSize, fps: doc.fps || 30, pal: lookPalette(getLook(brief.template), brand), silent: !parts.narration, noWords: !parts.onScreenText, style: drawingStyleOf(brief.drawingStyle), beatsFor }
   const allowed = await allowedVisualKinds(row.workspaceId, brief.visualKinds, { fullMotion: brief.motion === 'full' })
-  const made = await makeSceneVisuals(jc, { workspaceId: row.workspaceId, userId: jc.job.userId, projectId: row.id, aspect: brief.aspect, scenes: input.scenes, voices, drawing, look: brief.aiLook, fullMotion: brief.motion === 'full', allowed, cast: doc.ai?.script?.cast, flow: !!brief.flow, longShots: !!brief.longShots })
+  const made = await makeSceneVisuals(jc, { workspaceId: row.workspaceId, userId: jc.job.userId, projectId: row.id, aspect: brief.aspect, scenes: input.scenes, voices, drawing, look: brief.aiLook, fullMotion: brief.motion === 'full', allowed, cast: doc.ai?.script?.cast, flow: !!brief.flow, ...(input.noAi ? { noAi: true } : {}),
+    longShots: !!brief.longShots })
   // 3b. sound effects where things move (free: made on this server), with the music made above
   const probe = () => buildProducerTimeline({ project: doc, brief, scenes: made.scenes, footage, voices, generated: made.generated, illustrations: made.illustrations, brand, logo, flows: made.flows })
   const sounded = await makeSound(subContext(jc, 0.9, 0.92, 'Adding music and sound'), { workspaceId: row.workspaceId, userId: jc.job.userId, projectId: row.id, jobId: jc.job.id, brief, scenes: made.scenes, voices, probe, seed: brand?.name || row.id, music })
@@ -1003,7 +1040,9 @@ export async function produceAssemble(jc: JobContext): Promise<{ version: number
   const script = scenes.map((s) => (made.asked.has(s.id) ? { ...s, visual: made.asked.get(s.id) } : s))
   const build = (cur: Project) => {
     const built = buildProducerTimeline({ project: cur, brief, scenes, footage, voices, generated: made.generated, illustrations: made.illustrations, brand, logo, sound: sounded.sound, flows: made.flows })
-    built.ai = { ...(cur.ai ?? {}), brief, script: { ...(cur.ai?.script ?? {}), scenes: script }, status: 'assembled', assembled: { fingerprint: timelineFingerprint(built), at: Date.now() } }
+    // (the rough cut has done its work)
+    const { rough: _rough, ...ai } = cur.ai ?? {}
+    built.ai = { ...ai, brief, script: { ...(cur.ai?.script ?? {}), scenes: script }, status: 'assembled', assembled: { fingerprint: timelineFingerprint(built), at: Date.now() } }
     return built
   }
   const notes = made.notes.length ? { notes: made.notes } : {}
@@ -1037,7 +1076,7 @@ export async function produceAssemble(jc: JobContext): Promise<{ version: number
 class EditedMeanwhile extends Error {}
 
 /** The music a brief asks for, and what chose it (the effects' kit follows the music). */
-interface VideoMusic {
+export interface VideoMusic {
   music?: Asset
   style?: MusicStyle
   song?: ReturnType<typeof libraryItem>
@@ -1049,7 +1088,7 @@ interface VideoMusic {
  * before the visuals (part 5c): the cuts depend on the voices alone, and drawings land on the music's beat. Never
  * stops an assembly: music that can't be made is left out and said in `notes`.
  */
-async function makeVideoMusic(
+export async function makeVideoMusic(
   jc: Pick<JobContext, 'signal' | 'progress' | 'check'>,
   o: { workspaceId: string; userId: string; projectId: string; jobId: string; brief: Brief; scenes: ScriptScene[]; voices: Map<string, Voice>; seed: string },
 ): Promise<VideoMusic> {
@@ -1164,7 +1203,7 @@ const MAKING: Record<MadeKind, string> = { image: 'Making an image', stock: 'Fin
  * or painted instead where the video may use those kinds (`instead` below), else falls back to animated text, and says
  * why in `notes`.
  */
-async function makeSceneVisuals(
+export async function makeSceneVisuals(
   jc: JobContext,
   o: {
     workspaceId: string
@@ -1187,6 +1226,10 @@ async function makeSceneVisuals(
     flow?: boolean
     /** Long shots (the brief's longShots): a scene longer than one clip gets its clip extended, where the model can. */
     longShots?: boolean
+    /** Scenes left as they are: a rough cut sketches what has to be paid for (step 39). */
+    leave?: Set<string>
+    /** No AI at all: stock is used as the library ranks it, not looked at first (a rough cut an outside app asked for). */
+    noAi?: boolean
   },
 ): Promise<{ scenes: ScriptScene[]; generated: Map<string, Asset>; illustrations: Map<string, Asset>; notes: string[]; asked: Map<string, NonNullable<ScriptScene['visual']>>; flows: Map<string, number> }> {
   const generated = new Map<string, Asset>()
@@ -1241,7 +1284,7 @@ async function makeSceneVisuals(
     }
     try {
       const size = o.drawing ?? { width: 1920, height: 1080 }
-      const r = await recordWebsite(jc, { workspaceId: o.workspaceId, userId: o.userId, projectId: o.projectId, url: v.url, width: size.width, height: size.height, duration, words, ai: !!v.ai, onProgress: (_f, m) => jc.progress(-1, `${s.id}: ${m}`) })
+      const r = await recordWebsite(jc, { workspaceId: o.workspaceId, userId: o.userId, projectId: o.projectId, url: v.url, width: size.width, height: size.height, duration, words, ai: !!v.ai && !o.noAi, onProgress: (_f, m) => jc.progress(-1, `${s.id}: ${m}`) })
       generated.set(s.id, assetDoc(r.row))
       s.visual = { ...v, assetId: r.row.id, title: r.title.slice(0, 200) }
       if (r.note) notes.push(`${s.id}: ${r.note}`)
@@ -1251,7 +1294,7 @@ async function makeSceneVisuals(
       asText(`the website couldn’t be shown (${err instanceof HttpError ? err.message.replace(/\.$/, '') : 'it could not be recorded'}), so the scene shows its words`)
     }
   }
-  const todo = scenes.filter((s) => s.visual && (s.visual.kind === 'image' || s.visual.kind === 'stock' || s.visual.kind === 'photo' || s.visual.kind === 'aiVideo' || s.visual.kind === 'animation' || s.visual.kind === 'drawn'))
+  const todo = scenes.filter((s) => s.visual && !o.leave?.has(s.id) && (s.visual.kind === 'image' || s.visual.kind === 'stock' || s.visual.kind === 'photo' || s.visual.kind === 'aiVideo' || s.visual.kind === 'animation' || s.visual.kind === 'drawn'))
   if (!todo.length) return { scenes, generated, illustrations, notes, asked, flows }
   const work = tmpDir('scene-visuals')
   let clips = 0
@@ -1939,6 +1982,7 @@ async function makeOne(
     fromAt?: number
     /** A clip: extended to the scene's length where the model can. */
     long?: boolean
+    noAi?: boolean
   },
 ): Promise<{ asset: Asset; credit?: MediaCredit; passedOver?: string[]; clip?: { fromFrame?: boolean; notExtended?: string } }> {
   const { kind } = o.visual
@@ -1951,7 +1995,7 @@ async function makeOne(
     file = await generateImage({ workspaceId: o.workspaceId, prompt: o.ask, aspect: o.aspect, outDir: o.work, signal: jc.signal })
   } else if (kind === 'stock' || kind === 'photo') {
     // a stock photo or clip that shows what the scene searched for (the space's AI looks at each: ai/stock-check.ts)
-    const found = await findStock(jc, { workspaceId: o.workspaceId, photo: kind === 'photo', query: o.ask, aspect: o.aspect, seconds: o.seconds, scene: o.scene, work: o.work })
+    const found = await findStock(jc, { workspaceId: o.workspaceId, photo: kind === 'photo', query: o.ask, aspect: o.aspect, seconds: o.seconds, scene: o.scene, work: o.work, ...(o.noAi ? { noAi: true } : {}) })
     file = found.file
     credit = found.credit
     passedOver = found.passedOver

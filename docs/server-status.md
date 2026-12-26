@@ -1598,6 +1598,26 @@ idea, a brand kit from your website), each made by Producer doing the job on its
   frame while it draws, once. Frames count, not words: HyperFrames prints "stage still running" every two minutes even
   when it is stuck. `render-stuck.real.test.ts` makes the real renderer hang; the live site hasn't been seen to.
 
+### A rough cut before the money is spent (roadmap step 39, 25 Dec 2026)
+
+A video from an idea is watched before it is paid for. Review's first button is **See a rough cut**; **Assemble video** beside it
+still goes straight there. Videos from recordings have no such step. No migration: it is kept as `project.ai.rough`.
+
+- **What is real in it**: the voices, the music, the captions, the cards, and every free picture (stock, library, words, diagrams,
+  illustrations, websites). Its timeline is built by the same code as the video’s (`buildProducerTimeline`), so the times are the video's.
+- **What is a sketch**: scenes with an AI drawing, picture or clip that isn't made yet (`needsSketch`). The space's AI draws them all
+  in one call as simple shapes (`SketchShape`; `cleanShapes` keeps to the frame, `sketchSvg` colours them in the brand's), with a
+  line saying what will be made. No AI, or a sketch that fails: a plain stand-in and a note.
+- **The job** is `ai.produce.rough` (`ai/roughCut.ts`): `POST /api/ai/produce/rough`, and `GET ?projectId=` builds the timeline each
+  time it is asked (null once a voice or picture it plays is deleted). One at a time per project, and never while the video is
+  being assembled (409, `details.reason` `rough` or `assembling`). The person's timeline isn't touched.
+- **Changing it**: `POST /api/ai/produce/revise` changes one scene as a comment on a moment asks and saves nothing; the page keeps the
+  script. `roughChanges` says what differs from what was watched. Updating sketches only what changed and voices only new
+  words. Making the video uses the same voices and stock, and removes the rough cut.
+- **Agents** have `make_rough_cut`, `get_rough_cut` and `make_video` (docs/integrations/agents.md).
+- **Every night** the rehearsal makes one of three fixed scenes, no AI (step `rough`): every scene shows something with no gap
+  (`roughFaults`), and the video made from it has the same times.
+
 ## Known gaps
 
 (Reviewed 24 Nov 2026: entries proven by production since are gone. Production runs Postgres and S3 on Railway, and

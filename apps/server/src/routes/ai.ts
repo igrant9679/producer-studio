@@ -3,7 +3,7 @@ import path from 'node:path'
 import { Hono } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import * as z from 'zod/v4'
-import { AI_LOOKS, CAPTION_PRESETS, DRAWING_STYLES, FILTERS, FONTS, MAX_AI_CLIPS_FULL_MOTION, MUSIC_LIBRARY, MUSIC_STYLES, PICTURE_MAX, PRODUCE_LIMITS, VOICES, isProfileVoice, profileIdOf, uid, type AssistantRequest, type ProduceCapabilities, type Project, type VisualKind } from '@producer/core'
+import { AI_LOOKS, CAPTION_PRESETS, DRAWING_STYLES, FILTERS, FONTS, MAX_AI_CLIPS_FULL_MOTION, MUSIC_LIBRARY, MUSIC_STYLES, PICTURE_MAX, PRODUCE_LIMITS, VOICES, isProfileVoice, profileIdOf, uid, type AssistantRequest, type ProduceCapabilities, type Project, type ScriptScene, type VisualKind } from '@producer/core'
 import { type AppEnv, requireUser } from '../auth'
 import { ctx } from '../context'
 import { jobDto } from '../dto'
@@ -26,6 +26,7 @@ import { transcriptionInfo, whisperAvailable, whisperLanguage } from '../ai/whis
 import { enqueueRelay } from '../services/voice'
 import { generationCapabilities } from '../ai/generate'
 import { type AssembleJobInput, MAX_AI_CLIPS, allowedVisualKinds, editedSinceAssembly, saveOnLatest, timelineFingerprint } from '../ai/produce'
+import { reviseScene, roughView, startRough } from '../ai/roughCut'
 import { VisualSchema } from '../ai/scenes'
 import { profileVoices } from './voice'
 import { websiteAvailable } from './website'
@@ -378,6 +379,39 @@ aiRoutes.get('/produce/capabilities', async (c) => {
   return c.json({ ...caps, kinds: [...(await allowedVisualKinds(ws, ['motion', 'diagram', 'animation', 'drawn', 'library', 'image', 'photo', 'stock', 'aiVideo'])), ...website], maxAiClips: MAX_AI_CLIPS, maxAiClipsFullMotion: MAX_AI_CLIPS_FULL_MOTION, ...(blender ? { blender } : {}) } satisfies ProduceCapabilities)
 })
 
+/** A scene's own narrator voice is checked like the brief's. */
+const withValidVoices = (scenes: ScriptScene[]): ScriptScene[] => scenes.map((s) => (s.narrator?.voice ? { ...s, narrator: { ...s.narrator, voice: validVoice(s.narrator.voice) } } : s))
+
+/** The rough cut (step 39): the video with its voice, music and free pictures, and a sketch where a picture costs money. */
+aiRoutes.post('/produce/rough', async (c) => {
+  const u = requireUser(c)
+  const b = await body(c, z.object({ projectId: z.string().min(1), scenes: z.array(SceneSchema).min(1).max(PRODUCE_LIMITS.scenes), brief: BriefSchema, sketch: z.enum(['ai', 'plain']).optional(), renarrate: z.array(z.string().max(20)).max(PRODUCE_LIMITS.scenes).optional() }))
+  const row = await loadProjectRow(b.projectId)
+  await requireRole(u.id, row.workspaceId, 'editor')
+  if (b.sketch !== 'plain') await limitAi(u.id, row.workspaceId)
+  return c.json(jobDto(await startRough({ row, userId: u.id, scenes: withValidVoices(b.scenes), brief: { ...b.brief, voice: validVoice(b.brief.voice) }, ...(b.sketch ? { sketch: b.sketch } : {}), ...(b.renarrate?.length ? { renarrate: b.renarrate } : {}) })))
+})
+
+/** The rough cut to watch: null when there is none, or what it was made of is gone (a voice deleted from the library). */
+aiRoutes.get('/produce/rough', async (c) => {
+  const u = requireUser(c)
+  const id = c.req.query('projectId')
+  if (!id) throw new HttpError(400, 'invalid', 'projectId is required')
+  const row = await loadProjectRow(id)
+  await requireRole(u.id, row.workspaceId, 'viewer')
+  return c.json(await roughView(row))
+})
+
+/** One scene changed as a comment on a moment of the rough cut asks. The caller keeps the script; nothing is saved here. */
+aiRoutes.post('/produce/revise', async (c) => {
+  const u = requireUser(c)
+  const b = await body(c, z.object({ projectId: z.string().min(1), brief: BriefSchema, scenes: z.array(SceneSchema).min(1).max(PRODUCE_LIMITS.scenes), sceneId: z.string().min(1).max(20), comment: z.string().trim().min(1).max(1000), at: z.number().finite().min(0).max(3600).optional() }))
+  const row = await loadProjectRow(b.projectId)
+  await requireRole(u.id, row.workspaceId, 'editor')
+  await limitAi(u.id, row.workspaceId)
+  return c.json(await reviseScene({ row, brief: b.brief, scenes: b.scenes, sceneId: b.sceneId, comment: b.comment, at: b.at, signal: c.req.raw.signal }))
+})
+
 aiRoutes.post('/produce/assemble', async (c) => {
   const u = requireUser(c)
   const b = await body(
@@ -400,6 +434,8 @@ aiRoutes.post('/produce/assemble', async (c) => {
   if (!b.intoCopy) {
     const going = await activeJob(row.id, 'ai.produce.assemble')
     if (going) throw new HttpError(409, 'conflict', 'This video is already being assembled.', { reason: 'assembling', jobId: going.id })
+    const rough = await activeJob(row.id, 'ai.produce.rough')
+    if (rough) throw new HttpError(409, 'conflict', 'A rough cut of this video is still being made. Stop it, or wait a moment, then make the video.', { reason: 'rough', jobId: rough.id })
   }
   await assertQueueRoom(row.workspaceId)
   // assembling replaces the whole timeline: ask first when it holds edits made since the last assembly
@@ -414,8 +450,7 @@ aiRoutes.post('/produce/assemble', async (c) => {
   }
   // the brief as it is on screen (voice, look, title): not the one the script was written from
   const brief = b.brief ? { ...b.brief, voice: validVoice(b.brief.voice) } : undefined
-  // a scene's own narrator voice is checked like the brief's
-  const scenes = b.scenes.map((s) => (s.narrator?.voice ? { ...s, narrator: { ...s.narrator, voice: validVoice(s.narrator.voice) } } : s))
+  const scenes = withValidVoices(b.scenes)
   const input: AssembleJobInput = { projectId: target.id, scenes, ...(brief ? { brief } : {}), base: timelineFingerprint(target.doc), ...(b.renarrate?.length ? { renarrate: b.renarrate } : {}) }
   const j = await enqueue('ai.produce.assemble', { ...input }, { workspaceId: row.workspaceId, userId: u.id, projectId: target.id, message: 'Assembling' })
   return c.json(jobDto(j))

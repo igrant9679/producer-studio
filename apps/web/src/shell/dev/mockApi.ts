@@ -29,6 +29,7 @@ import type {
   User,
   Workspace,
 } from '@producer/core'
+import { createImageItem, createTextItem, createTrack, needsSketch, plainShapes, sketchKey, sketchNote, sketchSvg, svgUrl, type RoughCut, type RoughCutView } from '@producer/core'
 import { decidedBy, reviewBadge, reviewState, standing, type ProjectReview, type ReviewDecision, INVITE_TTL_MS, CLIP_LIBRARY, MUSIC_LIBRARY, VOICES, createProject as coreCreateProject, graphicKey, normalizeTags, savedName, searchSnippet, searchWords, suggestRules, type Correction, type RuleFrom, type RuleWhere, type KeepGraphic, type SavedGraphic, type SearchHit, type FootageMoment, type FootageSearch } from '@producer/core'
 import { registerR3cMocks } from './mockR3c'
 import { installAccountMocks, mockMail } from './mockAccount'
@@ -232,6 +233,7 @@ function startJob(kind: JobKind, workspaceId: string, runMs: number, opts: { pro
 const STAGE_MSGS: Partial<Record<JobKind, string[]>> = {
   'ai.transcribe': ['Extracting audio', 'Recognising speech', 'Aligning words'],
   'ai.produce.script': ['Reading transcripts', 'Picking the best moments', 'Drafting narration', 'Polishing headlines'],
+  'ai.produce.rough': ['Voicing the scenes', 'Finding pictures', 'Sketching what isn’t made yet'],
   'ai.produce.assemble': ['Synthesising narration', 'Cutting footage to the script', 'Applying the template look', 'Adding captions'],
   'ai.tts': ['Synthesising speech', 'Encoding audio'],
   'export.render': ['Rendering frames', 'Encoding video'],
@@ -1138,7 +1140,7 @@ function fakeIdeaScenes(title: string): ScriptScene[] {
   return [
     { id: 's01', title: 'Hook', headline: t, narration: `Here is ${t.toLowerCase()} in under a minute.`, footage: [], visual: { kind: 'motion', points: ['Clear', 'Quick', 'Yours'] } },
     { id: 's02', title: 'How it works', headline: 'Three steps', narration: 'Plan it, build it, then ship it.', footage: [], visual: { kind: 'diagram', diagram: { type: 'steps', items: ['Plan', 'Build', 'Ship'] } } },
-    { id: 's03', title: 'Why it matters', headline: 'Faster', narration: 'Teams finish three times faster.', footage: [], visual: { kind: 'diagram', diagram: { type: 'stat', value: '3x', label: 'faster' } } },
+    { id: 's03', title: 'Why it matters', headline: 'Faster', narration: 'Teams finish three times faster.', footage: [], visual: { kind: 'drawn', prompt: 'A small team crosses a finish line together, three flags waving behind them' } },
     { id: 's04', title: 'Close', headline: 'Start today', narration: 'Start today.', footage: [], visual: { kind: 'motion', points: [] } },
   ]
 }
@@ -1159,6 +1161,59 @@ on('POST', '/api/ai/produce/script', (_m, _q, b) => {
   })
   return json(publicJob(j))
 })
+// the rough cut (step 39): each scene a card with its words, a sketch where the picture is paid for, and no sound
+on('POST', '/api/ai/produce/rough', (_m, _q, b) => {
+  const p = projects.find((x) => x.id === b.projectId)
+  const scenes = b.scenes as ScriptScene[]
+  const brief = b.brief as RoughCut['brief']
+  const going = jobs.find((j) => j.kind === 'ai.produce.rough' && j.projectId === b.projectId && !j.finished)
+  if (going) return json({ error: 'A rough cut of this video is already being made.', code: 'conflict', details: { reason: 'rough', jobId: going.id } }, 409)
+  const j = startJob('ai.produce.rough', p?.workspaceId ?? 'ws_personal', 3500, {
+    projectId: String(b.projectId),
+    message: 'Making a rough cut',
+    onDone: () => {
+      const sketches = Object.fromEntries(scenes.filter((x) => needsSketch(x, brief)).map((x) => [x.id, { key: sketchKey(x, brief), note: sketchNote(x.visual) }]))
+      if (p) {
+        const d = docFor(p)
+        d.ai = { ...(d.ai ?? {}), rough: { at: Date.now(), brief, scenes, sketches } }
+      }
+      return { scenes }
+    },
+  })
+  return json(publicJob(j))
+})
+on('GET', '/api/ai/produce/rough', (_m, q) => {
+  const p = projects.find((x) => x.id === q.get('projectId'))
+  const rough = p && docFor(p).ai?.rough
+  if (!p || !rough) return json(null)
+  const { width, height } = p
+  const pal = { canvas: '#101820', ink: '#ffffff', accent: '#29c7ac' }
+  const doc = coreCreateProject({ name: p.name, width, height, background: pal.canvas })
+  const pics = createTrack('video', { name: 'Pictures' })
+  const words = createTrack('text', { name: 'Words' })
+  let t = 0
+  const spans = rough.scenes.map((sc) => {
+    const duration = Math.max(2, sc.narration.split(/\s+/).length / 2.5 + 0.8)
+    const sketch = rough.sketches[sc.id]
+    const src = sketch ? svgUrl(sketchSvg(plainShapes(sc.visual, rough.brief.aspect), rough.brief.aspect, pal)) : undefined
+    if (src) {
+      const a: ReturnType<typeof docFor>['assets'][string] = { id: `sketch_${sc.id}`, kind: 'image', name: 'Sketch', src, thumbnail: src, width: 1280, height: 720 }
+      doc.assets[a.id] = a
+      pics.items.push(createImageItem(a, t, { duration, fit: 'cover' }))
+    }
+    words.items.push(createTextItem(t, 'title', { text: sc.headline || sc.title, duration, transform: { x: 0, y: sketch ? -height * 0.37 : 0, scale: 1, rotation: 0 } }))
+    const span = { id: sc.id, start: t, end: t + duration, ...(src ? { picture: src, sketch: true } : {}) }
+    t += duration
+    return span
+  })
+  doc.tracks = [pics, words]
+  return json({ rough, project: doc, scenes: spans } satisfies RoughCutView)
+})
+on('POST', '/api/ai/produce/revise', (_m, _q, b) => {
+  const sc = (b.scenes as ScriptScene[]).find((x) => x.id === b.sceneId)
+  if (!sc) return json({ error: 'That scene isn’t in the script any more', code: 'invalid' }, 400)
+  return json({ scene: { ...sc, headline: String(b.comment).slice(0, 60), voice: undefined }, changed: `The headline is now “${String(b.comment).slice(0, 60)}”.` })
+})
 on('POST', '/api/ai/produce/assemble', (_m, _q, b) => {
   const p = projects.find((x) => x.id === b.projectId)
   const scenes = b.scenes as ScriptScene[]
@@ -1176,7 +1231,7 @@ on('POST', '/api/ai/produce/assemble', (_m, _q, b) => {
         p.updatedAt = Date.now()
         const d = docFor(p)
         // like the server: the brief sent with Assemble is the one used
-        d.ai = { ...(d.ai ?? {}), ...(b.brief ? { brief: b.brief as NonNullable<Project['ai']>['brief'] } : {}), script: { ...(d.ai?.script ?? {}), scenes }, status: 'assembled' }
+        d.ai = { ...(d.ai ?? {}), rough: undefined, ...(b.brief ? { brief: b.brief as NonNullable<Project['ai']>['brief'] } : {}), script: { ...(d.ai?.script ?? {}), scenes }, status: 'assembled' }
         emit('project', { id: p.id, version: p.version, workspaceId: p.workspaceId })
       }
       return { version: p?.version ?? 1 }

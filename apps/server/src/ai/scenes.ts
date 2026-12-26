@@ -172,7 +172,7 @@ export interface IdeaLibraryClip {
   seconds: number
 }
 
-function libraryLine(c: IdeaLibraryClip): string {
+export function libraryLine(c: IdeaLibraryClip): string {
   const what = c.kind === 'motion' ? 'filmed-looking video' : `animation${c.style ? `, ${c.style}` : ''}`
   return `- ${c.id} · ${what}, ${Math.max(1, Math.round(c.seconds))} s · ${c.title}: ${c.about.replace(/\s+/g, ' ').slice(0, 220)}`
 }
@@ -216,7 +216,7 @@ export function drawnGuide(style: unknown): string {
 }
 
 /** How the generated kinds are described when the brief sets a look, or asks for full motion. */
-function guideFor(k: VisualKind, o: { look: boolean; full: boolean; lookLabel?: string; drawingStyle?: unknown }): string {
+export function guideFor(k: VisualKind, o: { look: boolean; full: boolean; lookLabel?: string; drawingStyle?: unknown }): string {
   if (k === 'drawn') return drawnGuide(o.drawingStyle)
   const noStyle = o.look ? ` Don’t name an art style, medium or film look: the video’s look (${o.lookLabel}) is added to every picture and clip.` : ''
   if (k === 'image') return (o.look ? '- image: a generated still image with a slow pan and zoom. Write a vivid, specific shot description (subject, setting, light, framing). No words, logos or UI in the image.' : KIND_GUIDE.image) + noStyle

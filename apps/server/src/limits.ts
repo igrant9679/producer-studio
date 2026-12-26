@@ -156,7 +156,7 @@ export async function limitDevices(userId: string) {
 }
 
 /** Slow work a person starts by hand. Upload processing isn't counted: a folder of clips must always go through. */
-export const QUEUED_KINDS: JobKind[] = ['export.render', 'ai.tts', 'ai.transcribe', 'ai.produce.script', 'ai.produce.assemble', 'voice.relay', 'media.import', 'brand.site']
+export const QUEUED_KINDS: JobKind[] = ['export.render', 'ai.tts', 'ai.transcribe', 'ai.produce.script', 'ai.produce.rough', 'ai.produce.assemble', 'voice.relay', 'media.import', 'brand.site']
 
 /**
  * Refuse a new export / voiceover / transcription / Producer AI run when the workspace already has its share waiting,

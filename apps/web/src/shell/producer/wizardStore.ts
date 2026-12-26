@@ -1,14 +1,15 @@
 // Wizard state lives in a module store so long-running steps (uploads, transcription, script, assembly)
 // keep going across route changes/remounts. Every change is mirrored to sessionStorage per project, and the brief and
 // script are saved to the project itself (ai.brief, ai.script) as they're typed, so another tab or device resumes them.
-import type { AssetRecord, Job } from '@producer/core'
+import { withFound, type AssetRecord, type Job } from '@producer/core'
 import { create } from 'zustand'
 import { api, HttpError, waitForJob } from '../../lib/api'
 import { noteCorrection } from '../../lib/rulesApi'
 import { onUserReset } from '../../lib/session'
 import { useJobs, waitForAssetReady } from '../stores'
 import { aspectFor, ssSet } from '../util'
-import { draftKey, isIdea, readyAssetIds, storageKey, type WizardAsset, type WizardState, initialState } from './wizardLogic'
+import { useRough } from './roughStore'
+import { assembledOnce, draftKey, isIdea, readyAssetIds, storageKey, type WizardAsset, type WizardState, initialState } from './wizardLogic'
 
 interface WizardStore {
   s: WizardState
@@ -345,7 +346,48 @@ export function resumeRun(opts: { workspaceId?: string; onProject?: (id: string)
   const r = get().run
   if (!r.interrupted || !r.jobId) return
   if (r.phase === 'assemble') return runAssemble({ onProject: opts.onProject })
+  if (r.phase === 'rough') return runRough({ onProject: opts.onProject })
   if (r.phase === 'script' && opts.workspaceId) return runGenerate(opts.workspaceId, opts.onProject)
+}
+
+/**
+ * The rough cut (step 39): the video with its voice, music and free pictures, and a sketch wherever a picture would
+ * have to be paid for. What it found (voices, stock) goes onto the script, so making the video uses it again.
+ */
+export async function runRough(opts: { renarrate?: string[]; onProject?: (id: string) => void } = {}) {
+  abort?.abort()
+  abort = new AbortController()
+  const signal = abort.signal
+  const { patch } = scoped()
+  const s = get()
+  if (!s.projectId) return
+  const projectId = s.projectId
+  const roughed = s.roughed || !assembledOnce(s)
+  const resumeJob = s.run.interrupted && s.run.phase === 'rough' ? s.run.jobId : undefined
+  patch({ step: 'rough', run: { status: 'running', phase: 'rough', message: resumeJob ? 'Checking on your rough cut…' : 'Making a rough cut…', progress: resumeJob ? -1 : 0 } })
+  try {
+    const job = await runJob(
+      patch,
+      () => api.produceRough({ projectId, scenes: s.scenes, brief: s.brief, ...(opts.renarrate?.length ? { renarrate: opts.renarrate } : {}) }),
+      (j) => patch((st) => ({ run: { ...st.run, message: j.message || 'Making a rough cut…', progress: j.progress } })),
+      resumeJob,
+    )
+    if (signal.aborted) return
+    patch((st) => ({ scenes: withFound(st.scenes, job.result?.scenes ?? []), ...(roughed ? { roughed: true } : {}), run: { status: 'done', phase: 'rough', message: 'Your rough cut is ready' } }))
+    await useRough.getState().load(projectId, true)
+  } catch (e) {
+    if (abort?.signal !== signal) return // superseded by a newer run, which reports for itself
+    const held = e instanceof HttpError && e.status === 409 ? (e.body?.details as { reason?: string; jobId?: string } | undefined) : undefined
+    if (e instanceof DOMException && e.name === 'AbortError') patch({ run: { status: 'idle', phase: 'rough' } })
+    else if (held?.jobId && (held.reason === 'rough' || held.reason === 'assembling')) {
+      // one is being made already (in another tab), or the video itself is: that one is followed
+      patch({ run: { status: 'idle', phase: held.reason === 'rough' ? 'rough' : 'assemble', jobId: held.jobId, interrupted: true } })
+      return resumeRun({ onProject: opts.onProject })
+    } else if (e instanceof LostTouch) patch({ run: lostTouch('rough', e.jobId, 'Couldn’t check on your rough cut just now. Resume to pick it up where it is.') })
+    // a job from before a reload that the server no longer knows: nothing to pick up
+    else if (resumeJob && e instanceof HttpError && e.status === 404) patch({ run: { status: 'idle' } })
+    else patch((st) => ({ run: { ...st.run, status: 'error', error: errMsg(e) } }))
+  }
 }
 
 /**
@@ -393,7 +435,10 @@ export async function runAssemble(opts: { replace?: boolean; intoCopy?: boolean;
     const fresh = await api.project(projectId).catch(() => undefined)
     const done = { ...get(), ...(fresh?.project.ai?.script?.scenes ? { scenes: fresh.project.ai.script.scenes } : {}) }
     markDraftSaved(done)
+    // the rough cut has done its work (the server drops it too)
+    useRough.getState().clear()
     patch({
+      roughed: undefined,
       assembledVersion: job.result?.version,
       assembleNotes: job.result?.notes,
       scenes: done.scenes,
@@ -436,10 +481,10 @@ export async function followActiveJob(opts: { workspaceId?: string; onProject?: 
   const list = await api.jobs({ projectId: s.projectId }).catch(() => undefined)
   if (!list || !live() || busy(get().run)) return
   const going = list
-    .filter((j) => (j.status === 'queued' || j.status === 'running') && (j.kind === 'ai.produce.assemble' || (j.kind === 'ai.produce.script' && !!opts.workspaceId)))
+    .filter((j) => (j.status === 'queued' || j.status === 'running') && (j.kind === 'ai.produce.assemble' || j.kind === 'ai.produce.rough' || (j.kind === 'ai.produce.script' && !!opts.workspaceId)))
     .sort((a, b) => b.createdAt - a.createdAt)[0]
   if (!going) return
-  patch({ run: { status: 'idle', phase: going.kind === 'ai.produce.assemble' ? 'assemble' : 'script', jobId: going.id, interrupted: true } })
+  patch({ run: { status: 'idle', phase: going.kind === 'ai.produce.assemble' ? 'assemble' : going.kind === 'ai.produce.rough' ? 'rough' : 'script', jobId: going.id, interrupted: true } })
   await resumeRun(opts)
 }
 

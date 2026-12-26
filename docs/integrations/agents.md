@@ -100,6 +100,14 @@ One POST address for both eras, plain JSON answers, no sessions and no streams (
   made) and `run_recipe`. A recipe that asks no AI starts (`startRecipe`, a job per recording). One that asks the space's
   AI never starts here: the answer is the price and a link (`/recipes?run=…&on=…`) where the person presses Run. No tool
   saves, changes or deletes a recipe.
+- **A video from an idea** (`agents/roughCut.ts`, step 39): `make_rough_cut` (the agent writes the scenes, and may send its own
+  sketch of a picture that would cost money; with `projectId` it changes a video, and a scene whose picture is asked for again
+  in the same words keeps what was found or made for it), `get_rough_cut` (reading: each scene's time, words and picture, what
+  would have to be paid for, and whether the script changed since; the answer carries one JPEG with every scene) and
+  `make_video`. The rough cut asks no AI (`sketch: 'plain'`). A video with nothing to pay for starts (`noAi`: stock is used
+  as the library ranks it); one with drawings, AI pictures or AI clips never starts here: the answer is the price and the
+  page where the person presses Make it. `make_video` refuses a script changed since the rough cut, and a timeline
+  somebody edited.
 - **Guides and names** (`agents/knowledge.ts`, step 27): `find_guide` (reading: the website's Help guides that answer
   "how do I…", top three, each with its steps and the address where the job starts; with none, the guides' titles) and
   `get_names` (reading: the space's names list, the right spellings and what each tends to be heard as); `add_name`

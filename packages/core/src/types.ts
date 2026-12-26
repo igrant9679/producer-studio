@@ -697,6 +697,8 @@ export interface ProducerMeta {
   status?: 'draft' | 'transcribed' | 'scripted' | 'voiced' | 'assembled'
   /** The timeline as the last assembly left it: assembling again over edits made since asks first. */
   assembled?: { fingerprint: string; at: number }
+  /** The rough cut watched before the video is made (step 39, roughCut.ts); gone once it is. */
+  rough?: import('./roughCut').RoughCut
 }
 
 /** Evaluated state of the project at one instant — consumed by renderers. */

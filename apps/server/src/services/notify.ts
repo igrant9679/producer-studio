@@ -14,6 +14,7 @@ type JobRow = typeof jobs.$inferSelect
 const WHAT: Partial<Record<JobKind, string>> = {
   'export.render': 'Your export',
   'ai.produce.script': 'Producer AI’s script',
+  'ai.produce.rough': 'Your rough cut',
   'ai.produce.assemble': 'Your Producer AI video',
   'ai.transcribe': 'The transcription',
   'ai.tts': 'The voiceover',

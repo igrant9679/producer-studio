@@ -1,5 +1,6 @@
 // Job kind -> handler wiring.
 import { produceAssemble, produceScript } from '../ai/produce'
+import { produceRough } from '../ai/roughCut'
 import { ensureTranscript, synthesizeToAsset, transcribeAsset } from '../ai/speech'
 import { processAsset } from '../media/process'
 import { detectScenes } from '../media/scenes'
@@ -70,6 +71,7 @@ export function registerHandlers() {
     return { asset: r.asset, duration: r.duration }
   })
   registerHandler('ai.produce.script', produceScript)
+  registerHandler('ai.produce.rough', produceRough)
   registerHandler('ai.produce.assemble', produceAssemble)
   registerHandler('export.render', exportRender)
   registerHandler('media.scenes', detectScenes)

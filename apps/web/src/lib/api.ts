@@ -36,6 +36,10 @@ import type {
   Member,
   SpaceMembershipResponse,
   ProduceAssembleRequest,
+  ProduceReviseRequest,
+  ProduceRevised,
+  ProduceRoughRequest,
+  RoughCutView,
   ProduceCapabilities,
   ProduceDraftRequest,
   ProduceScriptRequest,
@@ -460,6 +464,12 @@ export const api = {
   produceScript: (body: ProduceScriptRequest) => reqOnce<Job<{ script: { scenes: ScriptScene[] }; rules?: number }>>('POST', '/ai/produce/script', body),
   /** 409 { details: { reason: 'edited' } }: the timeline was edited since the last assembly (send replace or intoCopy). */
   produceAssemble: (body: ProduceAssembleRequest) => reqOnce<Job<{ version: number; notes?: string[] }>>('POST', '/ai/produce/assemble', body),
+  /** The rough cut (step 39): 409 { details: { reason: 'rough' | 'assembling', jobId } } while one is being made. */
+  produceRough: (body: ProduceRoughRequest) => reqOnce<Job<{ scenes: ScriptScene[]; notes?: string[] }>>('POST', '/ai/produce/rough', body),
+  /** The rough cut to watch; null when there is none (or what it was made of is gone). */
+  roughCut: (projectId: string) => req<RoughCutView | null>('GET', `/ai/produce/rough${qs({ projectId })}`),
+  /** One scene changed as a comment asks (nothing is saved: the script here is). */
+  produceRevise: (body: ProduceReviseRequest) => reqOnce<ProduceRevised>('POST', '/ai/produce/revise', body),
   saveProducerDraft: (body: ProduceDraftRequest) => req<{ version: number }>('PUT', '/ai/produce/draft', body),
   produceCapabilities: (workspaceId: string) => req<ProduceCapabilities>('GET', `/ai/produce/capabilities${qs({ workspaceId })}`),
   assistant: (body: AssistantRequest, on: { text?: (d: string) => void; tool?: (name: string, summary: string) => void }, signal?: AbortSignal) =>

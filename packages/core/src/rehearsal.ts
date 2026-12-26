@@ -13,6 +13,7 @@ export const REHEARSAL_STEPS = [
   'upload',
   'transcribe',
   'captions',
+  'rough',
   'cleanup',
   'shorts',
   'graphics',
@@ -40,6 +41,7 @@ export const REHEARSAL_STEP_TITLES: Record<RehearsalStepId, string> = {
   upload: 'Uploading three recordings',
   transcribe: 'Hearing what is said',
   captions: 'A short with captions, cut by code',
+  rough: 'A rough cut, then the video made from it',
   cleanup: 'Cleaning up a recording',
   shorts: 'Making shorts',
   graphics: 'Graphics with a drawn picture, and the graphics library',
@@ -63,7 +65,7 @@ export const REHEARSAL_STEP_TITLES: Record<RehearsalStepId, string> = {
 }
 
 /** The steps that need no AI: they run every night, also once the month's AI is spent. */
-export const REHEARSAL_EVERY_NIGHT: readonly RehearsalStepId[] = ['upload', 'transcribe', 'captions', 'export', 'check', 'sheet', 'trial']
+export const REHEARSAL_EVERY_NIGHT: readonly RehearsalStepId[] = ['upload', 'transcribe', 'captions', 'rough', 'export', 'check', 'sheet', 'trial']
 
 export type RehearsalTurnId = 'recording' | 'shorts' | 'graphics' | 'idea' | 'neon' | 'papercut' | 'pixelart' | 'chart3d' | 'mathboard' | 'physics' | 'studio3d' | 'website' | 'rules' | 'look'
 

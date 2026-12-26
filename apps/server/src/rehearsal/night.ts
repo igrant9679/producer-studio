@@ -16,6 +16,8 @@
 // Since step 32 the steps that need no AI run every night, and those that do in turns (core planNight): the night's
 // plan says which. The steps added then:
 //   captions    a short from a.mp4 cut and captioned by code, no AI: whole sentences, captions on (every night)
+//   rough       a rough cut of three scenes of our own, no AI: every scene shows something, with no gap, a plain sketch
+//               for the drawn one; then made (the drawing as words) at exactly the rough cut's times (every night, step 39)
 //   neon … physics, studio3d   a 20-second video from an idea in one drawing style: every drawn scene drawn (a MathJax
 //               error or a hang stands in for it, and that fails), the style's own helper used (maths, physics), on
 //               the music's beat (Neon), a named shot kept and a new finish rendering only its scene with no AI (3D)
@@ -56,6 +58,7 @@ import {
   postProblems,
   projectDuration,
   recordingWords,
+  roughFaults,
   scoreTakes,
   setPasses,
   shortProject,
@@ -83,6 +86,7 @@ import {
   type RehearsalStep,
   type RehearsalStepId,
   type ShortsPlan,
+  type RoughCutView,
   type Transcript,
   type TranscriptWord,
   type UploadTicket,
@@ -128,6 +132,13 @@ const IDEAS = [
   ['How a lever works', 'A long bar on a pivot lets a small push far from the pivot lift a heavy load close to it.'],
   ['Why ice floats', 'Water expands as it freezes, so ice is lighter than the same amount of liquid water and rises to the top.'],
 ] as const
+
+/** The rough cut every night makes: the same three scenes, so nothing about them is the AI's (step 39). */
+export const ROUGH_SCENES: ScriptScene[] = [
+  { id: 's01', title: 'The Moon', headline: 'Why the Moon changes shape', narration: 'The Moon makes no light of its own. What we see is sunlight on it.', footage: [], visual: { kind: 'motion', points: ['No light of its own', 'It reflects the Sun'] } },
+  { id: 's02', title: 'The turn', headline: 'Round the Earth', narration: 'As it goes round the Earth, we see more or less of its sunlit half.', footage: [], visual: { kind: 'drawn', prompt: 'The Moon goes round the Earth, half of it lit by the Sun' } },
+  { id: 's03', title: 'The phases', headline: 'One month, four phases', narration: 'So each month it goes from new to full, and back again.', footage: [], visual: { kind: 'diagram', diagram: { type: 'cycle', items: ['New', 'First quarter', 'Full', 'Last quarter'] } } },
+]
 
 /** Something to stop the night for: a member's job came along (do the step again later), or it was stopped. */
 export class Pause extends Error {}
@@ -309,6 +320,8 @@ export class Night {
         return import('./trial').then((t) => t.walkTrial(() => this.ctl.stopped()))
       case 'captions':
         return this.captions()
+      case 'rough':
+        return this.rough()
       case 'neon':
       case 'papercut':
       case 'pixelart':
@@ -564,6 +577,31 @@ export class Night {
       { what: 'The script was written', ok: scenes.length > 0, detail: `${scenes.length} ${scenes.length === 1 ? 'scene' : 'scenes'}` },
       { what: 'It has a drawn scene', ok: scenes.some((x) => x.visual?.kind === 'drawn') },
       { what: 'The video is about the length asked for', ok: d >= 10 && d <= 60, detail: `${d.toFixed(1)} s (asked for 20 s)` },
+    ]
+  }
+
+  /** A rough cut and the video made from it, with no AI: what is watched before is what is made after. */
+  private async rough(): Promise<RehearsalCheck[]> {
+    const brief = { title: 'Why the Moon changes shape', source: 'idea', idea: IDEAS[0][1], lengthSec: 20, aspect: '16:9', visualKinds: ['motion', 'diagram', 'drawn'], music: 'off' }
+    const made = await this.call.json<ProjectDocResponse>('POST', '/api/projects', { workspaceId: REHEARSAL_SPACE, name: `${this.day} ${brief.title} (a rough cut)`, kind: 'producer', width: 1920, height: 1080 })
+    const id = made.project.id
+    await this.job(() => this.call.json('POST', '/api/ai/produce/rough', { projectId: id, scenes: ROUGH_SCENES, brief, sketch: 'plain' }), 'ai.produce.rough')
+    const v = await this.call.json<RoughCutView | null>('GET', `/api/ai/produce/rough?projectId=${id}`)
+    if (!v) return [{ what: 'There is a rough cut to watch', ok: false }]
+    const faults = roughFaults(v)
+    const sketched = v.scenes.filter((x) => x.sketch).map((x) => x.id)
+    // the drawing is made as words: nothing is paid for, and the times are what is compared
+    const scenes = v.rough.scenes.map((x) => (x.visual?.kind === 'drawn' ? { ...x, visual: { kind: 'motion' as const, points: [x.headline] } } : x))
+    await this.job(() => this.call.json('POST', '/api/ai/produce/assemble', { projectId: id, scenes, brief }), 'ai.produce.assemble')
+    const got = await this.call.json<ProjectDocResponse>('GET', `/api/projects/${id}`)
+    const times = (p: Project) => p.tracks.flatMap((t) => t.items).filter((i) => i.type === 'audio' && /^s\d/.test(i.name ?? '')).map((i) => `${i.start.toFixed(2)}–${(i.start + i.duration).toFixed(2)}`).join(', ')
+    const [was, is] = [times(v.project), times(got.project)]
+    return [
+      { what: 'Every scene shows something, one after the other', ok: v.scenes.length === ROUGH_SCENES.length && !faults.length, detail: faults.join('; ').slice(0, 300) || `${v.scenes.length} scenes` },
+      { what: 'Only the drawn scene is a sketch', ok: sketched.join() === 's02', detail: sketched.join(', ') || 'none' },
+      { what: 'It is narrated', ok: was.split(', ').length === ROUGH_SCENES.length, detail: was || 'no voice' },
+      { what: 'The video is timed as the rough cut was', ok: !!was && was === is, detail: was === is ? `${projectDuration(got.project).toFixed(1)} s` : `the video: ${is || 'no voice'}` },
+      { what: 'The rough cut is gone once the video is made', ok: got.project.ai?.status === 'assembled' && !got.project.ai.rough },
     ]
   }
 

@@ -124,7 +124,7 @@ async function lookAt(file: string, photo: boolean, work: string, signal: AbortS
  */
 export async function findStock(
   jc: Pick<JobContext, 'signal' | 'progress' | 'check'>,
-  o: { workspaceId: string; photo: boolean; query: string; aspect: Parameters<typeof searchStock>[0]['aspect']; seconds: number; scene: Pick<ScriptScene, 'headline' | 'narration'>; work: string; /** Results already used (their addresses): skipped, for "Another". */ avoid?: string[] },
+  o: { workspaceId: string; photo: boolean; query: string; aspect: Parameters<typeof searchStock>[0]['aspect']; seconds: number; scene: Pick<ScriptScene, 'headline' | 'narration'>; work: string; /** Results already used (their addresses): skipped, for "Another". */ avoid?: string[]; /** The first that downloads, with no AI asked. */ noAi?: boolean },
 ): Promise<{ file: { file: string; mime: string; provider: string; model: string }; credit: MediaCredit; passedOver: string[]; url: string }> {
   const what = o.photo ? 'photo' : 'footage'
   jc.progress(0.05, o.photo ? 'Searching stock photos' : 'Searching stock footage')
@@ -158,7 +158,7 @@ export async function findStock(
           lastErr = err
           continue
         }
-        const picture = await lookAt(got.file, o.photo, o.work, jc.signal)
+        const picture = o.noAi ? null : await lookAt(got.file, o.photo, o.work, jc.signal)
         const verdict = picture ? await STOCK.shows({ workspaceId: o.workspaceId, picture, photo: o.photo, query: o.query, scene: o.scene, signal: jc.signal }) : null
         jc.check()
         if (verdict) looks++
