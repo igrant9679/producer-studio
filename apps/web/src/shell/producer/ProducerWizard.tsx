@@ -42,6 +42,8 @@ import { Modal, Popover, Progress, RadioCards, Spinner, Thumb, useAsync, useFile
 import { formatBytes, formatDuration, formatTime, ssGet } from '../util'
 import { ANIMATION_INFO, DIAGRAM_INFO, VISUAL_KIND_INFO, defaultVisual, diagramFromText, diagramToText, objectsFromText, objectsToText, withFinish, withPrompt, withShot } from './sceneVisuals'
 import RoughStep from './RoughStep'
+import { TellUs } from '../problem/ReportProblem'
+import { problemOfRun } from '../problem/problemStore'
 import { useRough } from './roughStore'
 import { useLibraryClips, useLibrarySongs } from './useLibrary'
 import { handoffSource, takeProducerHandoff } from './handoff'
@@ -1003,6 +1005,9 @@ function GenerateStep({ s, onRun }: { s: WizardState; onRun: () => void }) {
             {r.status === 'error' ? <><RotateCcw size={15} /> Try again</> : r.interrupted ? <><RefreshCw size={15} /> Resume</> : <><Sparkles size={15} /> Write the script</>}
           </button>
         )}
+        {r.status === 'error' && (
+          <TellUs className="btn" ask={problemOfRun(s, r.phase === 'transcribe' ? 'ai.transcribe' : 'ai.produce.script')} what="the script" />
+        )}
       </div>
     </div>
   )
@@ -1785,6 +1790,7 @@ function AssembleStep({ s, onRun }: { s: WizardState; onRun: (opts?: { replace?:
             {assembledBefore && !r.interrupted && (
               <button className="btn" onClick={() => onRun({ intoCopy: true })} title="Assemble into a new project, leaving the assembled video as it is"><Copy size={15} /> Assemble into a copy</button>
             )}
+            {r.status === 'error' && <TellUs className="btn" ask={problemOfRun(s, 'ai.produce.assemble')} what="this video" />}
           </>
         )}
       </div>

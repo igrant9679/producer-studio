@@ -1,6 +1,8 @@
 // Left icon rail + collapsible asset panel.
 import type { Asset, AssetRecord, AudioItem, FootageMoment } from '@producer/core'
 import { useVoices } from '../shell/components/VoiceCard'
+import { TellUs } from '../shell/problem/ReportProblem'
+import { JOB_LABELS } from '../shell/util'
 import { CLIP_LIBRARY, DRAWING_STYLES, MUSIC_LIBRARY, TEXT_TEMPLATES, VOICES, addAsset, addItem, createAudioItem, createShapeItem, isPathShape, itemEnd, libraryItem, momentClock, shapePath, usedAssetIds, type LibraryClip, type LibraryEntry, type LibraryTrack, type ShapeItem } from '@producer/core'
 import clsx from 'clsx'
 import {
@@ -215,6 +217,7 @@ function MediaPanel() {
   // a clip that failed can't be used: they go last, under the ones that can
   const ordered = [...shown.filter((x) => !isFailed(x.status)), ...shown.filter((x) => isFailed(x.status))]
   const failed = list.filter((x) => isFailed(x.status))
+  const whyFailed = failed.map((f) => records.find((r) => r.asset.id === f.asset.id)?.error).find(Boolean)
   // step 17: find a shot by what it shows or what is said, and put it on from there
   const [q, setQ] = useState('')
   const demo = useEditor((s) => s.demo)
@@ -282,18 +285,22 @@ function MediaPanel() {
           </Menu>
         </div>
       )}
-      {failed.length > 1 && (
+      {failed.length > 0 && (
         <div className="ed-failedbar" role="status">
           <AlertTriangle size={14} />
-          <span>{failed.length} clips failed</span>
-          <button
-            className="act"
-            onClick={() => {
-              if (window.confirm(`Remove ${failed.length} failed clips from your media library? They go to the media trash.`)) for (const f of failed) void removeAsset(f.asset.id)
-            }}
-          >
-            <Trash2 size={12} /> Remove all
-          </button>
+          <span>{failed.length === 1 ? '1 clip failed' : `${failed.length} clips failed`}</span>
+          {/* here rather than on the clip's card, which has no room for a third button */}
+          <TellUs className="act" ask={{ job: { what: JOB_LABELS['asset.process'], error: whyFailed || 'Processing failed' } }} what={failed.length === 1 ? 'this clip' : 'these clips'} />
+          {failed.length > 1 && (
+            <button
+              className="act"
+              onClick={() => {
+                if (window.confirm(`Remove ${failed.length} failed clips from your media library? They go to the media trash.`)) for (const f of failed) void removeAsset(f.asset.id)
+              }}
+            >
+              <Trash2 size={12} /> Remove all
+            </button>
+          )}
         </div>
       )}
       <div className="ed-chiprow" style={{ margin: '12px 0 10px' }}>

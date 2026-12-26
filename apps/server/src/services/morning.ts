@@ -17,6 +17,7 @@ import { backupsOff, backupsView } from './backups'
 import { leftOut } from './liveSite'
 import { once } from './notices'
 import { operatorMailTo } from './operator'
+import { unansweredProblems } from './problems'
 import { isWaiting, trialsView } from './trials'
 
 const DAY_MS = 86_400_000
@@ -85,6 +86,7 @@ export async function morningFacts(now = Date.now()): Promise<MorningFacts> {
     waiting: trials.waiting,
     failed: failed.map((j) => ({ space: j.space, what: friendlyKind(j.kind), error: j.error })),
     refused: Number(refused?.n ?? 0),
+    problems: await unansweredProblems(),
   }
 }
 

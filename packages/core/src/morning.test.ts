@@ -21,6 +21,7 @@ const facts = (over: Partial<MorningFacts> = {}): MorningFacts => ({
   waiting: 0,
   failed: [],
   refused: 0,
+  problems: 0,
   ...over,
 })
 
@@ -50,6 +51,13 @@ describe('what it says', () => {
       'Nobody new. 0 of 5 trial places taken.',
       'No member’s job failed.',
     ])
+  })
+
+  it('a member waiting for an answer comes before everything else', () => {
+    const r = morningReport(facts({ problems: 1, refused: 2 }))
+    expect(r.subject).toBe('Producer needs you: 1 problem report to answer (and 1 more)')
+    expect(r.lines[0]).toBe('A member reported a problem and is waiting for an answer. Operator → Problems has it.')
+    expect(morningReport(facts({ problems: 3 })).lines[0]).toBe('3 reports of problems from members are waiting for an answer. Operator → Problems has them.')
   })
 
   it('an export much slower than usual says how it was made (the 282 s of 26 December)', () => {

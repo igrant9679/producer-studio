@@ -15,7 +15,7 @@ export interface RoughPlayerHandle {
 /** Share of the gap to the media's own time closed each frame (as the editor's clock does). */
 const FOLLOW = 0.2
 
-export const RoughPlayer = forwardRef<RoughPlayerHandle, { project: Project; onTime?: (t: number) => void }>(function RoughPlayer({ project, onTime }, ref) {
+export const RoughPlayer = forwardRef<RoughPlayerHandle, { project: Project; onTime?: (t: number) => void; label?: string }>(function RoughPlayer({ project, onTime, label = 'Place in the rough cut' }, ref) {
   const box = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const renderer = useRef<StageRenderer | null>(null)
@@ -120,7 +120,7 @@ export const RoughPlayer = forwardRef<RoughPlayerHandle, { project: Project; onT
       </div>
       <div className="ps-rough-bar">
         <button className="btn ghost sm icon" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}>{playing ? <Pause size={15} /> : <Play size={15} />}</button>
-        <input type="range" className="ps-range" min={0} max={end} step={0.05} value={time} onChange={(e) => show(Number(e.target.value))} aria-label="Place in the rough cut" aria-valuetext={`${formatTime(time)} of ${formatTime(end)}`} />
+        <input type="range" className="ps-range" min={0} max={end} step={0.05} value={time} onChange={(e) => show(Number(e.target.value))} aria-label={label} aria-valuetext={`${formatTime(time)} of ${formatTime(end)}`} />
         <span className="ps-rough-time">{formatTime(time)} / {formatTime(end)}</span>
       </div>
     </div>

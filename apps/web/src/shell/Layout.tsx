@@ -8,6 +8,7 @@ import {
   CircleHelp,
   Eye,
   Menu,
+  MessageCircleWarning,
   MonitorDown,
   ChefHat,
   Clapperboard,
@@ -49,6 +50,8 @@ import { ThemeSwitcher } from './pages/AppearanceSettings'
 import { DESKTOP_DOWNLOAD_URL, useSyncPolling, useSystem } from './system'
 import { isActive, liveBus, uploadFiles, uploadsIn, useJobs, useUploads } from './stores'
 import { StorageBanner } from './StorageBanner'
+import { TellUs } from './problem/ReportProblem'
+import { problemOfJob, reportProblem } from './problem/problemStore'
 import { WhatsNewBanner, WhatsNewModal, useWhatsNew } from './WhatsNew'
 import { useJobNotices } from './jobNotices'
 import { useReviewNotices } from './reviewNotices'
@@ -297,6 +300,7 @@ function JobsIndicator() {
               {j.status === 'done' ? <Check size={14} style={{ color: 'var(--green)' }} /> : <X size={14} style={{ color: 'var(--danger)' }} />}
               <span style={{ flex: 1 }}>{JOB_LABELS[j.kind] ?? j.kind}</span>
               <span className="muted" style={{ fontSize: '0.7188rem' }}>{j.status === 'done' ? relativeTime(j.updatedAt) : j.status}</span>
+              {j.status === 'error' && <TellUs ask={problemOfJob(j)} what={(JOB_LABELS[j.kind] ?? j.kind).toLowerCase()} />}
               <button className="btn ghost sm icon" aria-label="Dismiss" onClick={() => dismiss(j.id)}><X size={12} /></button>
             </div>
             {j.status === 'error' && j.error && <div className="ps-job-msg" style={{ marginBottom: 0 }}>{j.error}</div>}
@@ -358,6 +362,7 @@ function AvatarMenu({ openModal }: { openModal: (m: ModalKind) => void }) {
               { label: 'Your account', icon: <CircleUser size={15} />, onClick: () => navigate('/account') },
               { label: 'Settings', icon: <Settings size={15} />, onClick: () => navigate('/settings') },
               { label: 'Help & shortcuts', icon: <CircleHelp size={15} />, onClick: () => openModal('help') },
+              { label: 'Report a problem', icon: <MessageCircleWarning size={15} />, onClick: () => reportProblem() },
               { label: 'What’s new', icon: <Sparkles size={15} />, onClick: () => useWhatsNew.getState().show() },
               ...(desktop ? [] : [{ label: 'Get the Windows app', icon: <MonitorDown size={15} />, onClick: () => window.open(DESKTOP_DOWNLOAD_URL, '_blank', 'noopener') }]),
               { sep: true, label: '' },

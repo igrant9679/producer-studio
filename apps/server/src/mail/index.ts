@@ -10,6 +10,8 @@ export interface Mail {
   subject: string
   html: string
   text: string
+  /** Where a reply to this one goes, instead of MAIL_REPLY_TO (a member's report to the operators). */
+  replyTo?: string
 }
 
 export interface MailTransport {
@@ -48,7 +50,7 @@ export async function sendMail(mail: Mail): Promise<boolean> {
   // ".invalid" can never receive mail (the nightly rehearsal's accounts use it): not sent, so nothing bounces
   if (/\.invalid>?$/i.test(mail.to.trim())) return false
   try {
-    await t.transport.send({ ...mail, from: t.from, ...(t.replyTo ? { replyTo: t.replyTo } : {}) })
+    await t.transport.send({ ...(t.replyTo ? { replyTo: t.replyTo } : {}), ...mail, from: t.from })
     return true
   } catch (err) {
     log.warn('mail: not sent', { via: t.transport.name, subject: mail.subject, err: err instanceof Error ? err.message : String(err) })

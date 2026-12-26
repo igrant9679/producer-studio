@@ -686,6 +686,33 @@ export const GUIDES: Guide[] = [
       Usage: 'shell/Layout.tsx',
     },
   },
+  {
+    id: 'report-problem',
+    title: 'Tell us something isn’t working',
+    summary: 'Say what happened, see exactly what is sent, and get an answer by email.',
+    pages: ['/jobs'],
+    keywords: 'report problem bug broken support contact help feedback error failed tell us idea request queue',
+    steps: [
+      'Open **Help** and press **Report a problem**, or press **Tell us** beside anything that failed.',
+      'Write what you were doing, what you expected and what you got instead.',
+      'Look at **Sent with it**: that is everything else that goes. Your recordings and scripts don’t.',
+      'If seeing the video would help, tick **Let the Producer team open this project**. They can watch that project, not change it, until they have answered you.',
+      'Press **Send**. The answer comes by email.',
+    ],
+    notes: [
+      'The project is shared for 30 days at most. The space’s owners see in the audit log that it was shared, and each time it was opened.',
+      'For an idea or a change you’d like, post it in the queue on meyousocial.com, where members can see it. The report window links to it.',
+      'In the desktop app it is sent through the account this computer is linked to.',
+    ],
+    ui: {
+      Help: 'shell/Layout.tsx',
+      'Report a problem': 'shell/modals.tsx',
+      'Tell us': 'shell/problem/ReportProblem.tsx',
+      'Sent with it': 'shell/problem/ReportProblem.tsx',
+      'Let the Producer team open this project': 'shell/problem/ReportProblem.tsx',
+      Send: 'shell/problem/ReportProblem.tsx',
+    },
+  },
 ]
 
 /** The **names** a piece of guide text uses. */

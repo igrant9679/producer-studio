@@ -1,5 +1,6 @@
 // The mails the app sends. Each is plain HTML (inline styles, no images or tracking) plus a text part, and names
 // the app and, where there is one, the space.
+import { type Problem, problemLines, problemTitle } from '@producer/core'
 import type { Mail } from './index'
 
 const APP = 'Producer Studio'
@@ -198,6 +199,26 @@ export const operatorTrialMail = (o: { to: string; places: number; waiting?: str
     ...(o.url ? { button: { label: 'Open Memberships', url: o.url } } : {}),
     foot: `This address gets the mail for ${APP}’s operators.`,
   })
+
+/** A member's problem report, to the operators (step 42): replying answers the member. */
+export const problemMail = (o: { to: string; problem: Problem; url: string }): Mail => {
+  const p = o.problem
+  const more = [
+    ...(p.openUntil ? ['They let you open the project it is about, until you mark this answered.'] : []),
+    ...(p.from.confirmed ? [] : ['Their email address isn’t confirmed, so it may not be theirs.']),
+  ]
+  return {
+    ...compose({
+      to: o.to,
+      subject: `Problem reported: ${problemTitle(p.text)}`,
+      heading: `${p.from.name} reported a problem`,
+      lines: [...p.text.split(/\n+/).filter((l) => l.trim()), '—', ...problemLines(p).map((l) => `${l.label}: ${l.text}`), `From: ${p.from.name}, ${p.from.email}`, ...more],
+      ...(o.url ? { button: { label: 'Open Problems', url: o.url } } : {}),
+      foot: `Reply to this email and it goes to ${p.from.name}. Then mark it answered on the Operator page. This address gets the mail for ${APP}’s operators.`,
+    }),
+    replyTo: p.from.email,
+  }
+}
 
 /** A membership that ended: what read-only means, and until when. */
 export const endedNoticeMail = (o: { to: string; space: string; endedAt: number; until: number; url: string; membershipUrl: string }) =>

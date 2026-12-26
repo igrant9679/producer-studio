@@ -1,5 +1,5 @@
 // Idempotent schema creation + a schema_version table for later migrations. Runs identically on PGlite and Postgres.
-export const SCHEMA_VERSION = 43
+export const SCHEMA_VERSION = 44
 
 export const DDL_V1 = `
 CREATE TABLE IF NOT EXISTS schema_version (id integer PRIMARY KEY, version integer NOT NULL, updated_at double precision NOT NULL);
@@ -1112,6 +1112,30 @@ CREATE TABLE IF NOT EXISTS website_calls (
 CREATE INDEX IF NOT EXISTS website_calls_at_idx ON website_calls (at);
 `
 
+/** v44 (roadmap step 42, "this isn't working"): what members reported (core/problem.ts), kept a year at most. */
+export const DDL_V44 = `
+CREATE TABLE IF NOT EXISTS problem_reports (
+  id text PRIMARY KEY,
+  at double precision NOT NULL,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  workspace_id text,
+  space text,
+  text text NOT NULL,
+  page text NOT NULL,
+  version text NOT NULL,
+  app text NOT NULL,
+  browser text NOT NULL,
+  job_id text,
+  job_what text,
+  job_error text,
+  project_id text,
+  open_until double precision,
+  emailed boolean NOT NULL DEFAULT false,
+  answered_at double precision
+);
+CREATE INDEX IF NOT EXISTS problem_reports_at_idx ON problem_reports (at);
+`
+
 /** v41: membership notices, each sent once per space (roadmap step 31c). */
 export const DDL_V41 = `
 CREATE TABLE IF NOT EXISTS membership_notices (
@@ -1166,4 +1190,5 @@ export const MIGRATIONS: Array<[number, string]> = [
   [41, DDL_V41],
   [42, DDL_V42],
   [43, DDL_V43],
+  [44, DDL_V44],
 ]

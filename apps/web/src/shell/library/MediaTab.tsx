@@ -17,7 +17,8 @@ import { RunRecipeModal } from '../recipes/RunRecipe'
 import { liveBus, uploadFiles, uploadsIn, useUploads } from '../stores'
 import { useSystem } from '../system'
 import { CardSkeletons, ConfirmDialog, EmptyState, MenuList, Popover, Progress, Spinner, Thumb, useAsync, useEditGate, useFilePicker } from '../ui'
-import { downloadUrl, formatBytes, formatDuration, relativeTime } from '../util'
+import { TellUs } from '../problem/ReportProblem'
+import { downloadUrl, formatBytes, formatDuration, JOB_LABELS, relativeTime } from '../util'
 import { count, downloadAll, runAll, SpacePickerModal, useSelection } from './bulk'
 import { MediaPreview } from './MediaPreview'
 import { VirtualGrid } from './VirtualGrid'
@@ -214,7 +215,10 @@ export function MediaTab({ v, update }: { v: LibraryView; update: (p: Partial<Li
               {a.status === 'error' ? (
                 <>
                   <span className="why" title={a.error}>{a.error || 'Processing failed'}</span>
-                  <button className="btn sm" onClick={(e) => (e.stopPropagation(), void retry(a))} aria-label={`Retry processing ${a.asset.name}`}><RotateCcw size={13} /> Retry</button>
+                  <span className="row" style={{ gap: 6 }}>
+                    <button className="btn sm" onClick={(e) => (e.stopPropagation(), void retry(a))} aria-label={`Retry processing ${a.asset.name}`}><RotateCcw size={13} /> Retry</button>
+                    <TellUs className="btn sm" ask={{ job: { what: JOB_LABELS['asset.process'], error: a.error || 'Processing failed' } }} what={a.asset.name} />
+                  </span>
                 </>
               ) : (
                 <><Spinner size={14} /> Processing…</>

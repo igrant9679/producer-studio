@@ -8,7 +8,7 @@ let seen = new WeakSet<object>()
 let live = import.meta.env.PROD
 
 /** The file this page was started from, which names the version. */
-function build(): string {
+export function appBuild(): string {
   const src = document.querySelector<HTMLScriptElement>('script[type="module"][src*="/assets/"]')?.src ?? ''
   return src.split('/').pop()?.split('?')[0] ?? ''
 }
@@ -21,7 +21,7 @@ export function reportCrash(error: unknown, where: CrashWhere): void {
       if (seen.has(error)) return
       seen.add(error)
     }
-    const r = crashReport({ error, where, path: window.location.pathname, build: build(), userAgent: navigator.userAgent })
+    const r = crashReport({ error, where, path: window.location.pathname, build: appBuild(), userAgent: navigator.userAgent })
     if (!r) return
     const key = JSON.stringify([r.name, r.message, r.frames[0]])
     if (sent.has(key) || sent.size >= MOST) return

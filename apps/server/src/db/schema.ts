@@ -857,6 +857,28 @@ export const crashPeople = pgTable(
   (t) => [primaryKey({ columns: [t.crashId, t.person] })],
 )
 
+/** v44: a problem a member reported (roadmap step 42; core/problem.ts, services/problems.ts). Goes with their account. Not synced. */
+export const problemReports = pgTable('problem_reports', {
+  id: text('id').primaryKey(),
+  at: ms('at').notNull(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  workspaceId: text('workspace_id'),
+  space: text('space'),
+  text: text('text').notNull(),
+  page: text('page').notNull(),
+  version: text('version').notNull(),
+  app: text('app').notNull(),
+  browser: text('browser').notNull(),
+  jobId: text('job_id'),
+  jobWhat: text('job_what'),
+  jobError: text('job_error'),
+  /** The project they let an operator open, and until when (null: none, or ended by the answer). */
+  projectId: text('project_id'),
+  openUntil: ms('open_until'),
+  emailed: boolean('emailed').notNull(),
+  answeredAt: ms('answered_at'),
+})
+
 /** v39: the nightly rehearsal (roadmap step 26, core/rehearsal.ts): a night's steps, checks, cost and scores. */
 export const rehearsalNights = pgTable('rehearsal_nights', {
   id: text('id').primaryKey(),
@@ -873,4 +895,4 @@ export const rehearsalNights = pgTable('rehearsal_nights', {
   finishedAt: ms('finished_at'),
 })
 
-export const schema = { rehearsalNights, crashGroups, crashPeople, users, sessions, workspaces, memberships, invites, projects, assets, jobs, exportsTable, shareLinks, shareDecisions, comments, activity, brandKits, voiceProfiles, tombstones, devices, workspaceAiSettings, aiKeys, aiKeyShares, userPreferences, projectVersions, idempotencyKeys, rateWindows, usageDaily, workspaceUsageSettings, extraBrandKits, brandFonts, spaceSettings, spaceRules, spaceNames, spaceGraphics, spaceCorrections, memberSettings, authTokens, syncHorizon, auditLog, presenceRows, uploadSessions }
+export const schema = { problemReports, rehearsalNights, crashGroups, crashPeople, users, sessions, workspaces, memberships, invites, projects, assets, jobs, exportsTable, shareLinks, shareDecisions, comments, activity, brandKits, voiceProfiles, tombstones, devices, workspaceAiSettings, aiKeys, aiKeyShares, userPreferences, projectVersions, idempotencyKeys, rateWindows, usageDaily, workspaceUsageSettings, extraBrandKits, brandFonts, spaceSettings, spaceRules, spaceNames, spaceGraphics, spaceCorrections, memberSettings, authTokens, syncHorizon, auditLog, presenceRows, uploadSessions }

@@ -17,6 +17,7 @@ import { requestId, requestIdOf, serverErrorMessage } from './request-id'
 import { healthRoutes } from './routes/health'
 import { spaceAuditRoutes } from './routes/audit'
 import { crashRoutes } from './routes/crashes'
+import { problemRoutes } from './routes/problems'
 import { operatorRoutes } from './routes/operator'
 import { aiRoutes } from './routes/ai'
 import { voiceRoutes } from './routes/voice'
@@ -198,6 +199,7 @@ export function createApp() {
   app.route('/api/tools', toolRoutes)
   app.route('/api/operator', operatorRoutes)
   app.route('/api/crashes', crashRoutes)
+  app.route('/api/problems', problemRoutes)
 
   app.all('/api/*', (c) => c.json({ error: `No route for ${c.req.method} ${c.req.path}`, code: 'not_found', requestId: requestIdOf(c) }, 404))
 

@@ -40,7 +40,7 @@ beforeAll(async () => {
   fs.writeFileSync(`${clipStem}.json`, JSON.stringify({ key: `library/clips/coffee-pour.v${CLIP_LIBRARY_VERSION}.s1.mp4`, mime: 'video/mp4', seconds: 2, madeAt: 1, provider: 'gemini', model: 'omni', workspaceId: 'ws_op', poster: `library/clips/coffee-pour.v${CLIP_LIBRARY_VERSION}.jpg`, sound: { song: 'morning-espresso', rev: 1, original: `library/clips/coffee-pour.v${CLIP_LIBRARY_VERSION}.mp4` } }))
   songBytes = fs.readFileSync(songFile)
   clipBytes = fs.readFileSync(`${clipStem}.s1.mp4`)
-  cloud = await startCloud({ DATA_DIR: cloudData })
+  cloud = await startCloud({ DATA_DIR: cloudData, OPERATOR_EMAILS: 'operator@example.com' })
   email = (await cloud.signup('Library user')).email
   await deskSession(d.desk)
   workspaceId = (await d.desk.json<Array<{ id: string }>>('GET', '/api/workspaces')).body[0].id
@@ -103,6 +103,18 @@ describe('the media library in the desktop app', () => {
     expect(deviceMayUse('POST', '/api/music/bright-ideas/use')).toBe(false)
     expect(deviceMayUse('POST', '/api/clips/coffee-pour/add')).toBe(false)
     expect(deviceMayUse('GET', '/api/music/style/lofi/preview')).toBe(false)
+  })
+
+  it('passes a problem report on to the cloud, from the linked account (step 42)', async () => {
+    const spaceId = (await d.desk.json<Array<{ id: string }>>('GET', '/api/workspaces')).body[0].id
+    const r = await d.desk.json('POST', '/api/problems', { text: 'It stopped', page: '/jobs', version: '0.11.0', app: 'desktop', browser: 'Chrome 141 on Windows', workspaceId: spaceId, job: { id: 'job_here', what: 'Rendering export', error: 'No room on the disk' } })
+    expect(r.status, JSON.stringify(r.body)).toBe(200)
+    expect(r.body).toEqual({ id: expect.any(String), answerTo: email })
+    const op = await cloud.signup('Operator', 'operator@example.com')
+    const [p] = (await op.http.json<Array<Record<string, any>>>('GET', '/api/operator/problems')).body
+    // the space is known there too; a job only this computer has goes without its id
+    expect(p).toMatchObject({ text: 'It stopped', app: 'desktop', workspaceId: spaceId, from: { email } })
+    expect(p.job).toEqual({ what: 'Rendering export', error: 'No room on the disk' })
   })
 
   it('lists nothing again after unlinking', async () => {

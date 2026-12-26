@@ -73,6 +73,8 @@ export type AuditKind =
   | 'operator.library.make'
   | 'operator.ai.default'
   | 'operator.crash.fixed'
+  | 'operator.problem.answered'
+  | 'operator.problem.project'
   | 'operator.rehearsal.run'
   | 'operator.rehearsal.stop'
   | 'operator.backup.run'
@@ -83,6 +85,8 @@ export type AuditKind =
   | 'operator.demos.show'
   | 'operator.space.deleted'
   | 'operator.trial.started'
+  // a member let the Producer team open one project, with a problem report (step 42)
+  | 'problem.project.shared'
   // a membership website's provisioning (routes/provision.ts) and what it leads to
   | 'signin.link'
   | 'membership.provisioned'
@@ -139,6 +143,8 @@ export const SPACE_AUDIT_KINDS: readonly AuditKind[] = [
   'agent.key.removed',
   'agent.connected',
   'agent.signedout',
+  'problem.project.shared',
+  'operator.problem.project',
   'workspace.deleted',
 ]
 

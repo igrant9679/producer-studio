@@ -10,7 +10,8 @@ import { DEMO_SPACE, DEMO_USER } from '../demos/ids'
 import { assets } from '../db/schema'
 import { assetEditable, assetRecord, jobDto } from '../dto'
 import { changedMeanwhile, checkIfMatch, matchRequired } from '../etag'
-import { HttpError, body, invalid, requireRole } from '../http'
+import { HttpError, body, invalid, requireRole, memberRole, notFound } from '../http'
+import { sharedClip } from '../services/problems'
 import { newId } from '../ids'
 import { assertStorageRoom } from '../limits'
 import { cancelJobsOfAsset, enqueue } from '../jobs/queue'
@@ -492,7 +493,8 @@ export const mediaRoutes = new Hono<AppEnv>()
 mediaRoutes.on(['GET', 'HEAD'], '/:assetId/:variant', async (c) => {
   const u = requireUser(c)
   const row = await loadAsset(c.req.param('assetId'))
-  await requireRole(u.id, row.workspaceId, 'viewer')
+  // a member; or an operator, for a clip of a project shared with a problem report (step 42)
+  if (!(await memberRole(u.id, row.workspaceId)) && !(await sharedClip(u, row))) throw notFound()
   const variant = assertVariant(c.req.param('variant'))
   const target = variantTarget(row, variant)
   if (variant === 'waveform' && !target && row.meta?.waveform?.length) {

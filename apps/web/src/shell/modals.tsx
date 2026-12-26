@@ -1,11 +1,12 @@
 // Modals opened from the shell chrome: aspect picker, create / rename / delete space, invite, help.
 import { ASPECT_RATIOS, CLIP_LIBRARY, MUSIC_LIBRARY } from '@producer/core'
 import type { Workspace } from '@producer/core'
-import { BookOpen, Check, Copy, Download, Keyboard, Link2, Mail, MonitorDown, Trash2 } from 'lucide-react'
+import { BookOpen, Check, Copy, Download, Keyboard, MessageCircleWarning, Link2, Mail, MonitorDown, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { GuideBrowser } from '../help/GuideBrowser'
 import { askedGuide, forgetAskedGuide } from '../help/helpStore'
+import { reportProblem } from './problem/problemStore'
 import { api, HttpError } from '../lib/api'
 import { useSession } from '../lib/session'
 import { toast, toastError } from '../lib/toast'
@@ -320,6 +321,15 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
           ]}
         />
         <span className="spacer" />
+        <button
+          className="btn sm"
+          onClick={() => {
+            onClose()
+            reportProblem()
+          }}
+        >
+          <MessageCircleWarning size={14} /> Report a problem
+        </button>
         {!desktop && (
           <a className="btn sm" href={DESKTOP_DOWNLOAD_URL} target="_blank" rel="noreferrer">
             <MonitorDown size={14} /> Get the Windows app

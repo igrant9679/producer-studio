@@ -1660,6 +1660,24 @@ operators' notices about trial places.
   started again once, like one that stands still; until then that failed the export (`GAVE_UP` in `render/export.ts`).
 - **Live site leaves out the rehearsal's trial member** everywhere (`leftOut` in `services/liveSite.ts`), and the house spaces' AI clips.
 
+### A way to say "this isn't working" (roadmap step 42, 26 Dec 2026)
+
+Help → Report a problem, and **Tell us** beside everything that failed. Migration v44, `problem_reports`. Contract: core `problem.ts`.
+
+- **What is sent is what is shown.** The window, the email and Operator → Problems all say it with core `problemLines`: the job and the
+  reason shown, the space, the page's pattern (never its address), the version, the browser. Never recordings, scripts or an
+  address with an id in it.
+- **Where it goes**: kept for Operator → Problems, and emailed to `OPERATOR_MAIL_TO` (else `OPERATOR_EMAILS`) with the member's address
+  as its Reply-To (`Mail.replyTo`), so replying answers them. Reports still waiting come first in the morning report.
+- **Ids are checked** (`services/problems.ts`): a job, space or project that isn't theirs is dropped and the words are kept.
+- **"Let the Producer team open this project"** (editors and owners): an operator can then read that project's document
+  (`GET /api/operator/problems/:id/project`) and the clips it uses (`sharedClip` in the media route), nothing else of the space
+  and nothing to change. It ends with the answer, after 30 days, or when the project moves to another space. Sharing and
+  every opening are in the space's audit log.
+- **Limits**: ten an hour each, sixty an hour in all. Kept 90 days after the answer, a year at most; gone with the account or the space.
+- **Desktop**: its server passes the report to the linked cloud with the device's token; unlinked, it says so and offers a copy.
+- Ideas are pointed to the queue on meyousocial.com (`QUEUE_URL`), which is where that site asks for changes to be posted.
+
 ## Known gaps
 
 (Reviewed 24 Nov 2026: entries proven by production since are gone. Production runs Postgres and S3 on Railway, and

@@ -79,6 +79,8 @@ export interface MorningFacts {
   failed: ReadonlyArray<{ space: string; what: string; error?: string | null }>
   /** Sign-ups and changes from the website that were refused since the last report. */
   refused: number
+  /** Problems members reported that nobody has answered (step 42). */
+  problems: number
 }
 
 const money = (n: number) => `$${n.toFixed(2)}`
@@ -164,6 +166,11 @@ export function morningReport(f: MorningFacts): { subject: string; heading: stri
   if (f.refused) {
     needs.push(`${some(f.refused, 'call')} from the website refused`)
     lines.push(`The website: ${some(f.refused, 'sign-up or change', 'sign-ups or changes')} refused. Operator → Memberships says why.`)
+  }
+
+  if (f.problems) {
+    needs.unshift(`${some(f.problems, 'problem report')} to answer`)
+    lines.unshift(`${f.problems === 1 ? 'A member reported a problem and is' : `${f.problems} reports of problems from members are`} waiting for an answer. Operator → Problems has ${f.problems === 1 ? 'it' : 'them'}.`)
   }
 
   const first = needs[0]

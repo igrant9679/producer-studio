@@ -1,6 +1,6 @@
 // Client for the operations routes (contract: packages/core/src/operations.ts): a space's audit log (P-8) and the
 // operator tools (P-10). Kept beside lib/api.ts so the two change independently.
-import type { AuditEntry, BackupsView, CrashGroup, DemosView, LiveSite, MembershipsView, LibraryItemStatus, LibraryKind, OperatorJob, OperatorUser, OperatorUserDetail, OrphanScan, Page, PlatformAiProvider, PlatformAiSettings, RehearsalView, StorageUsageRow } from '@producer/core'
+import type { AuditEntry, BackupsView, CrashGroup, DemosView, LiveSite, MembershipsView, Problem, ProblemProject, LibraryItemStatus, LibraryKind, OperatorJob, OperatorUser, OperatorUserDetail, OrphanScan, Page, PlatformAiProvider, PlatformAiSettings, RehearsalView, StorageUsageRow } from '@producer/core'
 import { req } from './api'
 
 const enc = encodeURIComponent
@@ -35,6 +35,11 @@ export const opsApi = {
   /** How the app has broken in people's browsers (step 20b). */
   crashes: () => req<CrashGroup[]>('GET', '/operator/crashes'),
   crashFixed: (id: string, fixed: boolean) => req<CrashGroup>('POST', `/operator/crashes/${enc(id)}/fixed`, { fixed }),
+
+  /** What members said isn't working (step 42), and a project one of them let the Producer team open. */
+  problems: () => req<Problem[]>('GET', '/operator/problems'),
+  problemAnswered: (id: string, answered: boolean) => req<Problem>('POST', `/operator/problems/${enc(id)}/answered`, { answered }),
+  problemProject: (id: string) => req<ProblemProject>('GET', `/operator/problems/${enc(id)}/project`),
 
   /** What happens on the live site, a week at a time (step 25). */
   live: () => req<LiveSite>('GET', '/operator/live'),

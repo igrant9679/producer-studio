@@ -381,7 +381,7 @@ describe('job notices (A-8)', () => {
     act(() => liveBus.emitJob(job({ id: 'j-bad', kind: 'ai.transcribe' })))
     act(() => liveBus.emitJob(job({ id: 'j-bad', kind: 'ai.transcribe', status: 'error', error: 'No speech found' })))
     expect(useToasts.getState().toasts.at(-1)).toMatchObject({ kind: 'error', text: 'Transcribing failed: No speech found' })
-    expect(useToasts.getState().toasts.at(-1)?.actions?.map((a) => a.label)).toEqual(['Open', 'Retry'])
+    expect(useToasts.getState().toasts.at(-1)?.actions?.map((a) => a.label)).toEqual(['Open', 'Retry', 'Tell us'])
     // exports announce themselves
     claimJobNotice('j-exp')
     act(() => liveBus.emitJob(job({ id: 'j-exp', kind: 'export.render' })))
@@ -421,7 +421,7 @@ describe('a failed export offers Retry (A-8)', () => {
     await startExport('p1', body)
     await waitFor(() => expect(useToasts.getState().toasts.some((t) => /Export failed: Launch cut/.test(t.text))).toBe(true))
     const t = useToasts.getState().toasts.find((x) => /Export failed/.test(x.text))!
-    expect(t.actions?.map((a) => a.label)).toEqual(['Retry', 'Open'])
+    expect(t.actions?.map((a) => a.label)).toEqual(['Retry', 'Open', 'Tell us'])
     act(() => t.actions![0].run())
     await waitFor(() => expect(exportProject).toHaveBeenCalledTimes(2))
     expect(exportProject).toHaveBeenLastCalledWith('p1', body)

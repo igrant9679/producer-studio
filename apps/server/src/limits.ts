@@ -150,6 +150,14 @@ export async function limitCrashes(who: string) {
   ])
 }
 
+/** Problem reports (step 42): each one is an email to a person. */
+export async function limitProblems(userId: string) {
+  await hit([
+    { key: `problem:${userId}`, limit: 10, windowMs: HOUR, message: 'That’s a lot of reports in an hour.' },
+    { key: 'problem:all', limit: 60, windowMs: HOUR, message: 'A lot of reports are coming in.' },
+  ])
+}
+
 export async function limitDevices(userId: string) {
   const l = ctx().config.limits
   await hit([{ key: `devices:${userId}`, limit: l.devicesPerHour, windowMs: HOUR, message: 'Too many apps were linked to this account.' }])

@@ -6,6 +6,7 @@ import { create } from 'zustand'
 import { api } from '../lib/api'
 import { browserNotify, claimJobNotice, knownNotifyPrefs, requestNotifications } from '../lib/notify'
 import { toast, toastError } from '../lib/toast'
+import { problemOfJob, tellUs } from '../shell/problem/problemStore'
 import { useEditor } from './store'
 
 export interface TrackedExport {
@@ -72,6 +73,7 @@ async function follow(projectId: string, name: string, jobId: string, body: Expo
     toastError(e, `Export failed: ${name}`, [
       { label: 'Retry', run: retry },
       { label: 'Open', run: () => openExport(projectId) },
+      tellUs(problemOfJob({ id: jobId, kind: 'export.render', error: msg, projectId })),
     ])
     notify('Export failed', `${name}: ${msg}`, () => openExport(projectId))
   }

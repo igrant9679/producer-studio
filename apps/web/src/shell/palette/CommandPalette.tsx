@@ -2,11 +2,12 @@
 // project, jump to a page or a Settings section, change the theme, and whatever the space holds that matches (words
 // said in a clip, a voiceover's text, a script's narration...). Keyboard first: type, arrows, Enter, Escape.
 import type { SearchHit } from '@producer/core'
-import { AudioLines, BookOpen, Clapperboard, Download, FileText, Film, FolderOpen, Home, Image as ImageIcon, LayoutTemplate, Mic, Monitor, Moon, Palette, Search, Send, Settings, Sparkles, Sun, Trash2, Upload, User, Users, Video, Activity, TrendingUp } from 'lucide-react'
+import { AudioLines, BookOpen, Clapperboard, Download, FileText, Film, FolderOpen, Home, Image as ImageIcon, LayoutTemplate, Mic, MessageCircleWarning, Monitor, Moon, Palette, Search, Send, Settings, Sparkles, Sun, Trash2, Upload, User, Users, Video, Activity, TrendingUp } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { guidesFor, searchGuides } from '../../help/guideSearch'
 import { openHelp } from '../../help/helpStore'
+import { reportProblem } from '../problem/problemStore'
 import { api, HttpError } from '../../lib/api'
 import { useAppearance } from '../../lib/appearance'
 import { canEdit, useSession } from '../../lib/session'
@@ -123,6 +124,7 @@ export function CommandPalette({ onClose, onNewVideo }: { onClose: () => void; o
       ...workspaces
         .filter((w) => w.id !== workspaceId)
         .map((w) => ({ id: `space-${w.id}`, group: 'Switch space', title: `Switch to ${w.name}`, detail: `${w.personal ? 'Personal' : `${w.memberCount} member${w.memberCount === 1 ? '' : 's'}`} · ${w.role}`, keywords: 'space workspace team', icon: <Users size={15} />, run: () => setWorkspace(w.id) })),
+      { id: 'report-problem', group: 'Help', title: 'Report a problem', detail: 'Tell the Producer team what isn’t working', keywords: 'bug broken support contact help feedback error tell us', icon: <MessageCircleWarning size={15} />, run: () => reportProblem() },
       { id: 'theme-light', group: 'Theme', title: 'Theme: Light', keywords: 'appearance', icon: <Sun size={15} />, run: () => setTheme({ theme: 'light' }) },
       { id: 'theme-dark', group: 'Theme', title: 'Theme: Dark', keywords: 'appearance', icon: <Moon size={15} />, run: () => setTheme({ theme: 'dark' }) },
       { id: 'theme-system', group: 'Theme', title: 'Theme: Match the system', keywords: 'appearance auto os', icon: <Monitor size={15} />, run: () => setTheme({ theme: 'system' }) },

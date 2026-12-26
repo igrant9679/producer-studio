@@ -65,7 +65,7 @@ import type {
   Workspace,
   WriteRequest,
 } from '@producer/core'
-import type { PictureSize, PictureSpec, PostPictures, PublisherQueue, FootageAsk, FootageSearch, FootageSource, FootageStatus, ExportRoom, ExportThumbs, PostEdit, PostWords, ThumbDesign, FinishCheckResult, Conversation, ConversationInfo, ConversationResult, LineUpRequest, PersonSample, ShortsPlan, LibraryClip, LookResult, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
+import type { ProblemReport, ProblemSent, PictureSize, PictureSpec, PostPictures, PublisherQueue, FootageAsk, FootageSearch, FootageSource, FootageStatus, ExportRoom, ExportThumbs, PostEdit, PostWords, ThumbDesign, FinishCheckResult, Conversation, ConversationInfo, ConversationResult, LineUpRequest, PersonSample, ShortsPlan, LibraryClip, LookResult, LibraryEntry, LibraryTrack, MultipartPlan, TranscriptionInfo } from '@producer/core'
 import { MULTIPART_FROM_BYTES, PART_MB, rememberUpload, resumeKey, savedUpload, sendParts, UploadPausedError, xhrTransport } from './multipartUpload'
 
 /** The cut-out on one still: the person over transparency, and the frame as recorded (data: URLs, the still's size). */
@@ -568,6 +568,8 @@ export const api = {
   syncLink: (cloudUrl: string, email: string, password: string) => req<SyncStatus>('POST', '/sync/link', { cloudUrl, email, password }),
   syncUnlink: () => req<SyncStatus>('POST', '/sync/unlink'),
   resolveSync: (id: string, mode: 'keep-local' | 'keep-cloud' | 'keep-both') => req<SyncStatus>('POST', `/projects/${id}/sync`, { mode }),
+  /** What isn't working, to the people who run Producer (step 42). */
+  reportProblem: (r: ProblemReport) => req<ProblemSent>('POST', '/problems', r),
   devices: () => req<Device[]>('GET', '/devices'),
   revokeDevice: (id: string) => req<{ ok: true }>('DELETE', `/devices/${id}`),
 }

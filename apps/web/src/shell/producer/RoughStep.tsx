@@ -8,6 +8,8 @@ import { api } from '../../lib/api'
 import { toast } from '../../lib/toast'
 import { Progress, Spinner } from '../ui'
 import { formatTime } from '../util'
+import { TellUs } from '../problem/ReportProblem'
+import { problemOfRun } from '../problem/problemStore'
 import { RoughPlayer, type RoughPlayerHandle } from './RoughPlayer'
 import { useRough } from './roughStore'
 import { VISUAL_KIND_INFO } from './sceneVisuals'
@@ -61,6 +63,7 @@ export default function RoughStep({ s, onRough, card }: { s: WizardState; onRoug
             {failed ? <><RotateCcw size={15} /> Try again</> : paused ? <><RefreshCw size={15} /> Resume</> : <><Clapperboard size={15} /> See a rough cut</>}
           </button>
         )}
+        {failed && !loading && <TellUs className="btn" ask={problemOfRun(s, 'ai.produce.rough')} what="the rough cut" />}
       </div>
     )
   }

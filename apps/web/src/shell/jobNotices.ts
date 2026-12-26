@@ -9,6 +9,7 @@ import { browserNotify, claimJobNotice, requestNotifications, shouldOfferNotific
 import { useSession } from '../lib/session'
 import { toast, toastError, type ToastAction } from '../lib/toast'
 import { usageApi } from '../lib/usageApi'
+import { problemOfJob, tellUs } from './problem/problemStore'
 import { isActive, liveBus } from './stores'
 import { JOB_LABELS } from './util'
 
@@ -79,6 +80,7 @@ export function useJobNotices() {
             label: 'Retry',
             run: () => void usageApi.retryJob(j.id).then(() => toast(`${label}: queued again`), (e) => toastError(e, `Couldn’t retry ${label.toLowerCase()}`)),
           })
+        actions.push(tellUs(problemOfJob(j)))
         toastError(j.error || 'It stopped with an error', `${label} failed`, actions)
         void browserNotify(`${label} failed`, j.error || 'Open Producer Studio to try again.', open)
       }

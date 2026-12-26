@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'report-problem',
+    at: '2026-12-26T17:55:00-05:00',
+    title: 'Tell us when something isn’t working',
+    text: 'Help has Report a problem, and anything that fails has a Tell us button beside it. You see exactly what is sent, your recordings and scripts are not in it, and the answer comes to you by email.',
+    where: 'Help → Report a problem',
+  },
+  {
     id: 'rough-cut',
     at: '2026-12-25T22:27:29-05:00',
     title: 'Watch a rough cut before the money is spent',

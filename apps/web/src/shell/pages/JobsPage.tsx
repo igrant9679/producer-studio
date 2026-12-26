@@ -9,6 +9,8 @@ import { currentWorkspace, useSession } from '../../lib/session'
 import { toast, toastError } from '../../lib/toast'
 import { type HistoryStatus, usageApi } from '../../lib/usageApi'
 import { liveBus, useJobs } from '../stores'
+import { TellUs } from '../problem/ReportProblem'
+import { problemOfJob } from '../problem/problemStore'
 import { EmptyState, Spinner, useEditGate, usePageTitle } from '../ui'
 import { JOB_LABELS, relativeTime } from '../util'
 import './usage.css'
@@ -146,6 +148,7 @@ export default function JobsPage() {
                 {j.projectId && (
                   <Link className="btn ghost sm" to={`/edit/${j.projectId}`} aria-label={`Open the project of ${label(j).toLowerCase()}`}>Open project</Link>
                 )}
+                {j.status === 'error' && <TellUs ask={problemOfJob(j)} what={label(j).toLowerCase()} />}
                 {canRetry(j) && (
                   <button type="button" className="btn sm" onClick={() => void retry(j)} disabled={busy === j.id || !gate.canEdit} data-tip={gate.tip} aria-label={`Retry ${label(j).toLowerCase()}`}>
                     {busy === j.id ? <Spinner size={13} /> : <RotateCcw size={13} />} Retry

@@ -2,10 +2,13 @@
 import type { ExportPreviewResult, ExportRecord, ExportRequest, Job, Project } from '@producer/core'
 import { EXPORT_FPS, EXPORT_PRESETS, EXPORT_RESOLUTIONS, CLIP_LIBRARY, DRAWING_STYLES, MUSIC_LIBRARY, FINISHES, SHOTS, StageRenderer, aspectOf, filledCaptionTracks, isAudioFormat, presetCanvasSize, projectDuration, projectForExport, selectionRange } from '@producer/core'
 import clsx from 'clsx'
-import { AudioLines, BookOpen, BookmarkPlus, Camera, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, GalleryHorizontal, Image as ImageIcon, Package, Keyboard, ListChecks, Loader2, Megaphone, Music, Play, Plus, Replace, Scissors, TriangleAlert, UserRound, Wand2, X } from 'lucide-react'
+import { AudioLines, BookOpen, BookmarkPlus, Camera, Captions, ChartColumn, Check, Clapperboard, Copy, Download, Film, GalleryHorizontal, Image as ImageIcon, Package, Keyboard, ListChecks, Loader2, Megaphone, MessageCircleWarning, Music, Play, Plus, Replace, Scissors, TriangleAlert, UserRound, Wand2, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { GuideBrowser } from '../help/GuideBrowser'
+import { useSession } from '../lib/session'
+import { TellUs } from '../shell/problem/ReportProblem'
+import { problemOfJob, reportProblem } from '../shell/problem/problemStore'
 import { api, waitForJob } from '../lib/api'
 import { toast, toastError } from '../lib/toast'
 import { useSystem } from '../shell/system'
@@ -354,6 +357,7 @@ export function ExportDialog() {
                 <div style={{ width: `${result ? 100 : pct ?? 30}%` }} />
               </div>
               {failed && <p className="ed-note ed-note-warn" role="alert"><TriangleAlert size={13} /> {failed}</p>}
+              {failed && job && job.status !== 'cancelled' && <TellUs ask={problemOfJob({ id: job.id, kind: job.kind, error: failed, projectId })} className="btn sm" what="this export" />}
               {result && (
                 <div className="row" style={{ gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
                   <a className="btn sm primary" href={downloadUrl(result.url)} download><Download size={14} /> Download · {fmtBytes(result.sizeBytes)}</a>
@@ -613,6 +617,8 @@ type HelpTab = 'guides' | 'keys' | 'library' | 'recording' | 'graphics' | 'check
 export function HelpDialog() {
   const [tab, setTab] = useState<HelpTab>('guides')
   const navigate = useNavigate()
+  // the demo has nobody to answer
+  const user = useSession((s) => s.user)
   const desktop = useSystem((s) => s.info?.mode === 'desktop')
   const close = () => useEditor.setState({ shortcutsOpen: false })
   const openMusic = () => useEditor.setState({ activeLeftTab: 'audio', leftCollapsed: false, shortcutsOpen: false })
@@ -638,6 +644,17 @@ export function HelpDialog() {
             { id: 'shots', label: 'Shots, finish and the beat', icon: <Camera size={13} /> },
           ]}
         />
+        {user && (
+          <button
+            className="btn sm"
+            onClick={() => {
+              close()
+              reportProblem()
+            }}
+          >
+            <MessageCircleWarning size={13} /> Report a problem
+          </button>
+        )}
       </div>
       <TabPanel tabs="ed-help" value={tab}>
         {tab === 'guides' ? (

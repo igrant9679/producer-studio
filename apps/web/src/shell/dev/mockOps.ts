@@ -1,8 +1,9 @@
 // DEV-ONLY mock routes for the operations additions (R4-A): a space's audit log (owners) and the operator tools
 // (P-10), registered by mockApi.ts with its router and state. Same role rules as the server: the audit is the space
 // owners', and the operator routes answer 404 unless the mock user is an operator (localStorage.psMockOperator = '1').
-import type { AuditEntry, AuditKind, OperatorJob, OperatorUser, OperatorUserDetail, StorageUsageRow, User, Workspace } from '@producer/core'
+import type { AuditEntry, AuditKind, OperatorJob, OperatorUser, OperatorUserDetail, Problem, ProblemReport, StorageUsageRow, User, Workspace } from '@producer/core'
 import { SPACE_AUDIT_KINDS } from '@producer/core'
+import { buildDemoProject } from '../../editor/demo'
 
 type Json = Record<string, unknown>
 type Handler = (m: RegExpMatchArray, q: URLSearchParams, body: Json) => Response | Promise<Response>
@@ -108,6 +109,33 @@ export function registerOpsMocks(k: MockOpsKit) {
     }
     record('operator.reset.link', { targetId: u.id, target: u.email })
     return json({ ok: true, mode: 'link', url: `${location.origin}/reset/mock-${nid('t')}` })
+  })
+
+  // problem reports (step 42)
+  const problems: Problem[] = [
+    { id: 'prb_1', at: now - 40 * 60_000, from: { id: 'u_3', name: 'Sam Rivera', email: 'sam@acme.test', confirmed: true }, text: 'I exported the spring launch video three times and it stops at about 40% each time.\nIt worked last week with a shorter one.', page: '/edit/…', version: '0.11.0 (index-JHjC2UZ1)', app: 'web', browser: 'Chrome 141 on Windows', space: 'Northwind Marketing', workspaceId: 'ws_team', job: { id: 'j_op1', what: 'Rendering export', error: 'The export failed on the server. Try again; if it keeps failing, an operator can see the details on the job.' }, openUntil: now + 29 * 24 * 3600_000, emailed: true },
+    { id: 'prb_2', at: now - 30 * 3600_000, from: { id: 'u_4', name: 'Jo Park', email: 'jo@acme.test', confirmed: false }, text: 'The captions panel jumps to the top when I fix a word.', page: '/edit/…', version: '0.11.0', app: 'desktop', browser: 'Chrome 140 on Windows', space: 'Jo’s space', emailed: false, answeredAt: now - 5 * 3600_000 },
+  ]
+  on('POST', '/api/problems', (_m, _q, b) => {
+    const u = currentUser()
+    if (!u) return fail(401, 'Sign in required', 'unauthorized')
+    const { openProjectId, ...r } = b as unknown as ProblemReport
+    const p: Problem = { ...r, id: nid('prb'), at: Date.now(), from: { id: u.id, name: u.name, email: u.email, confirmed: true }, emailed: true, ...(openProjectId ? { openUntil: Date.now() + 30 * 24 * 3600_000 } : {}) }
+    problems.unshift(p)
+    return json({ id: p.id, answerTo: u.email, ...(openProjectId ? { project: true } : {}) })
+  })
+  on('GET', '/api/operator/problems', () => opOnly() ?? json([...problems].sort((a, b) => Number(!!a.answeredAt) - Number(!!b.answeredAt) || b.at - a.at)))
+  on('POST', '/api/operator/problems/([^/]+)/answered', (m, _q, b) => {
+    const p = problems.find((x) => x.id === m[1])
+    const denied = opOnly() ?? (p ? null : fail(404, 'That report isn’t listed any more', 'not_found'))
+    if (denied || !p) return denied!
+    if (b.answered) Object.assign(p, { answeredAt: Date.now(), openUntil: undefined })
+    else delete p.answeredAt
+    return json(p)
+  })
+  on('GET', '/api/operator/problems/([^/]+)/project', (m) => {
+    const p = problems.find((x) => x.id === m[1] && x.openUntil)
+    return opOnly() ?? (p ? json({ name: 'Spring launch', project: buildDemoProject() }) : fail(404, 'This project can’t be opened: the member didn’t share it, or that has ended', 'not_found'))
   })
 
   on('GET', '/api/operator/jobs', (_m, q) => {

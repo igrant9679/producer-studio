@@ -5,7 +5,7 @@
 import { Hono } from 'hono'
 import { type SQL, and, count, desc, eq, gt, ilike, inArray, max, or, sql, sum } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import { REHEARSAL_TURNS, type EndedMembership, type EndedMemberships, type ExportResult, type MembershipsView, type OperatorJob, type OperatorUser, type OperatorUserDetail, type RehearsalTurnId, type StorageUsageRow } from '@producer/core'
+import { REHEARSAL_TURNS, type EndedMembership, type EndedMemberships, type ExportResult, type MembershipsView, type OperatorJob, type OperatorUser, type OperatorUserDetail, type ProblemProject, type RehearsalTurnId, type StorageUsageRow } from '@producer/core'
 import { type AppEnv, appUrl, clientIp, endSessions } from '../auth'
 import { ctx } from '../context'
 import { assets, auditLog, devices, jobs, memberships, sessions, users, workspacePlans, workspaces } from '../db/schema'
@@ -24,6 +24,7 @@ import { requireOperator } from '../services/operator'
 import { platformAiView, setPlatformAi } from '../services/platform-ai'
 import { dryRunOrphans, removeOrphans } from '../services/orphans'
 import { listCrashes, markCrash } from '../services/crashes'
+import { listProblems, markProblem, problemProject } from '../services/problems'
 import { liveSite, spaceWeeks } from '../services/liveSite'
 import { libraryStatus, makeLibrary } from '../services/media-library'
 
@@ -306,6 +307,30 @@ operatorRoutes.post('/crashes/:id/fixed', async (c) => {
   if (!g) throw notFound('That crash isn’t listed any more')
   await audit(c, { kind: 'operator.crash.fixed', target: g.place ?? g.name, data: { fixed: b.fixed } })
   return c.json(g)
+})
+
+// ---------------- problem reports (roadmap step 42) ----------------
+
+operatorRoutes.get('/problems', async (c) => {
+  c.header('Cache-Control', 'no-store')
+  return c.json(await listProblems())
+})
+
+operatorRoutes.post('/problems/:id/answered', async (c) => {
+  const b = await body(c, z.object({ answered: z.boolean() }))
+  const p = await markProblem(c.req.param('id'), b.answered)
+  if (!p) throw notFound('That report isn’t listed any more')
+  await audit(c, { kind: 'operator.problem.answered', targetId: p.id, target: p.from.email, data: { answered: b.answered } })
+  return c.json(p)
+})
+
+/** The project a member let the Producer team open. Each opening is in that space's audit log. */
+operatorRoutes.get('/problems/:id/project', async (c) => {
+  c.header('Cache-Control', 'no-store')
+  const p = await problemProject(c.req.param('id'))
+  if (!p) throw notFound('This project can’t be opened: the member didn’t share it, or that has ended')
+  await audit(c, { kind: 'operator.problem.project', workspaceId: p.workspaceId, targetId: p.id, target: p.name, data: { report: c.req.param('id') } })
+  return c.json({ name: p.name, project: p.project } satisfies ProblemProject)
 })
 
 // ---------------- the live site (roadmap step 25) ----------------

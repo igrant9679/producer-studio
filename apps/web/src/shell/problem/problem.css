@@ -1,0 +1,15 @@
+/* Report a problem (roadmap step 42) */
+.ps-problem-share { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; cursor: pointer; }
+.ps-problem-share input { margin-top: 3px; flex: none; }
+.ps-problem-share .muted { display: block; font-size: 0.8125rem; margin-top: 2px; }
+.ps-problem-sent { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; font-size: 0.8125rem; }
+.ps-problem-sent dl { margin: 8px 0 0; }
+.ps-problem-sent dl > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; padding: 3px 0; }
+.ps-problem-sent dt { color: var(--text-3); }
+.ps-problem-sent dd { margin: 0; overflow-wrap: anywhere; }
+.ps-problem-sent p { margin: 8px 0 0; }
+.ps-problem-idea { margin: 14px 0 0; font-size: 0.8125rem; }
+.ps-problem-words { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; }
+@media (max-width: 480px) {
+  .ps-problem-sent dl > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
