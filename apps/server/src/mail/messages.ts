@@ -154,6 +154,51 @@ export const trialNoticeMail = (o: { to: string; space: string; why: 'ai' | 'day
     foot: 'You get this because you own this space. It’s sent once.',
   })
 
+/** A free trial that waits for a place (step 40): the space is there, the AI comes later. */
+export const trialWaitingMail = (o: { to: string; space: string; url: string; membershipUrl: string }) =>
+  compose({
+    to: o.to,
+    space: o.space,
+    subject: `Your ${APP} space is ready; its free AI is waiting for a place`,
+    heading: 'Your space is ready',
+    lines: [
+      `“${o.space}” is yours to use now: record, upload, edit, caption and export.`,
+      'The free trial’s AI isn’t on yet. We run a few trials at a time and every place is taken. Yours starts by itself when one opens, with its full 14 days, and we’ll email you then.',
+      'Don’t want to wait? Add your own AI key in Settings → AI and the AI works straight away.',
+      `The dates of your membership on the website don’t change while you wait: ${o.membershipUrl}`,
+    ],
+    button: { label: `Open ${o.space}`, url: o.url },
+    foot: 'You get this because you own this space. It’s sent once.',
+  })
+
+/** Its place came: the trial has begun. */
+export const trialStartedMail = (o: { to: string; space: string; endsAt: number; limitUsd: number; url: string }) =>
+  compose({
+    to: o.to,
+    space: o.space,
+    subject: `Your ${APP} free trial has started`,
+    heading: 'Your free trial has started',
+    lines: [`A place opened, and the AI is on in “${o.space}” until ${mailDate(o.endsAt)}${o.limitUsd > 0 ? `, with ${money(o.limitUsd)} of AI to use` : ''}. Thank you for waiting.`],
+    button: { label: `Open ${o.space}`, url: o.url },
+    foot: 'You get this because you own this space. It’s sent once.',
+  })
+
+/** To the operators: the last trial place is taken, or somebody waits for one (`waiting`: their space). */
+export const operatorTrialMail = (o: { to: string; places: number; waiting?: string; url: string }) =>
+  compose({
+    to: o.to,
+    subject: o.waiting ? `A ${APP} free trial is waiting for a place` : `All ${o.places} ${APP} free trial places are taken`,
+    heading: o.waiting ? 'A free trial is waiting' : 'Every trial place is taken',
+    lines: [
+      o.waiting
+        ? `“${o.waiting}” signed up for a free trial while all ${o.places} places were taken. They have their space; the AI and the 14 days start when a place opens.`
+        : `${o.places} free trials are running at once, which is the limit you set. The next person to sign up gets their space, and their AI waits for a place.`,
+      'You can start a waiting trial yourself on Operator → Memberships. To change the limit, set TRIAL_PLACES on Railway.',
+    ],
+    ...(o.url ? { button: { label: 'Open Memberships', url: o.url } } : {}),
+    foot: `You get this because you are an operator of ${APP}.`,
+  })
+
 /** A membership that ended: what read-only means, and until when. */
 export const endedNoticeMail = (o: { to: string; space: string; endedAt: number; until: number; url: string; membershipUrl: string }) =>
   compose({

@@ -13,6 +13,8 @@ export interface TrialInfo {
   endsAt: number
   usedUsd: number
   limitUsd: number
+  /** Every trial place is taken (step 40): its days and its AI begin when one opens. */
+  waiting?: boolean
 }
 
 export const trialEndsAt = (startedAt: number) => startedAt + TRIAL_DAYS * DAY_MS
@@ -31,9 +33,16 @@ export function trialAiLeft(t: Pick<TrialInfo, 'usedUsd' | 'limitUsd'>): number 
 export const TRIAL_NEAR_DAYS = 3
 export const TRIAL_NEAR_SHARE = 0.8
 
-export type TrialStage = 'on' | 'near' | 'aiUsed' | 'ended'
+export type TrialStage = 'waiting' | 'on' | 'near' | 'aiUsed' | 'ended'
+
+/** What a member whose trial waits for a place is told (Home, Usage, and wherever the AI is asked for). */
+export const TRIAL_WAITING = {
+  text: 'Your free trial’s AI is waiting for a place.',
+  next: 'We run a few trials at a time and every place is taken. Yours starts by itself when one opens, with its full 14 days, and we’ll email you. Until then everything that doesn’t need the AI works, and so does the AI with your own key (Settings → AI).',
+}
 
 export function trialStage(t: TrialInfo, now = Date.now()): TrialStage {
+  if (t.waiting) return 'waiting'
   if (now >= t.endsAt) return 'ended'
   if (t.limitUsd > 0 && t.usedUsd >= t.limitUsd) return 'aiUsed'
   if (trialDaysLeft(t, now) <= TRIAL_NEAR_DAYS || (t.limitUsd > 0 && t.usedUsd >= t.limitUsd * TRIAL_NEAR_SHARE)) return 'near'
@@ -53,6 +62,7 @@ export function trialLine(t: TrialInfo, now = Date.now()): { stage: TrialStage; 
   const stage = trialStage(t, now)
   const d = trialDaysLeft(t, now)
   const left = trialAiLeft(t)
+  if (stage === 'waiting') return { stage, ...TRIAL_WAITING }
   if (stage === 'ended')
     return {
       stage,

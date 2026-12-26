@@ -25,7 +25,7 @@ export async function loadReadOnly(): Promise<void> {
 }
 
 const sameTrial = (a?: TrialInfo, b?: TrialInfo) =>
-  a?.startedAt === b?.startedAt && a?.endsAt === b?.endsAt && a?.usedUsd === b?.usedUsd && a?.limitUsd === b?.limitUsd
+  a?.startedAt === b?.startedAt && a?.endsAt === b?.endsAt && a?.usedUsd === b?.usedUsd && a?.limitUsd === b?.limitUsd && !!a?.waiting === !!b?.waiting
 
 /** Keep the trials the website told of; a space whose trial changed is told to the open windows. */
 async function keepTrials(next: Trials): Promise<void> {
@@ -62,7 +62,7 @@ export async function refreshReadOnly(client: CloudClient, cloudSpaces: Iterable
     if (w.readOnly) next[w.id] = { endedAt: w.readOnly.endedAt, until: w.readOnly.until }
     const t = w.trial
     if (t && [t.startedAt, t.endsAt, t.usedUsd, t.limitUsd].every((n) => typeof n === 'number' && Number.isFinite(n)))
-      trials[w.id] = { startedAt: t.startedAt, endsAt: t.endsAt, usedUsd: t.usedUsd, limitUsd: t.limitUsd }
+      trials[w.id] = { startedAt: t.startedAt, endsAt: t.endsAt, usedUsd: t.usedUsd, limitUsd: t.limitUsd, ...(t.waiting === true ? { waiting: true } : {}) }
   }
   await keep(next)
   await keepTrials(trials)

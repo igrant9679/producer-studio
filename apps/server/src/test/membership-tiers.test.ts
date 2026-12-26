@@ -1,7 +1,7 @@
 // What each membership gets (roadmap step 29, the owner's answers of 17 Dec 2026): the same Producer at every tier; a
 // 14-day free trial runs on the server's AI up to $10 (TRIAL_AI_USD), a paid membership on the member's own keys; a
 // membership that ends leaves the space read-only for 30 days (open, watch, export, download), after which it is listed
-// on Operator → Ended memberships for a person to delete. Nothing is deleted on its own.
+// on Operator → Memberships for a person to delete. Nothing is deleted on its own.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { ctx } from '../context'
@@ -225,7 +225,7 @@ describe('a membership that ends', () => {
     expect((await m.browser.json('GET', '/api/workspaces')).body.find((w: { id: string }) => w.id === m.ws).readOnly).toBeUndefined()
   })
 
-  it('after 30 days is listed on Operator → Ended memberships; a person deletes it by typing its name, never before', async () => {
+  it('after 30 days is listed on Operator → Memberships; a person deletes it by typing its name, never before', async () => {
     const m = await member('active', 'contributor')
     await setStatus(m.externalId, 'cancelled')
     const op = await signup(t.app, 'Olive Operator')

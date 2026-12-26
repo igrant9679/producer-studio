@@ -5,7 +5,7 @@
 import { Hono } from 'hono'
 import { type SQL, and, count, desc, eq, gt, ilike, inArray, max, or, sql, sum } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import { REHEARSAL_TURNS, type EndedMembership, type EndedMemberships, type OperatorJob, type OperatorUser, type OperatorUserDetail, type RehearsalTurnId, type StorageUsageRow } from '@producer/core'
+import { REHEARSAL_TURNS, type EndedMembership, type EndedMemberships, type MembershipsView, type OperatorJob, type OperatorUser, type OperatorUserDetail, type RehearsalTurnId, type StorageUsageRow } from '@producer/core'
 import { type AppEnv, appUrl, clientIp, endSessions } from '../auth'
 import { ctx } from '../context'
 import { assets, auditLog, devices, jobs, memberships, sessions, users, workspacePlans, workspaces } from '../db/schema'
@@ -460,10 +460,29 @@ async function endedMemberships(): Promise<EndedMemberships> {
   }
 }
 
-/** Spaces whose membership ended: read-only for 30 days, then waiting for a person to delete them. */
+async function membershipsView(): Promise<MembershipsView> {
+  const { trialsView } = await import('../services/trials')
+  const { latestCalls } = await import('../services/website-calls')
+  const [ended, trials, calls] = await Promise.all([endedMemberships(), trialsView(), latestCalls()])
+  return { ...ended, connected: !!ctx().config.provisionSecret, trials, calls }
+}
+
+/** Free trials, the website's calls, and spaces whose membership ended (read-only 30 days, then a person deletes them). */
 operatorRoutes.get('/memberships', async (c) => {
   c.header('Cache-Control', 'no-store')
-  return c.json(await endedMemberships())
+  return c.json(await membershipsView())
+})
+
+/** Start a waiting free trial now, past the number of places (step 40). */
+operatorRoutes.post('/memberships/:workspaceId/start-trial', async (c) => {
+  const id = c.req.param('workspaceId')
+  const { startTrialNow } = await import('../services/trials')
+  if (!(await startTrialNow(id))) throw new HttpError(409, 'conflict', 'This trial isn’t waiting for a place any more. Reload and look again.')
+  const [ws] = await ctx().db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, id)).limit(1)
+  await audit(c, { kind: 'operator.trial.started', workspaceId: id, targetId: id, target: ws?.name })
+  // its owner is told now rather than within the hour
+  void import('../services/notices').then((n) => n.sweepMembershipNotices()).catch(() => undefined)
+  return c.json(await membershipsView())
 })
 
 /** Delete a space whose 30 read-only days are over (the owner's own delete, done for them). Its name confirms it. */

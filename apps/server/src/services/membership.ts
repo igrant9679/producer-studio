@@ -17,11 +17,12 @@
 // Spaces with no membership are as before.
 import crypto from 'node:crypto'
 import { and, eq, isNull, sql } from 'drizzle-orm'
-import { trialEndsAt, trialDay, type TrialInfo, type Workspace } from '@producer/core'
+import { TRIAL_WAITING, trialEndsAt, trialDay, type TrialInfo, type Workspace } from '@producer/core'
 import { ctx } from '../context'
 import { invites, memberships, users, workspacePlans, workspaces } from '../db/schema'
 import { HttpError } from '../http'
 import { newId } from '../ids'
+import { fillPlaces, inPlaces, isWaiting, placeFor } from './trials'
 import { issueToken } from './account'
 
 export type PlanRow = typeof workspacePlans.$inferSelect
@@ -223,12 +224,16 @@ export interface TrialAi {
   /** 0 = no limit. */
   limitUsd: number
   since: number
+  /** Every trial place is taken (services/trials.ts): it begins when one opens. */
+  waiting?: true
 }
 
 /** A trialing space's use of the server's AI against its limit; null for a space not on a trial. */
 export async function trialAiOf(workspaceId: string, p?: PlanRow): Promise<TrialAi | null> {
   const row = p ?? (await planOf(workspaceId))
   if (row?.status !== 'trialing') return null
+  // waiting for a place (step 40): its 14 days and its AI haven't begun
+  if (isWaiting(row)) return { usedUsd: 0, limitUsd: ctx().config.trialAiUsd, since: row.trialWaitingSince!, waiting: true }
   const since = row.trialStartedAt ?? row.createdAt
   return { usedUsd: await serverAiSpend(workspaceId, since), limitUsd: ctx().config.trialAiUsd, since }
 }
@@ -237,7 +242,7 @@ export async function trialAiOf(workspaceId: string, p?: PlanRow): Promise<Trial
 export async function trialInfoOf(workspaceId: string, p?: PlanRow): Promise<TrialInfo | null> {
   const row = p ?? (await planOf(workspaceId))
   const t = await trialAiOf(workspaceId, row)
-  return t ? { startedAt: t.since, endsAt: trialEndsAt(t.since), usedUsd: t.usedUsd, limitUsd: t.limitUsd } : null
+  return t ? { startedAt: t.since, endsAt: trialEndsAt(t.since), usedUsd: t.usedUsd, limitUsd: t.limitUsd, ...(t.waiting ? { waiting: true as const } : {}) } : null
 }
 
 const usd = (n: number) => `$${n % 1 ? n.toFixed(2) : n}`
@@ -254,6 +259,7 @@ export async function serverAiHold(workspaceId: string): Promise<string | null> 
   const p = await planSoon(workspaceId)
   if (!p) return null
   if (p.status === 'trialing') {
+    if (isWaiting(p)) return `${TRIAL_WAITING.text} ${TRIAL_WAITING.next}`
     // day 14 with no word from the website: the space stays, its server AI stops, as for a paid member (step 31b)
     const ends = trialEndsAt(p.trialStartedAt ?? p.createdAt)
     if (Date.now() >= ends)
@@ -289,11 +295,16 @@ async function applyMembership(row: PlanRow, by: string): Promise<void> {
   await setBuiltinAi(row.workspaceId, false, by)
 }
 
-/** The dates a status change sets: a trial's start (once), and when it ended (cleared when it runs again). */
-function datesFor(prev: Pick<PlanRow, 'status' | 'trialStartedAt' | 'endedAt'> | undefined, status: string, now: number): Pick<PlanRow, 'trialStartedAt' | 'endedAt'> {
+/**
+ * The dates a status change sets: a trial's start (once), or since when it waits for a place (step 40; `place`: whether
+ * one is free), and when it ended (cleared when it runs again).
+ */
+function datesFor(prev: Pick<PlanRow, 'status' | 'trialStartedAt' | 'trialWaitingSince' | 'endedAt'> | undefined, status: string, now: number, place: boolean): Pick<PlanRow, 'trialStartedAt' | 'trialWaitingSince' | 'endedAt'> {
   const ended = ENDED_STATUSES.includes(status)
+  const started = prev?.trialStartedAt ?? (status === 'trialing' && place ? now : null)
   return {
-    trialStartedAt: prev?.trialStartedAt ?? (status === 'trialing' ? now : null),
+    trialStartedAt: started,
+    trialWaitingSince: started != null ? (prev?.trialWaitingSince ?? null) : status === 'trialing' ? (prev?.trialWaitingSince ?? now) : null,
     endedAt: ended ? (prev && ENDED_STATUSES.includes(prev.status) && prev.endedAt ? prev.endedAt : now) : null,
   }
 }
@@ -425,11 +436,15 @@ async function provisionOnce(input: ProvisionInput): Promise<ProvisionResult> {
     workspaceCreated = true
   }
   // a claimed space may have had a membership before: a new one starts its own trial and dates
-  const row: PlanRow = { workspaceId, source: input.source, externalId: input.externalId, plan: input.plan, status: input.status, seats: input.seats ?? null, email, ...datesFor(undefined, input.status, now), createdAt: now, updatedAt: now }
-  await db
-    .insert(workspacePlans)
-    .values(row)
-    .onConflictDoUpdate({ target: workspacePlans.workspaceId, set: { source: row.source, externalId: row.externalId, plan: row.plan, status: row.status, seats: row.seats, email: row.email, trialStartedAt: row.trialStartedAt, endedAt: row.endedAt, updatedAt: now } })
+  const row = await inPlaces(async () => {
+    const place = input.status === 'trialing' && (await placeFor(input.externalId, now))
+    const made: PlanRow = { workspaceId, source: input.source, externalId: input.externalId, plan: input.plan, status: input.status, seats: input.seats ?? null, email, ...datesFor(undefined, input.status, now, place), createdAt: now, updatedAt: now }
+    await db
+      .insert(workspacePlans)
+      .values(made)
+      .onConflictDoUpdate({ target: workspacePlans.workspaceId, set: { source: made.source, externalId: made.externalId, plan: made.plan, status: made.status, seats: made.seats, email: made.email, trialStartedAt: made.trialStartedAt, trialWaitingSince: made.trialWaitingSince, endedAt: made.endedAt, updatedAt: now } })
+    return made
+  })
   await applyMembership(row, by)
   const u = (await db.select().from(users).where(eq(users.id, userId)).limit(1))[0]
   return { user: userPart(u, userCreated), workspace: { id: workspaceId, name: workspaceName, created: workspaceCreated }, membership: (await planOf(workspaceId))! }
@@ -437,19 +452,25 @@ async function provisionOnce(input: ProvisionInput): Promise<ProvisionResult> {
 
 /** A plan, status or seats change from the website. 404 for a membership it never provisioned. */
 export async function updateMembership(source: string, externalId: string, patch: { plan?: string; status?: MembershipStatus; seats?: number | null; email?: string }): Promise<PlanRow> {
-  const row = await planByExternal(source, externalId)
-  if (!row) throw new HttpError(404, 'not_found', `No membership ${externalId} from ${source}`)
-  const now = Date.now()
-  const next = {
-    ...(patch.plan ? { plan: patch.plan } : {}),
-    ...(patch.status ? { status: patch.status, ...datesFor(row, patch.status, now) } : {}),
-    ...(patch.seats !== undefined ? { seats: patch.seats } : {}),
-    ...(patch.email ? { email: patch.email.trim().toLowerCase() } : {}),
-    updatedAt: now,
-  }
-  await ctx().db.update(workspacePlans).set(next).where(eq(workspacePlans.workspaceId, row.workspaceId))
-  const updated = (await planOf(row.workspaceId))!
+  const updated = await inPlaces(async () => {
+    const now = Date.now()
+    const place = patch.status === 'trialing' && (await placeFor(externalId, now))
+    // read after the places: one it was waiting for may just have been given to it
+    const row = await planByExternal(source, externalId)
+    if (!row) throw new HttpError(404, 'not_found', `No membership ${externalId} from ${source}`)
+    const next = {
+      ...(patch.plan ? { plan: patch.plan } : {}),
+      ...(patch.status ? { status: patch.status, ...datesFor(row, patch.status, now, place) } : {}),
+      ...(patch.seats !== undefined ? { seats: patch.seats } : {}),
+      ...(patch.email ? { email: patch.email.trim().toLowerCase() } : {}),
+      updatedAt: now,
+    }
+    await ctx().db.update(workspacePlans).set(next).where(eq(workspacePlans.workspaceId, row.workspaceId))
+    return (await planOf(row.workspaceId))!
+  })
   await applyMembership(updated, `provision:${source}`)
+  // a trial paid for or ended opens its place to whoever has waited longest
+  if (patch.status && patch.status !== 'trialing') await fillPlaces()
   return updated
 }
 

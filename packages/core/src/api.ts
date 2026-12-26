@@ -142,7 +142,7 @@ export function normalizePreferences(raw: unknown): UserPreferences {
 // A membership is bought on the membership website (meyousocial.com) and provisioned through /api/provision
 // (docs/integrations/meyousocial.md).
 export interface SpaceMembershipResponse {
-  membership?: { source: string; plan: string; status: 'trialing' | 'active' | 'past_due' | 'paused' | 'cancelled' | 'expired'; seats: number | null; updatedAt: number }
+  membership?: { source: string; plan: string; status: 'trialing' | 'active' | 'past_due' | 'paused' | 'cancelled' | 'expired'; seats: number | null; updatedAt: number; trialWaiting?: boolean }
   /** Where to get or manage a membership. */
   membershipUrl: string
   /** This person (an owner) can buy a membership for this space on the website. */

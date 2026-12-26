@@ -31,6 +31,7 @@ beforeAll(async () => {
   ctx().config.provisionSecret = SECRET
   ctx().config.membershipUrl = 'https://www.meyousocial.com/join/'
   ctx().config.publicUrl = 'https://producer.example'
+  ctx().config.trialPlaces = 0 // more than five trials here; the limit has its own file (trial-places.test.ts)
   setMailTransport(fake)
   startWorker({ concurrency: 2, heartbeatMs: 200, graceMs: 300 })
 })

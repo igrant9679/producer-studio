@@ -3,7 +3,7 @@
 // audit log, and the Media library (the editor's music and clips, made with a space's keys). Everyone else sees a
 // page that isn't there.
 import type { AuditEntry, LibraryItemStatus, LibraryKind, OperatorJob, OperatorUser, OperatorUserDetail, OrphanScan, PlatformAiProvider, PlatformAiSettings, StorageUsageRow } from '@producer/core'
-import { Activity, Ban, Bot, CalendarX, Bug, Clapperboard, Copy, FlaskConical, HardDrive, ListChecks, RotateCcw, Search, ShieldCheck, Sparkles, Trash2, UserCheck, UserX, Users, Video } from 'lucide-react'
+import { Activity, BadgeCheck, Ban, Bot, Bug, Clapperboard, Copy, FlaskConical, HardDrive, ListChecks, RotateCcw, Search, ShieldCheck, Sparkles, Trash2, UserCheck, UserX, Users, Video } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { opsApi } from '../../lib/opsApi'
 import { toast, toastError } from '../../lib/toast'
@@ -16,7 +16,7 @@ import { DemoVideos } from './DemoVideos'
 import { LiveSite } from './LiveSite'
 import { Rehearsal, RehearsalBanner } from './Rehearsal'
 import { BackupBanner, Backups } from './Backups'
-import { EndedSpaces } from './EndedSpaces'
+import { Memberships } from './Memberships'
 import './activity.css'
 
 type Tab = 'people' | 'live' | 'rehearsal' | 'memberships' | 'jobs' | 'crashes' | 'storage' | 'library' | 'demos' | 'ai' | 'audit'
@@ -24,7 +24,7 @@ const TABS: Array<{ id: Tab; label: string; icon: JSX.Element }> = [
   { id: 'people', label: 'People', icon: <Users size={15} /> },
   { id: 'live', label: 'Live site', icon: <Activity size={15} /> },
   { id: 'rehearsal', label: 'Nightly rehearsal', icon: <FlaskConical size={15} /> },
-  { id: 'memberships', label: 'Ended memberships', icon: <CalendarX size={15} /> },
+  { id: 'memberships', label: 'Memberships', icon: <BadgeCheck size={15} /> },
   { id: 'jobs', label: 'Jobs', icon: <ListChecks size={15} /> },
   { id: 'crashes', label: 'Crashes', icon: <Bug size={15} /> },
   { id: 'storage', label: 'Storage', icon: <HardDrive size={15} /> },
@@ -660,14 +660,14 @@ export default function OperatorPage() {
         <div>
           <span className="eyebrow">Server</span>
           <h1>Operator</h1>
-          <p>Find and help people, see what happens on the live site week by week, see last night’s rehearsal, delete spaces whose membership ended a month ago, look after jobs and storage, see what has broken in people’s browsers, make the media library and the demo videos, choose the server’s AI, and read the audit log. Everything done here is written to the audit log.</p>
+          <p>Find and help people, see what happens on the live site week by week, see last night’s rehearsal, see who is on a free trial and what the membership website has said, delete spaces whose membership ended a month ago, look after jobs and storage, see what has broken in people’s browsers, make the media library and the demo videos, choose the server’s AI, and read the audit log. Everything done here is written to the audit log.</p>
         </div>
       </div>
       {tab !== 'rehearsal' && <RehearsalBanner onOpen={() => setTab('rehearsal')} />}
       {tab !== 'storage' && <BackupBanner onOpen={() => setTab('storage')} />}
       <Tabs id="ps-operator" tabs={TABS} value={tab} onChange={setTab} label="Operator tools" />
       <TabPanel tabs="ps-operator" value={tab}>
-        {tab === 'people' ? <People /> : tab === 'live' ? <LiveSite /> : tab === 'rehearsal' ? <Rehearsal /> : tab === 'memberships' ? <EndedSpaces /> : tab === 'jobs' ? <Jobs /> : tab === 'crashes' ? <Crashes /> : tab === 'storage' ? <Storage /> : tab === 'library' ? <MediaLibrary /> : tab === 'demos' ? <DemoVideos /> : tab === 'ai' ? <ServerAi /> : <Audit />}
+        {tab === 'people' ? <People /> : tab === 'live' ? <LiveSite /> : tab === 'rehearsal' ? <Rehearsal /> : tab === 'memberships' ? <Memberships /> : tab === 'jobs' ? <Jobs /> : tab === 'crashes' ? <Crashes /> : tab === 'storage' ? <Storage /> : tab === 'library' ? <MediaLibrary /> : tab === 'demos' ? <DemoVideos /> : tab === 'ai' ? <ServerAi /> : <Audit />}
       </TabPanel>
     </div>
   )

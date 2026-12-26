@@ -140,6 +140,37 @@ export function registerOpsMocks(k: MockOpsKit) {
     return json(j)
   })
 
+  // free trials, the website's calls and ended memberships (step 40)
+  const DAY = 86_400_000
+  const memberships = {
+    readOnly: [],
+    toDelete: [],
+    connected: true,
+    trials: {
+      places: 5,
+      taken: 5,
+      waiting: 1,
+      trials: [
+        ...['Ada Films', 'Harbor Stories', 'North Room', 'Plain Talk', 'Studio Nine'].map((name, i) => ({ workspaceId: `ws_t${i}`, name, plan: 'member', owners: [`owner${i + 1}@example.com`], startedAt: Date.now() - (10 - i * 2) * DAY, endsAt: Date.now() + (4 + i * 2) * DAY, usedUsd: 6.4 - i * 1.3, limitUsd: 10 })),
+        { workspaceId: 'ws_t9', name: 'Bright Lane', plan: 'steward', owners: ['owner9@example.com'], waitingSince: Date.now() - DAY, usedUsd: 0, limitUsd: 10 } as Record<string, unknown>,
+      ] as Array<Record<string, unknown>>,
+    },
+    calls: [
+      { id: 'c1', at: Date.now() - 26 * 3600_000, kind: 'signup', ok: true, status: 200, times: 1, externalId: 'mysa-118', said: 'steward, trialing' },
+      { id: 'c2', at: Date.now() - 2 * DAY, kind: 'change', ok: false, status: 404, times: 1, externalId: 'mysa-97', said: 'active', reason: 'No membership mysa-97 from meyousocial' },
+      { id: 'c3', at: Date.now() - 11 * DAY, kind: 'test', ok: true, status: 200, times: 1 },
+      { id: 'c4', at: Date.now() - 11 * DAY - 60_000, kind: 'test', ok: false, status: 401, times: 3, reason: 'Bad signature' },
+    ],
+  }
+  on('GET', '/api/operator/memberships', () => json(memberships))
+  on('POST', '/api/operator/memberships/([^/]+)/start-trial', (m) => {
+    const t = memberships.trials.trials.find((x) => x.workspaceId === m[1])
+    if (!t?.waitingSince) return fail(409, 'This trial isn’t waiting for a place any more. Reload and look again.', 'conflict')
+    Object.assign(t, { waitingSince: undefined, startedAt: Date.now(), endsAt: Date.now() + 14 * DAY })
+    Object.assign(memberships.trials, { taken: memberships.trials.taken + 1, waiting: 0 })
+    return json(memberships)
+  })
+
   on('GET', '/api/operator/storage', (_m, q) => {
     const denied = opOnly()
     if (denied) return denied

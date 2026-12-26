@@ -1,0 +1,11 @@
+/* Operator → Memberships (step 40) */
+.ps-mem-h { font-size: 1rem; margin-top: 28px; }
+section:first-child > .ps-mem-h { margin-top: 0; }
+.ps-mem-calls { list-style: none; margin: 10px 0 0; padding: 0; border: 1px solid var(--border); border-radius: 14px; }
+.ps-mem-calls li { display: flex; gap: 10px; padding: 10px 14px; font-size: 0.8125rem; }
+.ps-mem-calls li + li { border-top: 1px solid var(--border); }
+.ps-mem-calls li > svg { flex: none; margin-top: 2px; color: var(--green); }
+.ps-mem-calls li.bad > svg { color: var(--danger); }
+.ps-mem-calls li > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.ps-mem-calls strong { font-weight: 600; }
+.ps-mem-trials td:not(:first-child) { white-space: nowrap; }

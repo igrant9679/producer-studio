@@ -97,6 +97,8 @@ export interface Config {
    * 29). After the trial, members use their own AI keys. 0 = no limit.
    */
   trialAiUsd: number
+  /** How many free trials have the server's AI at once (TRIAL_PLACES, default 5; step 40): the next ones wait. 0 = no limit. */
+  trialPlaces: number
   /**
    * Who may make an account in the app (APP_SIGNUP). 'website' (the owner, 28 Nov 2026: "Send them to
    * meyousocial.com"): the sign-up page sends people to MEMBERSHIP_URL and only an invited address can make an account
@@ -293,6 +295,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     provisionSecret: (env.PROVISION_SECRET?.trim().length ?? 0) >= 32 ? env.PROVISION_SECRET!.trim() : undefined,
     membershipUrl: env.MEMBERSHIP_URL?.trim() || 'https://www.meyousocial.com/',
     trialAiUsd: env.TRIAL_AI_USD?.trim() ? Math.max(0, Number(env.TRIAL_AI_USD) || 0) : 10,
+    trialPlaces: envInt(env, 'TRIAL_PLACES', 5),
     appSignup: env.APP_SIGNUP === 'open' || env.APP_SIGNUP === 'website' ? env.APP_SIGNUP : mode === 'cloud' && production ? 'website' : 'open',
     rehearsal: {
       on: mode === 'cloud' && !/^(0|off|false|no)$/i.test(env.REHEARSAL?.trim() ?? ''),

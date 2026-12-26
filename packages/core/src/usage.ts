@@ -159,6 +159,6 @@ export interface UsageSummary {
     /** On, but the space can't use it now (a trial that used its limit, a paid membership on its own keys): why. */
     held?: string
     /** A membership's free trial: how much of the server's AI it has used, in US dollars (limitUsd 0 = no limit). */
-    trial?: { usedUsd: number; limitUsd: number; since: number; endsAt?: number }
+    trial?: { usedUsd: number; limitUsd: number; since: number; endsAt?: number; waiting?: boolean }
   }
 }

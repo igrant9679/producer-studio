@@ -3,7 +3,7 @@
 // there lands on this space (routes/workspaces.ts membership/claim, docs/integrations/meyousocial.md).
 import { BadgeCheck, ExternalLink, Sparkles } from 'lucide-react'
 import { useState } from 'react'
-import type { SpaceMembershipResponse } from '@producer/core'
+import { TRIAL_WAITING, type SpaceMembershipResponse } from '@producer/core'
 import { api } from '../../lib/api'
 import { toastError } from '../../lib/toast'
 import { Spinner, useAsync } from '../ui'
@@ -46,13 +46,15 @@ export function SpaceMembership({ workspaceId }: { workspaceId: string }) {
       <p className="muted" style={{ fontSize: '0.8125rem', margin: '0 0 12px' }}>
         {!p
           ? 'Join on the membership website to give this space a 14-day free trial (with the server’s AI) and a team’s seats. You come back here when you’re done.'
-          : p.status === 'trialing'
-            ? 'Free trial: this space uses the server’s AI, up to the trial’s limit (see Usage). After the trial, AI runs on your own key in Settings → AI.'
-            : p.status === 'active'
-              ? 'Your membership runs on your own AI keys (Settings → AI). Plans, seats and billing are managed on the membership website.'
-              : p.status === 'cancelled' || p.status === 'expired'
-                ? 'This space’s membership ended, so it’s read-only for 30 days: open, watch, export and download what you need. After that it may be deleted. Renew to pick up where you left off.'
-                : `This space’s membership ${p.status === 'past_due' ? 'has a payment due' : 'is paused'}, so it doesn’t use the server’s AI; its own keys in Settings → AI still work.`}
+          : p.trialWaiting
+            ? `${TRIAL_WAITING.text} ${TRIAL_WAITING.next}`
+            : p.status === 'trialing'
+              ? 'Free trial: this space uses the server’s AI, up to the trial’s limit (see Usage). After the trial, AI runs on your own key in Settings → AI.'
+              : p.status === 'active'
+                ? 'Your membership runs on your own AI keys (Settings → AI). Plans, seats and billing are managed on the membership website.'
+                : p.status === 'cancelled' || p.status === 'expired'
+                  ? 'This space’s membership ended, so it’s read-only for 30 days: open, watch, export and download what you need. After that it may be deleted. Renew to pick up where you left off.'
+                  : `This space’s membership ${p.status === 'past_due' ? 'has a payment due' : 'is paused'}, so it doesn’t use the server’s AI; its own keys in Settings → AI still work.`}
       </p>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         {d.canClaim && (

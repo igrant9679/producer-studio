@@ -1,6 +1,6 @@
 // Client for the operations routes (contract: packages/core/src/operations.ts): a space's audit log (P-8) and the
 // operator tools (P-10). Kept beside lib/api.ts so the two change independently.
-import type { AuditEntry, BackupsView, CrashGroup, DemosView, EndedMemberships, LiveSite, LibraryItemStatus, LibraryKind, OperatorJob, OperatorUser, OperatorUserDetail, OrphanScan, Page, PlatformAiProvider, PlatformAiSettings, RehearsalView, StorageUsageRow } from '@producer/core'
+import type { AuditEntry, BackupsView, CrashGroup, DemosView, LiveSite, MembershipsView, LibraryItemStatus, LibraryKind, OperatorJob, OperatorUser, OperatorUserDetail, OrphanScan, Page, PlatformAiProvider, PlatformAiSettings, RehearsalView, StorageUsageRow } from '@producer/core'
 import { req } from './api'
 
 const enc = encodeURIComponent
@@ -39,8 +39,9 @@ export const opsApi = {
   /** What happens on the live site, a week at a time (step 25). */
   live: () => req<LiveSite>('GET', '/operator/live'),
 
-  /** Spaces whose membership ended (step 29): read-only for 30 days, then each deleted by a person. */
-  memberships: () => req<EndedMemberships>('GET', '/operator/memberships'),
+  /** Free trials and their places, the website's calls (step 40), and spaces whose membership ended (step 29). */
+  memberships: () => req<MembershipsView>('GET', '/operator/memberships'),
+  startTrial: (workspaceId: string) => req<MembershipsView>('POST', `/operator/memberships/${enc(workspaceId)}/start-trial`),
   deleteEnded: (workspaceId: string, name: string) => req<{ ok: true }>('POST', `/operator/memberships/${enc(workspaceId)}/delete`, { name }),
   /** The nightly rehearsal (step 26): the week's nights, the month's AI, Run now and Stop. */
   rehearsal: () => req<RehearsalView>('GET', '/operator/rehearsal'),

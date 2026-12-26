@@ -1,6 +1,8 @@
 // The notices a membership needs (roadmap step 31c), by email to a space's owners, each once:
 //   trial-ai      a free trial has used four-fifths of its AI
 //   trial-days    a free trial has three days left
+//   trial-wait    a free trial waits for a place (step 40), and trial-started once it has one; the operators hear when
+//                 one waits (trial-wait-operator) and when the last place goes (trials-full)
 //   ended         a membership ended: what read-only means, and until when
 //   delete-soon   seven days before an ended space is listed for deletion (Operator → Memberships)
 //   deleted       an ended space was deleted (sent by the operator's delete, routes/operator.ts)
@@ -9,13 +11,15 @@
 // claimed in membership_notices before it is sent, so two servers never send one twice, and given back if no mail
 // went out, to be tried again the next hour. Nothing is sent while mail is off.
 import { and, eq, inArray } from 'drizzle-orm'
-import { TRIAL_NEAR_DAYS, TRIAL_NEAR_SHARE, trialDaysLeft } from '@producer/core'
+import { TRIAL_NEAR_DAYS, TRIAL_NEAR_SHARE, trialDaysLeft, trialEndsAt } from '@producer/core'
 import { ctx } from '../context'
 import { membershipNotices, memberships, users, workspacePlans, workspaces } from '../db/schema'
 import { log } from '../log'
 import { mailEnabled, sendMail, type Mail } from '../mail'
-import { deleteSoonNoticeMail, deletedNoticeMail, endedNoticeMail, trialNoticeMail } from '../mail/messages'
+import { deleteSoonNoticeMail, deletedNoticeMail, endedNoticeMail, operatorTrialMail, trialNoticeMail, trialStartedMail, trialWaitingMail } from '../mail/messages'
 import { ENDED_STATUSES, readOnlyFrom, trialInfoOf } from './membership'
+import { fillPlaces, isWaiting, trialsView } from './trials'
+import { forgetOldCalls } from './website-calls'
 
 const DAY_MS = 86_400_000
 /** How long before an ended space is listed for deletion its owners are told. */
@@ -59,7 +63,11 @@ const link = (path: string) => (base() ? `${base()}${path}` : '')
 
 /** One pass over the memberships that may need a notice. Returns how many were sent. */
 export async function sweepMembershipNotices(now = Date.now()): Promise<number> {
-  if (ctx().config.mode !== 'cloud' || !mailEnabled()) return 0
+  if (ctx().config.mode !== 'cloud') return 0
+  // a trial's place opens when its 14 days are over: whoever has waited longest gets it (step 40)
+  await fillPlaces(now)
+  await forgetOldCalls(now)
+  if (!mailEnabled()) return 0
   const db = ctx().db
   const rows = await db
     .select({ p: workspacePlans, name: workspaces.name })
@@ -76,6 +84,14 @@ export async function sweepMembershipNotices(now = Date.now()): Promise<number> 
     const open = link('/')
     try {
       if (p.status === 'trialing') {
+        if (isWaiting(p)) {
+          const since = p.trialWaitingSince!
+          n += Number(await once(ws, `trial-wait:${since}`, to, (a) => trialWaitingMail({ to: a, space: name, url: open || membershipUrl, membershipUrl }), now))
+          n += Number(await once(ws, `trial-wait-operator:${since}`, ctx().config.operatorEmails, (a) => operatorTrialMail({ to: a, waiting: name, places: ctx().config.trialPlaces, url: link('/operator?tab=memberships') }), now))
+          continue
+        }
+        if (p.trialStartedAt && p.trialWaitingSince)
+          n += Number(await once(ws, `trial-started:${p.trialStartedAt}`, to, (a) => trialStartedMail({ to: a, space: name, endsAt: trialEndsAt(p.trialStartedAt!), limitUsd: ctx().config.trialAiUsd, url: open || membershipUrl }), now))
         const t = await trialInfoOf(ws, p)
         if (!t || now >= t.endsAt) continue
         const settingsUrl = link('/settings#ai') || membershipUrl
@@ -97,6 +113,12 @@ export async function sweepMembershipNotices(now = Date.now()): Promise<number> 
       log.warn('membership notice failed', { workspaceId: ws, err })
     }
   }
+  // the operators, when the last place goes: once for each trial that takes it
+  const places = ctx().config.trialPlaces
+  const on = await trialsView(now)
+  const last = on.trials.filter((x) => x.startedAt).at(-1)
+  if (places && on.taken >= places && !on.waiting && last)
+    n += Number(await once(last.workspaceId, `trials-full:${last.startedAt}`, ctx().config.operatorEmails, (a) => operatorTrialMail({ to: a, places, url: link('/operator?tab=memberships') }), now))
   if (n) log.info('membership notices sent', { n })
   return n
 }

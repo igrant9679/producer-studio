@@ -730,10 +730,33 @@ export const workspacePlans = pgTable('workspace_plans', {
   email: text('email'),
   /** v40: when its free trial began (the trial's server AI is counted from that day); kept once set. */
   trialStartedAt: ms('trial_started_at'),
+  /**
+   * v43: when its trial was to begin with every trial place taken (services/trials.ts, step 40): it waits while
+   * trial_started_at is null, and it is kept once the trial has begun.
+   */
+  trialWaitingSince: ms('trial_waiting_since'),
   /** v40: when it ended (cancelled or expired): read-only for 30 days from then; null while it runs. */
   endedAt: ms('ended_at'),
   createdAt: ms('created_at').notNull(),
   updatedAt: ms('updated_at').notNull(),
+})
+
+/** v43: the membership website's calls and what was answered (services/website-calls.ts, step 40c). Kept 30 days. Not synced. */
+export const websiteCalls = pgTable('website_calls', {
+  id: text('id').primaryKey(),
+  /** The latest time, when the same call came more than once. */
+  at: ms('at').notNull(),
+  /** test | signup | change | read | link | other */
+  kind: text('kind').notNull(),
+  /** The HTTP status it was answered with. */
+  status: integer('status').notNull(),
+  /** Why it was refused. */
+  reason: text('reason'),
+  /** The website's own id for the membership (only from a call signed right). */
+  externalId: text('external_id'),
+  /** The plan and status it sent. */
+  said: text('said'),
+  times: integer('times').notNull(),
 })
 
 /** v41: each membership notice sent, once per space (services/notices.ts, step 31c). Not synced. */

@@ -179,7 +179,7 @@ async function builtinAiView(workspaceId: string, u: Parameters<typeof import('.
   const { builtinAiRefusal, serverAiHold, trialAiOf } = await import('../services/membership')
   // a membership's free trial: how much of its server AI it has used (step 29)
   const t = await trialAiOf(workspaceId)
-  const trial = t ? { trial: { usedUsd: Math.round(t.usedUsd * 100) / 100, limitUsd: t.limitUsd, since: t.since, endsAt: trialEndsAt(t.since) } } : {}
+  const trial = t ? { trial: { usedUsd: Math.round(t.usedUsd * 100) / 100, limitUsd: t.limitUsd, since: t.since, endsAt: trialEndsAt(t.since), ...(t.waiting ? { waiting: true } : {}) } } : {}
   if (enabled) {
     const held = available ? await serverAiHold(workspaceId) : null
     return { enabled, available, canChange, ...trial, ...(held ? { held } : {}) }

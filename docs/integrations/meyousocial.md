@@ -38,7 +38,7 @@ answers):
 | `trialing` | the 14-day free trial: the server's own AI (Producer, the assistant, AI pictures and clips through the server) up to **$10** for the whole trial (`TRIAL_AI_USD`; estimated from tokens at list price, or what OpenRouter says it cost), counted from when the trial began; then it asks for the member's own key, and once one is added in Settings → AI the AI carries on with it, trial or not. And its `seats` |
 | `active` | a paid membership: **the member's own AI keys** (Settings → AI); the server's AI is off (an operator can still turn it on for a space). Its `seats` |
 | `past_due`, `paused` | as `active`, and the server's AI can't be turned on |
-| `cancelled`, `expired` | **read-only for 30 days** from when it ended: open, watch, export, download and share links still work; nothing can be changed or uploaded, and the AI doesn't run (an AI app connected with an edit key only reads). After the 30 days the space is listed on **Operator → Ended memberships**, and a person deletes it there (typing its name); nothing is deleted on its own. A member's personal space is replaced by a new, empty one, so their account stays. `active` or `trialing` again before then makes it a working space again |
+| `cancelled`, `expired` | **read-only for 30 days** from when it ended: open, watch, export, download and share links still work; nothing can be changed or uploaded, and the AI doesn't run (an AI app connected with an edit key only reads). After the 30 days the space is listed on **Operator → Memberships**, and a person deletes it there (typing its name); nothing is deleted on its own. A member's personal space is replaced by a new, empty one, so their account stays. `active` or `trialing` again before then makes it a working space again |
 
 **What the website must send:** `"status": "trialing"` on the signup for a free trial (the default, `active`, is a paid
 membership, which now means its own keys), then `active` when the first payment goes through. Producer remembers when
@@ -48,9 +48,17 @@ the trial began, so sending `trialing` again later doesn't start a new $10.
 anyway. The space is kept and keeps working; the server's AI stops, as for a paid member, and the member is pointed to
 Settings → AI. Nothing else changes until the website sends `active` (or `cancelled`/`expired`).
 
+**Five free trials at a time** (since roadmap step 40, 26 Dec 2026, the owner's answer; `TRIAL_PLACES`, default 5, 0 = no
+limit). A trial holds its place for its 14 days, or until it is paid for or ends. A `trialing` signup past the limit is
+**not refused**: the account and space are made and the sign-in link works, so the website does nothing different. Only
+the server's AI and the 14 days wait, first come first served, and start by themselves when a place opens (within the
+hour, or at once when another membership changes). `membership.trialWaiting` in the answers says which it is. A waiting
+member can work without the AI or with their own key. The website's own trial dates don't move: someone still waiting on
+its day 14 is charged there as usual, unless their trial there is extended.
+
 **What Producer tells the member itself** (step 31, by email to the space's owners from `MAIL_FROM`, each once, and in
 the app): the trial has used 80% of its AI; the trial has three days left; the membership ended (read-only, and until
-when); 7 days before the space is listed for deletion; the space was deleted. The website needn't send these.
+when); 7 days before the space is listed for deletion; the space was deleted; and (step 40) the trial waits for a place, then that it has started. The website needn't send these.
 
 - **seats** (optional, `null` = no limit): the most people the space may hold, counting members **and** pending
   invitations. An invite past it is refused with a message pointing to `MEMBERSHIP_URL`.
@@ -63,14 +71,24 @@ when); 7 days before the space is listed for deletion; the space was deleted. Th
 
 ## Setting it up
 
-1. **The secret.** It is in `C:\Users\Admin\producer-studio\.env.provision.local` (gitignored; never paste it in chat or
-   commit it). Copy `PROVISION_SECRET` from there.
-2. **Producer Studio (Railway).** In the Producer Studio service's variables, set `PROVISION_SECRET` to that value
+1. **The secret.** It is `PROVISION_SECRET` in the Producer Studio service's variables on Railway. Copy it from there; never
+   paste it in chat or commit it.
+2. **Producer Studio (Railway).** `PROVISION_SECRET` must be set there
    (32+ characters; shorter or unset = provisioning is off and every call answers 404) and `MEMBERSHIP_URL` to the page a
    member joins on (default `https://www.meyousocial.com/`). Railway redeploys; nothing else is needed.
-3. **WordPress.** Keep the same secret server-side only, e.g. in `wp-config.php`:
-   `define('PS_PROVISION_SECRET', '…');` and `define('PS_API', 'https://producerstudio.app');`. Never send it to a browser.
-4. **Check it.** `POST /api/provision/ping` with `{}` must answer `{ "ok": true, "server": "producer-studio" }`.
+3. **WordPress.** The MeYouSocial Accounts plugin (0.2.6 on meyousocial.com) makes the calls. In
+   **Settings → MeYouSocial Accounts**:
+   1. **Connections** → Producer Studio: paste the secret in **Secret** and press **Save and test the connection**. The
+      card must say **Connected**.
+   2. On the same card tick **Send membership changes**, and press **Save settings**.
+   3. **Plans and tools** → **Free trials** → Producer Studio: choose **Their plan's tools at once (during the trial,
+      Producer Studio's own AI, up to its trial limit)**, and press **Save plans and tools**. The default gives a trial member nothing until the first payment.
+4. **Check it.** The test shows on **Operator → Memberships** within seconds, as does every later sign-up and change.
+
+**When something doesn't arrive.** **Operator → Memberships → What the website has said** lists the calls of the last 30
+days with what each was answered, and what to do about a refused one. The website's own list is the plugin's **Log** tab. A
+call missing from both was never made: check **Send membership changes** and the plan's tools. In the plugin's log but not here:
+it never reached Producer (the address on the card).
 
 ## Signing every call
 

@@ -10,8 +10,20 @@ import { users } from '../db/schema'
 import { HttpError } from '../http'
 import { audit } from '../services/audit'
 import { MEMBERSHIP_STATUSES, type PlanRow, planByExternal, provision, signInLink, updateMembership, verifySignature } from '../services/membership'
+import { isWaiting } from '../services/trials'
+import { recordCall } from '../services/website-calls'
+import { log } from '../log'
 
 export const provisionRoutes = new Hono()
+
+/** Calls whose signature was right: what they say about a membership may be kept (services/website-calls.ts). */
+const verified = new WeakSet<Request>()
+
+// every call and its answer is kept for the operator, a refused one with its reason (step 40c)
+provisionRoutes.use('*', async (c, next) => {
+  await next()
+  if (ctx().config.mode === 'cloud') await recordCall(c, { error: c.error, signed: verified.has(c.req.raw) })
+})
 
 const Source = z.string().regex(/^[a-z0-9-]{2,40}$/).default('meyousocial')
 const ExternalId = z.string().trim().min(1).max(120)
@@ -20,10 +32,11 @@ const Status = z.enum(MEMBERSHIP_STATUSES)
 const Seats = z.number().int().min(1).max(10_000).nullable()
 
 /** The verified JSON body of a signed call (the signature is over the raw text). */
-async function signed<T extends z.ZodType>(c: { req: { text: () => Promise<string>; header: (n: string) => string | undefined } }, schema: T): Promise<z.infer<T>> {
+async function signed<T extends z.ZodType>(c: { req: { raw: Request; text: () => Promise<string>; header: (n: string) => string | undefined } }, schema: T): Promise<z.infer<T>> {
   if (ctx().config.mode !== 'cloud') throw new HttpError(404, 'not_found', 'Provisioning is for the web edition')
   const raw = await c.req.text()
   verifySignature({ timestamp: c.req.header('x-ps-timestamp'), signature: c.req.header('x-ps-signature'), body: raw })
+  verified.add(c.req.raw)
   let json: unknown
   try {
     json = raw ? JSON.parse(raw) : {}
@@ -35,7 +48,10 @@ async function signed<T extends z.ZodType>(c: { req: { text: () => Promise<strin
   return r.data
 }
 
-const membershipDto = (m: PlanRow) => ({ source: m.source, externalId: m.externalId, workspaceId: m.workspaceId, plan: m.plan, status: m.status, seats: m.seats, email: m.email, createdAt: m.createdAt, updatedAt: m.updatedAt })
+const membershipDto = (m: PlanRow) => ({ source: m.source, externalId: m.externalId, workspaceId: m.workspaceId, plan: m.plan, status: m.status, seats: m.seats, email: m.email, ...(m.status === 'trialing' ? { trialWaiting: isWaiting(m) } : {}), createdAt: m.createdAt, updatedAt: m.updatedAt })
+
+/** After a trial began, waited or ended: the people it concerns are told now rather than within the hour. */
+const tell = () => void import('../services/notices').then((n) => n.sweepMembershipNotices()).catch((err) => log.warn('membership notices failed', { err }))
 
 // POST /api/provision/ping {} → { ok, server }: checks the secret and the clock, changes nothing
 provisionRoutes.post('/ping', async (c) => {
@@ -62,6 +78,7 @@ provisionRoutes.post('/signup', async (c) => {
   const r = await provision(b)
   const link = await signInLink(r.user.id, r.workspace.id, appUrl(c, ''))
   await audit(null, { kind: 'membership.provisioned', actor: null, workspaceId: r.workspace.id, targetId: r.user.id, target: r.user.email, data: { source: b.source, externalId: b.externalId, plan: b.plan, status: b.status, userCreated: r.user.created, workspaceCreated: r.workspace.created, claimed: !!b.claim } })
+  if (r.membership.status === 'trialing') tell()
   return c.json({ user: r.user, workspace: r.workspace, membership: membershipDto(r.membership), signIn: link })
 })
 
@@ -70,6 +87,7 @@ provisionRoutes.put('/memberships/:externalId', async (c) => {
   const b = await signed(c, z.object({ source: Source, plan: Plan.optional(), status: Status.optional(), seats: Seats.optional(), email: z.string().trim().email().max(254).optional() }))
   const m = await updateMembership(b.source, ExternalId.parse(c.req.param('externalId')), b)
   await audit(null, { kind: 'membership.updated', actor: null, workspaceId: m.workspaceId, target: m.email ?? undefined, data: { source: m.source, externalId: m.externalId, plan: m.plan, status: m.status, seats: m.seats } })
+  if (b.status) tell()
   return c.json({ membership: membershipDto(m) })
 })
 

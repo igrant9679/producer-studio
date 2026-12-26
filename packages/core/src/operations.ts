@@ -26,8 +26,9 @@
 //                                                       OPENROUTER_API_KEY is set on the server)
 // GET  /api/operator/crashes, POST /api/operator/crashes/:id/fixed -> crash.ts
 // GET  /api/operator/live                           -> LiveSite (liveSite.ts: what happens on the live site, a week at a time)
-// GET  /api/operator/memberships                    -> EndedMemberships (spaces whose membership ended: read-only for 30
-//                                                       days, then listed to delete; step 29)
+// GET  /api/operator/memberships                    -> MembershipsView (free trials and their places, the website's calls, and
+//                                                       spaces whose membership ended; steps 29 and 40)
+// POST /api/operator/memberships/:workspaceId/start-trial -> MembershipsView (a trial waiting for a place starts now)
 // POST /api/operator/memberships/:workspaceId/delete {name} -> {ok}  (deletes a space whose 30 read-only days are over,
 //                                                       the same way its owner would; `name` must be the space's name)
 // Every POST and PUT above is written to the audit log.
@@ -80,6 +81,7 @@ export type AuditKind =
   | 'operator.demos.recording'
   | 'operator.demos.show'
   | 'operator.space.deleted'
+  | 'operator.trial.started'
   // a membership website's provisioning (routes/provision.ts) and what it leads to
   | 'signin.link'
   | 'membership.provisioned'
@@ -233,6 +235,8 @@ export function auditSentence(e: AuditEntry): string {
       return `Operator ${who} made ${d.defaultProvider === 'openrouter' ? 'OpenRouter' : 'the server’s Claude'} the server’s AI for spaces that chose none${d.openrouterModel ? ` (OpenRouter model ${str(d.openrouterModel)})` : ''}`
     case 'operator.crash.fixed':
       return `Operator ${who} marked a crash ${d.fixed ? 'fixed' : 'not fixed'}${e.target ? `: ${e.target}` : ''}`
+    case 'operator.trial.started':
+      return `Operator ${who} started the waiting free trial of ${t ? `“${t}”` : 'a space'}`
     case 'signin.link':
       return `${who} signed in with a link from the membership website`
     case 'membership.provisioned':
@@ -318,6 +322,88 @@ export interface EndedMemberships {
   readOnly: EndedMembership[]
   /** Past them: each waits for a person to delete it (nothing is deleted on its own). Longest waiting first. */
   toDelete: EndedMembership[]
+}
+
+/** A free trial running or waiting for a place (step 40). */
+export interface TrialRow {
+  workspaceId: string
+  name: string
+  plan: string
+  owners: string[]
+  /** The buyer's address on the membership website. */
+  email?: string
+  /** Running: its 14 days. */
+  startedAt?: number
+  endsAt?: number
+  /** Waiting for a place, since then. */
+  waitingSince?: number
+  usedUsd: number
+  limitUsd: number
+}
+
+export interface TrialsView {
+  /** How many run at once (TRIAL_PLACES); 0 = no limit. */
+  places: number
+  taken: number
+  waiting: number
+  /** Running, first begun first; then waiting, longest first. */
+  trials: TrialRow[]
+}
+
+export type WebsiteCallKind = 'test' | 'signup' | 'change' | 'read' | 'link' | 'other'
+
+/** A call the membership website made, and what it was answered (step 40c). */
+export interface WebsiteCall {
+  id: string
+  /** The latest time, when the same call came more than once within an hour. */
+  at: number
+  kind: WebsiteCallKind
+  ok: boolean
+  /** The HTTP status. */
+  status: number
+  times: number
+  /** Why it was refused, as the website was told. */
+  reason?: string
+  /** The website's id for the membership. */
+  externalId?: string
+  /** The plan and status it sent ("member, trialing"). */
+  said?: string
+}
+
+const CALL_WORDS: Record<WebsiteCallKind, string> = {
+  test: 'Tested the connection',
+  signup: 'Signed a member up',
+  change: 'Changed a membership',
+  read: 'Looked a membership up',
+  link: 'Asked for a sign-in link',
+  other: 'Called an address Producer doesn’t have',
+}
+
+/** What to do about a refused call, for the reasons that have one answer. */
+const CALL_FIXES: Array<[RegExp, string]> = [
+  [/^Bad signature/, 'The secret saved on the website isn’t this server’s. Paste PROVISION_SECRET from Railway into the website’s connection again.'],
+  [/Missing X-PS-Timestamp|malformed X-PS-Signature/, 'It wasn’t signed, so it probably isn’t the website at all. Nothing was changed.'],
+  [/more than 5 minutes from/, 'The website’s clock is more than 5 minutes out.'],
+  [/already used/, 'The same call arrived twice. The first one counted.'],
+  [/isn’t set up on this server/, 'PROVISION_SECRET isn’t set on this server, or it is shorter than 32 characters.'],
+  [/^No such membership|^No membership /, 'Producer never made this membership. The website signs the member up when it hears this.'],
+  [/account with this email is disabled|That account is disabled/, 'An operator disabled this account (Operator → People).'],
+]
+
+/** One line for a call, and what to do when it was refused. */
+export function websiteCallLine(c: WebsiteCall): { text: string; fix?: string } {
+  const what = `${CALL_WORDS[c.kind]}${c.said ? ` (${c.said.replace('_', ' ')})` : ''}`
+  if (c.ok) return { text: what }
+  const fix = CALL_FIXES.find(([re]) => re.test(c.reason ?? ''))?.[1]
+  return { text: `${what}: refused`, fix: fix ?? c.reason ?? `Answered ${c.status}` }
+}
+
+/** Operator → Memberships: who is on a trial, what the website has said, and the spaces whose membership ended. */
+export interface MembershipsView extends EndedMemberships {
+  /** Whether the website's calls are accepted at all (PROVISION_SECRET). */
+  connected: boolean
+  trials: TrialsView
+  calls: WebsiteCall[]
 }
 
 export interface StorageUsageRow {

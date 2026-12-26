@@ -1292,7 +1292,7 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
     `GET /api/workspaces` carries `readOnly: {endedAt, until}`; the web greys every edit with the reason
     (`lib/session.ts` `canEdit`), keeps Export (`mayExport`, `editor/viewer.tsx` `useExportGate`), and the shell's note
     says until when, with "Renew its membership" for owners.
-  - *Deletion, asked* (Operator → Ended memberships, `GET /api/operator/memberships`,
+  - *Deletion, asked* (Operator → Memberships, `GET /api/operator/memberships`,
     `POST /api/operator/memberships/:id/delete {name}`): spaces past their 30 days wait for a person, who types the
     space's name. A personal space (every member from the website has one) is replaced by a new, empty one of the same
     name, so the account stays. Refused before the 30 days and for a running membership. Audit `operator.space.deleted`.
@@ -1617,6 +1617,27 @@ still goes straight there. Videos from recordings have no such step. No migratio
 - **Agents** have `make_rough_cut`, `get_rough_cut` and `make_video` (docs/integrations/agents.md).
 - **Every night** the rehearsal makes one of three fixed scenes, no AI (step `rough`): every scene shows something with no gap
   (`roughFaults`), and the video made from it has the same times.
+
+### Letting the first member in (roadmap step 40, 26 Dec 2026)
+
+Migration v43 (`workspace_plans.trial_waiting_since`, table `website_calls`). The website's side, click by click, is in
+docs/integrations/meyousocial.md → Setting it up.
+
+- **Five free trials at a time** (`services/trials.ts`; `TRIAL_PLACES`, default 5, 0 = no limit). A running trial is one that is
+  `trialing`, begun less than 14 days ago, in a space that exists; the rehearsal's trial member never counts or waits. Past the
+  limit a sign-up still gets its space: `trial_started_at` stays null and `trial_waiting_since` is set, `serverAiHold` says why
+  the AI waits, and `TrialInfo.waiting` puts it on Home, Usage and the Members page (core `TRIAL_WAITING`), on a linked
+  desktop too. `fillPlaces` gives open places to whoever waited longest: after a membership is paid for or ends, before each
+  new trial, and hourly with the notices. Everything that takes a place goes through one queue (`inPlaces`).
+- **Told by email, each once**: the member when their trial waits and when it starts; the operators when someone waits and when the last
+  place goes.
+- **Operator → Memberships** (was Ended memberships; `GET /api/operator/memberships` → `MembershipsView`): the places, who has them
+  and who waits, with **Start now** past the limit (`POST …/:workspaceId/start-trial`, audited); what the website has said; and
+  the ended memberships as before.
+- **What the website has said** (`services/website-calls.ts`): every call to `/api/provision/*` and its answer, a refused one with why
+  and what to do (core `websiteCallLine`). The same call again within the hour adds to the last one's count, and a call that wasn't signed
+  right leaves nothing but its reason, so junk makes one line. No addresses, links or secrets. Kept 30 days; the rehearsal's
+  own sign-up isn't listed.
 
 ## Known gaps
 

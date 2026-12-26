@@ -14,6 +14,7 @@ import { newId, randomToken } from '../ids'
 import { jobsDeleted } from '../jobs/queue'
 import { changedMeanwhile, checkIfMatch, etagOf, matchRequired, setEtag } from '../etag'
 import { checkSeat, makeClaim, mirroredReadOnly, mirroredTrial, planOf, provisioningOn, readOnlyFrom, trialInfoOf } from '../services/membership'
+import { isWaiting } from '../services/trials'
 
 export async function createWorkspace(userId: string, name: string, personal = false): Promise<Workspace> {
   const id = newId('ws')
@@ -394,7 +395,7 @@ workspaceRoutes.get('/:id/membership', async (c) => {
   const p = await planOf(id)
   const on = ctx().config.mode === 'cloud' && provisioningOn()
   return c.json({
-    ...(p ? { membership: { source: p.source, plan: p.plan, status: p.status, seats: p.seats, updatedAt: p.updatedAt } } : {}),
+    ...(p ? { membership: { source: p.source, plan: p.plan, status: p.status, seats: p.seats, updatedAt: p.updatedAt, ...(isWaiting(p) ? { trialWaiting: true } : {}) } } : {}),
     membershipUrl: ctx().config.membershipUrl,
     canClaim: on && role === 'owner' && (!p || (p.status !== 'active' && p.status !== 'trialing')),
   })

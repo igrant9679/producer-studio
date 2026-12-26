@@ -144,7 +144,7 @@ function BuiltinAi({ data, onChange }: { data: UsageSummary; onChange: (on: bool
         )}
       </div>
       {trial && !held && <TrialLine trial={{ startedAt: trial.since, endsAt: trial.endsAt ?? trial.since + TRIAL_DAYS * 86_400_000, usedUsd: trial.usedUsd, limitUsd: trial.limitUsd }} />}
-      {trial && <TrialMeter trial={trial} />}
+      {trial && !trial.waiting && <TrialMeter trial={trial} />}
       {!canChange && available && !toKeys && <p className="muted ps-usage-note">Only an owner of this space can change this.</p>}
     </Section>
   )
