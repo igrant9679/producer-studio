@@ -3,6 +3,7 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { uid, type LiveSite } from '@producer/core'
+import { loadConfig } from '../config'
 import { ctx } from '../context'
 import { jobs, membershipNotices, rehearsalNights, websiteCalls, workspacePlans } from '../db/schema'
 import { setMailTransport, type Mail } from '../mail'
@@ -33,6 +34,7 @@ beforeEach(async () => {
   sent.length = 0
   refuse = false
   ctx().config.operatorEmails = [O.email]
+  ctx().config.operatorMailTo = []
   ctx().config.publicUrl = 'https://producer.example'
   ctx().config.backups.on = false
   ctx().config.rehearsal = { on: true, hourUtc: 8, monthlyUsd: 30 }
@@ -49,6 +51,7 @@ beforeEach(async () => {
 afterAll(() => {
   setMailTransport(undefined)
   ctx().config.operatorEmails = []
+  ctx().config.operatorMailTo = []
   ctx().config.publicUrl = undefined
 })
 
@@ -70,6 +73,15 @@ describe('the morning report', () => {
     expect(sent[0].text).toMatch(/\/operator\?tab=rehearsal/)
     expect(await morningTick(seven + DAY)).toBe(false)
     expect(await morningTick(half + DAY)).toBe(true)
+  })
+
+  it('goes to OPERATOR_MAIL_TO instead when it is set, which makes nobody an operator', async () => {
+    expect(loadConfig({ MODE: 'cloud', OPERATOR_EMAILS: 'a@x.y', OPERATOR_MAIL_TO: ' Info@X.y, two@x.y ' } as NodeJS.ProcessEnv)).toMatchObject({ operatorEmails: ['a@x.y'], operatorMailTo: ['info@x.y', 'two@x.y'] })
+    ctx().config.operatorMailTo = [M.email]
+    await night('passed')
+    expect(await morningTick(seven)).toBe(true)
+    expect(sent.map((m) => m.to)).toEqual([M.email])
+    expect((await M.client.json('GET', '/api/operator/memberships')).status).toBe(404)
   })
 
   it('waits for last night’s backup too, and says when there is none', async () => {

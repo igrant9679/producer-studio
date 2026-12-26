@@ -2,7 +2,7 @@
 // worker looks every five minutes: from 7:00 Eastern once the night's rehearsal and backup are over, and by 8:30
 // whatever has happened. One a day, claimed in membership_notices as the members' notices are, so a restart or a second
 // server never sends it twice, and given back when no mail went out. It covers what happened since the one before.
-// Operators only (OPERATOR_EMAILS); nothing is sent while mail is off. It says spaces' names, never addresses, words or
+// For the operators only (OPERATOR_MAIL_TO, else OPERATOR_EMAILS); nothing is sent while mail is off. It says spaces' names, never addresses, words or
 // files, and a failed job's reason with anything quoted taken out.
 import { and, asc, desc, eq, gte, inArray, isNotNull, like, ne, notInArray, sql } from 'drizzle-orm'
 import { WEEK_MS, backupProblem, easternClock, morningDue, morningReport, type ExportMade, type MorningFacts, type RehearsalNight } from '@producer/core'
@@ -16,6 +16,7 @@ import { REHEARSAL_TRIAL_ID } from '../rehearsal/ids'
 import { backupsOff, backupsView } from './backups'
 import { leftOut } from './liveSite'
 import { once } from './notices'
+import { operatorMailTo } from './operator'
 import { isWaiting, trialsView } from './trials'
 
 const DAY_MS = 86_400_000
@@ -99,7 +100,7 @@ async function nightOver(day: string): Promise<boolean> {
 
 /** The worker's look: send today's report when it is due. True when it went out. */
 export async function morningTick(now = Date.now()): Promise<boolean> {
-  const to = ctx().config.operatorEmails
+  const to = operatorMailTo()
   if (ctx().config.mode !== 'cloud' || !to.length || !mailEnabled()) return false
   const { day } = easternClock(now)
   const [sent] = await ctx().db.select({ at: membershipNotices.sentAt }).from(membershipNotices).where(and(eq(membershipNotices.workspaceId, OPERATORS), eq(membershipNotices.key, KEY + day))).limit(1)
@@ -110,7 +111,7 @@ export async function morningTick(now = Date.now()): Promise<boolean> {
     OPERATORS,
     KEY + day,
     to,
-    (a) => compose({ to: a, subject: r.subject, heading: r.heading, lines: r.lines, ...(base ? { button: { label: 'Open the Operator page', url: `${base}/operator?tab=rehearsal` } } : {}), foot: 'You get this every morning because you are an operator of Producer Studio.' }),
+    (a) => compose({ to: a, subject: r.subject, heading: r.heading, lines: r.lines, ...(base ? { button: { label: 'Open the Operator page', url: `${base}/operator?tab=rehearsal` } } : {}), foot: 'This address gets a report for Producer Studio’s operators every morning.' }),
     now,
   )
 }

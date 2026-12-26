@@ -1641,7 +1641,9 @@ docs/integrations/meyousocial.md → Setting it up.
 
 ### The morning report (roadmap step 41, 26 Dec 2026)
 
-One email a day to the operators (`OPERATOR_EMAILS`, when mail is on), in place of the failed-night email. No migration.
+One email a day to the operators (when mail is on), in place of the failed-night email. No migration. It goes to
+`OPERATOR_MAIL_TO` (a shared mailbox, say; it gives no access to the Operator page), else to `OPERATOR_EMAILS`; so do the
+operators' notices about trial places.
 
 - **When** (core `morningDue`, Eastern time): from 7:00 once the night's rehearsal and backup are both over, and at 8:30 whatever
   has happened. The worker looks every five minutes (`services/morning.ts`). One a day, claimed in `membership_notices` under

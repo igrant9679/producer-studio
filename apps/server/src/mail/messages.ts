@@ -196,7 +196,7 @@ export const operatorTrialMail = (o: { to: string; places: number; waiting?: str
       'You can start a waiting trial yourself on Operator → Memberships. To change the limit, set TRIAL_PLACES on Railway.',
     ],
     ...(o.url ? { button: { label: 'Open Memberships', url: o.url } } : {}),
-    foot: `You get this because you are an operator of ${APP}.`,
+    foot: `This address gets the mail for ${APP}’s operators.`,
   })
 
 /** A membership that ended: what read-only means, and until when. */

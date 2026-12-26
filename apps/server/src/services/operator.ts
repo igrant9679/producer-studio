@@ -14,6 +14,12 @@ export function isOperator(u: Pick<UserRow, 'email' | 'emailVerifiedAt' | 'disab
   return !mailEnabled() || u.emailVerifiedAt != null
 }
 
+/** Where mail for the operators goes: OPERATOR_MAIL_TO (which makes nobody an operator), else the operators themselves. */
+export function operatorMailTo(): string[] {
+  const { operatorMailTo: to, operatorEmails } = ctx().config
+  return to.length ? to : operatorEmails
+}
+
 /** The signed-in operator, or 404 (to everyone else the operator routes don't exist). */
 export function requireOperator(c: Context<AppEnv>): UserRow {
   const u = requireUser(c)

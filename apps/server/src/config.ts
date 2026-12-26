@@ -83,6 +83,8 @@ export interface Config {
   denoiseModel?: string
   /** Operators (P-10): accounts with these emails get the Operator page (cloud only; empty = nobody). */
   operatorEmails: string[]
+  /** Where mail for the operators goes (OPERATOR_MAIL_TO), e.g. a shared mailbox; it gives no access. Empty = operatorEmails. */
+  operatorMailTo: string[]
   /** The bearer token GET /api/metrics asks for (P-7); unset = the endpoint is off. */
   metricsToken?: string
   /**
@@ -169,6 +171,13 @@ function envInt(env: NodeJS.ProcessEnv, name: string, fallback: number, min = 0)
   if (!Number.isInteger(n) || n < min) throw new Error(`${name} must be a whole number of at least ${min} (got "${raw}")`)
   return n
 }
+
+/** Addresses separated by commas or spaces, in lower case. */
+const emailList = (raw: string | undefined): string[] =>
+  (raw ?? '')
+    .split(/[,\s]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean)
 
 let ffmpegStatic: string | undefined
 let ffprobeStatic: string | undefined
@@ -284,13 +293,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     freeMedia: !/^(0|off|false|no)$/i.test(env.FREE_MEDIA?.trim() ?? ''),
     bgRemovalCmd: env.BG_REMOVAL_CMD?.trim() || undefined,
     denoiseModel: env.DENOISE_MODEL?.trim() || undefined,
-    operatorEmails:
-      mode === 'cloud'
-        ? (env.OPERATOR_EMAILS ?? '')
-            .split(/[,\s]+/)
-            .map((s) => s.trim().toLowerCase())
-            .filter(Boolean)
-        : [],
+    operatorEmails: mode === 'cloud' ? emailList(env.OPERATOR_EMAILS) : [],
+    operatorMailTo: mode === 'cloud' ? emailList(env.OPERATOR_MAIL_TO) : [],
     metricsToken: env.METRICS_TOKEN?.trim() || undefined,
     provisionSecret: (env.PROVISION_SECRET?.trim().length ?? 0) >= 32 ? env.PROVISION_SECRET!.trim() : undefined,
     membershipUrl: env.MEMBERSHIP_URL?.trim() || 'https://www.meyousocial.com/',

@@ -18,6 +18,7 @@ import { log } from '../log'
 import { mailEnabled, sendMail, type Mail } from '../mail'
 import { deleteSoonNoticeMail, deletedNoticeMail, endedNoticeMail, operatorTrialMail, trialNoticeMail, trialStartedMail, trialWaitingMail } from '../mail/messages'
 import { ENDED_STATUSES, readOnlyFrom, trialInfoOf } from './membership'
+import { operatorMailTo } from './operator'
 import { fillPlaces, isWaiting, trialsView } from './trials'
 import { forgetOldCalls } from './website-calls'
 
@@ -87,7 +88,7 @@ export async function sweepMembershipNotices(now = Date.now()): Promise<number> 
         if (isWaiting(p)) {
           const since = p.trialWaitingSince!
           n += Number(await once(ws, `trial-wait:${since}`, to, (a) => trialWaitingMail({ to: a, space: name, url: open || membershipUrl, membershipUrl }), now))
-          n += Number(await once(ws, `trial-wait-operator:${since}`, ctx().config.operatorEmails, (a) => operatorTrialMail({ to: a, waiting: name, places: ctx().config.trialPlaces, url: link('/operator?tab=memberships') }), now))
+          n += Number(await once(ws, `trial-wait-operator:${since}`, operatorMailTo(), (a) => operatorTrialMail({ to: a, waiting: name, places: ctx().config.trialPlaces, url: link('/operator?tab=memberships') }), now))
           continue
         }
         if (p.trialStartedAt && p.trialWaitingSince)
@@ -118,7 +119,7 @@ export async function sweepMembershipNotices(now = Date.now()): Promise<number> 
   const on = await trialsView(now)
   const last = on.trials.filter((x) => x.startedAt).at(-1)
   if (places && on.taken >= places && !on.waiting && last)
-    n += Number(await once(last.workspaceId, `trials-full:${last.startedAt}`, ctx().config.operatorEmails, (a) => operatorTrialMail({ to: a, places, url: link('/operator?tab=memberships') }), now))
+    n += Number(await once(last.workspaceId, `trials-full:${last.startedAt}`, operatorMailTo(), (a) => operatorTrialMail({ to: a, places, url: link('/operator?tab=memberships') }), now))
   if (n) log.info('membership notices sent', { n })
   return n
 }
