@@ -1708,7 +1708,7 @@ function AssembleStep({ s, onRun }: { s: WizardState; onRun: (opts?: { replace?:
         />
       )}
       {!done && r.status !== 'error' && r.status !== 'running' && <DrawnCost scenes={s.scenes} drawingStyle={s.brief.drawingStyle} workspaceId={s.workspaceId} />}
-      <div className="row" style={{ justifyContent: 'center', marginTop: 20 }}>
+      <div className="row" style={{ justifyContent: 'center', flexWrap: 'wrap', marginTop: 20 }}>
         {done ? (
           <>
             <button className="btn primary ps-open-editor" onClick={() => navigate(`/edit/${s.projectId}`)}>
