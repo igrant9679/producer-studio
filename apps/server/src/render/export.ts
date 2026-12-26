@@ -567,11 +567,13 @@ export function renderArgs(dir: string, out: string, opts: { fps: number; qualit
 
 /**
  * How long the renderer may go without another frame while it draws before it counts as stuck. It gives up on a frame
- * itself after a minute, but then waits for its browser to close and its encoder to finish without any limit. (The exports
+ * itself after a minute (GAVE_UP: started again too), but may then wait for its browser and its encoder without any limit. (The exports
  * that stood still on the live site in Dec 2026 were a piece's ffmpeg, not this: PIECE_QUIET_MS in pieces.ts.)
  */
 export const RENDER_QUIET_MS = 3 * 60_000
 const RENDER_TRIES = 2
+/** What HyperFrames says when it gives up on a frame that doesn't come (0.8: a minute without one). */
+const GAVE_UP = /capture stalled: no frame progress/i
 
 /**
  * Listens to what the renderer prints. While it draws, only another frame means it is getting anywhere: it goes on saying
@@ -656,7 +658,9 @@ export async function renderComposition(dir: string, out: string, opts: { fps: n
   let r: RunResult | 'quiet' = 'quiet'
   for (let n = 1; r === 'quiet'; n++) {
     r = await runRender(args, { ...hfEnv(), ...gate }, { dir, quietMs: opts.quietMs ?? RENDER_QUIET_MS, signal: opts.signal, progress: opts.progress })
-    if (r !== 'quiet') break
+    // it may give up on the frame by itself first: the same freeze, started again the same way
+    if (r !== 'quiet' && !(r.code !== 0 && GAVE_UP.test(`${r.stderr}\n${r.stdout}`))) break
+    r = 'quiet'
     log.warn('export: the renderer stood still while drawing and was stopped', { try: n, of: RENDER_TRIES, format: opts.format, workers: opts.workers })
     opts.stuck?.()
     if (n >= RENDER_TRIES) throw new HttpError(503, 'server', 'The renderer stopped partway, twice. Export it again.')

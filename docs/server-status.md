@@ -1654,6 +1654,8 @@ One email a day to the operators (`OPERATOR_EMAILS`, when mail is on), in place 
 - **Exports say how they were made** (`ExportResult.made`, core `ExportMade`): in parts or whole, how many pieces were reused,
   whether parts failed first, and how often something froze and was made again. On Operator → Jobs, the rehearsal's page and
   in the report.
+- **A renderer that gives up on a frame by itself** (HyperFrames 0.8: "capture stalled: no frame progress", after a minute) is
+  started again once, like one that stands still; until then that failed the export (`GAVE_UP` in `render/export.ts`).
 - **Live site leaves out the rehearsal's trial member** everywhere (`leftOut` in `services/liveSite.ts`), and the house spaces' AI clips.
 
 ## Known gaps

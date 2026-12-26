@@ -209,7 +209,7 @@ describe('what the export says and checks', () => {
 
 describe('a renderer that gets stuck', () => {
   /** Draws, then says nothing and never ends, for its first `stuck` runs; `bar`: the last its bar says before that. */
-  function fakeRenderer(stuck: number, bar = '48%  Streaming frame 50/120') {
+  function fakeRenderer(stuck: number, bar = '48%  Streaming frame 50/120', says = '') {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ps-stuck-'))
     const cli = path.join(dir, 'cli.mjs')
     fs.writeFileSync(
@@ -223,13 +223,15 @@ describe('a renderer that gets stuck', () => {
         // as HyperFrames does: it goes on saying that it is still running, on both streams, with the frames it had
         "const beat = (i) => `[INFO] [Render:trace] ${JSON.stringify({ phase: 'capture_streaming', heartbeatIndex: i, framesCompleted: 50, message: 'stage still running' })}`",
         'let i = 0',
-        `if (n <= ${stuck}) setInterval(() => { console.log(beat(++i)); console.error('[memory] sampled ' + i) }, 200)`,
+        // or it gives up by itself, with the reason `says`
+        `if (n <= ${stuck} && ${!!says}) { console.error(${JSON.stringify(says)}); process.exitCode = 1 }`,
+        `else if (n <= ${stuck}) setInterval(() => { console.log(beat(++i)); console.error('[memory] sampled ' + i) }, 200)`,
         "else setTimeout(() => { fs.writeFileSync(process.argv[process.argv.indexOf('-o') + 1], 'a video'); console.log('  ████████  100%  Done') }, 100)",
       ].join('\n'),
     )
     const out = path.join(dir, 'out.mp4')
     const tries = () => Number(fs.readFileSync(path.join(dir, 'count'), 'utf8'))
-    const render = (o: { signal?: AbortSignal; quietMs?: number } = {}) => renderComposition(dir, out, { fps: 30, quality: 'standard', format: 'mp4', cli, quietMs: 1500, ...o })
+    const render = (o: { signal?: AbortSignal; quietMs?: number; stuck?: () => void } = {}) => renderComposition(dir, out, { fps: 30, quality: 'standard', format: 'mp4', cli, quietMs: 1500, ...o })
     return { out, tries, render }
   }
 
@@ -238,6 +240,20 @@ describe('a renderer that gets stuck', () => {
     await f.render()
     expect(f.tries()).toBe(2)
     expect(fs.readFileSync(f.out, 'utf8')).toBe('a video')
+  }, 20_000)
+
+  const GIVES_UP = '[Render] Sequential screenshot capture stalled: no frame progress for 60000ms (stuck at frame 60/120).'
+  it('is started again too when it gives up on the frame by itself, and any other failure is not', async () => {
+    let stood = 0
+    const f = fakeRenderer(1, undefined, GIVES_UP)
+    await f.render({ stuck: () => void stood++ })
+    expect([f.tries(), stood]).toEqual([2, 1])
+    const twice = fakeRenderer(9, undefined, GIVES_UP)
+    await expect(twice.render()).rejects.toThrow('stopped partway, twice')
+    expect(twice.tries()).toBe(2)
+    const other = fakeRenderer(9, undefined, 'No space left on device')
+    await expect(other.render()).rejects.toThrow(/Render failed \(exit 1\).*No space left/)
+    expect(other.tries()).toBe(1)
   }, 20_000)
 
   it('is told from one that draws slowly by the frames it has done, not by what it says', () => {
