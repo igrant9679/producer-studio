@@ -2,7 +2,7 @@
 // recordings in its own space and checks what came out (apps/server/src/rehearsal/). A line per night, each step's
 // checks, time and AI cost, the month's AI against its limit, Run now and Stop. A failed last night leads the page
 // (RehearsalBanner). Since step 32: the night's turns, its sheet of frames, and Run now with a chosen turn.
-import { REHEARSAL_STEP_TITLES, REHEARSAL_TURNS, nightLine, turnsLine, type RehearsalNight, type RehearsalStep, type RehearsalTurnId, type RehearsalView, type TurnSchedule } from '@producer/core'
+import { REHEARSAL_STEP_TITLES, REHEARSAL_TURNS, exportMadeLine, nightLine, turnsLine, type RehearsalNight, type RehearsalStep, type RehearsalTurnId, type RehearsalView, type TurnSchedule } from '@producer/core'
 import { CheckCircle2, CircleSlash, FlaskConical, XCircle } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { opsApi } from '../../lib/opsApi'
@@ -102,7 +102,7 @@ function Steps({ night }: { night: RehearsalNight }) {
                 )}
                 {s.jobs.length > 0 && (
                   <div className="ps-audit-meta">
-                    {s.jobs.map((j) => `${j.kind} ${took(j.ms)}${j.status !== 'done' ? ` (${j.status})` : ''}`).join(' · ')}
+                    {s.jobs.map((j) => `${j.what ?? j.kind} ${took(j.ms)}${j.status !== 'done' ? ` (${j.status})` : j.made ? ` (${exportMadeLine(j.made)})` : ''}`).join(' · ')}
                   </div>
                 )}
               </td>

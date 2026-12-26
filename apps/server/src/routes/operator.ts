@@ -5,7 +5,7 @@
 import { Hono } from 'hono'
 import { type SQL, and, count, desc, eq, gt, ilike, inArray, max, or, sql, sum } from 'drizzle-orm'
 import * as z from 'zod/v4'
-import { REHEARSAL_TURNS, type EndedMembership, type EndedMemberships, type MembershipsView, type OperatorJob, type OperatorUser, type OperatorUserDetail, type RehearsalTurnId, type StorageUsageRow } from '@producer/core'
+import { REHEARSAL_TURNS, type EndedMembership, type EndedMemberships, type ExportResult, type MembershipsView, type OperatorJob, type OperatorUser, type OperatorUserDetail, type RehearsalTurnId, type StorageUsageRow } from '@producer/core'
 import { type AppEnv, appUrl, clientIp, endSessions } from '../auth'
 import { ctx } from '../context'
 import { assets, auditLog, devices, jobs, memberships, sessions, users, workspacePlans, workspaces } from '../db/schema'
@@ -167,6 +167,7 @@ function operatorJob(j: typeof jobs.$inferSelect, workspaceName?: string, full =
     ...(j.waitMs != null ? { waitMs: j.waitMs } : {}),
     ...(j.runMs != null ? { runMs: j.runMs } : {}),
     ...(j.peakRss != null ? { peakRssBytes: j.peakRss } : {}),
+    ...(j.kind === 'export.render' && (j.result as ExportResult | null)?.made ? { made: (j.result as ExportResult).made } : {}),
     ...(full ? { input: j.input } : {}),
   }
 }

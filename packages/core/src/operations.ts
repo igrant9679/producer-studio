@@ -34,6 +34,7 @@
 // Every POST and PUT above is written to the audit log.
 
 import type { SpaceWeek } from './liveSite'
+import type { ExportMade } from './morning'
 export type AuditKind =
   | 'signin.ok'
   | 'signin.failed'
@@ -295,6 +296,8 @@ export interface OperatorJob {
   waitMs?: number
   runMs?: number
   peakRssBytes?: number
+  /** An export: how it was made (step 41b). */
+  made?: ExportMade
   input?: Record<string, unknown>
 }
 

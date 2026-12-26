@@ -57,6 +57,8 @@ export interface PassOptions {
   signal?: AbortSignal
   progress?: (f: number, m: string) => void
   render?: typeof renderComposition
+  /** Told each time a part stood still and was stopped (step 41b). */
+  stuck?: () => void
 }
 
 export interface PassResult {
@@ -184,7 +186,7 @@ export async function renderInPasses(project: Project, workspaceId: string, dir:
   const mixSound = async () => {
     if (!sound) return
     // a silent timeline has no sound to lay under the picture: the join takes it only when it is there
-    const mix = () => render(soundDir, soundFile, { fps: 1, quality: 'draft', format: 'mp4', workers: 1, signal, progress: (f) => step('sound', f), project: prep.project })
+    const mix = () => render(soundDir, soundFile, { fps: 1, quality: 'draft', format: 'mp4', workers: 1, signal, stuck: o.stuck, progress: (f) => step('sound', f), project: prep.project })
     // Chrome has failed to start here now and then (twice in a few dozen exports on a busy 4-core machine): the sound
     // is quick to make again, and the whole export slow
     await mix().catch(async (err: unknown) => {
@@ -199,7 +201,7 @@ export async function renderInPasses(project: Project, workspaceId: string, dir:
     const images = { ...project, tracks: project.tracks.map((t) => ({ ...t, items: t.items.filter((i) => i.type === 'image') })) } as Project
     await prepareRenderDir(images, workspaceId, at, { ...common, part: { page: (p, c) => compilePictures(p, passes.pictures, PICTURE_FPS, c), fontsOf: project, fetch } })
     const out = path.join(dir, 'drawn-out')
-    await render(at, out, { fps: PICTURE_FPS, quality: 'standard', format: 'png-sequence', workers: share(passes.pictures.length), signal, progress: (f) => step('pictures', f) })
+    await render(at, out, { fps: PICTURE_FPS, quality: 'standard', format: 'png-sequence', workers: share(passes.pictures.length), signal, stuck: o.stuck, progress: (f) => step('pictures', f) })
     const files = fs.readdirSync(out).filter((f) => /^frame_\d+\.png$/.test(f)).sort()
     if (files.length !== passes.pictures.length) throw new Error(`${files.length} pictures drawn of ${passes.pictures.length}`)
     files.forEach((f, i) => fs.renameSync(path.join(out, f), path.join(picturesDir, `${i}.png`)))
@@ -211,7 +213,7 @@ export async function renderInPasses(project: Project, workspaceId: string, dir:
     const part = { ...project, tracks: project.tracks.filter((t) => t.kind !== 'audio').map((t) => ({ ...t, items: t.items.filter((i) => keep.has(i.id)) })) } as Project
     const ready = await prepareRenderDir(part, workspaceId, at, { ...common, part: { page: (p, c) => compileStretches(p, stretches, o.fps, c), fontsOf: project, fetch } })
     // encoded once more as pieces: near perfect until then
-    await render(at, fullFile, { fps: o.fps, quality: o.quality, format: 'mp4', crf: o.quality === 'draft' ? 18 : 6, workers: share(passes.fullFrames), signal, progress: (f) => step('full', f), project: ready.project })
+    await render(at, fullFile, { fps: o.fps, quality: o.quality, format: 'mp4', crf: o.quality === 'draft' ? 18 : 6, workers: share(passes.fullFrames), signal, stuck: o.stuck, progress: (f) => step('full', f), project: ready.project })
     step('full', 1)
   }
 
@@ -228,7 +230,7 @@ export async function renderInPasses(project: Project, workspaceId: string, dir:
     if (piece.kind === 'full') {
       const first = STRETCH_LEAD + stretches.slice(0, stretches.findIndex((s) => s.from === piece.from)).reduce((s, x) => s + x.count, 0)
       const at = ['-ss', ((first - 0.25) / o.fps).toFixed(6)]
-      await runPiece({ write: [...at, '-i', fullFile, '-frames:v', String(piece.count), '-vf', 'setpts=PTS-STARTPTS', ...encoderArgs(o.quality, o.fps, o.pieces.threads), out] }, piecesDir, signal)
+      await runPiece({ write: [...at, '-i', fullFile, '-frames:v', String(piece.count), '-vf', 'setpts=PTS-STARTPTS', ...encoderArgs(o.quality, o.fps, o.pieces.threads), out] }, piecesDir, signal, { stuck: o.stuck })
     } else {
       const { lists, cubes } = pieceFiles(piece, i, o.fps, project, piecesDir, looks)
       const source = piece.kind === 'video' ? (sources.get(piece.assetId) ?? undefined) : undefined
@@ -236,7 +238,7 @@ export async function renderInPasses(project: Project, workspaceId: string, dir:
       const key = await pieceKey(plan, piecesDir, out)
       if (takePiece(key, path.join(piecesDir, out))) kept++
       else {
-        await runPiece(plan, piecesDir, signal)
+        await runPiece(plan, piecesDir, signal, { stuck: o.stuck })
         await checkCount(i)
         keepPiece(key, path.join(piecesDir, out))
       }

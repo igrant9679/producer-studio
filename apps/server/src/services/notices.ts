@@ -44,7 +44,7 @@ export async function ownerEmails(workspaceIds: string[]): Promise<Map<string, s
  * Claim one notice for a space and send it to each address. True when it went out (or there was nobody to reach); a
  * notice that reached nobody because the provider refused is given back, for the next sweep.
  */
-async function once(workspaceId: string, key: string, to: string[], mail: (to: string) => Mail, now: number): Promise<boolean> {
+export async function once(workspaceId: string, key: string, to: string[], mail: (to: string) => Mail, now: number): Promise<boolean> {
   const db = ctx().db
   const [claimed] = await db.insert(membershipNotices).values({ workspaceId, key, sentAt: now }).onConflictDoNothing().returning()
   if (!claimed) return false

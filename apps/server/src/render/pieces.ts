@@ -236,7 +236,7 @@ export const PIECE_QUIET_MS = 60_000
 const PIECE_TRIES = 2
 
 /** Run a piece, once more when its ffmpeg gets stuck. */
-export async function runPiece(plan: PiecePlan, dir: string, signal?: AbortSignal, o: { quietMs?: number } = {}): Promise<void> {
+export async function runPiece(plan: PiecePlan, dir: string, signal?: AbortSignal, o: { quietMs?: number; stuck?: () => void } = {}): Promise<void> {
   for (let n = 1; ; n++) {
     const ac = new AbortController()
     const stop = () => ac.abort()
@@ -268,6 +268,7 @@ export async function runPiece(plan: PiecePlan, dir: string, signal?: AbortSigna
     } catch (err) {
       if (!stuck || signal?.aborted) throw err
       log.warn('export: the ffmpeg of a piece stood still and was stopped', { try: n, of: PIECE_TRIES, piece: plan.write.at(-1), frame: Number(frame || 0) })
+      o.stuck?.()
       if (n >= PIECE_TRIES) throw new Error(`ffmpeg stood still at frame ${frame || 0} of a piece, ${PIECE_TRIES} times`)
     } finally {
       clearInterval(timer)

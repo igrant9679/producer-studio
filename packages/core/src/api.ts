@@ -1,5 +1,6 @@
 // HTTP API contract shared by apps/web and apps/server. All routes are under /api, JSON bodies,
 // cookie auth (httpOnly `ps_session`). Errors: non-2xx with `ApiError` body.
+import type { ExportMade } from './morning'
 import type { Conversation } from './conversation'
 import type { Asset, Project, ProducerMeta, ScriptScene, Transcript } from './types'
 import type { SyncBlock, SyncFont, SyncKit, SyncUpload } from './sync'
@@ -784,6 +785,8 @@ export interface ExportResult {
   /** The sidecar caption file (GET, `?download=1` saves it). */
   captionsUrl?: string
   format?: ExportRequest['format']
+  /** How it was made (step 41b), for operators. */
+  made?: ExportMade
 }
 
 /** A draft preview (`preview: true`): GET previewUrl plays it. */

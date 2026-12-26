@@ -344,10 +344,10 @@ export class Night {
   // ---- jobs, as the website waits for them ----
 
   /** Start a job through its route, then wait for it as the website does; a member's job coming along stops it. */
-  private async job<T>(start: () => Promise<{ id: string; kind?: string } | Job>, kind: string): Promise<T> {
+  private async job<T>(start: () => Promise<{ id: string; kind?: string } | Job>, kind: string, what?: string): Promise<T> {
     const first = (await start()) as Job
     const t0 = Date.now()
-    const run: RehearsalJobRun = { kind, jobId: first.id, status: 'queued', ms: 0 }
+    const run: RehearsalJobRun = { kind, jobId: first.id, ...(what ? { what } : {}), status: 'queued', ms: 0 }
     this.runs.push(run)
     for (;;) {
       // every 2 s at first, then every 5 s: a long export isn't asked about a thousand times
@@ -355,7 +355,11 @@ export class Night {
       const j = await this.call.json<Job>('GET', `/api/jobs/${first.id}`)
       run.status = j.status
       run.ms = j.status === 'done' || j.status === 'error' ? Math.max(0, j.updatedAt - j.createdAt) : Date.now() - t0
-      if (j.status === 'done') return (j.result ?? {}) as T
+      if (j.status === 'done') {
+        const made = kind === 'export.render' ? (j.result as ExportResult | undefined)?.made : undefined
+        if (made) run.made = made
+        return (j.result ?? {}) as T
+      }
       if (j.status === 'error' || j.status === 'cancelled') {
         run.error = j.error ?? j.status
         throw new Error(`${kind}: ${j.error ?? 'it was cancelled'}`)
@@ -613,7 +617,7 @@ export class Night {
       const want = projectDuration(got.project)
       let ex: ExportResult
       try {
-        ex = await this.job<ExportResult>(() => this.call.json('POST', `/api/projects/${id}/export`, { resolution: '720p', quality: 'standard', format: 'mp4' }), 'export.render')
+        ex = await this.job<ExportResult>(() => this.call.json('POST', `/api/projects/${id}/export`, { resolution: '720p', quality: 'standard', format: 'mp4' }), 'export.render', names[key])
       } catch (e) {
         if (e instanceof Pause || e instanceof Stop) throw e
         checks.push({ what: `${names[key]} exported`, ok: false, detail: e instanceof Error ? e.message : String(e) })
@@ -634,7 +638,7 @@ export class Night {
       ] as const) {
         let ex: ExportResult
         try {
-          ex = await this.job<ExportResult>(() => this.call.json('POST', `/api/projects/${other}/export`, f.body), 'export.render')
+          ex = await this.job<ExportResult>(() => this.call.json('POST', `/api/projects/${other}/export`, f.body), 'export.render', f.what)
         } catch (e) {
           if (e instanceof Pause || e instanceof Stop) throw e
           checks.push({ what: `${f.what} exported`, ok: false, detail: e instanceof Error ? e.message : String(e) })

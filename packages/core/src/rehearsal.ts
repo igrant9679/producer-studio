@@ -2,6 +2,7 @@
 // three public-domain recordings, the way a person would, and code checks what came out. This file is the pure part:
 // the steps, what a night looks like, the checks code can make, the scores step 20a asked for, and the plain sentence
 // the Operator page shows for a night. The server's rehearsal/ folder does the running.
+import type { ExportMade } from './morning'
 import { estimateCost } from './usage'
 import type { TranscriptWord } from './types'
 
@@ -309,6 +310,10 @@ export interface RehearsalCheck {
 export interface RehearsalJobRun {
   kind: string
   jobId: string
+  /** Which one it was, for an export (step 41): "The short with captions". */
+  what?: string
+  /** How an export was made (step 41b). */
+  made?: ExportMade
   status: 'done' | 'error' | 'cancelled' | 'running' | 'queued'
   ms: number
   error?: string

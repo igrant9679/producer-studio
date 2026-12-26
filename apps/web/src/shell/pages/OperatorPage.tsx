@@ -2,6 +2,7 @@
 // disable or enable, send a reset), Jobs (inspect, requeue, cancel), Storage (per space, orphaned files) and the full
 // audit log, and the Media library (the editor's music and clips, made with a space's keys). Everyone else sees a
 // page that isn't there.
+import { exportMadeLine } from '@producer/core'
 import type { AuditEntry, LibraryItemStatus, LibraryKind, OperatorJob, OperatorUser, OperatorUserDetail, OrphanScan, PlatformAiProvider, PlatformAiSettings, StorageUsageRow } from '@producer/core'
 import { Activity, BadgeCheck, Ban, Bot, Bug, Clapperboard, Copy, FlaskConical, HardDrive, ListChecks, RotateCcw, Search, ShieldCheck, Sparkles, Trash2, UserCheck, UserX, Users, Video } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
@@ -229,6 +230,7 @@ function JobDetail({ id, onChanged }: { id: string; onChanged: (j: OperatorJob) 
       <p className="ps-audit-meta">
         waited {secs(j.waitMs)} · ran {secs(j.runMs)} · peak memory {j.peakRssBytes != null ? formatBytes(j.peakRssBytes) : '–'} · attempts {j.attempts}
         {j.lockedBy && <> · worker {j.lockedBy}</>}
+        {j.made && <> · {exportMadeLine(j.made)}</>}
       </p>
       {j.error && <p><strong>People see:</strong> {j.error}</p>}
       {j.errorDetail && (

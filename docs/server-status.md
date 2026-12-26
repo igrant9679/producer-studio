@@ -1363,7 +1363,7 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   site counts, with its own cap `REHEARSAL_MONTHLY_USD` (20): a night that would start past it is skipped, one that
   reaches it stops, both saying when it starts again. A week of nights is kept, and what older nights made goes
   through the app's own delete routes. A release stops a running night (`stopWorker`), and a night a restart cut short
-  is marked stopped at start (`recoverRehearsal`). A failed night is mailed to the operators when mail is on. Operator
+  is marked stopped at start (`recoverRehearsal`). A failed night leads the morning report (step 41). Operator
   → **Nightly rehearsal** (`GET /api/operator/rehearsal` → `RehearsalView`, `POST …/run` Run now, `POST …/stop`); a
   failed last night leads the Operator page; `/api/health` has `rehearsal: {day, result}`. `REHEARSAL=off` switches it
   off; desktop never rehearses. Core `rehearsal.ts` has the checks and the line.
@@ -1638,6 +1638,23 @@ docs/integrations/meyousocial.md → Setting it up.
   and what to do (core `websiteCallLine`). The same call again within the hour adds to the last one's count, and a call that wasn't signed
   right leaves nothing but its reason, so junk makes one line. No addresses, links or secrets. Kept 30 days; the rehearsal's
   own sign-up isn't listed.
+
+### The morning report (roadmap step 41, 26 Dec 2026)
+
+One email a day to the operators (`OPERATOR_EMAILS`, when mail is on), in place of the failed-night email. No migration.
+
+- **When** (core `morningDue`, Eastern time): from 7:00 once the night's rehearsal and backup are both over, and at 8:30 whatever
+  has happened. The worker looks every five minutes (`services/morning.ts`). One a day, claimed in `membership_notices` under
+  `operators` / `morning:<day>` and given back when no mail went out. A server that was down all morning sends it when it is back.
+- **What it says** (core `morningReport`): the rehearsal and each failed step with its reason; its cost, the month's total and when that
+  runs out; exports much slower than usual (twice the middle of the last five, and a minute more; at least three to compare
+  with); the backup; who joined and the trial places; members' jobs that failed; sign-ups and changes from the website that
+  were refused. It covers what happened since the one before. The subject says whether anything needs a person. Spaces' names are
+  in it; addresses and anything a failure quoted are not.
+- **Exports say how they were made** (`ExportResult.made`, core `ExportMade`): in parts or whole, how many pieces were reused,
+  whether parts failed first, and how often something froze and was made again. On Operator → Jobs, the rehearsal's page and
+  in the report.
+- **Live site leaves out the rehearsal's trial member** everywhere (`leftOut` in `services/liveSite.ts`), and the house spaces' AI clips.
 
 ## Known gaps
 

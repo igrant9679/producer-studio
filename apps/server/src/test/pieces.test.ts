@@ -134,9 +134,11 @@ describe('an ffmpeg that stands still', () => {
 
   it('is stopped and the piece made again', async () => {
     const d = dir()
+    let stood = 0
     let runs = 0
-    await runPiece({ get write() { return runs++ ? good : still } }, d, undefined, { quietMs: 2000 })
+    await runPiece({ get write() { return runs++ ? good : still } }, d, undefined, { quietMs: 2000, stuck: () => void stood++ })
     expect(await countFrames(path.join(d, 'out.mp4'))).toBe(60)
+    expect(stood).toBe(1)
   }, 60_000)
 
   it('is given up on the second time, so the export is made whole', async () => {

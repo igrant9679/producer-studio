@@ -468,6 +468,12 @@ export function startWorker(opts: { concurrency: number; quickConcurrency?: numb
   firstRehearse.unref()
   const rehearsing = setInterval(rehearse, 5 * 60_000)
   rehearsing.unref()
+  // the morning report (step 41): one email a day to the operators, once the night is over
+  const report = () => void import('../services/morning').then((m) => m.morningTick()).catch((err) => log.warn('the morning report failed', { err }))
+  const firstReport = setTimeout(report, 3 * 60_000)
+  firstReport.unref()
+  const reporting = setInterval(report, 5 * 60_000)
+  reporting.unref()
   // backups (step 37): tonight's copy once its hour has come, and the weekly restore check, looked at every ten minutes
   const backUp = () => void import('../services/backups').then((b) => b.backupTick()).catch((err) => log.warn('the backup timetable failed', { err }))
   const firstBackUp = setTimeout(backUp, 2 * 60_000)
@@ -499,6 +505,8 @@ export function startWorker(opts: { concurrency: number; quickConcurrency?: numb
     clearInterval(telling)
     clearTimeout(firstRehearse)
     clearInterval(rehearsing)
+    clearTimeout(firstReport)
+    clearInterval(reporting)
     clearTimeout(firstBackUp)
     clearInterval(backingUp)
     // a release stops the night's rehearsal; its line says so

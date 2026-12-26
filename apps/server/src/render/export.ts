@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { and, eq, inArray } from 'drizzle-orm'
-import { EXPORT_RESOLUTIONS, compileToHyperFrames, exportVideoTiming, isAudioFormat, loudnessLufs, projectDuration, projectForExport, languageCaptions, sidecarCaptions, timePieces, videoFacts, type CompileOptions, type ExportPreviewResult, type ExportRequest, type ExportResult, type Project } from '@producer/core'
+import { EXPORT_RESOLUTIONS, compileToHyperFrames, exportVideoTiming, isAudioFormat, loudnessLufs, projectDuration, projectForExport, languageCaptions, sidecarCaptions, timePieces, videoFacts, type CompileOptions, type ExportPreviewResult, type ExportMade, type ExportRequest, type ExportResult, type Project } from '@producer/core'
 import { childEnv } from '../child-env'
 import { REPO_ROOT, SERVER_ROOT } from '../config'
 import { ctx } from '../context'
@@ -648,7 +648,7 @@ async function runRender(args: string[], env: NodeJS.ProcessEnv, o: { dir: strin
   }
 }
 
-export async function renderComposition(dir: string, out: string, opts: { fps: number; quality: ExportRequest['quality']; format: RenderFormat | 'png-sequence'; workers?: number; crf?: number; signal?: AbortSignal; progress?: (f: number) => void; project?: Project; quietMs?: number; cli?: string }) {
+export async function renderComposition(dir: string, out: string, opts: { fps: number; quality: ExportRequest['quality']; format: RenderFormat | 'png-sequence'; workers?: number; crf?: number; signal?: AbortSignal; progress?: (f: number) => void; project?: Project; quietMs?: number; cli?: string; stuck?: () => void }) {
   const args = renderArgs(dir, out, opts)
   // tests stand in for the renderer
   if (opts.cli) args[0] = opts.cli
@@ -658,6 +658,7 @@ export async function renderComposition(dir: string, out: string, opts: { fps: n
     r = await runRender(args, { ...hfEnv(), ...gate }, { dir, quietMs: opts.quietMs ?? RENDER_QUIET_MS, signal: opts.signal, progress: opts.progress })
     if (r !== 'quiet') break
     log.warn('export: the renderer stood still while drawing and was stopped', { try: n, of: RENDER_TRIES, format: opts.format, workers: opts.workers })
+    opts.stuck?.()
     if (n >= RENDER_TRIES) throw new HttpError(503, 'server', 'The renderer stopped partway, twice. Export it again.')
     fs.rmSync(out, { recursive: true, force: true, maxRetries: 3 })
   }
@@ -747,7 +748,7 @@ export function pieceSlots(o: { cpus: number; share: number }): { slots: number;
 }
 
 /** The export the way it always was: every frame drawn by the browser. */
-async function renderWhole(jc: JobContext, steps: RenderSteps, project: Project, workspaceId: string, dir: string, plan: ReturnType<typeof renderPlan>, share: number): Promise<{ raw: string; duration: number }> {
+async function renderWhole(jc: JobContext, steps: RenderSteps, project: Project, workspaceId: string, dir: string, plan: ReturnType<typeof renderPlan>, share: number, stuck?: () => void): Promise<{ raw: string; duration: number }> {
   const tgt = plan.size
   const prep = await prepareRenderDir(project, workspaceId, dir, { useProxy: plan.quality === 'draft', quality: plan.quality, signal: jc.signal, progress: (f, m) => jc.progress(f * 0.08, m), output: tgt, fps: plan.fps })
   jc.check()
@@ -767,7 +768,7 @@ async function renderWhole(jc: JobContext, steps: RenderSteps, project: Project,
       `This export needs about ${gb(need * 1.15 + 2 ** 30)} GB of working space on the server for its video frames, and only ${gb(free)} GB is free. Export at 720p, or a part at a time (In to out), or free some space.`,
     )
   const workers = renderWorkers({ memoryMb: systemMemoryMb(), cpus: systemCpus(), concurrency: share, frames: Math.ceil(prep.duration * plan.fps) })
-  await steps.render(dir, raw, { fps: plan.fps, quality: plan.quality, format: plan.format, workers, signal: jc.signal, progress: (f) => jc.progress(0.1 + f * 0.8, 'Rendering'), project: prep.project })
+  await steps.render(dir, raw, { fps: plan.fps, quality: plan.quality, format: plan.format, workers, signal: jc.signal, stuck, progress: (f) => jc.progress(0.1 + f * 0.8, 'Rendering'), project: prep.project })
   return { raw, duration: prep.duration }
 }
 
@@ -791,6 +792,10 @@ export async function exportRender(jc: JobContext, steps: RenderSteps = STEPS): 
     // an MP4 is made in parts when that is quicker (roadmap step 21): footage nothing is drawn over straight from the
     // recording, what is drawn over it once, only the rest by the browser. Anything going wrong there makes it whole.
     let made: { raw: string; duration: number; project?: Project } | undefined
+    // how it went, kept with the export's job (step 41b)
+    let frozen = 0
+    const stuck = () => void frozen++
+    let how: ExportMade = { how: 'whole' }
     if (plan.format === 'mp4' && steps.parts) {
       const at = path.join(dir, 'parts')
       try {
@@ -802,19 +807,22 @@ export async function exportRender(jc: JobContext, steps: RenderSteps = STEPS): 
           workers: renderWorkers({ memoryMb: systemMemoryMb(), cpus, concurrency: share, frames: Math.ceil(projectDuration(project) * plan.fps) }),
           pieces: pieceSlots({ cpus, share }),
           signal: jc.signal,
+          stuck,
           progress: (f, m) => jc.progress(f * 0.9, m),
         })
         if (r) {
           made = { raw: r.file, duration: r.duration }
+          how = { how: 'parts', pieces: r.pieces, kept: r.kept }
           log.info('export made in parts', { jobId: jc.job.id, frames: r.frames, browserFrames: r.browserFrames, pictures: r.pictures, pieces: r.pieces, kept: r.kept, seconds: r.seconds })
         }
       } catch (err) {
         if (jc.signal.aborted || err instanceof CancelledError) throw err
         log.warn('export in parts failed; it is made whole', { jobId: jc.job.id, err })
+        how = { how: 'whole', fellBack: true }
       }
       if (!made) fs.rmSync(at, { recursive: true, force: true, maxRetries: 3 })
     }
-    made ??= await renderWhole(jc, steps, project, row.workspaceId, dir, plan, share)
+    made ??= await renderWhole(jc, steps, project, row.workspaceId, dir, plan, share, stuck)
     const raw = made.raw
     jc.check()
     // a draft preview is for looking at the edit: it skips loudness, which needs two more passes over the sound
@@ -878,7 +886,7 @@ export async function exportRender(jc: JobContext, steps: RenderSteps = STEPS): 
       jc.check()
       const sizeBytes = assetRow.size
       const duration = info?.duration ?? prep.duration
-      const result: ExportResult = { exportId, url: `/api/media/${assetRow.id}/source`, sizeBytes, duration, format: input.format, ...(captions ? { captionsUrl: captionsPath(exportId) } : {}) }
+      const result: ExportResult = { exportId, url: `/api/media/${assetRow.id}/source`, sizeBytes, duration, format: input.format, ...(captions ? { captionsUrl: captionsPath(exportId) } : {}), made: { ...how, ...(frozen ? { frozen } : {}) } }
       await saveExport(
         jc.job.id,
         jc.job.lockedBy,

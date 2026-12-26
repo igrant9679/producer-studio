@@ -2,18 +2,16 @@
 // only while no member's job is running or waiting, the server runs a Night (night.ts) in its own space. A month's AI
 // is capped (REHEARSAL_MONTHLY_USD). Since step 32 a night runs the steps that need no AI every night and the ones
 // that do in turns (core planNight), within the night's share of what is left of the month; once it is spent, the
-// nights carry on without AI. Five weeks of nights are kept (each turn's last run and cost), what they made a week. A night that fails is mailed to
-// the operators when mail is on, and leads the Operator page. Started by the worker; cloud only.
+// nights carry on without AI. Five weeks of nights are kept (each turn's last run and cost), what they made a week. A night that fails
+// leads the morning report (services/morning.ts) and the Operator page. Started by the worker; cloud only.
 import fs from 'node:fs'
 import path from 'node:path'
 import { and, desc, eq, inArray, lt } from 'drizzle-orm'
-import { REHEARSAL_HISTORY_DAYS, REHEARSAL_KEEP_DAYS, firstFailure, moneyRunsOut, nightLine, nightStatus, planNight, turnSchedule, REHEARSAL_STEP_TITLES, type RehearsalNight, type RehearsalPlan, type RehearsalScore, type RehearsalStep, type RehearsalTurnId, type RehearsalView } from '@producer/core'
+import { REHEARSAL_HISTORY_DAYS, REHEARSAL_KEEP_DAYS, moneyRunsOut, nightLine, nightStatus, planNight, turnSchedule, type RehearsalNight, type RehearsalPlan, type RehearsalScore, type RehearsalStep, type RehearsalTurnId, type RehearsalView } from '@producer/core'
 import { ctx } from '../context'
 import { assets, jobs, projects, rehearsalNights } from '../db/schema'
 import { newId } from '../ids'
 import { log } from '../log'
-import { sendMail } from '../mail'
-import { compose } from '../mail/messages'
 import { cancelJob } from '../jobs/queue'
 import { utcDay } from '../services/metering'
 import { Night, Pause, RECORDINGS_DIR, Stop, membersBusy, readRecordings, rehearsalSpentThisMonth, type NightControl } from './night'
@@ -39,7 +37,7 @@ export function rehearsalOff(): string | null {
 }
 
 type Row = typeof rehearsalNights.$inferSelect
-const toNight = (r: Row): RehearsalNight => ({
+export const toNight = (r: Row): RehearsalNight => ({
   id: r.id,
   day: r.day,
   status: r.status as RehearsalNight['status'],
@@ -204,25 +202,6 @@ async function runNight(id: string, day: string, startedAt: number, signal: Abor
   await save({ status, ...(reason ? { reason } : {}), finishedAt: Date.now() })
   const [row] = await db.select().from(rehearsalNights).where(eq(rehearsalNights.id, id)).limit(1)
   if (row) log.info('rehearsal night finished', { day, status, usd: row.usd, line: nightLine(toNight(row)) })
-  if (row && status === 'failed') await tellOperators(toNight(row))
-}
-
-/** A failed night by mail to the operators (when mail is on): which step, why, and where to look. */
-async function tellOperators(n: RehearsalNight) {
-  const base = (ctx().config.publicUrl ?? '').replace(/\/+$/, '')
-  const bad = firstFailure(n)
-  for (const to of ctx().config.operatorEmails) {
-    await sendMail(
-      compose({
-        to,
-        subject: `Producer’s nightly rehearsal: ${bad ? REHEARSAL_STEP_TITLES[bad.id].toLowerCase() : 'it'} failed`,
-        heading: 'Last night’s rehearsal failed',
-        lines: [nightLine(n), 'The Operator page has every step, what it checked, and the job that failed.'],
-        ...(base ? { button: { label: 'Open the rehearsal', url: `${base}/operator?tab=rehearsal` } } : {}),
-        foot: 'You get this because you are an operator of Producer Studio. Nights that pass send nothing.',
-      }),
-    ).catch(() => false)
-  }
 }
 
 /**

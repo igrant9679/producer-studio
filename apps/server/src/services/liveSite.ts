@@ -14,37 +14,44 @@ import { REHEARSAL_TRIAL_ID } from '../rehearsal/ids'
 /** The space ids a lookup found. */
 const setOf = (rows: Array<{ id: string | null }>) => new Set(rows.map((r) => r.id).filter((x): x is string => Boolean(x)))
 
+/** Spaces that are Producer's own: the house spaces, and the rehearsal's trial member (step 41c), signed up like anybody. */
+export async function leftOut(): Promise<string[]> {
+  const trial = await ctx().db.select({ id: workspacePlans.workspaceId }).from(workspacePlans).where(eq(workspacePlans.externalId, REHEARSAL_TRIAL_ID))
+  return [...HOUSE_SPACES, ...trial.map((t) => t.id)]
+}
+
 export async function liveSite(now = Date.now()): Promise<LiveSite> {
   const db = ctx().db
+  const out = await leftOut()
   const since = now - LIVE_WEEKS * WEEK_MS
   const fromDay = utcDay(since)
 
   const jobRows = await db
     .select({ kind: jobs.kind, status: jobs.status, workspaceId: jobs.workspaceId, createdAt: jobs.createdAt })
     .from(jobs)
-    .where(and(gte(jobs.createdAt, since), notInArray(jobs.workspaceId, HOUSE_SPACES)))
+    .where(and(gte(jobs.createdAt, since), notInArray(jobs.workspaceId, out)))
   const failures = await db
     .select({ kind: jobs.kind, error: jobs.error, at: jobs.updatedAt })
     .from(jobs)
-    .where(and(eq(jobs.status, 'error'), gte(jobs.createdAt, since), notInArray(jobs.workspaceId, HOUSE_SPACES)))
+    .where(and(eq(jobs.status, 'error'), gte(jobs.createdAt, since), notInArray(jobs.workspaceId, out)))
   const waits = await db
     .select({ startedAt: jobs.startedAt, waitMs: jobs.waitMs })
     .from(jobs)
-    .where(and(gte(jobs.startedAt, since), isNotNull(jobs.waitMs), notInArray(jobs.workspaceId, HOUSE_SPACES)))
+    .where(and(gte(jobs.startedAt, since), isNotNull(jobs.waitMs), notInArray(jobs.workspaceId, out)))
   const exportRows = await db
     .select({ runMs: jobs.runMs, seconds: exportsTable.duration })
     .from(exportsTable)
     .innerJoin(jobs, eq(jobs.id, exportsTable.jobId))
-    .where(and(gte(exportsTable.createdAt, since), eq(jobs.kind, 'export.render'), eq(jobs.status, 'done'), isNotNull(jobs.runMs), notInArray(jobs.workspaceId, HOUSE_SPACES)))
+    .where(and(gte(exportsTable.createdAt, since), eq(jobs.kind, 'export.render'), eq(jobs.status, 'done'), isNotNull(jobs.runMs), notInArray(jobs.workspaceId, out)))
   const uploads = await db
     .select({ workspaceId: assets.workspaceId, createdAt: assets.createdAt, seconds: sql<number | null>`(${assets.meta}->>'duration')::double precision` })
     .from(assets)
-    .where(and(eq(assets.origin, 'upload'), gte(assets.createdAt, since), notInArray(assets.workspaceId, HOUSE_SPACES)))
+    .where(and(eq(assets.origin, 'upload'), gte(assets.createdAt, since), notInArray(assets.workspaceId, out)))
   const day = (metric: 'clip.count' | 'agent.calls') =>
     db
       .select({ day: usageDaily.day, workspaceId: usageDaily.workspaceId, amount: sql<number>`sum(${usageDaily.amount})` })
       .from(usageDaily)
-      .where(and(eq(usageDaily.metric, metric), gte(usageDaily.day, fromDay)))
+      .where(and(eq(usageDaily.metric, metric), gte(usageDaily.day, fromDay), notInArray(usageDaily.workspaceId, out)))
       .groupBy(usageDaily.day, usageDaily.workspaceId)
   const clips = await day('clip.count')
   const agentCalls = await day('agent.calls')
@@ -55,7 +62,7 @@ export async function liveSite(now = Date.now()): Promise<LiveSite> {
   const fresh = await db
     .select({ id: workspaces.id, createdAt: workspaces.createdAt })
     .from(workspaces)
-    .where(and(gte(workspaces.createdAt, since), notInArray(workspaces.id, HOUSE_SPACES), sql`NOT EXISTS (SELECT 1 FROM ${workspacePlans} WHERE ${workspacePlans.workspaceId} = ${workspaces.id} AND ${workspacePlans.externalId} = ${REHEARSAL_TRIAL_ID})`))
+    .where(and(gte(workspaces.createdAt, since), notInArray(workspaces.id, out)))
   const ids = fresh.map((w) => w.id)
   const steps = new Map<FunnelStep, Set<string>>()
   if (ids.length) {

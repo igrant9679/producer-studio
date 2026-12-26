@@ -121,3 +121,6 @@ export function rawJobError(err: unknown): string {
     }
   return (kept ? `${err.message}\n${kept}\n${text.replace(err.message, '').trim()}` : text).slice(0, 8000)
 }
+
+/** The same words for an operator's list: "The export", or the kind itself. */
+export const friendlyKind = (kind: string): string => WHAT[kind] ?? kind

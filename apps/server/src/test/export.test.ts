@@ -242,8 +242,9 @@ describe('saving an export (PIP-28, PIP-2)', () => {
     let rendered = 0
     const inParts: RenderSteps = {
       ...steps(async () => void rendered++),
-      parts: async (_p, _w, dir) => {
+      parts: async (_p, _w, dir, o) => {
         fs.mkdirSync(dir, { recursive: true })
+        o.stuck?.()
         const file = path.join(dir, 'render.mp4')
         fs.copyFileSync(clipFile, file)
         return { file, duration: 2, frames: 60, browserFrames: 0, pictures: 0, pieces: 1, kept: 0, seconds: {} }
@@ -254,10 +255,13 @@ describe('saving an export (PIP-28, PIP-2)', () => {
     a.off()
     expect(rendered).toBe(0)
     expect(made.duration).toBeGreaterThan(1.5)
+    // and it says how it was made (step 41b), what stood still included
+    expect(made.made).toEqual({ how: 'parts', pieces: 1, kept: 0, frozen: 1 })
     expect(await exportsOf(a.id)).toHaveLength(1)
     // a part that fails: the browser makes it all, as it always did
     const b = await start()
-    await exportRender(b.jc, { ...inParts, parts: async () => Promise.reject(new Error('ffmpeg went wrong')) })
+    const whole = (await exportRender(b.jc, { ...inParts, parts: async () => Promise.reject(new Error('ffmpeg went wrong')) })) as ExportResult
+    expect(whole.made).toEqual({ how: 'whole', fellBack: true })
     b.off()
     expect(rendered).toBe(1)
     expect(await exportsOf(b.id)).toHaveLength(1)
