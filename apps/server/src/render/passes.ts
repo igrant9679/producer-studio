@@ -36,6 +36,7 @@ import { ffmpeg } from '../media/proc'
 import { type AssetRow, localSource } from '../services/assets'
 import { type PreparedRender, prepareRenderDir, renderComposition } from './export'
 import { SOURCE_PREP } from './sources'
+import { blankFrames, emptyPicture, pageStarts } from './blank'
 import { keepPiece, pieceKey, prunePieces, takePiece } from './pieceCache'
 import { blankPicture, countFrames, encoderArgs, pictureList, pieceCommands, piecesMatch, type PieceSource, runPiece } from './pieces'
 
@@ -196,6 +197,26 @@ export async function renderInPasses(project: Project, workspaceId: string, dir:
     })
     step('sound', 1)
   }
+  // a picture the browser gave back empty is drawn once more (render/blank.ts), behind one nobody keeps; when that one
+  // is empty too, there is nothing in it
+  const redrawEmpty = async (images: Project, workers: number) => {
+    const empty: number[] = []
+    for (const i of pageStarts(passes.pictures.length, workers))
+      if (passes.pictures[i].layers.some((l) => l.opacity > 0.02) && (await emptyPicture(path.join(picturesDir, `${i}.png`), signal))) empty.push(i)
+    if (!empty.length) return
+    log.warn('export: pictures came back empty and are drawn again', { pictures: empty, of: passes.pictures.length, workers })
+    const at = path.join(dir, 'drawn-again')
+    const list = [passes.pictures[empty[0]], ...empty.map((i) => passes.pictures[i])]
+    await prepareRenderDir(images, workspaceId, at, { ...common, part: { page: (p, c) => compilePictures(p, list, PICTURE_FPS, c), fontsOf: project, fetch } })
+    const out = path.join(dir, 'drawn-again-out')
+    await render(at, out, { fps: PICTURE_FPS, quality: 'standard', format: 'png-sequence', workers: 1, signal, stuck: o.stuck })
+    const files = fs.readdirSync(out).filter((f) => /^frame_\d+\.png$/.test(f)).sort()
+    if (files.length !== list.length) throw new Error(`${files.length} pictures drawn of ${list.length}`)
+    empty.forEach((i, k) => {
+      fs.rmSync(path.join(picturesDir, `${i}.png`), { force: true })
+      fs.renameSync(path.join(out, files[k + 1]), path.join(picturesDir, `${i}.png`))
+    })
+  }
   const drawPictures = async () => {
     const at = path.join(dir, 'drawn')
     const images = { ...project, tracks: project.tracks.map((t) => ({ ...t, items: t.items.filter((i) => i.type === 'image') })) } as Project
@@ -205,6 +226,7 @@ export async function renderInPasses(project: Project, workspaceId: string, dir:
     const files = fs.readdirSync(out).filter((f) => /^frame_\d+\.png$/.test(f)).sort()
     if (files.length !== passes.pictures.length) throw new Error(`${files.length} pictures drawn of ${passes.pictures.length}`)
     files.forEach((f, i) => fs.renameSync(path.join(out, f), path.join(picturesDir, `${i}.png`)))
+    await redrawEmpty(images, share(passes.pictures.length))
     step('pictures', 1)
   }
   const drawFull = async () => {
@@ -212,8 +234,18 @@ export async function renderInPasses(project: Project, workspaceId: string, dir:
     const keep = new Set(stretches.flatMap((s) => stretchProject(project, s.from / o.fps, (s.from + s.count) / o.fps).tracks.flatMap((t) => t.items.map((i) => i.id))))
     const part = { ...project, tracks: project.tracks.filter((t) => t.kind !== 'audio').map((t) => ({ ...t, items: t.items.filter((i) => keep.has(i.id)) })) } as Project
     const ready = await prepareRenderDir(part, workspaceId, at, { ...common, part: { page: (p, c) => compileStretches(p, stretches, o.fps, c), fontsOf: project, fetch } })
+    const workers = share(passes.fullFrames)
     // encoded once more as pieces: near perfect until then
-    await render(at, fullFile, { fps: o.fps, quality: o.quality, format: 'mp4', crf: o.quality === 'draft' ? 18 : 6, workers: share(passes.fullFrames), signal, stuck: o.stuck, progress: (f) => step('full', f), project: ready.project })
+    const draw = () => render(at, fullFile, { fps: o.fps, quality: o.quality, format: 'mp4', crf: o.quality === 'draft' ? 18 : 6, workers, signal, stuck: o.stuck, progress: (f) => step('full', f), project: ready.project })
+    await draw()
+    // the first page starts with frames nobody keeps; any other page's first may have come back empty (render/blank.ts)
+    const starts = pageStarts(passes.fullFrames + STRETCH_LEAD, workers).filter((n) => n >= STRETCH_LEAD)
+    const empty = await blankFrames(fullFile, starts, o.fps, signal)
+    if (empty.length) {
+      log.warn('export: the browser gave back an empty picture; its frames are drawn again', { frames: empty, of: passes.fullFrames, workers })
+      fs.rmSync(fullFile, { force: true, maxRetries: 3 })
+      await draw()
+    }
     step('full', 1)
   }
 

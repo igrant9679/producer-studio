@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { and, eq, inArray } from 'drizzle-orm'
-import { EXPORT_RESOLUTIONS, compileToHyperFrames, exportVideoTiming, isAudioFormat, loudnessLufs, projectDuration, projectForExport, languageCaptions, sidecarCaptions, timePieces, videoFacts, type CompileOptions, type ExportPreviewResult, type ExportMade, type ExportRequest, type ExportResult, type Project } from '@producer/core'
+import { EXPORT_RESOLUTIONS, STRETCH_LEAD, compileStretches, compileToHyperFrames, exportVideoTiming, isAudioFormat, loudnessLufs, projectDuration, projectForExport, languageCaptions, sidecarCaptions, stretchProject, timePieces, videoFacts, type CompileOptions, type ExportPreviewResult, type ExportMade, type ExportRequest, type ExportResult, type Project } from '@producer/core'
 import { childEnv } from '../child-env'
 import { REPO_ROOT, SERVER_ROOT } from '../config'
 import { ctx } from '../context'
@@ -21,6 +21,7 @@ import { type AssetRow, assetPrefix, createAssetFromFile, localSource, updateAss
 import { recordActivity } from '../services/activity'
 import { hydrateAssets, loadProjectRow } from '../services/projects'
 import { announceExport } from '../services/review'
+import { blankFrames, frameSpreads, isFlat, pageStarts } from './blank'
 import { brandFontFaces } from './brandFonts'
 import { pointAtPrepared, type PreparedSource, prepareVideoSource, probeSource, shownMatrix, usedWindows, worthTrimming } from './sources'
 import { buildFontFaces, fontsUsed } from './fonts'
@@ -793,9 +794,49 @@ async function renderWhole(jc: JobContext, steps: RenderSteps, project: Project,
       'invalid',
       `This export needs about ${gb(need * 1.15 + 2 ** 30)} GB of working space on the server for its video frames, and only ${gb(free)} GB is free. Export at 720p, or a part at a time (In to out), or free some space.`,
     )
-  const workers = renderWorkers({ memoryMb: systemMemoryMb(), cpus: systemCpus(), concurrency: share, frames: Math.ceil(prep.duration * plan.fps) })
-  await steps.render(dir, raw, { fps: plan.fps, quality: plan.quality, format: plan.format, workers, signal: jc.signal, stuck, progress: (f) => jc.progress(0.1 + f * 0.8, 'Rendering'), project: prep.project })
+  const frames = Math.ceil(prep.duration * plan.fps)
+  const workers = renderWorkers({ memoryMb: systemMemoryMb(), cpus: systemCpus(), concurrency: share, frames })
+  const draw = (said: string) =>
+    steps.render(dir, raw, { fps: plan.fps, quality: plan.quality, format: plan.format, workers, signal: jc.signal, stuck, progress: (f) => jc.progress(0.1 + f * 0.8, said), project: prep.project })
+  await draw('Rendering')
+  if (plan.soundOnly) return { raw, duration: prep.duration }
+  const starts = pageStarts(frames, workers)
+  const empty = await emptyFrames(steps, project, workspaceId, dir, raw, starts, plan, jc.signal)
+  if (empty.length) {
+    log.warn('export: the browser gave back an empty picture; the video is rendered again', { jobId: jc.job.id, frames: empty, of: frames, workers, format: plan.format })
+    fs.rmSync(raw, { force: true, maxRetries: 3 })
+    await draw('Rendering again')
+    const still = await blankFrames(raw, empty, plan.fps, jc.signal).catch(() => [])
+    if (still.length) log.warn('export: a picture is still empty after rendering again', { jobId: jc.job.id, frames: still })
+  }
   return { raw, duration: prep.duration }
+}
+
+/**
+ * The frames of a whole render that came back from the browser empty (render/blank.ts). A video may really hold a black
+ * frame there (many recordings start on one), so each is drawn once more by itself, behind two frames nobody keeps: when
+ * that one is empty too, it is the video's own. Not being able to look never fails an export.
+ */
+async function emptyFrames(steps: RenderSteps, project: Project, workspaceId: string, dir: string, raw: string, starts: number[], plan: ReturnType<typeof renderPlan>, signal: AbortSignal): Promise<number[]> {
+  const at = path.join(dir, 'look')
+  try {
+    const blank = await blankFrames(raw, starts, plan.fps, signal)
+    if (!blank.length) return []
+    const stretches = blank.map((from) => ({ from, count: 1 }))
+    const keep = new Set(stretches.flatMap((s) => stretchProject(project, s.from / plan.fps, (s.from + 1) / plan.fps).tracks.flatMap((t) => t.items.map((i) => i.id))))
+    const part = { ...project, tracks: project.tracks.filter((t) => t.kind !== 'audio').map((t) => ({ ...t, items: t.items.filter((i) => keep.has(i.id)) })) } as Project
+    const ready = await prepareRenderDir(part, workspaceId, at, { useProxy: plan.quality === 'draft', quality: plan.quality, signal, output: plan.size, fps: plan.fps, part: { page: (p, c) => compileStretches(p, stretches, plan.fps, c), fontsOf: project } })
+    const file = path.join(at, 'look.mp4')
+    await steps.render(at, file, { fps: plan.fps, quality: 'draft', format: 'mp4', workers: 1, signal, project: ready.project })
+    const drawn = await frameSpreads(file, 0, STRETCH_LEAD + blank.length, plan.fps, signal)
+    return blank.filter((_, i) => drawn[STRETCH_LEAD + i] !== undefined && !isFlat(drawn[STRETCH_LEAD + i]))
+  } catch (err) {
+    if (signal.aborted || err instanceof CancelledError) throw err
+    log.warn('export: could not look for empty pictures', { err })
+    return []
+  } finally {
+    fs.rmSync(at, { recursive: true, force: true, maxRetries: 3 })
+  }
 }
 
 export async function exportRender(jc: JobContext, steps: RenderSteps = STEPS): Promise<ExportResult | ExportPreviewResult> {
@@ -957,9 +998,9 @@ export function shortSideSize(w: number, h: number, short: number): { w: number;
 }
 
 /** How the composition is rendered for a request: a full export at its size, a small fast draft, or just for the sound. */
-export function renderPlan(p: Pick<Project, 'width' | 'height'>, input: ExportRequest): { size: { w: number; h: number }; fps: number; quality: ExportRequest['quality']; format: RenderFormat } {
+export function renderPlan(p: Pick<Project, 'width' | 'height'>, input: ExportRequest): { size: { w: number; h: number }; fps: number; quality: ExportRequest['quality']; format: RenderFormat; soundOnly?: boolean } {
   if (input.preview) return { size: shortSideSize(p.width, p.height, PREVIEW_SHORT), fps: Math.min(PREVIEW_FPS, input.fps), quality: 'draft', format: 'mp4' }
-  if (isAudioFormat(input.format)) return { size: shortSideSize(p.width, p.height, AUDIO_RENDER_SHORT), fps: AUDIO_RENDER_FPS, quality: 'draft', format: 'mp4' }
+  if (isAudioFormat(input.format)) return { size: shortSideSize(p.width, p.height, AUDIO_RENDER_SHORT), fps: AUDIO_RENDER_FPS, quality: 'draft', format: 'mp4', soundOnly: true }
   return { size: targetSize(p.width, p.height, input.resolution), fps: input.fps, quality: input.quality, format: input.format as RenderFormat }
 }
 

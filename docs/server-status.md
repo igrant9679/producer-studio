@@ -1244,6 +1244,13 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   hundredth of a frame short (`framesLength` in `core/compile.ts`). Three were ffmpegs refused their threads: each sizes
   its pools for the 48 cores the container reports. The JPEG reader of a piece, stills, reversed clips, covers and colour
   copies now get a few (`fewThreads` in `media/proc.ts`), as the frame extractions already did (`hf-ffmpeg.mjs`).
+  **An empty first picture** (27 Dec 2026): on GitHub's small Linux machine the whole export of the comparing test once had frame 0
+  black, footage and caption both gone, the other 377 frames right. Chrome gave back the page with nothing on it; not made to
+  happen here in about 220 renders, so it is looked for instead (`render/blank.ts`). Only the first frame of each worker's page
+  can be one. A whole render's (MP4, WebM, GIF, drafts) are read after it: a flat one beside a full one is drawn by itself behind
+  `STRETCH_LEAD` frames, and when that isn't flat the video is rendered again, once. One the video really holds is left alone.
+  In parts, the pictures and the browser's frames are looked at the same way and drawn again. Logged `gave back an empty picture`
+  and `pictures came back empty`. `src/test/blank-frames.real.test.ts` puts the fault in by hand.
 - **A trial member's first ten minutes** (roadmap step 31, 19 Dec 2026; migration v41 `membership_notices`). What a
   new member from the website meets, and what they are told, in five parts:
   - *The first screen* (31a): a new space's Home asks what the person came to do, with four ways in (core
