@@ -247,11 +247,18 @@ ${audio.join('\n')}
 
 // ---------- an export in parts (passes.ts) ----------
 
+/**
+ * How long a page of exactly `frames` frames says it is. HyperFrames draws every frame a length reaches into, so a length
+ * rounded up by a hair is a frame too many: 239 frames at 30 a second, written as 7.9667 s, came out as 240 (14 exports
+ * in a week of Dec 2026 were made whole because of it). So it is written a hundredth of a frame short.
+ */
+export const framesLength = (frames: number, fps: number) => round((frames - 0.01) / fps, 4)
+
 /** The pictures the browser draws once each, one a frame: `fps` frames a second, transparent where nothing is drawn. */
 export function compilePictures(p: Project, pictures: PassPicture[], fps: number, opts: CompileOptions): string {
   const outW = Math.round(opts.outputWidth ?? p.width)
   const outH = Math.round(opts.outputHeight ?? p.height)
-  const duration = pictures.length / fps
+  const duration = framesLength(pictures.length, fps)
   // pictures load with the page; everything else is drawn from the layers
   const images = p.tracks.flatMap((t) => t.items).filter((i) => i.type === 'image' && pictures.some((x) => x.layers.some((l) => l.itemId === i.id)))
   const body = images.flatMap((i) => {
@@ -263,7 +270,7 @@ export function compilePictures(p: Project, pictures: PassPicture[], fps: number
     ]
   })
   return `${pageHead(p, opts, { clear: true })}<body>
-<div id="root" data-composition-id="main" data-start="0" data-width="${outW}" data-height="${outH}" data-duration="${round(duration, 4)}">
+<div id="root" data-composition-id="main" data-start="0" data-width="${outW}" data-height="${outH}" data-duration="${duration}">
 <div id="stage">
 ${body.join('\n')}
 </div>
@@ -283,7 +290,7 @@ ${body.join('\n')}
   }
   var proxy = { t: 0 };
   var tl = gsap.timeline({ paused: true });
-  tl.to(proxy, { t: ${round(duration, 4)}, duration: ${round(duration, 4)}, ease: 'none', onUpdate: function () { draw(proxy.t); } });
+  tl.to(proxy, { t: ${duration}, duration: ${duration}, ease: 'none', onUpdate: function () { draw(proxy.t); } });
   draw(0);
   window.__timelines['main'] = tl;
 })();

@@ -1,6 +1,6 @@
 // Faster exports (roadmap step 21): how the frames of an export are sorted into what ffmpeg makes and what the browser draws.
 import { describe, expect, it } from 'vitest'
-import { addAsset, addItem, createProject, createTextItem, createTrack, createVideoItem, generateCaptions, type Asset, type Project, type VideoItem } from './index'
+import { addAsset, addItem, compilePictures, createProject, framesLength, createTextItem, createTrack, createVideoItem, generateCaptions, type Asset, type Project, type VideoItem } from './index'
 import { colourCube, colourFunctions, colourPixel, exportPasses, framePass, PIECE_SECONDS, type PassPiece } from './passes'
 
 const FPS = 30
@@ -143,5 +143,22 @@ describe('colour as a lookup table', () => {
     expect(values[1].split(' ').map(Number)).toEqual([0.25, 0, 0])
     expect(values[5].split(' ').map(Number)).toEqual([0, 0.25, 0])
     expect(values[124].split(' ').map(Number)).toEqual([1, 1, 1])
+  })
+})
+
+describe('the page of pictures', () => {
+  it('is as long as its pictures and not a frame more, however many there are', () => {
+    // HyperFrames draws every frame a length reaches into
+    const drawn = (frames: number, fps: number) => Math.ceil(framesLength(frames, fps) * fps)
+    for (const fps of [24, 25, 30, 50, 60]) for (let n = 1; n <= 5000; n++) if (drawn(n, fps) !== n) throw new Error(`${n} frames at ${fps} a second come out as ${drawn(n, fps)}`)
+    // the counts that failed on the live site, 21 to 27 Dec 2026
+    for (const n of [128, 176, 179, 239, 287, 440, 581]) {
+      const html = compilePictures(createProject(), Array.from({ length: n }, () => ({ layers: [], opaque: false })), 30, { assetPath: () => '' } as never)
+      const said = Number(/data-composition-id="main"[^>]* data-duration="([\d.]+)"/.exec(html)![1])
+      expect(Math.ceil(said * 30)).toBe(n)
+      // the last picture is still reached
+      expect(Math.floor(((n - 1) / 30) * 30 + 0.01)).toBe(n - 1)
+      expect(said).toBeGreaterThan((n - 1) / 30)
+    }
   })
 })

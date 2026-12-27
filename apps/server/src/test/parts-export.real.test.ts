@@ -8,7 +8,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { addAsset, addItem, applyPunchIns, createTextItem, createTrack, createVideoItem, cutSourceRanges, generateCaptions, type Project, type VideoItem } from '@producer/core'
+import { addAsset, addItem, applyPunchIns, createTextItem, createTrack, createVideoItem, cutSourceRanges, exportPasses, generateCaptions, type Project, type VideoItem } from '@producer/core'
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { ctx } from '../context'
@@ -148,4 +148,40 @@ describe.skipIf(!REAL)('an export made in parts', () => {
     expect(e1).toBeGreaterThan(0)
     expect(dot / Math.sqrt(e1 * e2)).toBeGreaterThan(0.99)
   }, 1_500_000)
+
+  it('is made in parts whatever its number of pictures (one in three drew a picture too many, Dec 2026)', async () => {
+    const file = path.join(dir, 'short.mp4')
+    await ffmpeg(['-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=330:sample_rate=48000', '-t', '9', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', file])
+    const created = await createAssetFromFile({ workspaceId, userId, filePath: file, name: 'short.mp4', mime: 'video/mp4', kind: 'video', origin: 'upload' })
+    const row = await processAsset(created.id, inlineContext({ id: 'p2', kind: 'asset.process', workspaceId, userId, projectId: null, input: {} }))
+    // a captioned clip, with a word fewer each time until its pictures are one of the counts that failed (3k + 2)
+    let p: Project | undefined
+    let pictures = 0
+    const r = await client.json('POST', '/api/projects', { workspaceId, name: 'Short', width: 1280, height: 720 })
+    for (let n = 16; n > 4; n--) {
+      const words = Array.from({ length: n }, (_, i) => ({ w: ['we', 'built', 'this', 'for', 'people', 'who', 'talk.'][i % 7], start: i * 0.5, end: i * 0.5 + 0.4 }))
+      const a = { ...assetDoc(row), transcript: { language: 'en', engine: 'whisper', segments: [{ start: 0, end: 9, text: '', words }] } } as ReturnType<typeof assetDoc>
+      p = generateCaptions(addItem(addAsset(r.body.project as Project, a), createVideoItem(a, 0, { in: 0, duration: 9 })))
+      pictures = exportPasses(p, 30, 270).pictures.length
+      if (pictures % 3 === 2) break
+    }
+    expect(pictures % 3).toBe(2)
+    expect((await client.json('PUT', `/api/projects/${r.body.project.id}`, { project: p, baseVersion: r.body.version })).status).toBe(200)
+    let made: PassResult | null = null
+    const parts = await exportWith(r.body.project.id, {
+      lint: lintComposition,
+      render: async () => Promise.reject(new Error('the export was made whole')),
+      parts: async (...x) => (made = await renderInPasses(...x)),
+    })
+    const m = made as unknown as PassResult
+    console.log(JSON.stringify({ test: 'pictures', pictures: m.pictures, pieces: m.pieces, frames: m.frames, seconds: m.seconds }))
+    expect(m.pictures).toBe(pictures)
+    const whole = await exportWith(r.body.project.id, { lint: lintComposition, render: renderComposition })
+    const [A, B] = await Promise.all([frames(whole), frames(parts)])
+    expect(B.length).toBe(A.length)
+    // every caption where it was, the last one included
+    const off = A.map((x, n) => x.reduce((s, v, i) => s + Math.abs(v - B[n][i]), 0) / x.length)
+    console.log(JSON.stringify({ test: 'pictures', worstFrame: Math.max(...off) }))
+    expect(Math.max(...off)).toBeLessThan(2.5)
+  }, 900_000)
 })
