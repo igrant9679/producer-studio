@@ -3,6 +3,7 @@ import {
   CHAPTERS_MIN_SECONDS,
   POST_LIMITS,
   type PostWords,
+  applyPostCheck,
   applyPostEdit,
   chapterClock,
   chapterProblems,
@@ -12,6 +13,7 @@ import {
   cleanHashtags,
   numbersIn,
   numbersNotSaid,
+  postCheckParts,
   postProblems,
   postSheet,
   postText,
@@ -122,6 +124,42 @@ const AI = {
   hashtags: ['#VideoEditing', 'editing'],
   captions: { tiktok: 'Three fixes. #fyp', instagram: 'Three fixes for 40% faster edits.', linkedin: 'What I learned.' },
 }
+
+describe('the second reading', () => {
+  const said = 'I thought I was going to be a math major. Then I took a class with forty people. There are hardly any landslides in Minnesota.'
+  const w = (o: Partial<PostWords> = {}): PostWords => ({
+    titles: [{ text: 'From Math Major to Landslides', line: 0, quote: 'q0' }, { text: 'The Class of Forty', line: 1, quote: 'q1' }],
+    description: 'She took a class.', chapters: [], hashtags: ['maths'], captions: { youtube: '', tiktok: 'No landslides in Minnesota.', instagram: '', linkedin: 'A class changed her mind.' },
+    said, duration: 60, decidedBy: 'ai', writtenAt: 1, ...o,
+  })
+  const fix = (part: string, text: string, supported = false) => ({ part, text, claims: [{ words: 'math major', supported }] })
+
+  it('gives it every part that has words, by name', () => {
+    expect(postCheckParts(w()).map((p) => p.part)).toEqual(['title0', 'title1', 'description', 'tiktok', 'linkedin'])
+  })
+  it('puts right only what it found unsaid, and says which and why', () => {
+    const out = applyPostCheck(w(), { parts: [fix('title0', '“She Thought She’d Be a Math Major”'), fix('title1', 'Something else', true), fix('tiktok', 'Hardly any landslides in Minnesota. #geology')] })
+    expect(out.titles[0]).toEqual({ text: 'She Thought She’d Be a Math Major', line: 0, quote: 'q0' })
+    expect(out.titles[1].text).toBe('The Class of Forty')
+    expect(out.captions).toMatchObject({ tiktok: 'Hardly any landslides in Minnesota.', linkedin: 'A class changed her mind.' })
+    expect(out.checked).toEqual({ fixed: [{ part: 'title0', wrong: 'math major' }, { part: 'tiktok', wrong: 'math major' }] })
+  })
+  it('leaves a part as it was when what came back can’t go in', () => {
+    const parts = [
+      fix('title0', 'A Class of 90 People'), // a number nobody says
+      fix('title1', 'from math major to landslides'), // the other title again
+      fix('description', '   '),
+      fix('linkedin', 'x'.repeat(POST_LIMITS.linkedin.text + 1)),
+      fix('youtube', 'No such part'),
+      fix('title9', 'No such title'),
+      { part: 'tiktok', text: 'No claims given' },
+    ]
+    const out = applyPostCheck(w(), { parts })
+    expect(out).toEqual({ ...w(), checked: { fixed: [] } })
+    expect(applyPostCheck(w(), { parts: [fix('title0', 'T'.repeat(101))] }).titles[0].text).toBe('From Math Major to Landslides')
+    expect(applyPostCheck(w(), {}).checked).toEqual({ fixed: [] })
+  })
+})
 
 describe('checking the AI’s answer', () => {
   const ls = lines(30, 20, (i) => (i === 2 ? 'Forty percent of edits fail.' : i === 4 ? 'Here are three fixes.' : `Line ${i}.`))

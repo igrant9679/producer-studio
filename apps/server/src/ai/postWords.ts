@@ -1,17 +1,18 @@
 // Ready to post (roadmap step 8, part 8a). An 'ai.export.post' job: the export's own transcript (made once and kept on
-// its file, so chapter times are the export's), split into numbered lines, and one question to the space's AI, from
+// its file, so chapter times are the export's), split into numbered lines, and a question to the space's AI, from
 // text only: three titles each built on a line, a description, chapters by line, hashtags and a caption per platform.
-// Code checks the answer (core/postWords.ts checkPostWords) and the words are kept on the export (exports.post), where
+// Code checks the answer (core/postWords.ts checkPostWords); then the AI reads its own words again beside the transcript,
+// claim by claim, and what the video doesn't say is put right (applyPostCheck: code decides what may go in). The words are kept on the export (exports.post), where
 // the person edits and copies them, and Publisher reads them in step 12. Nothing is posted here.
 import { spokenLanguageNote } from './spokenLanguage'
 import { eq } from 'drizzle-orm'
-import { CHAPTERS_MIN_SECONDS, POST_LIMITS, POST_PLATFORMS, POST_PLATFORM_NAMES, type PostWords, checkPostWords, noPostWords, shortLines } from '@producer/core'
+import { CHAPTERS_MIN_SECONDS, POST_LIMITS, POST_PLATFORMS, POST_PLATFORM_NAMES, type PostWords, applyPostCheck, checkPostWords, noPostWords, postCheckParts, shortLines } from '@producer/core'
 import * as z from 'zod/v4'
 import { ctx } from '../context'
 import { exportsTable, projects } from '../db/schema'
 import { CancelledError, type JobContext, subContext } from '../jobs/worker'
 import { log } from '../log'
-import { getProvider } from './provider'
+import { type AiProvider, getProvider } from './provider'
 import { ensureTranscript } from './speech'
 
 export interface PostWordsInput {
@@ -68,10 +69,48 @@ Everywhere, the description and captions too: only what the speaker says, no str
 
 Write in the speaker's own voice and language. Every number you write must be one the speaker says.`
 
+const Check = z.object({
+  parts: z
+    .array(
+      z.object({
+        part: z.string().describe('The part’s name, exactly as given'),
+        claims: z
+          .array(
+            z.object({
+              words: z.string().max(1000).describe('The few words in the part that claim or promise something'),
+              said: z.string().max(1000).describe('The speaker’s own few words that say it, copied from the transcript; empty when nobody says it'),
+              supported: z.boolean().describe('Whether the speaker says it, at least as strongly'),
+            }),
+          )
+          .max(30),
+        text: z.string().max(6000).describe('The whole part put right, when a claim isn’t supported; otherwise empty'),
+      }),
+    )
+    .max(20),
+})
+
+export const POST_CHECK_SYSTEM = `You check what was written to go with a video before it is posted. You get the video's transcript and each part that was written: titles, a description and captions. Everything a viewer would take as fact, or as a promise of what the video shows, has to be in the transcript.
+
+Go through each part on its own. For every claim in it, find the speaker's own words that say it, and judge it strictly:
+- something they thought, hoped, wanted or nearly did is not something they did or were: "I thought I'd be a teacher" doesn't make them a teacher, or say they left teaching;
+- one thing after another is not one thing because of another: "led to", "shaped", "sparked", "what X had to do with Y" need the speaker to link the two;
+- no more certain, more often or bigger than they say it: "never", "always", "no", "every", "everything", "the thing that" only where they say so ("hardly any" isn't "none");
+- a title or first line that promises or asks something is a claim that the video answers it. If it doesn't, it isn't supported.
+
+These are fine: the same thing in other words; "she" or a name for the speaker; the well-known full name of an organisation they name; a closing remark that is plainly the writer's own comment and says nothing about the speaker or the facts; anything the person asked for or a rule below asks for.
+
+When a part has a claim that isn't supported, write that whole part again with only that put right: what the speaker does say, as near as you can to the same length, manner and language, still worth clicking. Change nothing else, and add no new claim or number. When all of it is supported, leave its text empty.`
+
+/** The second question: the transcript again, the parts by name, and what the person asked for (theirs to say). */
+export function postCheckPrompt(transcript: string, w: Pick<PostWords, 'titles' | 'description' | 'captions'>, note?: string): string {
+  const asked = note?.trim() ? `\n\nTHE PERSON ASKED FOR THIS (what they ask for may be in it, said or not): ${note.trim()}` : ''
+  return `${transcript}${asked}\n\nWHAT WAS WRITTEN\n${postCheckParts(w).map((p) => `[${p.part}]\n${p.text}`).join('\n\n')}\n\nCheck every part.`
+}
+
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
 
 /** The question: the video's name and length, the lines by number with their times, and the person's note. */
-export function postPrompt(lines: Array<{ start: number; text: string }>, o: { name: string; duration: number; note?: string }): { prompt: string; shown: number } {
+export function postPrompt(lines: Array<{ start: number; text: string }>, o: { name: string; duration: number; note?: string }): { prompt: string; shown: number; transcript: string } {
   let words = 0
   let shown = 0
   const out: string[] = []
@@ -84,7 +123,25 @@ export function postPrompt(lines: Array<{ start: number; text: string }>, o: { n
   const head = `THE VIDEO: “${o.name}”, ${clock(o.duration)} long${o.duration < CHAPTERS_MIN_SECONDS ? ' (no chapters)' : ''}`
   const transcript = `THE TRANSCRIPT (${lines.length} lines${shown < lines.length ? `, the first ${shown} shown` : ''})\n${out.join('\n')}`
   const note = o.note?.trim() ? `\n\nTHE PERSON ASKED FOR THIS TIME (their words win over any rule): ${o.note.trim()}` : ''
-  return { prompt: `${head}\n\n${transcript}${note}\n\nWrite the titles, description, chapters, hashtags and captions.`, shown }
+  return { prompt: `${head}\n\n${transcript}${note}\n\nWrite the titles, description, chapters, hashtags and captions.`, shown, transcript }
+}
+
+/**
+ * The words read again beside the transcript, and what the video doesn't say put right. Told only to say what is said,
+ * the AI still wrote claims a little stronger (the scoring of 27 Dec 2026: two of twelve); asked for the speaker's own
+ * words behind each claim, it has to look. When this fails the words stay as they were written, and the note says so.
+ */
+async function checkAgain(jc: JobContext, provider: AiProvider, w: PostWords, read: string, language: string | undefined, note?: string): Promise<PostWords> {
+  if (!postCheckParts(w).length) return w
+  jc.progress(0.85, 'Checking them against what is said')
+  try {
+    const out = await provider.structured({ system: [POST_CHECK_SYSTEM, spokenLanguageNote(language)].filter(Boolean).join('\n\n'), prompt: postCheckPrompt(read, w, note), images: [], schema: Check, signal: jc.signal, onActivity: () => jc.progress(0.95, 'Checking them against what is said'), effort: 'low' })
+    return applyPostCheck(w, out)
+  } catch (err) {
+    if (jc.signal.aborted || err instanceof CancelledError) throw err
+    log.warn('post words: the AI could not check them', { err })
+    return { ...w, note: [w.note, 'Your AI couldn’t check these against the video a second time, so read them before you post.'].filter(Boolean).join(' ') }
+  }
 }
 
 /** The words for an export (the job's work, also callable inline in tests). Kept on the export. */
@@ -115,7 +172,7 @@ export async function writePostWords(jc: JobContext, i: PostWordsInput): Promise
     return none(`Writing these needs your AI, and it isn’t available (${err instanceof Error ? err.message.replace(/\.$/, '') : 'unknown'}). Settings → AI.`)
   }
   jc.progress(0.65, 'Writing the titles and captions')
-  const { prompt, shown } = postPrompt(lines, { name, duration: ex.duration, note: i.note })
+  const { prompt, shown, transcript: read } = postPrompt(lines, { name, duration: ex.duration, note: i.note })
   try {
     const out = await provider.structured({ system: [POST_SYSTEM, spokenLanguageNote(transcript.language)].filter(Boolean).join('\n\n'), prompt, images: [], schema: Answer, signal: jc.signal, onActivity: () => jc.progress(0.8, 'Writing the titles and captions'), effort: 'low' })
     // chapters and titles only on lines the AI was shown
@@ -126,8 +183,9 @@ export async function writePostWords(jc: JobContext, i: PostWordsInput): Promise
     })
     // what is said, whole, for checking numbers (the AI may have seen less)
     w.said = lines.map((l) => l.text).join(' ')
+    const checked = await checkAgain(jc, provider, w, read, transcript.language, i.note)
     jc.progress(1, 'Ready to post')
-    return await save(w)
+    return await save(checked)
   } catch (err) {
     if (jc.signal.aborted || err instanceof CancelledError) throw err
     log.warn('post words: the AI could not write them', { err })

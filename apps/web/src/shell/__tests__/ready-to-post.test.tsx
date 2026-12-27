@@ -59,13 +59,19 @@ describe('Ready to post (part 8a)', () => {
   it('says what it will do and what it costs before anything is asked, then writes through the job', async () => {
     const s = server()
     open()
-    expect(await screen.findByText(/one question to your space’s AI about the transcript/)).toBeTruthy()
+    expect(await screen.findByText(/two questions to your space’s AI about the transcript/)).toBeTruthy()
     expect(s.writePost).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Write them' }))
     expect(await screen.findByLabelText('Title 1')).toBeTruthy()
     expect(s.writePost).toHaveBeenCalledWith('ex_1', undefined)
     expect((screen.getByLabelText('Title 1') as HTMLInputElement).value).toBe('Why 40% of launches stall')
     expect(screen.getByText('From what you say: “Forty percent of launches stall.”')).toBeTruthy()
+  })
+
+  it('says when the second reading put something right', async () => {
+    server({ post: { ...WORDS, checked: { fixed: [{ part: 'title0', wrong: 'nobody' }] } } })
+    open()
+    expect(await screen.findByText(/checked them against the video and put right one that said more than you do/)).toBeTruthy()
   })
 
   it('shows the words kept on the export without asking again', async () => {

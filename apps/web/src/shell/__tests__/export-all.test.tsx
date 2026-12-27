@@ -321,7 +321,7 @@ describe('Export all on the “shorts are ready” window', () => {
     const panel = screen.getByRole('region', { name: 'Export all' })
     const box = within(panel).getByRole('checkbox', { name: /Write their posts/ }) as HTMLInputElement
     expect(box.checked).toBe(false)
-    expect(panel.textContent).toContain('Two questions for each (4 in all) to your space’s AI')
+    expect(panel.textContent).toContain('Three questions for each (6 in all) to your space’s AI')
     posting()
     fireEvent.click(box)
     fireEvent.click(within(panel).getByRole('button', { name: 'Export all 2' }))

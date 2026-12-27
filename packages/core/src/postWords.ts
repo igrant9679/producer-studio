@@ -72,6 +72,8 @@ export interface PostWords {
   note?: string
   /** How many of the space's rules the AI was given. */
   rules?: number
+  /** The AI read them again against the transcript: what it put right, and what it said was wrong with each. */
+  checked?: { fixed: Array<{ part: string; wrong: string }> }
   writtenAt: number
   editedAt?: number
 }
@@ -408,6 +410,52 @@ export function checkPostWords(lines: ShortLine[], raw: PostAnswer, duration: nu
     ...(extra.rules ? { rules: extra.rules } : {}),
     ...(extra.note ? { note: extra.note } : {}),
   }
+}
+
+/** What the second reading says of one part: each thing it claims, whether the video says it, and the part put right. */
+export interface PostCheckAnswer {
+  parts?: Array<{ part?: string; claims?: Array<{ words?: string; supported?: boolean }>; text?: string }>
+}
+
+/** The parts the second reading goes through, as it is given them: 'title0'…, 'description' and each caption. */
+export function postCheckParts(w: Pick<PostWords, 'titles' | 'description' | 'captions'>): Array<{ part: string; text: string }> {
+  return [...w.titles.map((t, i) => ({ part: `title${i}`, text: t.text })), { part: 'description', text: w.description }, ...POST_PLATFORMS.filter((p) => p !== 'youtube').map((p) => ({ part: p as string, text: w.captions[p] ?? '' }))].filter((x) => x.text.trim())
+}
+
+/**
+ * The second reading's corrections, put in where they may be: only a part it found something unsaid in, and only when
+ * what it wrote instead is different, fits the platform, has no number the video never says, and (a title) isn't one of
+ * the others. A part it couldn't put right is left as it was, for the person to see. Titles keep their line.
+ */
+export function applyPostCheck(w: PostWords, raw: PostCheckAnswer): PostWords {
+  const known = saidNumbers(w.said)
+  const parts = new Map(postCheckParts(w).map((p) => [p.part, p.text]))
+  const out: PostWords = { ...w, titles: [...w.titles], captions: { ...w.captions } }
+  const fixed: Array<{ part: string; wrong: string }> = []
+  for (const r of raw.parts ?? []) {
+    const was = parts.get(r.part ?? '')
+    const wrong = (r.claims ?? []).filter((c) => c.supported === false).map((c) => tidy(c.words).replace(/\n/g, ' ')).filter(Boolean)
+    if (!r.part || was === undefined || !wrong.length || fixed.some((f) => f.part === r.part)) continue
+    const title = /^title(\d)$/.exec(r.part)
+    let text = splitTrailingHashtags(tidy(r.text)).text
+    if (title) text = text.replace(/\n/g, ' ').replace(/^["“'‘]+|["”'’]+$/g, '')
+    if (!text || text === was) continue
+    const before = numbersNotSaid(was, known)
+    if (numbersNotSaid(text, known).some((n) => !before.includes(n))) continue
+    if (title) {
+      const k = Number(title[1])
+      if (text.length > (POST_LIMITS.youtube.title ?? 100) || out.titles.some((t, i) => i !== k && t.text.toLowerCase() === text.toLowerCase())) continue
+      out.titles[k] = { ...out.titles[k], text }
+    } else {
+      const platform = (r.part === 'description' ? 'youtube' : r.part) as PostPlatform
+      const next: PostWords = r.part === 'description' ? { ...out, description: text } : { ...out, captions: { ...out.captions, [platform]: text } }
+      if (postText(next, platform).length > POST_LIMITS[platform].text) continue
+      out.description = next.description
+      out.captions = next.captions
+    }
+    fixed.push({ part: r.part, wrong: wrong.join('; ').slice(0, 300) })
+  }
+  return { ...out, checked: { fixed } }
 }
 
 /** Nothing written, and why (no speech, no AI). */

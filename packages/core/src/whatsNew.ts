@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'posts-checked',
+    at: '2026-12-27T11:52:18-05:00',
+    title: 'Titles and posts are checked against what you said',
+    text: 'Your AI now reads its titles, description and captions again beside your video, and puts right anything that says more than you do. Shorts are picked without the lines you said twice, so their length and words are the ones you get. And captions no longer show a short word that was cut.',
+    where: 'Exports & sharing → Ready to post, and Create new → Make shorts from a recording',
+  },
+  {
     id: 'better-retakes',
     at: '2026-12-26T20:27:36-05:00',
     title: 'Clean up this recording finds more repeated lines',

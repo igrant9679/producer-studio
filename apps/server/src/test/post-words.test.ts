@@ -8,7 +8,7 @@ import { eq } from 'drizzle-orm'
 import { ctx } from '../context'
 import { assets, exportsTable } from '../db/schema'
 import { type AiProvider, setProvider } from '../ai/provider'
-import { POST_SYSTEM, postPrompt, postWordsJob } from '../ai/postWords'
+import { POST_CHECK_SYSTEM, POST_SYSTEM, postPrompt, postWordsJob } from '../ai/postWords'
 import { getJob } from '../jobs/queue'
 import { inlineContext } from '../jobs/worker'
 import { type Client, setup, signup } from './helpers'
@@ -117,7 +117,13 @@ describe('writing the words', () => {
     const asked = fakeAi(() => ANSWER)
     const id = await addExport()
     const w = await write(id)
-    expect(asked).toHaveLength(1)
+    // it writes them, then reads them again beside the same lines
+    expect(asked).toHaveLength(2)
+    expect(asked[1].system).toBe(POST_CHECK_SYSTEM)
+    expect(asked[1].prompt).toContain('L3 [0:12] forty percent s3w2')
+    expect(asked[1].prompt).toContain('[title0]\nWhy 40% of launches stall')
+    expect(asked[1].prompt).toContain('[linkedin]\nWhat I learned launching our product.')
+    expect(w.checked).toEqual({ fixed: [] })
     expect(asked[0].system).toBe(POST_SYSTEM)
     expect(asked[0].system).not.toContain('The recording is in')
     expect(asked[0].prompt).toContain('THE VIDEO: “Launch talk”, 3:20 long')
@@ -157,6 +163,28 @@ describe('writing the words', () => {
     } finally {
       for (const r of [posts, writing]) await client.json('DELETE', `/api/workspaces/${workspaceId}/rules/${r.body.rule.id}`)
     }
+  })
+
+  it('what the second reading finds unsaid is put right before anyone sees it, and kept', async () => {
+    const checking = (r: { system: string }) => r.system.startsWith(POST_CHECK_SYSTEM)
+    fakeAi((r) => (checking(r) ? { parts: [{ part: 'title1', claims: [{ words: 'nobody asks', said: '', supported: false }], text: 'A launch question' }, { part: 'tiktok', claims: [{ words: 'stall', said: 'x', supported: true }], text: 'Not wanted' }] } : ANSWER))
+    const id = await addExport()
+    await write(id)
+    const kept = (await client.json<{ post: PostWords }>('GET', `/api/exports/${id}/post`)).body.post
+    expect(kept.titles.map((t) => t.text)).toEqual(['Why 40% of launches stall', 'A launch question', 'What I would do again'])
+    expect(kept.captions.tiktok).toBe('The launch stall.')
+    expect(kept.checked).toEqual({ fixed: [{ part: 'title1', wrong: 'nobody asks' }] })
+  })
+
+  it('a second reading that fails keeps the words, and says to read them; what the person asked for is theirs to say', async () => {
+    const asked = fakeAi((r) => {
+      if (r.system.startsWith(POST_CHECK_SYSTEM)) throw new Error('overloaded')
+      return ANSWER
+    })
+    const w = await write(await addExport(), 'Mention the open day in May')
+    expect(w).toMatchObject({ decidedBy: 'ai', note: 'Your AI couldn’t check these against the video a second time, so read them before you post.' })
+    expect(w.titles).toHaveLength(3)
+    expect(asked[1].prompt).toContain('THE PERSON ASKED FOR THIS (what they ask for may be in it, said or not): Mention the open day in May')
   })
 
   it('a short video gets no chapters, and the AI is told so', async () => {

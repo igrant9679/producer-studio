@@ -245,7 +245,7 @@ export function ReadyToPost({ target, onClose }: { target: PostTarget; onClose: 
             Producer reads what is said in this export and writes what goes with it when you post it: <b>three titles</b> (YouTube can test up to three against each other), <b>a description</b> with <b>chapters</b> for a longer video, <b>hashtags</b>, and <b>a caption</b> for TikTok, Instagram Reels and LinkedIn.
           </p>
           <p className="ps-rtp-muted">
-            It is one question to your space’s AI about the transcript (text only, no pictures), about as much as writing a short script. Code checks what comes back: any number the video never says is pointed out, and each platform’s limits are kept. Nothing is posted: you copy the words.
+            It is two questions to your space’s AI about the transcript (text only, no pictures): one writes them, and one checks every claim against what is said and puts right what isn’t. Together they cost about as much as writing a short script. Code checks the rest: any number the video never says is pointed out, and each platform’s limits are kept. Nothing is posted: you copy the words.
           </p>
           <div className="ps-rtp-actions">
             <button type="button" className="btn primary" onClick={() => void write()} disabled={!gate.canEdit} data-tip={gate.tip}>
@@ -332,7 +332,7 @@ export function ReadyToPost({ target, onClose }: { target: PostTarget; onClose: 
           </section>
 
           <p className="ps-rtp-muted ps-rtp-foot">
-            Written {new Date(current.writtenAt).toLocaleString()}{current.editedAt ? `, changed ${new Date(current.editedAt).toLocaleString()}` : ''}.{current.rules ? ` Your AI was given ${current.rules === 1 ? 'your space’s rule' : `your space’s ${current.rules} rules`} for posts.` : ''}{current.note ? ` ${current.note}` : ''}
+            Written {new Date(current.writtenAt).toLocaleString()}{current.editedAt ? `, changed ${new Date(current.editedAt).toLocaleString()}` : ''}.{current.rules ? ` Your AI was given ${current.rules === 1 ? 'your space’s rule' : `your space’s ${current.rules} rules`} for posts.` : ''}{current.checked?.fixed.length ? ` Your AI checked them against the video and put right ${current.checked.fixed.length === 1 ? 'one that said' : `${current.checked.fixed.length} that said`} more than you do.` : ''}{current.note ? ` ${current.note}` : ''}
           </p>
         </div>
       )}

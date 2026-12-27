@@ -478,8 +478,8 @@ function NudgeButton({ label, aria, next, onPick }: { label: string; aria: strin
 
 /** What writing every short's post asks of the space's AI, said before it starts (part 8c). */
 export function postsPrice(n: number): string {
-  const q = n * 2
-  return `${n === 1 ? 'Two questions' : `Two questions for each (${q} in all)`} to your space’s AI, each about as much as writing a short script; the thumbnail’s cut-out is free, on Producer’s server.`
+  const q = n * 3
+  return `${n === 1 ? 'Three questions' : `Three questions for each (${q} in all)`} to your space’s AI, each at most about as much as writing a short script; the thumbnail’s cut-out is free, on Producer’s server.`
 }
 
 /** Export all (part 7d): how many fit the space's plan, said before anything starts; then one go through the queue. */

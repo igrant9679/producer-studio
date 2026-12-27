@@ -1737,6 +1737,16 @@ runs), web `AiQuality.tsx`. Routes `/api/operator/score` (GET, `POST /run {mater
   said (`POST_SYSTEM`), and a recipe's small prices, two and a half times too high, follow the recording's length (`recipeTokens`).
   A short keeps its sentence's first word where a pause stood after it, and a drawn label is told to stay clear of a thing that grows.
   `takes-other` marks a run that cuts words said nowhere near, away from the planted lines.
+- **The same three scored again** (27 Dec 2026): five of six parts good enough; words to post 10 of 12. Told only to say what is
+  said, the AI still wrote claims a little stronger, so `ai.export.post` now asks a second question (`POST_CHECK_SYSTEM`): the
+  speaker's own words behind each claim, and any part with one nobody says written again. Code decides what goes in
+  (`applyPostCheck`: no new number, the platform's limit, not another title); `post.checked.fixed` says what was put right. A
+  check that fails keeps the words and says so.
+- **Shorts are picked from what they will say**: `cleanLines` gives the AI the lines without the repeats and false starts
+  `shortProject` cuts, a moment's 15 to 75 seconds (`momentSeconds`) and the card's words are the short's own, and the scoring and
+  the rehearsal judge them so (`cleanWords`). A go given up inside a short is cut even when the line was said whole before the
+  short starts (`givenUpWithin`). A recipe that keeps repeats picks from all of it (`repeats`). The agents' `get_recording_lines`
+  still gives every line. Captions no longer show a word under a quarter of a second long that a cut starts at.
 - **A free dry run**: `REAL_SCORE=c npx vitest run src/test/scoring.real.test.ts` in `apps/server` does all of it for real with only
   the AI stood in for (a few minutes; needs whisper, ffmpeg and Chrome). `REAL_SCORE_OUT=<path>` writes the run and its pictures.
 
