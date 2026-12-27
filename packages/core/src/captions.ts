@@ -66,7 +66,8 @@ export function generateCaptions(p0: Project, opts: { itemIds?: string[]; style?
     // a reversed clip's speech plays backwards (and not at all in the export), so it gets no captions
     if (it.type === 'video' && it.reverse && it.freezeAt === undefined) continue
     for (const w of itemWords(p, it.id)) {
-      if (w.start < it.start - EPS || w.end > itemEnd(it) + 0.25) continue
+      // (a short word a cut starts at is over within the quarter second a last word may run on, and isn't heard at all)
+      if (w.start < it.start - EPS || w.end > itemEnd(it) + 0.25 || w.start > itemEnd(it) - 0.02) continue
       words.push({ w: w.w, start: w.start, end: Math.min(w.end, itemEnd(it)) })
     }
     const lang = 'assetId' in it ? p.assets[it.assetId]?.transcript?.language : undefined
