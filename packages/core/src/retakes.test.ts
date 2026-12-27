@@ -86,6 +86,47 @@ describe('finding what to cut', () => {
     expect(left(three)).toBe('I am also the science lead, so I help to share the data that we get with everyone. We grew.')
   })
 
+  // found by the first paid scoring (26 Dec 2026)
+  const lesson = 'You learn a lot about not just -- |0.2 it’s not just about me. It’s about my teammates, as well, and lifting them up. And |0.5 you learn a lot about not just -- it’s not just about me. '
+  it('a second go given up where the first went on: the first stays, and the words the second gave up on go with it', () => {
+    const words = said(`${lesson}It’s about -- |0.5 that’s something that is really important to know.`)
+    const plan = buildCutPlan(transcriptOf(words), clip(words))
+    expect(plan.groups.filter((g) => g.kind === 'retake').map((g) => [g.keep, g.takes[1].text])).toEqual([[0, 'you learn a lot about not just -- it’s not just about me. It’s about --']])
+    // the false start inside the first goes too, and "it's" stays with the words it belongs to
+    expect(left(words)).toBe('You learn a lot about it’s not just about me. It’s about my teammates, as well, and lifting them up. And that’s something that is really important to know.')
+  })
+
+  it('keeping the last take never takes what was said only once before it', () => {
+    const words = said(`${lesson}It is something that is really important to know.`)
+    const plan = buildCutPlan(transcriptOf(words), clip(words))
+    expect(plan.groups.find((g) => g.kind === 'retake')!.keep).toBe(1)
+    expect(left(words)).toContain('It’s about my teammates, as well, and lifting them up.')
+    // words said again after the next go do go with the take
+    const twice = said('We launched it in the spring. |0.6 It took us three years to build. |0.6 We launched it in the spring. |0.6 It took us three years to build. |0.6 Then it grew.')
+    expect(left(twice)).toBe('We launched it in the spring. It took us three years to build. Then it grew.')
+  })
+
+  it('a long run of words said again after a pause, in the middle of a sentence, is a restart', () => {
+    const words = said('you know, they didn’t just stretch the academics, but also the arts, music, |0.5 and |0.5 they didn’t just stretch |0.4 the academics, but also the arts, music, and performing arts.')
+    expect(left(words)).toBe('you know, they didn’t just stretch the academics, but also the arts, music, and performing arts.')
+    // whole sentences said three times are takes, for the AI to choose between
+    const three = said('We launched it in the spring of last year. |0.6 We launched it in the spring of last year. |0.6 We launched it in the spring of last year.')
+    expect(findRepeats(three).map((g) => [g.kind, g.takes.length])).toEqual([['retake', 3]])
+  })
+
+  it('a second go that says the start again and stops, full stop and all, is the one to cut', () => {
+    const words = said('There has never really been a time when I didn’t want to be an astronaut, going back as far as I can remember. |0.5 There has never really been a time when I didn’t want to be an astronaut. I think the spark was a visit.')
+    expect(findRepeats(words).map((g) => [g.takes.length, g.keep])).toEqual([[2, 0]])
+    expect(left(words)).toBe('There has never really been a time when I didn’t want to be an astronaut, going back as far as I can remember. I think the spark was a visit.')
+  })
+
+  it('a list whose parts begin alike is not a false start; a small word or a break between two goes is', () => {
+    const list = said('I grew up in Minnesota, we have flooding, we have drought, there are no landslides.')
+    expect(findRepeats(list)).toEqual([])
+    expect(left(said('Here we have the, we have drought most years.'))).toBe('Here we have drought most years.')
+    expect(left(said('Here we have flood-- we have drought most years.'))).toBe('Here we have drought most years.')
+  })
+
   it('a refrain that ends another way is two takes, for the AI to choose between', () => {
     const words = said('We launched in the spring with a very small team of three people. |0.8 We launched in the spring with a very small team of good friends.')
     expect(findRepeats(words).map((g) => [g.takes.length, g.keep])).toEqual([[2, 1]])

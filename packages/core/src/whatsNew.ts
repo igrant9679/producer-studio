@@ -21,7 +21,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     id: 'better-retakes',
     at: '2026-12-26T20:27:36-05:00',
     title: 'Clean up this recording finds more repeated lines',
-    text: 'It now sees a long line said again in one breath. When you start a line again, stop and go straight on to something new, only the false start is cut. And captions no longer get words nobody said when a recording goes silent.',
+    text: 'It now sees a long line said again in one breath. When you start a line again, stop and go straight on to something new, only the false start is cut. What you say only once stays: a list such as “we have flooding, we have drought” is left alone. And captions no longer get words nobody said when a recording goes silent.',
     where: 'Right-click a recording on the timeline → Clean up this recording',
   },
   {

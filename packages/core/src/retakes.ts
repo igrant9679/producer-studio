@@ -140,6 +140,10 @@ const LONGEST_RESTART = 30
 const SHORT_END = 8
 
 const sentenceEnd = (w: TranscriptWord | undefined) => !!w && /[.?!]["”’)]*$/.test(w.w)
+/** Words that say nothing on their own, so one between two goes at a line can go with the first. */
+const SMALL = new Set('a an the and or but so um uh er erm ah hm mm like well you know i mean it is its it\'s that this to of in on at for with as was be sort kind just then'.split(' '))
+/** A word (or a mark on its own) the speech model wrote where the speaker broke off: "not just --". */
+const brokenOff = (w: TranscriptWord | undefined) => !!w && /(-|–|—|…|\.\.\.)$/.test(w.w.trim())
 
 /**
  * A sentence begun again word for word, where the lines (words split at pauses) don't show it: a second go is given
@@ -166,8 +170,10 @@ function longRepeat(words: TranscriptWord[], tokens: string[], a: number, lineAt
     const rest = tokens.slice(last + 1, end + 1).filter(Boolean)
     // stopped at the end of a sentence, or said to its end in other words: a take like the first
     const finished = rest.length <= SHORT_END || left.length < 3 || lcs(left, rest.slice(0, left.length + 3)) / left.length >= 0.4
-    if (!finished) hidden = true
-    goes.push({ from: at, to: finished ? end : last, givenUp: !finished })
+    // the same words, stopped early, with nothing of its own: the longer one stays, though this one ends like a sentence
+    const short = finished && !rest.length && left.length >= 3
+    if (!finished || short) hidden = true
+    goes.push({ from: at, to: finished ? end : last, givenUp: !finished || short })
     if (!finished) break
     at = end + 1
   }
@@ -192,10 +198,18 @@ export function findRepeats(words: TranscriptWord[]): RepeatGroup[] {
         // inside one line: no end of a sentence and no real pause between the two (a line said again after either
         // is a retake, found below, where the AI can also keep the first take)
         const between = words.slice(a + n - 1, b)
-        const oneLine = between.every((w, k) => !/[.?!]["”’)]*$/.test(w.w) && (k + 1 >= between.length ? words[b].start - w.end : between[k + 1].start - w.end) < PHRASE_GAP)
+        // (a long run word for word is the same words again even after a pause, unless a sentence ends in it)
+        const long = n >= LONG_RUN
+        const oneLine = between.every((w, k) => !sentenceEnd(w) && (long || (k + 1 >= between.length ? words[b].start - w.end : between[k + 1].start - w.end) < PHRASE_GAP)) && (!long || !words.slice(a, a + n).some(sentenceEnd))
+        // a word between the two that isn't said again is lost with the first: only a small one, or one the speaker broke
+        // off at ("we have flooding, we have drought" is a list)
+        const lost = tokens.slice(a + n, b).filter(Boolean)
+        if (lost.some((t) => !SMALL.has(t)) && !between.some(brokenOff)) continue
         if (oneLine && [...Array(n).keys()].every((k) => tokens[a + k] === tokens[b + k])) {
           const take = (from: number, to: number) => ({ start: r3(words[from].start), end: r3(words[to].end), text: words.slice(from, to + 1).map((w) => w.w).join(' ') })
-          groups.push({ id: `restart-${Math.round(words[a].start * 1000)}`, kind: 'restart', takes: [take(a, b - 1), take(b, b + n - 1)], keep: 1 })
+          // "not just -- it's not just about me": the second go starts after the break, "it's" with it
+          const second = b - Math.max(0, [...between.slice(1)].reverse().findIndex(brokenOff))
+          groups.push({ id: `restart-${Math.round(words[a].start * 1000)}`, kind: 'restart', takes: [take(a, second - 1), take(second, b + n - 1)], keep: 1 })
           for (let k = a; k < b + n; k++) used.add(k)
           break
         }
@@ -241,10 +255,24 @@ export function findRepeats(words: TranscriptWord[]): RepeatGroup[] {
     const covered = chain.every((k) => [...Array(lines[k].last - lines[k].first + 1).keys()].every((d) => used.has(lines[k].first + d)))
     if (covered) continue
     chain.forEach((k) => inGroup.add(k))
+    const takes = chain.map((k) => ({ start: r3(lines[k].start), end: r3(lines[k].end), text: lines[k].text }))
+    // the last go carried on as the one before it did, and broke off there: it was given up, those words with it
+    const [prev, last] = [chain[chain.length - 2], chain[chain.length - 1]]
+    if (!stopped.has(prev) && !stopped.has(last)) {
+      const [p, l] = [lines[prev].last + 1, lines[last].last + 1]
+      let m = 0
+      while (p + m < lines[last].first && l + m < words.length && tokens[l + m] && tokens[l + m] === tokens[p + m] && !sentenceEnd(words[l + m])) m++
+      const dash = brokenOff(words[l + m]) && !tokens[l + m]
+      if (m && p + m < lines[last].first && tokens[p + m] && (dash || brokenOff(words[l + m - 1]))) {
+        const to = l + m - (dash ? 0 : 1)
+        takes[takes.length - 1] = { start: takes[takes.length - 1].start, end: r3(words[to].end), text: words.slice(lines[last].first, to + 1).map((w) => w.w).join(' ').trim() }
+        stopped.add(last)
+      }
+    }
     groups.push({
       id: `retake-${Math.round(lines[i].start * 1000)}`,
       kind: 'retake',
-      takes: chain.map((k) => ({ start: r3(lines[k].start), end: r3(lines[k].end), text: lines[k].text })),
+      takes,
       // the last one that was finished
       keep: chain.length - 1 - [...chain].reverse().findIndex((k) => !stopped.has(k)),
     })
@@ -252,8 +280,23 @@ export function findRepeats(words: TranscriptWord[]): RepeatGroup[] {
   return groups.sort((x, y) => x.takes[0].start - y.takes[0].start)
 }
 
+/**
+ * Where the words between a take and the next go at it start, when they are said only once: the speaker had gone on, and
+ * a cut up to the next go would take them too ("… not just about me. It's about my teammates … And you learn a lot
+ * about not just …"). Null when there are none, or they are said again after the next go.
+ */
+function saidOnceBetween(words: TranscriptWord[], take: { end: number }, next: { start: number; end: number }): number | null {
+  const said = (from: number, to: number) => words.filter((w) => w.start >= from - 0.005 && w.end <= to + 0.005 && norm(w.w))
+  const between = said(take.end, next.start)
+  if (between.length < 3) return null
+  const a = between.map((w) => norm(w.w))
+  const after = said(next.start, Infinity).map((w) => norm(w.w))
+  const takeWords = said(next.start, next.end).length
+  return lcs(a, after.slice(0, takeWords + a.length * 2 + 4)) / a.length >= 0.6 ? null : between[0].start
+}
+
 /** The cuts a repeated line makes, given which take stays. */
-function groupCuts(g: RepeatGroup): CutCandidate[] {
+function groupCuts(g: RepeatGroup, words: TranscriptWord[]): CutCandidate[] {
   const n = g.takes.length
   // a restart keeps its second take or both: cutting the second would cut the rest of the sentence
   const keep = g.keep < 0 ? -1 : g.kind === 'restart' ? n - 1 : Math.min(n - 1, g.keep)
@@ -263,7 +306,7 @@ function groupCuts(g: RepeatGroup): CutCandidate[] {
     if (k === keep) return
     // an earlier take goes up to where the next take starts (the failed attempt and the pause after it); a later
     // take than the one kept goes on its own
-    const end = k < n - 1 ? g.takes[k + 1].start : t.end
+    const end = k < n - 1 ? ((g.kind === 'retake' ? saidOnceBetween(words, t, g.takes[k + 1]) : null) ?? g.takes[k + 1].start) : t.end
     const kept = g.takes[keep]
     const reason = k < keep ? `said again at ${clock(kept.start)}` : `the take at ${clock(kept.start)} is kept`
     out.push({ id: `${g.kind}-${Math.round(t.start * 1000)}`, kind: g.kind, start: t.start, end: r3(end), reason, text: t.text, group: g.id, on: true })
@@ -300,9 +343,12 @@ export function buildCutPlan(
   }
   // a line said in two breaths is two repeated lines, one inside the other: what goes with one never takes the start of
   // the take that stays of the other
-  const staying = groups.flatMap((g) => (g.keep < 0 ? g.takes : [g.takes[g.kind === 'restart' ? g.takes.length - 1 : Math.min(g.takes.length - 1, g.keep)]]))
+  // (one inside a take that goes, a false start within a dropped go, goes with it)
+  const stays = (g: RepeatGroup) => (g.keep < 0 ? g.takes : [g.takes[g.kind === 'restart' ? g.takes.length - 1 : Math.min(g.takes.length - 1, g.keep)]])
+  const dropped = groups.flatMap((g) => (g.kind === 'retake' ? g.takes.filter((t) => !stays(g).includes(t)) : []))
+  const staying = groups.flatMap(stays).filter((t) => !dropped.some((d) => d.start <= t.start + 0.005 && d.end >= t.end - 0.005))
   const upTo = (c: CutCandidate) => Math.min(c.end, ...staying.filter((t) => t.start > c.start && t.start < c.end).map((t) => t.start))
-  const cuts: CutCandidate[] = groups.flatMap(groupCuts).map((c) => ({ ...c, end: breath(upTo(c)) }))
+  const cuts: CutCandidate[] = groups.flatMap((g) => groupCuts(g, words)).map((c) => ({ ...c, end: breath(upTo(c)) }))
   const covered = (a: number, b: number) => cuts.some((c) => c.on && c.start <= a + 0.01 && c.end >= b - 0.01)
   // pauses: between words, before the first and after the last
   const pause = (from: number, to: number, what: string) => {
