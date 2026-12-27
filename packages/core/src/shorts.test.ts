@@ -45,6 +45,14 @@ describe('checking the AI’s moments', () => {
   })
 
   it('lengthens one that is too short with the lines after, and shortens one that is too long from its end', () => {
+    // a sentence whose first word stands apart: the moment starts at that word, not after it
+    const apart = lines.map((l, i) => (i === 3 ? { ...l, text: 'My' } : i === 4 ? { ...l, text: 'name is Dalia and I study landslides.' } : l))
+    expect(checkMoments(apart, [{ fromLine: 4, toLine: 12 }])[0]).toMatchObject({ fromLine: 3, start: lines[3].start, toLine: 12 })
+    expect(checkMoments(apart, [{ fromLine: 5, toLine: 12 }])[0]!.fromLine).toBe(5)
+    // a last line the speaker broke off is left out, back to a finished sentence; with nothing long enough before it, it stays
+    const off = lines.map((l, i) => (i === 9 ? { ...l, text: 'and it just made sense for me in terms of --' } : l))
+    expect(checkMoments(off, [{ fromLine: 2, toLine: 9 }])[0]).toMatchObject({ toLine: 8, end: lines[8].end })
+    expect(checkMoments(off, [{ fromLine: 9, toLine: 9 }])[0]!.toLine).toBeGreaterThan(9)
     const [short] = checkMoments(lines, [{ fromLine: 5, toLine: 5 }])
     expect(short.fromLine).toBe(5)
     expect(short.end - short.start).toBeGreaterThanOrEqual(SHORT_SECONDS.min)

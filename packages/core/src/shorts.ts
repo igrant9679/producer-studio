@@ -63,6 +63,10 @@ export const MAX_SHORTS = 10
 /** The short's canvas. */
 export const SHORT_SIZE = { width: 1080, height: 1920 }
 
+/** Seconds of a sentence's start a moment is lengthened by. */
+const LEAD_IN = 5
+const BROKEN = /(-|–|—|…|\.\.\.)\s*$/
+const FINISHED = /(?<!\.\.)[.?!]["”’)]*\s*$/
 const r3 = (v: number) => Math.round(v * 1000) / 1000
 
 /** The recording's lines (split at pauses and sentence ends, as Edit my recording splits them). */
@@ -98,6 +102,20 @@ export function checkMoments(lines: ShortLine[], raw: Array<{ fromLine: number; 
     while (span(lines, a, b) < SHORT_SECONDS.min && b < n - 1 && span(lines, a, b + 1) <= SHORT_SECONDS.max) b++
     while (span(lines, a, b) < SHORT_SECONDS.min && a > 0 && span(lines, a - 1, b) <= SHORT_SECONDS.max) a--
     while (span(lines, a, b) > SHORT_SECONDS.max && b > a) b--
+    // a pause inside its first sentence made that two lines ("My … name is Dalia"), and the AI took the second: the words
+    // before it come along, when they are few
+    if (a > 0 && /^["“‘(]*\p{Ll}/u.test(lines[a].text) && !FINISHED.test(lines[a - 1].text)) {
+      let s = a - 1
+      while (s > 0 && !FINISHED.test(lines[s - 1].text) && lines[a].start - lines[s - 1].start <= LEAD_IN) s--
+      const first = s === 0 || FINISHED.test(lines[s - 1].text)
+      if (first && lines[a].start - lines[s].start <= LEAD_IN && span(lines, s, b) <= SHORT_SECONDS.max && !out.some((m) => s <= m.toLine && b >= m.fromLine)) a = s
+    }
+    // a last line the speaker broke off ("… made sense for me in terms of --") is left out, back to a finished sentence
+    if (BROKEN.test(lines[b].text)) {
+      let e = b - 1
+      while (e > a && !FINISHED.test(lines[e].text)) e--
+      if (e >= a && FINISHED.test(lines[e].text) && span(lines, a, e) >= SHORT_SECONDS.min) b = e
+    }
     const len = span(lines, a, b)
     if (len < SHORT_SECONDS.min || len > SHORT_SECONDS.max) continue
     if (out.some((m) => a <= m.toLine && b >= m.fromLine)) continue
