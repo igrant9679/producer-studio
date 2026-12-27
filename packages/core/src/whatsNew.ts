@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'desktop-0120',
+    at: '2026-12-26T19:38:00-05:00',
+    title: 'Desktop app 0.12.0: everything since 0.11.0',
+    text: 'The Windows app gets the rough cut before the money is spent, the guided move to your own AI key, exports that start again by themselves when they get stuck, and Tell us when something isn’t working. Download it from GitHub; it doesn’t update itself yet.',
+    where: 'github.com/igrant9679/producer-studio/releases',
+  },
+  {
     id: 'own-ai-key',
     at: '2026-12-26T19:37:00-05:00',
     title: 'Move to your own AI key, step by step',

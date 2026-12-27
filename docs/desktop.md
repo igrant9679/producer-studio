@@ -265,6 +265,9 @@ fresh ticket for the same id and is sent again); cloud assets download on demand
 - **Since 0.11.0 (step 35a):** the one-minute sample recording is staged (`server/samples/sample.mp4`, checked by the
   release workflow) and offered on a new space's first screen; **Fill in from your website** on Brand kit runs in the
   bundled chrome-headless-shell; Settings → Agents says AI apps connect to the website and opens its Settings → Agents.
+- **Since 0.12.0 (steps 39 to 43):** the rough cut, exports that start again when stuck, and **Tell us** (sent through the linked
+  account) work here as on the website. **Your own AI key** (`/ai-key`) shows a cloud space's figures as the website counts
+  them (`GET /api/ai/own-key` through `desktop/settings-proxy.ts`), with this computer's own keys, which never sync.
 - **Find it in your footage** (step 30a, since 0.10.0, with the bundled picture model). This computer looks only at
   clips whose files are here: a clip only in the cloud is never downloaded to be looked at (`footage_index.status`
   'away', asked about again a day later, `setLookElsewhere`). For a cloud space, search and its counts are the cloud's
