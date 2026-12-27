@@ -1,6 +1,6 @@
 // The free trial in view (roadmap step 31b): one line on Home and Usage, "Free trial: 9 days and $6.40 of AI left".
-// Near the end, or once its AI is used or its 14 days are over, it says what happens next, with Settings → AI and the
-// membership beside it. The words are core's (trialLine), the same ones the notices mail.
+// Near the end, or once its AI is used or its 14 days are over, it says what happens next, with the way to an own key
+// (/ai-key, step 43) and the membership beside it. The words are core's (trialLine), the same ones the notices mail.
 import { trialLine, type TrialInfo } from '@producer/core'
 import clsx from 'clsx'
 import { Hourglass, KeyRound, Sparkles } from 'lucide-react'
@@ -24,8 +24,8 @@ export function TrialLine({ trial }: { trial?: TrialInfo }) {
       </div>
       {line.next && (
         <div className="ps-trial-actions">
-          <Link className="btn sm" to="/settings#ai">
-            <KeyRound size={14} /> Settings → AI
+          <Link className="btn sm" to="/ai-key">
+            <KeyRound size={14} /> Set up your AI key
           </Link>
           {owner && (
             <Link className="btn sm ghost" to="/space">

@@ -35,6 +35,7 @@ export interface TokenRate {
   output: number
 }
 
+// OpenAI's and Google's pages read on 26 Dec 2026. Gemini Flash is at the price it has from 1 January 2027.
 /** Longest matching model prefix wins; the provider's own row is the fallback for a model not listed. */
 const RATES: Array<[provider: string, modelPrefix: string, rate: TokenRate]> = [
   ['anthropic', 'claude-opus-5-5', { input: 4, output: 20 }],
@@ -48,8 +49,21 @@ const RATES: Array<[provider: string, modelPrefix: string, rate: TokenRate]> = [
   ['anthropic', 'claude-mythos-5-2', { input: 8, output: 40 }],
   ['anthropic', 'claude-mythos', { input: 10, output: 50 }],
   ['anthropic', '', { input: 5, output: 25 }],
+  ['openai', 'gpt-6.3-astra', { input: 8, output: 40 }],
+  ['openai', 'gpt-6.2-astra', { input: 8, output: 40 }],
+  ['openai', 'gpt-6-astra', { input: 10, output: 50 }],
+  ['openai', 'gpt-6.2-sol', { input: 2, output: 10 }],
+  ['openai', 'gpt-6.1-terra', { input: 1, output: 5 }],
+  ['openai', 'gpt-6-luna', { input: 0.1, output: 0.5 }],
+  ['openai', 'gpt-5.6-sol', { input: 5, output: 30 }],
+  ['openai', 'gpt-5.6-terra', { input: 2, output: 12 }],
+  ['openai', 'gpt-5.5', { input: 5, output: 30 }],
   ['openai', 'gpt-5', { input: 1.25, output: 10 }],
   ['openai', '', { input: 2.5, output: 10 }],
+  ['gemini', 'gemini-3.1-pro', { input: 2, output: 12 }],
+  ['gemini', 'gemini-pro-latest', { input: 2, output: 12 }],
+  ['gemini', 'gemini-3.8-flash', { input: 1.5, output: 7.5 }],
+  ['gemini', 'gemini-3.6-flash', { input: 1.5, output: 7.5 }],
   ['gemini', 'gemini-2.5-flash', { input: 0.3, output: 2.5 }],
   ['gemini', '', { input: 1.25, output: 10 }],
 ]

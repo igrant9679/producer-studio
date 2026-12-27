@@ -11,6 +11,7 @@ import OpenAI from 'openai'
 import type { GenerateContentResponse } from '@google/genai'
 import { HttpError, invalid } from '../../http'
 import { CancelledError } from '../../jobs/worker'
+import { recordUse } from '../../services/metering'
 import { mapGeminiError } from '../gemini'
 import { mapOpenAiError } from '../openai'
 import {
@@ -60,6 +61,7 @@ export async function generateImage(opts: { workspaceId: string; prompt: string;
   const file = outFile(opts.outDir, 'ai-image', ext)
   await fs.promises.writeFile(file, pic.value.bytes)
   const info = await describeFile(file, opts.signal)
+  await recordUse(opts.workspaceId, 'pictures')
   return { file, mime: pic.value.mime, provider: k.provider, model: pic.model.id, ...(info.width ? { width: info.width, height: info.height } : {}) }
 }
 

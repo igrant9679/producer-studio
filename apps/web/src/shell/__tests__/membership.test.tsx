@@ -145,6 +145,7 @@ describe('the welcome step after signing up in the app', () => {
           <Routes>
             <Route path="/welcome" element={<WelcomePage />} />
             <Route path="/settings" element={<div>Settings page</div>} />
+            <Route path="/ai-key" element={<p>Own key page</p>} />
             <Route path="/" element={<div>Home page</div>} />
           </Routes>
         </MemoryRouter>,
@@ -164,8 +165,8 @@ describe('the welcome step after signing up in the app', () => {
     show()
     await screen.findByText('Use my own AI key')
     expect(screen.queryByText('Get a membership')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Add a key/ }))
-    expect(await screen.findByText('Settings page')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Set up your AI key/ }))
+    expect(await screen.findByText('Own key page')).toBeTruthy()
     cleanup()
     show()
     fireEvent.click(await screen.findByRole('button', { name: /Go to my space/ }))

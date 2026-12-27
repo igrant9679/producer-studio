@@ -202,8 +202,14 @@ export async function resolveProvider(scope: AiScope, feature?: AiFeature, prelo
     ['feature', feature ? doc.perFeature[feature] : undefined],
     ['default', doc.defaultProvider],
   ]
+  // the server's AI isn't this space's to use now (a trial past its limit, a paid membership: step 29)
+  const { serverAiHold } = await import('../services/membership')
+  const held = async () => ctx().config.mode === 'cloud' && Boolean(scoped) && Boolean(await serverAiHold(scoped!))
+  const own = KEY_PROVIDERS.filter((p) => keys.has(p))
   for (const [source, choice] of candidates) {
     if (!choice) continue
+    // chosen in the trial, over now: the member's own key carries on instead of an AI that can't answer (step 43)
+    if (own.length && (choice === 'builtin' || (choice === 'openrouter' && !keys.has(choice))) && (await held())) continue
     if (choice === 'builtin') return { provider: await builtinFor(scoped), source, choice }
     // OpenRouter without a key of the space's own: the server's shared key, as the server's AI (members only)
     if (choice === 'openrouter' && !keys.has(choice)) {
@@ -217,14 +223,12 @@ export async function resolveProvider(scope: AiScope, feature?: AiFeature, prelo
     return { provider: p ?? new UnreadableKeyProvider(choice as AiProvider['id']), source, choice }
   }
   const builtin = await builtinFor(scoped)
-  // the space chose nothing and the server's AI isn't its to use now (a trial past its limit, a paid membership: step
-  // 29): its own writing key carries on, without its owner having to choose it as well
-  const { serverAiHold } = await import('../services/membership')
-  if (ctx().config.mode === 'cloud' && scoped && (await serverAiHold(scoped))) {
-    for (const p of KEY_PROVIDERS) {
-      if (!keys.has(p)) continue
-      const own = await keyProvider(scoped, p, doc, feature)
-      if (own) return { provider: own, source: 'default', choice: p }
+  // the server's AI isn't its to use now: its own writing key carries on, without its owner having to choose it as well
+  // (one that failed its last test only when there is no other)
+  if (own.length && (await held())) {
+    for (const p of [...own].sort((a, b) => Number(doc.providers[a]?.valid === false) - Number(doc.providers[b]?.valid === false))) {
+      const mine = await keyProvider(scoped, p, doc, feature)
+      if (mine) return { provider: mine, source: 'default', choice: p }
     }
   }
   return { provider: builtin, source: 'builtin', choice: 'builtin' }

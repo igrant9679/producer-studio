@@ -59,7 +59,7 @@ describe('the animation model', () => {
   it('is automatic (the most capable on the key) until the owner picks one, which is saved for the space', async () => {
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(settings())
     const save = vi.spyOn(systemApi, 'saveAiSettings').mockResolvedValue(settings({ animationModel: 'gemini-3-flash', effective: { ...settings().effective, animation: { provider: 'gemini', model: 'gemini-3-flash' } } }))
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     const pick = (await screen.findByLabelText('Animation model')) as HTMLSelectElement
     expect(pick.value).toBe('')
     expect(within(pick).getByRole('option', { name: 'Automatic (most capable: gemini-3.1-pro-preview)' })).toBeTruthy()
@@ -72,7 +72,7 @@ describe('the animation model', () => {
 
   it('isn’t asked on the built-in provider (no model list to pick from)', async () => {
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(settings({ effective: { ...settings().effective, animation: { provider: 'anthropic-api' } } }))
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     await screen.findByLabelText('Default AI provider')
     expect(screen.queryByLabelText('Animation model')).toBeNull()
   })
@@ -180,12 +180,12 @@ describe('Blender scenes', () => {
 
   it('a RunPod key is stored like the fal.ai key, on the web edition only', async () => {
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(settings({ media: { runpod: { hasKey: true, keyLast4: 'WXYZ', valid: true } } }))
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     const card = await screen.findByLabelText('RunPod (Blender scenes)')
     expect(within(card).getByText(/One card per video/)).toBeTruthy()
     expect((within(card).getByLabelText('API key') as HTMLInputElement).placeholder).toContain('WXYZ')
     cleanup()
-    render(<AiProviders desktop renderBuiltin={() => null} />)
+    render(<AiProviders desktop renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     await screen.findByLabelText('Default AI provider')
     expect(screen.queryByLabelText('RunPod (Blender scenes)')).toBeNull()
   })

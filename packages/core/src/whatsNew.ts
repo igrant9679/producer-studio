@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'own-ai-key',
+    at: '2026-12-26T19:37:00-05:00',
+    title: 'Move to your own AI key, step by step',
+    text: 'One page shows what your videos have used, which AI company suits them, about what they cost on each, and every step to a key. Then it tries each thing you use and says if any wouldn’t work. You can do it during the trial: the trial’s AI is used first.',
+    where: 'Settings → AI → Set up your AI key',
+  },
+  {
     id: 'report-problem',
     at: '2026-12-26T17:55:00-05:00',
     title: 'Tell us when something isn’t working',

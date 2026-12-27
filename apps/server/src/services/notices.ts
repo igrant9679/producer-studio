@@ -11,7 +11,7 @@
 // claimed in membership_notices before it is sent, so two servers never send one twice, and given back if no mail
 // went out, to be tried again the next hour. Nothing is sent while mail is off.
 import { and, eq, inArray } from 'drizzle-orm'
-import { TRIAL_NEAR_DAYS, TRIAL_NEAR_SHARE, trialDaysLeft, trialEndsAt } from '@producer/core'
+import { TRIAL_NEAR_DAYS, TRIAL_NEAR_SHARE, trialDaysLeft, trialEndsAt, usedLine } from '@producer/core'
 import { ctx } from '../context'
 import { membershipNotices, memberships, users, workspacePlans, workspaces } from '../db/schema'
 import { log } from '../log'
@@ -19,6 +19,7 @@ import { mailEnabled, sendMail, type Mail } from '../mail'
 import { deleteSoonNoticeMail, deletedNoticeMail, endedNoticeMail, operatorTrialMail, trialNoticeMail, trialStartedMail, trialWaitingMail } from '../mail/messages'
 import { ENDED_STATUSES, readOnlyFrom, trialInfoOf } from './membership'
 import { operatorMailTo } from './operator'
+import { ownKeyPlan } from './ownKey'
 import { fillPlaces, isWaiting, trialsView } from './trials'
 import { forgetOldCalls } from './website-calls'
 
@@ -95,11 +96,15 @@ export async function sweepMembershipNotices(now = Date.now()): Promise<number> 
           n += Number(await once(ws, `trial-started:${p.trialStartedAt}`, to, (a) => trialStartedMail({ to: a, space: name, endsAt: trialEndsAt(p.trialStartedAt!), limitUsd: ctx().config.trialAiUsd, url: open || membershipUrl }), now))
         const t = await trialInfoOf(ws, p)
         if (!t || now >= t.endsAt) continue
-        const settingsUrl = link('/settings#ai') || membershipUrl
-        if (t.limitUsd > 0 && t.usedUsd >= t.limitUsd * TRIAL_NEAR_SHARE)
-          n += Number(await once(ws, `trial-ai:${t.startedAt}`, to, (a) => trialNoticeMail({ to: a, space: name, why: 'ai', usedUsd: t.usedUsd, limitUsd: t.limitUsd, endsAt: t.endsAt, settingsUrl, membershipUrl }), now))
-        if (trialDaysLeft(t, now) <= TRIAL_NEAR_DAYS)
-          n += Number(await once(ws, `trial-days:${t.startedAt}`, to, (a) => trialNoticeMail({ to: a, space: name, why: 'days', usedUsd: t.usedUsd, limitUsd: t.limitUsd, endsAt: t.endsAt, settingsUrl, membershipUrl }), now))
+        const keyUrl = link('/ai-key') || membershipUrl
+        const aiNear = t.limitUsd > 0 && t.usedUsd >= t.limitUsd * TRIAL_NEAR_SHARE
+        const daysNear = trialDaysLeft(t, now) <= TRIAL_NEAR_DAYS
+        // what their videos came to (step 43): only worked out when a notice is due
+        const line = aiNear || daysNear ? usedLine(await ownKeyPlan(ws, ws, true, now).catch(() => ({ videos: 0, usedUsd: 0 }))) : undefined
+        if (aiNear)
+          n += Number(await once(ws, `trial-ai:${t.startedAt}`, to, (a) => trialNoticeMail({ to: a, space: name, why: 'ai', usedUsd: t.usedUsd, limitUsd: t.limitUsd, endsAt: t.endsAt, keyUrl, used: line, membershipUrl }), now))
+        if (daysNear)
+          n += Number(await once(ws, `trial-days:${t.startedAt}`, to, (a) => trialNoticeMail({ to: a, space: name, why: 'days', usedUsd: t.usedUsd, limitUsd: t.limitUsd, endsAt: t.endsAt, keyUrl, used: line, membershipUrl }), now))
         continue
       }
       const ro = readOnlyFrom(p)

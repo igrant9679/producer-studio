@@ -126,8 +126,8 @@ function BuiltinAi({ data, onChange }: { data: UsageSummary; onChange: (on: bool
       <div className="ps-usage-switch-row">
         <p className="muted" style={{ margin: 0 }}>{words}</p>
         {toKeys && (
-          <Link className="btn sm" to="/settings#ai">
-            Settings → AI
+          <Link className="btn sm" to="/ai-key">
+            Set up your AI key
           </Link>
         )}
         {/* it comes with a membership: the Members page gets one, rather than a switch that would be refused */}

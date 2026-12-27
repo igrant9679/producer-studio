@@ -1,6 +1,6 @@
 // Server mode (cloud | desktop), AI provider and desktop sync state.
 // lib/api.ts doesn't cover these endpoints yet, so the shell calls them with a small fetch helper.
-import type { StoredKeyProvider, AiKeyTestResult, AiProviderId, AiSettings, AiSettingsUpdate, OpenRouterModelsResponse, ApiError, Device, DesktopSettings, LinkChoice, LinkPreview, OfflineInfo, SyncConflictPreview, SyncFailure, SyncItems, SyncStatus, SystemInfo } from '@producer/core'
+import type { AiKeyProvider, AiUse, KeyUseCheck, OwnKeyPlan, StoredKeyProvider, AiKeyTestResult, AiProviderId, AiSettings, AiSettingsUpdate, OpenRouterModelsResponse, ApiError, Device, DesktopSettings, LinkChoice, LinkPreview, OfflineInfo, SyncConflictPreview, SyncFailure, SyncItems, SyncStatus, SystemInfo } from '@producer/core'
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import { HttpError, noteStatus, subscribeEvents } from '../lib/api'
@@ -62,6 +62,10 @@ export const systemApi = {
   saveAiKey: (provider: StoredKeyProvider, key: string, workspaceId?: string) => sysFetch<AiKeyTestResult>('PUT', `/ai/keys/${provider}`, { workspaceId, key }),
   deleteAiKey: (provider: StoredKeyProvider, workspaceId?: string) => sysFetch<AiSettings>('DELETE', `/ai/keys/${provider}${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ''}`),
   testAiKey: (provider: StoredKeyProvider, workspaceId?: string, key?: string) => sysFetch<AiKeyTestResult>('POST', `/ai/keys/${provider}/test`, { workspaceId, key }),
+  /** What the space used since its trial began, and what the same work costs on each provider (step 43). */
+  ownKey: (workspaceId?: string) => sysFetch<OwnKeyPlan>('GET', `/ai/own-key${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ''}`),
+  /** One kind of work tried on the stored key (a cent or two on the key's account). */
+  checkAiKey: (provider: AiKeyProvider, use: AiUse, workspaceId?: string) => sysFetch<KeyUseCheck>('POST', `/ai/keys/${provider}/check`, { workspaceId, use }),
   // sharing a space's key with another space the person owns (web edition); both answer with the sharing space's settings
   shareAiKey: (provider: StoredKeyProvider, to: string, workspaceId: string) => sysFetch<AiSettings>('PUT', `/ai/keys/${provider}/shares/${encodeURIComponent(to)}`, { workspaceId }),
   unshareAiKey: (provider: StoredKeyProvider, to: string, workspaceId: string) =>

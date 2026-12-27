@@ -1678,6 +1678,29 @@ Help → Report a problem, and **Tell us** beside everything that failed. Migrat
 - **Desktop**: its server passes the report to the linked cloud with the device's token; unlinked, it says so and offers a copy.
 - Ideas are pointed to the queue on meyousocial.com (`QUEUE_URL`), which is where that site asks for changes to be posted.
 
+### Carrying on with your own AI key (roadmap step 43, 26 Dec 2026)
+
+The page `/ai-key` takes a member from the free trial to a key of their own. Core `ownKey.ts` has the choice, the words and each
+provider's steps; `services/ownKey.ts` the counting and the checks; `shell/pages/OwnKeyPage.tsx` the page.
+
+- **What they used**: `use.count`, `use.input` and `use.output` in `usage_daily`, by a core `AiUse` (the four writing features, and
+  pictures and songs; clips and dubbing were counted already). Kept from 26 Dec 2026. They are the same requests as the `ai.*`
+  rows, so the Usage page leaves them out.
+- **What it would cost** (`costWith`): the tokens at each provider's list price, drawings at the price of the model that would
+  draw (`featureModel`: the strongest on the key, dearer than the rest). `NEW_KEY_MODELS` names the models for a key we haven't
+  seen. An estimate: models write longer or shorter answers than each other.
+- **One recommendation** (`recommendKey`): Gemini as soon as pictures, clips, dubbing or songs are wanted (one key for all);
+  otherwise the provider the trial ran on.
+- **The steps** (`KEY_STEPS`) were read from each provider's help on 26 Dec 2026: pages, button names, least amounts, limits.
+  They change: read them again when a member says a page looks different. The pictures are drawn in HTML, not screenshots.
+- **The checks** (`POST /api/ai/keys/:provider/check {use}`, owners, 60 an hour): the four writing uses are really done, tiny, on
+  the member's key; pictures, clips, dubbing and songs are looked up in the key's model list and never made. Not counted as use.
+- **The key takes over by itself.** The trial's AI goes first. When it is held (used up, over, or a paid membership) the space's own
+  key answers, now also when the server's AI had been chosen by name, and a key that failed its test comes after one that works.
+- **Offered early**: the trial's line, the two notices (with what their videos used), Usage, Settings → AI, the welcome page and Help.
+- **Desktop**: for a cloud space the figures are the website's (`desktop/settings-proxy.ts`); the keys are the computer's own.
+- `RATES` in core `usage.ts` had old prices for OpenAI and Gemini; corrected the same day, so those estimates on Usage rose.
+
 ## Known gaps
 
 (Reviewed 24 Nov 2026: entries proven by production since are gone. Production runs Postgres and S3 on Railway, and

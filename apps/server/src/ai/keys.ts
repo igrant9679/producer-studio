@@ -7,8 +7,8 @@ import { log } from '../log'
 import { AnthropicApiProvider } from './anthropic'
 import { keyClient, mapAiError } from './claude'
 import { FALLBACK_MODEL, PROVIDER_LABEL, filterAnthropicModels, pickDefaultModel, redact } from './common'
-import { type GeminiClientLike, GeminiProvider, geminiClient, listGeminiModels } from './gemini'
-import { type OpenAiClientLike, OpenAiProvider, listOpenAiModels, openAiClient } from './openai'
+import { type GeminiClientLike, GeminiProvider, geminiClient, listGeminiModels, mapGeminiError } from './gemini'
+import { type OpenAiClientLike, OpenAiProvider, listOpenAiModels, mapOpenAiError, openAiClient } from './openai'
 import { OpenRouterProvider, testOpenRouterKey } from './openrouter'
 import { genDeps } from './generate/capabilities'
 import { testFalKey } from './generate/fal'
@@ -59,6 +59,25 @@ export async function listModels(provider: AiKeyProvider, key: string): Promise<
   if (provider === 'openai') return listOpenAiModels(clients.openai(key))
   if (provider === 'gemini') return listGeminiModels(clients.gemini(key))
   return listAnthropicModels(clients.anthropic(key))
+}
+
+/** Every model id the key is shown, media ones included (listModels keeps the writing ones). Gemini and OpenAI only. */
+export async function visibleModels(provider: AiKeyProvider, key: string): Promise<string[]> {
+  const ids: string[] = []
+  if (provider === 'gemini') {
+    try {
+      for await (const m of await clients.gemini(key).models.list({ config: { pageSize: 100 } })) if (m.name) ids.push(m.name.replace(/^models\//, ''))
+    } catch (err) {
+      mapGeminiError(err)
+    }
+  } else if (provider === 'openai') {
+    try {
+      for await (const m of clients.openai(key).models.list()) ids.push(m.id)
+    } catch (err) {
+      mapOpenAiError(err)
+    }
+  }
+  return ids
 }
 
 /** Validate a key with a model-list call; never throws for key problems (they come back as ok:false + detail). */

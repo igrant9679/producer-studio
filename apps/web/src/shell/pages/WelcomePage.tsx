@@ -66,8 +66,8 @@ export default function WelcomePage() {
             <p className="muted" style={{ fontSize: '0.875rem', margin: '0 0 12px' }}>
               Bring an Anthropic, Gemini, OpenAI or OpenRouter key. It is used for this space only, and billed to your own account.
             </p>
-            <button className="btn" onClick={() => navigate('/settings#ai')}>
-              <KeyRound size={14} /> Add a key
+            <button className="btn" onClick={() => navigate('/ai-key')}>
+              <KeyRound size={14} /> Set up your AI key
             </button>
           </section>
           {free && (

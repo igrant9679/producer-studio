@@ -179,7 +179,7 @@ describe('the Usage page (A-18)', () => {
     openUsage()
     expect(await screen.findByText(/free trial has used its \$10/)).toBeTruthy()
     expect(screen.getByRole('meter', { name: 'The free trial’s server AI' }).getAttribute('aria-valuetext')).toBe('$10.25 of $10.00')
-    expect(screen.getByRole('link', { name: 'Settings → AI' }).getAttribute('href')).toBe('/settings#ai')
+    expect(screen.getByRole('link', { name: 'Set up your AI key' }).getAttribute('href')).toBe('/ai-key')
   })
 
   it('a paid membership is told it runs on its own keys, with a way to Settings → AI and no switch', async () => {
@@ -189,7 +189,7 @@ describe('the Usage page (A-18)', () => {
     openUsage()
     expect(await screen.findByText(whyNot)).toBeTruthy()
     expect(screen.queryByRole('switch')).toBeNull()
-    expect(screen.getByRole('link', { name: 'Settings → AI' }).getAttribute('href')).toBe('/settings#ai')
+    expect(screen.getByRole('link', { name: 'Set up your AI key' }).getAttribute('href')).toBe('/ai-key')
     expect(screen.queryByRole('link', { name: /Membership/ })).toBeNull()
   })
 

@@ -158,6 +158,11 @@ export async function limitProblems(userId: string) {
   ])
 }
 
+/** Trying a new AI key on each kind of work (step 43): real requests, on the member's own account. */
+export async function limitKeyChecks(userId: string) {
+  await hit([{ key: `key-check:${userId}`, limit: 60, windowMs: HOUR, message: 'That’s a lot of key checks in an hour.' }])
+}
+
 export async function limitDevices(userId: string) {
   const l = ctx().config.limits
   await hit([{ key: `devices:${userId}`, limit: l.devicesPerHour, windowMs: HOUR, message: 'Too many apps were linked to this account.' }])

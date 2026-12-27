@@ -7,6 +7,7 @@ import { strongestModel, type AiChoice, type AiFeature, type AiKeyProvider, type
 import clsx from 'clsx'
 import { AlertTriangle, CheckCircle2, ExternalLink, Info, KeyRound, Lock, Save, Share2, Sparkles, Trash2, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { HttpError } from '../../lib/api'
 import { useSession } from '../../lib/session'
 import { toast, toastError } from '../../lib/toast'
@@ -21,8 +22,8 @@ interface ProviderMeta {
 }
 
 const META: Record<StoredKeyProvider, ProviderMeta> = {
-  anthropic: { name: 'Anthropic API key', sub: 'Claude models, billed to your Anthropic account.', keyUrl: 'https://console.anthropic.com/settings/keys', placeholder: 'sk-ant-…' },
-  gemini: { name: 'Google Gemini (AI Studio)', sub: 'Gemini models with a Google AI Studio API key.', keyUrl: 'https://aistudio.google.com/apikey', placeholder: 'AIza…' },
+  anthropic: { name: 'Anthropic API key', sub: 'Claude models, billed to your Anthropic account.', keyUrl: 'https://platform.claude.com/keys/api-keys', placeholder: 'sk-ant-…' },
+  gemini: { name: 'Google Gemini (AI Studio)', sub: 'Gemini models with a Google AI Studio API key.', keyUrl: 'https://aistudio.google.com/api-keys', placeholder: 'AIza…' },
   openai: { name: 'OpenAI', sub: 'GPT models with an OpenAI platform API key.', keyUrl: 'https://platform.openai.com/api-keys', placeholder: 'sk-…' },
   openrouter: {
     name: 'OpenRouter',
@@ -687,6 +688,15 @@ export function AiProviders({
   }
   return (
     <div className="ps-ai-cards">
+      <div className="ps-set-row">
+        <div>
+          <strong>Not sure which key to get?</strong>
+          <span>See what you’ve used, which AI company we’d choose for it, about what it costs, and each step to a key.</span>
+        </div>
+        <Link className="btn" to="/ai-key">
+          <KeyRound size={14} /> Set up your AI key
+        </Link>
+      </div>
       <div className="ps-alert info" style={{ fontSize: '0.7812rem' }}>
         <Info size={15} style={{ flex: 'none' }} />
         <span>

@@ -4,7 +4,7 @@
 // Cloud only: the desktop is one person's own machine and plan.
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { and, eq, gte, inArray, lt, lte, sql } from 'drizzle-orm'
-import type { AiFeature } from '@producer/core'
+import type { AiFeature, AiUse } from '@producer/core'
 import { ctx } from '../context'
 import { assets, rateWindows, usageDaily, workspaceUsageSettings } from '../db/schema'
 import { log } from '../log'
@@ -62,7 +62,7 @@ export interface UsageRow {
    * `agent.calls`: tools an AI app called through /api/mcp, under the tool's name (roadmap step 25; counted only).
    * `export.downloads`: an export saved with its Download button (step 31: "ready to post", and Live site's trials).
    */
-  metric: 'ai.requests' | 'ai.input_tokens' | 'ai.output_tokens' | 'ai.cost_microusd' | 'job.ms' | 'job.runs' | 'clip.seconds' | 'clip.count' | 'agent.calls' | 'export.downloads'
+  metric: 'ai.requests' | 'ai.input_tokens' | 'ai.output_tokens' | 'ai.cost_microusd' | 'job.ms' | 'job.runs' | 'clip.seconds' | 'clip.count' | 'agent.calls' | 'export.downloads' | 'use.count' | 'use.input' | 'use.output'
   subject?: string
   amount: number
 }
@@ -107,6 +107,14 @@ export function recordClip(workspaceId: string, clip: { provider: string; model:
     { workspaceId, userId, metric: 'clip.seconds', subject, amount: seconds },
     { workspaceId, userId, metric: 'clip.count', subject, amount: 1 },
   ])
+}
+
+/**
+ * What the space's AI was used for (step 43): the feature or the media, so the move to an own key can say what the
+ * member needs and what it would cost. Subject: a core AiUse. Never a feature's words, only that it was used.
+ */
+export async function recordUse(workspaceId: string, use: AiUse): Promise<void> {
+  if (metering()) await recordUsage([{ workspaceId, userId: currentUserId(), metric: 'use.count', subject: use, amount: 1 }])
 }
 
 // ---- totals ----
@@ -197,6 +205,14 @@ export function meterAi(p: AiProvider, scope: AiScope, feature?: AiFeature): AiP
         { workspaceId, userId, metric: 'ai.input_tokens', subject, amount: bag.input },
         { workspaceId, userId, metric: 'ai.output_tokens', subject, amount: bag.output },
         { workspaceId, userId, metric: 'ai.cost_microusd', subject, amount: Math.round(bag.costUsd * 1_000_000) },
+        // what it was for (step 43): the drawings run on a dearer model than the rest, so tokens are kept by use too
+        ...(feature
+          ? [
+              { workspaceId, userId, metric: 'use.count' as const, subject: feature, amount: 1 },
+              { workspaceId, userId, metric: 'use.input' as const, subject: feature, amount: bag.input },
+              { workspaceId, userId, metric: 'use.output' as const, subject: feature, amount: bag.output },
+            ]
+          : []),
       ])
       log.info('ai usage', { workspaceId, feature, provider: p.id, input: bag.input, output: bag.output, ...(bag.costUsd ? { costUsd: bag.costUsd } : {}) })
     }

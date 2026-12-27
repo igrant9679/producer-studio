@@ -29,6 +29,7 @@ import type {
   User,
   Workspace,
 } from '@producer/core'
+import { costWith, KEY_NAMES, missingWith, type AiKeyProvider, type AiProviderId, type AiSettings, type AiUse, type OwnKeyPlan } from '@producer/core'
 import { createImageItem, createTextItem, createTrack, needsSketch, plainShapes, sketchKey, sketchNote, sketchSvg, svgUrl, type RoughCut, type RoughCutView } from '@producer/core'
 import { decidedBy, reviewBadge, reviewState, standing, type ProjectReview, type ReviewDecision, INVITE_TTL_MS, CLIP_LIBRARY, MUSIC_LIBRARY, VOICES, createProject as coreCreateProject, graphicKey, normalizeTags, savedName, searchSnippet, searchWords, suggestRules, type Correction, type RuleFrom, type RuleWhere, type KeepGraphic, type SavedGraphic, type SearchHit, type FootageMoment, type FootageSearch } from '@producer/core'
 import { registerR3cMocks } from './mockR3c'
@@ -1054,6 +1055,54 @@ on('GET', '/api/usage', (_m, q) => {
     ],
     builtinAi: { enabled: mockBuiltinAi[ws] ?? false, available: true, canChange: role === 'owner' },
   })
+})
+// the move to an own AI key (step 43): three videos' worth of work; a pasted key works, except that "bad" fails its test
+const mockKeys = new Set<string>()
+const mockAi = (): AiSettings => {
+  const mine = [...mockKeys][0] as AiKeyProvider | undefined
+  const provider: AiProviderId = mine ? (mine === 'anthropic' ? 'anthropic-key' : mine) : 'anthropic-api'
+  const e = { provider, model: 'claude-opus-5' }
+  return {
+    defaultProvider: null,
+    perFeature: {},
+    providers: Object.fromEntries([...mockKeys].map((p) => [p, { model: '', hasKey: true, valid: true, keyLast4: '0000' }])),
+    builtin: { id: 'anthropic-api', available: true, detail: 'Anthropic API', model: 'claude-opus-5' },
+    effective: { writer: e, script: e, assistant: e, animation: e },
+    canEdit: true,
+  }
+}
+on('GET', '/api/ai/settings', () => json(mockAi()))
+on('GET', '/api/ai/own-key', (_m, q) => {
+  const ws = q.get('workspaceId') ?? ''
+  const denied = memberOf(ws)
+  if (denied) return denied
+  const tokens = [
+    { use: 'script' as const, input: 210_000, output: 48_000 },
+    { use: 'animation' as const, input: 160_000, output: 41_000 },
+    { use: 'writer' as const, input: 30_000, output: 6_000 },
+  ]
+  return json({
+    workspaceId: ws,
+    since: Date.now() - 11 * DAY,
+    trial: { startedAt: Date.now() - 11 * DAY, endsAt: Date.now() + 3 * DAY, usedUsd: 4.38, limitUsd: 10 },
+    used: ['script', 'writer', 'animation'],
+    videos: 3,
+    usedUsd: 4.38,
+    ranOn: 'anthropic-api',
+    options: (['anthropic', 'gemini', 'openai', 'openrouter'] as const).map((p) => ({ provider: p, hasKey: mockKeys.has(p), usd: costWith(p, tokens) })),
+    canEdit: workspaces.find((w) => w.id === ws)?.role === 'owner',
+  } satisfies OwnKeyPlan)
+})
+on('PUT', '/api/ai/keys/([^/]+)', (m, _q, b) => {
+  if (String(b.key).includes('bad')) return json({ ok: false, models: [], detail: 'That key was refused. Check that you copied all of it.' })
+  mockKeys.add(m[1])
+  return json({ ok: true, models: [], detail: '✓ valid', settings: mockAi() })
+})
+on('POST', '/api/ai/keys/([^/]+)/check', (m, _q, b) => {
+  const p = m[1] as AiKeyProvider
+  const use = b.use as AiUse
+  if (missingWith(p, [use]).length) return json({ use, ok: false, tried: false, detail: `${KEY_NAMES[p]} doesn’t do this in Producer. A Google Gemini key does.` })
+  return json({ use, ok: true, tried: true, detail: 'Tried with a tiny piece of work.' })
 })
 on('PUT', '/api/usage/builtin-ai', (_m, _q, b) => {
   const ws = String(b.workspaceId)

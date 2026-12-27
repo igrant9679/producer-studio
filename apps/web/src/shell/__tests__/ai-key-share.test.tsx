@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import type { AiSettings, Workspace } from '@producer/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSession } from '../../lib/session'
+import { MemoryRouter } from 'react-router-dom'
 import { AiProviders } from '../pages/AiProviders'
 import { systemApi, useSystem } from '../system'
 
@@ -39,7 +40,7 @@ describe('sharing a key with other spaces', () => {
   it('offers the spaces the person owns, shares with the one picked, and lists it', async () => {
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(base({ providers: { anthropic: claude } }))
     const share = vi.spyOn(systemApi, 'shareAiKey').mockResolvedValue(base({ providers: { anthropic: { ...claude, sharedWith: [{ workspaceId: 'ws_b', name: 'Client B' }] } } }))
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     await waitFor(() => expect(group()).toBeTruthy())
     expect(within(group()).getByText('no other space')).toBeTruthy()
     const pick = within(group()).getByLabelText('Share the Anthropic key with a space') as HTMLSelectElement
@@ -57,7 +58,7 @@ describe('sharing a key with other spaces', () => {
     const withB = base({ providers: { anthropic: { ...claude, sharedWith: [{ workspaceId: 'ws_b', name: 'Client B' }] } } })
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(withB)
     const unshare = vi.spyOn(systemApi, 'unshareAiKey').mockResolvedValue(base({ providers: { anthropic: claude } }))
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     await waitFor(() => expect(group()).toBeTruthy())
     fireEvent.click(within(card()).getByRole('button', { name: 'Remove key' }))
     expect(within(card()).getByRole('button', { name: 'Remove key (ends sharing with 1 space)' })).toBeTruthy()
@@ -70,7 +71,7 @@ describe('sharing a key with other spaces', () => {
   it('a refusal from the server is shown on the card', async () => {
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(base({ providers: { anthropic: claude } }))
     vi.spyOn(systemApi, 'shareAiKey').mockRejectedValue(new Error('“Client C” has its own Claude key. Remove it there first.'))
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     await waitFor(() => expect(group()).toBeTruthy())
     fireEvent.change(within(group()).getByLabelText('Share the Anthropic key with a space'), { target: { value: 'ws_c' } })
     expect((await within(card()).findByRole('status')).textContent).toMatch(/has its own Claude key/)
@@ -79,19 +80,19 @@ describe('sharing a key with other spaces', () => {
   it('is for owners, on the web, and for keys the space holds itself', async () => {
     // a member who isn't an owner: no sharing controls
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(base({ canEdit: false, providers: { anthropic: claude } }))
-    const first = render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    const first = render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     await waitFor(() => expect(card()).toBeTruthy())
     expect(within(card()).queryByRole('group', { name: 'Share the Anthropic key' })).toBeNull()
     first.unmount()
     // the desktop app has one local scope
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(base({ providers: { anthropic: claude } }))
-    const second = render(<AiProviders desktop renderBuiltin={() => null} />)
+    const second = render(<AiProviders desktop renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     await waitFor(() => expect(card()).toBeTruthy())
     expect(within(card()).queryByRole('group', { name: 'Share the Anthropic key' })).toBeNull()
     second.unmount()
     // no key yet: nothing to share
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(base())
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     await waitFor(() => expect(card()).toBeTruthy())
     expect(within(card()).queryByRole('group', { name: 'Share the Anthropic key' })).toBeNull()
   })
@@ -99,7 +100,7 @@ describe('sharing a key with other spaces', () => {
   it('an owner with no other space is told why there is nobody to share with', async () => {
     useSession.setState({ workspaces: [SPACES[0], SPACES[3]] })
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(base({ providers: { anthropic: claude } }))
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     await waitFor(() => expect(group()).toBeTruthy())
     expect(within(group()).queryByLabelText('Share the Anthropic key with a space')).toBeNull()
     expect(within(group()).getByText(/You don’t own another space yet/)).toBeTruthy()
@@ -109,14 +110,14 @@ describe('sharing a key with other spaces', () => {
 describe('a model that isn’t on the key’s list', () => {
   it('is pointed out, since requests with it are likely to fail', async () => {
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(base({ providers: { anthropic: { ...claude, model: 'claude-opus-5.5-...' } } }))
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     await waitFor(() => expect(card()).toBeTruthy())
     expect(within(card()).getByRole('alert').textContent).toMatch(/“claude-opus-5\.5-\.\.\.” isn’t on this key’s list of models/)
   })
 
   it('a listed model, or a key with no list yet, gets no warning', async () => {
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(base({ providers: { anthropic: claude, openai: { model: 'gpt-typed-by-hand', hasKey: true, keyLast4: 'abcd' } } }))
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     await waitFor(() => expect(card()).toBeTruthy())
     expect(screen.queryByRole('alert')).toBeNull()
   })
@@ -128,7 +129,7 @@ describe('a space that uses a shared key', () => {
   it('says whose key it is, never shows it, and can’t pass it on', async () => {
     useSession.setState({ workspaceId: 'ws_b' })
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(lent)
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     await waitFor(() => expect(card()).toBeTruthy())
     const c = within(card())
     expect(c.getByText('Shared')).toBeTruthy()
@@ -144,7 +145,7 @@ describe('a space that uses a shared key', () => {
     useSession.setState({ workspaceId: 'ws_b' })
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(lent)
     const del = vi.spyOn(systemApi, 'deleteAiKey').mockResolvedValue(base())
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     await waitFor(() => expect(card()).toBeTruthy())
     fireEvent.click(within(card()).getByRole('button', { name: 'Stop using shared key' }))
     fireEvent.click(within(card()).getByRole('button', { name: 'Stop using it' }))
@@ -155,7 +156,7 @@ describe('a space that uses a shared key', () => {
   it('a member who isn’t an owner sees whose key it is and no way to change it', async () => {
     useSession.setState({ workspaceId: 'ws_b' })
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue({ ...lent, canEdit: false })
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     await waitFor(() => expect(card()).toBeTruthy())
     expect(within(card()).getByText('Shared')).toBeTruthy()
     expect(within(card()).queryByRole('button', { name: 'Stop using shared key' })).toBeNull()

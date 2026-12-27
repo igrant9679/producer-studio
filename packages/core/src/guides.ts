@@ -687,6 +687,32 @@ export const GUIDES: Guide[] = [
     },
   },
   {
+    id: 'own-ai-key',
+    title: 'Carry on with your own AI key',
+    summary: 'After the free trial: which AI company to choose, about what it costs, and each step to a key.',
+    pages: ['/ai-key', '/usage', '/settings'],
+    keywords: 'api key trial ends over used up billing credit spending limit cost price claude anthropic gemini openai openrouter provider pay',
+    start: { label: 'Set up your AI key', to: '/ai-key' },
+    steps: [
+      'Press **Set up your AI key** beside your trial’s line on Home, or in **Settings** → **AI**.',
+      'Read what you’ve used and what it cost. If you’d also like AI pictures, clips, dubbing or songs, tick them.',
+      'We name one AI company to go with. Press **See the other choices** to compare what the same work costs on each.',
+      'Follow the steps on their site: an account, some credit, a spending limit, and a key to copy.',
+      'Paste the key and press **Save and check**. Producer tries each thing you use with it and says if any wouldn’t work.',
+    ],
+    notes: [
+      'Your trial’s AI is used first. When it’s used up or the trial ends, Producer moves to your key by itself.',
+      'You pay the AI company directly, and only for what you use. The costs shown are estimates from their list prices.',
+      'A Claude Pro, ChatGPT Plus or Google AI plan doesn’t include a key’s use: that is paid separately.',
+      'Only an owner of a space can add its key. It is stored encrypted and never shown again.',
+    ],
+    ui: {
+      'Set up your AI key': 'shell/components/TrialLine.tsx',
+      'See the other choices': 'shell/pages/OwnKeyPage.tsx',
+      'Save and check': 'shell/pages/OwnKeyPage.tsx',
+    },
+  },
+  {
     id: 'report-problem',
     title: 'Tell us something isn’t working',
     summary: 'Say what happened, see exactly what is sent, and get an answer by email.',

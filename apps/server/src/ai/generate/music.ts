@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import { HttpError } from '../../http'
 import { CancelledError } from '../../jobs/worker'
 import { log } from '../../log'
+import { recordUse } from '../../services/metering'
 import { mapGeminiError } from '../gemini'
 import { type GenInteraction, GEMINI_MUSIC_MODELS, accountProblem, describeFile, genDeps, outFile, requireKey, tryModels, withoutKey } from './capabilities'
 
@@ -66,6 +67,7 @@ export async function generateMusic(o: { workspaceId: string; prompt: string; ou
     fs.writeFileSync(file, Buffer.from(value.data, 'base64'))
     const seconds = (await describeFile(file, o.signal)).duration ?? 0
     if (seconds < 5) throw new HttpError(502, 'server', `The song Google sent is ${seconds ? `${seconds.toFixed(1)} s long` : 'unreadable'}: not kept.`)
+    await recordUse(o.workspaceId, 'music')
     log.info('lyria: song made', { model: model.id, seconds: Math.round(seconds) })
     return { file, mime: value.mime, seconds, model: model.id }
   } catch (err) {

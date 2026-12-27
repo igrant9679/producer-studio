@@ -175,6 +175,8 @@ const DEVICE_ROUTES: Array<[string, RegExp]> = [
   // and a cloud space's membership, to read and (owners) to renew on the website (desktop/settings-proxy.ts, step 30b)
   ['GET', /^\/api\/workspaces\/[^/]+\/membership$/],
   ['POST', /^\/api\/workspaces\/[^/]+\/membership\/claim$/],
+  // and what a cloud space's AI was used for and cost, to read (desktop/settings-proxy.ts, step 43)
+  ['GET', /^\/api\/ai\/own-key$/],
   // and a problem report, which only the cloud's operators read (routes/problems.ts, step 42)
   ['POST', /^\/api\/problems$/],
   // and the media library, read-only and the same for everyone (services/media-library.ts, the library on a desktop)

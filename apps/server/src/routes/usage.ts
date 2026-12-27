@@ -66,6 +66,8 @@ usageRoutes.get('/', async (c) => {
   const clipKinds = new Map<string, { provider: string; model: string; clips: number; seconds: number }>()
   const people = new Map<string, { aiRequests: number; tokens: number; jobMs: number; clipSeconds: number }>()
   for (const r of rows) {
+    // the same requests again, by what they were for (step 43): not more of them
+    if (r.metric.startsWith('use.')) continue
     const n = Number(r.amount)
     const who = people.get(r.userId) ?? { aiRequests: 0, tokens: 0, jobMs: 0, clipSeconds: 0 }
     people.set(r.userId, who)

@@ -1035,6 +1035,8 @@ export interface SyncChanges {
 // Keys are stored server-side only (cloud: per workspace, AES-256-GCM; desktop: encrypted with the OS keystore key)
 // and never returned: responses carry `hasKey` and `keyLast4`. Desktop ignores `workspaceId`.
 // GET    /api/ai/settings?workspaceId=                        -> AiSettings            (viewer+)
+// GET    /api/ai/own-key?workspaceId=                         -> OwnKeyPlan            (viewer+; ownKey.ts)
+// POST   /api/ai/keys/:provider/check {workspaceId?, use}     -> KeyUseCheck           (owner; one tiny piece of work)
 // PUT    /api/ai/settings        AiSettingsUpdate             -> AiSettings            (owner)
 // PUT    /api/ai/keys/:provider  {workspaceId?, key}          -> AiKeyTestResult       (owner; stores, then tests)
 //        :provider is a StoredKeyProvider: openai, gemini, anthropic, or fal (media only: AI clips with Wan)

@@ -6,9 +6,9 @@ describe('estimated AI cost (A-18)', () => {
     expect(tokenRate('anthropic-api', 'claude-opus-5-5')).toEqual({ input: 4, output: 20 })
     expect(tokenRate('anthropic-key', 'claude-opus-5')).toEqual({ input: 5, output: 25 })
     expect(tokenRate('anthropic-key', 'claude-sonnet-5-5')).toEqual({ input: 2, output: 10 })
-    expect(tokenRate('openai', 'gpt-5.5')).toEqual({ input: 1.25, output: 10 })
+    expect(tokenRate('openai', 'gpt-5.5')).toEqual({ input: 5, output: 30 })
     // a model not listed falls back to the provider's own row
-    expect(tokenRate('gemini', 'gemini-pro-latest')).toEqual({ input: 1.25, output: 10 })
+    expect(tokenRate('gemini', 'gemini-3-pro')).toEqual({ input: 1.25, output: 10 })
     expect(tokenRate('somebody-else', 'x')).toBeUndefined()
   })
 

@@ -5,6 +5,9 @@
 // stays on this computer). Since step 27 also what is coming up in Publisher (step 24c): Publisher is connected to the
 // cloud space, so a linked desktop shows the cloud's answer; offline, or unlinked, there is nothing to show.
 import { Hono, type Context } from 'hono'
+import type { OwnKeyPlan } from '@producer/core'
+import { LOCAL_SCOPE } from '../ai/provider'
+import { keyMeta } from '../ai/store'
 import { type AppEnv, requireUser } from '../auth'
 import { log } from '../log'
 import { CloudError } from './cloud'
@@ -48,6 +51,19 @@ for (const sub of ['', '/search'] as const) {
     return (await fromCloud(c, `/api/footage${sub}${q}`)) ?? next()
   })
 }
+
+// what a cloud space used, and what its work would cost on each provider (step 43), is counted on the website; the keys
+// are this computer's own (AI keys never sync)
+desktopSettingsRoutes.get('/ai/own-key', async (c, next) => {
+  requireUser(c)
+  const ws = c.req.query('workspaceId') ?? ''
+  if (!ws || !cloud() || !((await kvGet<string[]>('cloudWorkspaces')) ?? []).includes(ws)) return next()
+  const res = await fromCloud(c, `/api/ai/own-key?workspaceId=${encodeURIComponent(ws)}`)
+  if (!res?.ok) return next()
+  const plan = (await res.json()) as OwnKeyPlan
+  const here = await keyMeta(LOCAL_SCOPE)
+  return c.json({ ...plan, canEdit: true, options: plan.options.map((o) => ({ ...o, hasKey: Boolean(here[o.provider]) })) } satisfies OwnKeyPlan)
+})
 
 // a cloud space's membership is the website's (step 30b): its plan and status, and an owner's renewal, come from there
 desktopSettingsRoutes.get('/workspaces/:id/membership', async (c, next) => {

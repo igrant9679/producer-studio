@@ -117,6 +117,19 @@ describe('the media library in the desktop app', () => {
     expect(p.job).toEqual({ what: 'Rendering export', error: 'No room on the disk' })
   })
 
+  it('says what a cloud space used as the website counts it, with this computer’s own keys (step 43)', async () => {
+    const spaceId = (await d.desk.json<Array<{ id: string }>>('GET', '/api/workspaces')).body[0].id
+    const r = await d.desk.json<Record<string, any>>('GET', `/api/ai/own-key?workspaceId=${spaceId}`)
+    expect(r.status, JSON.stringify(r.body)).toBe(200)
+    expect(r.body).toMatchObject({ workspaceId: spaceId, canEdit: true, videos: 0 })
+    expect(r.body.options.map((o: any) => [o.provider, o.hasKey])).toEqual([['anthropic', false], ['gemini', false], ['openai', false], ['openrouter', false]])
+    const { deviceMayUse } = await import('../auth')
+    expect(deviceMayUse('GET', '/api/ai/own-key')).toBe(true)
+    // never the website's keys
+    expect(deviceMayUse('PUT', '/api/ai/keys/anthropic')).toBe(false)
+    expect(deviceMayUse('POST', '/api/ai/keys/anthropic/check')).toBe(false)
+  })
+
   it('lists nothing again after unlinking', async () => {
     expect((await d.desk.json('POST', '/api/sync/unlink')).status).toBe(200)
     const music = await d.desk.json<Array<{ ready: boolean }>>('GET', '/api/music')

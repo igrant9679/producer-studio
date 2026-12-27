@@ -127,7 +127,7 @@ describe('the notices (31c)', () => {
     const ai = sent.filter((s) => s.to === m.email)
     expect(ai.map((s) => s.subject)).toEqual(['Your Producer Studio free trial has used most of its AI'])
     expect(ai[0].text).toContain('has used $8.00 of its $10.00 of AI')
-    expect(ai[0].text).toContain('https://producer.example/settings#ai')
+    expect(ai[0].text).toContain('https://producer.example/ai-key')
     expect(ai[0].text).toContain('https://www.meyousocial.com/join/')
     await sweepMembershipNotices()
     expect(sent.filter((s) => s.to === m.email)).toHaveLength(1)

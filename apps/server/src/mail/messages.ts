@@ -138,7 +138,7 @@ export const reviewMail = (o: { to: string; name: string; space: string; project
 const money = (n: number) => `$${n.toFixed(2)}`
 
 /** A free trial that has used most of its AI, or has three days left. */
-export const trialNoticeMail = (o: { to: string; space: string; why: 'ai' | 'days'; usedUsd: number; limitUsd: number; endsAt: number; settingsUrl: string; membershipUrl: string }) =>
+export const trialNoticeMail = (o: { to: string; space: string; why: 'ai' | 'days'; usedUsd: number; limitUsd: number; endsAt: number; keyUrl: string; used?: string; membershipUrl: string }) =>
   compose({
     to: o.to,
     space: o.space,
@@ -148,10 +148,12 @@ export const trialNoticeMail = (o: { to: string; space: string; why: 'ai' | 'day
       o.why === 'ai'
         ? `The free trial in “${o.space}” has used ${money(o.usedUsd)} of its ${money(o.limitUsd)} of AI. Once it’s all used, the AI stops until you add your own AI key; everything that doesn’t need the AI keeps working.`
         : `The free trial in “${o.space}” ends on ${mailDate(o.endsAt)}.`,
-      'After the trial your membership carries on with your own AI key: add it in Settings → AI, and the AI goes on straight away. Everything you made stays where it is.',
+      ...(o.used ? [o.used] : []),
+      'After the trial your membership carries on with your own AI key, paid straight to the AI company. We’ll show you which one suits what you’ve made, about what it costs, and each step. You can do it now: your trial’s AI is used up first.',
+      'Everything you made stays where it is.',
       `Your membership: ${o.membershipUrl}`,
     ],
-    button: { label: 'Add your AI key', url: o.settingsUrl },
+    button: { label: 'Set up your AI key', url: o.keyUrl },
     foot: 'You get this because you own this space. It’s sent once.',
   })
 

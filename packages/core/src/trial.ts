@@ -67,20 +67,20 @@ export function trialLine(t: TrialInfo, now = Date.now()): { stage: TrialStage; 
     return {
       stage,
       text: `Your free trial ended on ${trialDay(t.endsAt)}.`,
-      next: 'Everything you made is here and keeps working. The server’s AI has stopped, as it does for every membership after the trial: add your own AI key in Settings → AI to keep using the AI.',
+      next: 'Everything you made is here and keeps working. The server’s AI has stopped, as it does for every membership after the trial: set up your own AI key to keep using the AI.',
     }
   if (stage === 'aiUsed')
     return {
       stage,
       text: `Your free trial has used its ${money(t.limitUsd)} of AI, with ${days(d)} left.`,
-      next: 'Add your own AI key in Settings → AI to keep going: everything that doesn’t need the AI keeps working.',
+      next: 'Set up your own AI key to keep going: everything that doesn’t need the AI keeps working.',
     }
   const text = left == null ? `Free trial: ${days(d)} left` : `Free trial: ${days(d)} and ${money(left)} of AI left`
   if (stage === 'near')
     return {
       stage,
       text,
-      next: `When it ends on ${trialDay(t.endsAt)}, your membership carries on with your own AI key: add it in Settings → AI.`,
+      next: `When it ends on ${trialDay(t.endsAt)}, your membership carries on with your own AI key. You can set it up now: your trial’s AI is used up first.`,
     }
   return { stage, text }
 }

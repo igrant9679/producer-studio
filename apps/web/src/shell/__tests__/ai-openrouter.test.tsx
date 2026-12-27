@@ -6,6 +6,7 @@ import type { AiSettings, OpenRouterModel, PlatformAiSettings } from '@producer/
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { opsApi } from '../../lib/opsApi'
 import { useSession } from '../../lib/session'
+import { MemoryRouter } from 'react-router-dom'
 import { AiProviders } from '../pages/AiProviders'
 import { systemApi, useSystem } from '../system'
 
@@ -43,7 +44,7 @@ describe('the OpenRouter card', () => {
   it('lists OpenRouter’s models that answer in shape, with prices, searchable; saving one saves it for OpenRouter', async () => {
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(base({ providers: { openrouter: { model: '', hasKey: true, keyLast4: 'abcd', valid: true, models: ['anthropic/claude-sonnet-5.5'] } } }))
     const save = vi.spyOn(systemApi, 'saveAiSettings').mockResolvedValue(base({ providers: { openrouter: { model: 'openai/gpt-5.5', hasKey: true, valid: true } } }))
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     const card = await screen.findByLabelText('OpenRouter')
     const select = await waitFor(() => {
       const s = within(card).getByLabelText('Model') as HTMLSelectElement
@@ -64,14 +65,14 @@ describe('the OpenRouter card', () => {
 
   it('says when a picked model can’t look at pictures', async () => {
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(base({ providers: { openrouter: { model: 'meta/llama-text', hasKey: true, valid: true } } }))
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     expect(await screen.findByText(/This model can’t look at pictures/)).toBeTruthy()
   })
 
   it('without a key of its own, the space can choose OpenRouter on the server’s key', async () => {
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(base({ openrouterShared: { available: true, detail: 'OpenRouter · Producer Studio’s key', model: 'anthropic/claude-sonnet-5.5' } }))
     const save = vi.spyOn(systemApi, 'saveAiSettings').mockResolvedValue(base({ defaultProvider: 'openrouter' }))
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     expect(await screen.findByText(/Without a key of your own, OpenRouter runs on Producer Studio’s key/)).toBeTruthy()
     const def = screen.getByLabelText('Default AI provider') as HTMLSelectElement
     expect([...def.options].map((o) => o.textContent)).toContain('OpenRouter (Producer Studio’s key) · anthropic/claude-sonnet-5.5')
@@ -81,7 +82,7 @@ describe('the OpenRouter card', () => {
 
   it('no shared key and no key of its own: OpenRouter isn’t a choice', async () => {
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(base())
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     await screen.findByLabelText('OpenRouter')
     const def = screen.getByLabelText('Default AI provider') as HTMLSelectElement
     expect([...def.options].some((o) => o.value === 'openrouter')).toBe(false)

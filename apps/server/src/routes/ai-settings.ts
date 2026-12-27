@@ -4,11 +4,13 @@
 // between spaces they own.
 import { Hono, type Context } from 'hono'
 import * as z from 'zod/v4'
+import { AI_USES } from '@producer/core'
 import type { AiKeyProvider, AiKeyTestResult, OpenRouterModelsResponse, Role, StoredKeyProvider } from '@producer/core'
 import { type AppEnv, requireUser } from '../auth'
 import { audit } from '../services/audit'
 import { ctx } from '../context'
 import { HttpError, body, invalid, memberRole, notFound, requireRole } from '../http'
+import { limitKeyChecks } from '../limits'
 import { checkKeyShape, testKey } from '../ai/keys'
 import { PROVIDER_LABEL } from '../ai/common'
 import { builtinProvider, describeSettings } from '../ai/resolve'
@@ -88,6 +90,15 @@ aiSettingsRoutes.get('/openrouter/models', async (c) => {
 aiSettingsRoutes.get('/settings', async (c) => {
   const { scope, canEdit } = await access(c, c.req.query('workspaceId') || undefined, 'viewer')
   return c.json(await describeSettings(scope, canEdit))
+})
+
+/** What the space used and what its own key would cost (step 43, the page /ai-key). Members read it. */
+aiSettingsRoutes.get('/own-key', async (c) => {
+  const workspaceId = c.req.query('workspaceId') || undefined
+  const { scope, canEdit } = await access(c, workspaceId, 'viewer')
+  if (workspaceId && !cloud()) await requireRole(requireUser(c).id, workspaceId, 'viewer')
+  const { ownKeyPlan } = await import('../services/ownKey')
+  return c.json(await ownKeyPlan(scope, workspaceId, canEdit))
 })
 
 aiSettingsRoutes.put('/settings', async (c) => {
@@ -221,6 +232,17 @@ aiSettingsRoutes.delete('/keys/:provider/shares/:to', async (c) => {
   await saveDoc(to, forgetProvider(await loadDoc(to), provider))
   await auditShare(c, 'ai.key.unshared', scope, to, provider)
   return c.json(await describeSettings(scope, canEdit))
+})
+
+/** One kind of work tried on the stored key; the page asks for each thing the member uses, one request apiece. */
+aiSettingsRoutes.post('/keys/:provider/check', async (c) => {
+  const provider = providerParam(c)
+  if (isMediaKey(provider)) throw invalid('Only a writing key can be checked this way')
+  const b = await body(c, z.object({ workspaceId: z.string().max(100).optional(), use: z.enum(AI_USES) }))
+  const { scope } = await ownerOnly(c, b.workspaceId)
+  await limitKeyChecks(requireUser(c).id)
+  const { checkKeyFor } = await import('../services/ownKey')
+  return c.json(await checkKeyFor(scope, provider, b.use))
 })
 
 aiSettingsRoutes.post('/keys/:provider/test', async (c) => {

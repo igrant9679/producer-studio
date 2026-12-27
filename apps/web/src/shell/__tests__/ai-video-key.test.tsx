@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import type { AiKeyTestResult, AiSettings } from '@producer/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSession } from '../../lib/session'
+import { MemoryRouter } from 'react-router-dom'
 import { AiProviders } from '../pages/AiProviders'
 import { systemApi, useSystem } from '../system'
 
@@ -38,7 +39,7 @@ describe('the fal.ai key card', () => {
   it('saves and tests a key for the space, then shows what a clip costs; no model to pick', async () => {
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(base())
     const save = vi.spyOn(systemApi, 'saveAiKey').mockResolvedValue({ ok: true, models: [], detail: `✓ valid · ${PRICE}`, price: PRICE, settings: withFal() } satisfies AiKeyTestResult)
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     await waitFor(() => expect(card()).toBeTruthy())
     const c = within(card())
     expect(c.queryByLabelText('Model')).toBeNull()
@@ -53,7 +54,7 @@ describe('the fal.ai key card', () => {
 
   it('a stored key that fails its test says why', async () => {
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(base({ media: { fal: { hasKey: true, keyLast4: 'cdef', valid: false, error: 'fal.ai didn’t accept this key.' } } }))
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     expect(await within(await screen.findByLabelText('fal.ai (Wan video clips)')).findByText('fal.ai didn’t accept this key.')).toBeTruthy()
   })
 })
@@ -61,7 +62,7 @@ describe('the fal.ai key card', () => {
 describe('who makes AI clips', () => {
   it('is only asked when Gemini and fal.ai keys are both stored', async () => {
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(withFal())
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     await waitFor(() => expect(card()).toBeTruthy())
     expect(screen.queryByLabelText('AI video clips provider')).toBeNull()
     // fal alone makes the clips
@@ -71,7 +72,7 @@ describe('who makes AI clips', () => {
   it('choosing Wan saves it for the space and marks the fal.ai key in use', async () => {
     vi.spyOn(systemApi, 'aiSettings').mockResolvedValue(withFal({ providers: { gemini } }))
     const save = vi.spyOn(systemApi, 'saveAiSettings').mockResolvedValue(withFal({ providers: { gemini }, videoProvider: 'fal' }))
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     const select = (await screen.findByLabelText('AI video clips provider')) as HTMLSelectElement
     expect(select.value).toBe('')
     // automatic: Gemini first

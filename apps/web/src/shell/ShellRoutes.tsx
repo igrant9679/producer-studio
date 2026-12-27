@@ -31,6 +31,7 @@ const pages = {
   usage: () => import('./pages/UsagePage'),
   jobs: () => import('./pages/JobsPage'),
   settings: () => import('./pages/SettingsPage'),
+  'ai-key': () => import('./pages/OwnKeyPage'),
   invite: () => import('./pages/InvitePage'),
   account: () => import('./pages/AccountPage'),
 }
@@ -61,6 +62,7 @@ const OperatorPage = lazy(pages.operator)
 const UsagePage = lazy(pages.usage)
 const JobsPage = lazy(pages.jobs)
 const SettingsPage = lazy(pages.settings)
+const OwnKeyPage = lazy(pages['ai-key'])
 const InvitePage = lazy(pages.invite)
 const AccountPage = lazy(pages.account)
 const NotFound = lazy(() => import('./pages/NotFound'))
@@ -146,6 +148,7 @@ export function ShellRoutes() {
             <Route path="usage" element={<UsagePage />} />
             <Route path="jobs" element={<JobsPage />} />
             <Route path="settings" element={<SettingsPage />} />
+            <Route path="ai-key" element={<OwnKeyPage />} />
             <Route path="invite/:token" element={<InvitePage />} />
             <Route path="account" element={<AccountPage />} />
             <Route path="*" element={<NotFound />} />

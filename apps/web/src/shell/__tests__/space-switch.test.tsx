@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import { useSession } from '../../lib/session'
 import { CORE_VOICES, useVoices } from '../components/VoiceCard'
+import { MemoryRouter } from 'react-router-dom'
 import { AiProviders } from '../pages/AiProviders'
 import { uploadFiles, uploadsIn, useUploads } from '../stores'
 import { systemApi } from '../system'
@@ -97,7 +98,7 @@ describe('AI settings after a space switch', () => {
       effective: { writer: eff, script: eff, assistant: eff, animation: eff },
     }
     vi.spyOn(systemApi, 'aiSettings').mockImplementation(async (ws) => (ws === a.id ? settings : Promise.reject(new Error('offline'))))
-    render(<AiProviders desktop={false} renderBuiltin={() => null} />)
+    render(<AiProviders desktop={false} renderBuiltin={() => null} />, { wrapper: MemoryRouter })
     await waitFor(() => expect(screen.getAllByText(/OpenAI/).length).toBeGreaterThan(0))
     expect(screen.queryByText(/Couldn’t load AI settings/)).toBeNull()
     switchTo(b)
