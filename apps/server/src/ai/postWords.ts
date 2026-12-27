@@ -51,7 +51,7 @@ export const POST_SYSTEM = `You write what goes with a finished video when it is
 Titles (exactly three, all different, so YouTube can test them against each other):
 - each at most ${POST_LIMITS.youtube.title} characters, and give the line it is built on (its number);
 - make each a different kind: a clear promise, a question, a surprising fact or number from the video;
-- never a number, claim or promise the speaker didn't make; no clickbait the video doesn't pay off; no quotes around them.
+- never a number, claim or promise the speaker didn't make: if they say they started something, don't write that they "never stopped"; don't make one thing the cause of another unless they do; no clickbait the video doesn't pay off; no quotes around them.
 
 Description: two or three short paragraphs. The first two lines must stand on their own: they show above "more". Plain sentences, no headings, no chapters, no hashtags, no links you invent.
 
@@ -63,6 +63,8 @@ Captions: one each for ${POST_PLATFORMS.filter((p) => p !== 'youtube').map((p) =
 - TikTok: one or two short lines that make someone watch;
 - Instagram Reels: a strong first line, then two or three short lines;
 - LinkedIn: a short professional post of three to five sentences: the point of the video and why it matters to someone's work.
+
+Everywhere, the description and captions too: only what the speaker says, no stronger than they say it. Nothing "started it all", "changed everything" or "led to" something else unless they say so.
 
 Write in the speaker's own voice and language. Every number you write must be one the speaker says.`
 
