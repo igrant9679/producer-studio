@@ -132,8 +132,50 @@ function givenUp(a: Line, b: Line, next: Line | undefined): boolean {
   return !next || /^["“‘(]*\p{Lu}/u.test(next.text)
 }
 
+/** A run of this many words said again word for word is the same line, wherever the pauses fall. */
+const LONG_RUN = 7
+/** The longest false start looked for inside one breath (words). */
+const LONGEST_RESTART = 30
+/** A second go that ends within this many words of leaving the first is a line said a little differently, not one given up. */
+const SHORT_END = 8
+
+const sentenceEnd = (w: TranscriptWord | undefined) => !!w && /[.?!]["”’)]*$/.test(w.w)
+
 /**
- * The repeated lines of a stretch of words. Restarts: the same two to six words said twice in a row inside one
+ * A sentence begun again word for word, where the lines (words split at pauses) don't show it: a second go is given
+ * up and runs straight on into something new ("… and I come from a more raw, I think we'll work together great …"), or
+ * a pause in the first go breaks it up. By lines, the cut took what came after the second go, or the rest of the first
+ * without saying so: words said only once (found by the scoring on 26 Dec 2026). Each go's first and last word, and
+ * whether it was given up; null where the lines do show it.
+ */
+function longRepeat(words: TranscriptWord[], tokens: string[], a: number, lineAt: number[]): Array<{ from: number; to: number; givenUp: boolean }> | null {
+  // the first go is one sentence, and the next starts right after it
+  let b = a
+  while (b < words.length && !sentenceEnd(words[b])) b++
+  b++
+  const goes = [{ from: a, to: b - 1, givenUp: false }]
+  let hidden = lineAt[a] !== lineAt[b - 1]
+  for (let at = b; at < words.length && words[at].start - words[goes[goes.length - 1].from].start <= LOOK_AHEAD_S + 10; ) {
+    let k = 0
+    while (a + k < b && at + k < tokens.length && tokens[a + k] && tokens[a + k] === tokens[at + k]) k++
+    if (k < LONG_RUN) break
+    const left = tokens.slice(a + k, b).filter(Boolean)
+    const last = at + k - 1
+    let end = last
+    while (end < words.length - 1 && !sentenceEnd(words[end])) end++
+    const rest = tokens.slice(last + 1, end + 1).filter(Boolean)
+    // stopped at the end of a sentence, or said to its end in other words: a take like the first
+    const finished = rest.length <= SHORT_END || left.length < 3 || lcs(left, rest.slice(0, left.length + 3)) / left.length >= 0.4
+    if (!finished) hidden = true
+    goes.push({ from: at, to: finished ? end : last, givenUp: !finished })
+    if (!finished) break
+    at = end + 1
+  }
+  return hidden && goes.length > 1 ? goes : null
+}
+
+/**
+ * The repeated lines of a stretch of words. Restarts: the same two to thirty words said twice in a row inside one
  * line ("so by this point, so by this point in time"). Retakes: a line said again within the next few lines.
  */
 export function findRepeats(words: TranscriptWord[]): RepeatGroup[] {
@@ -141,7 +183,7 @@ export function findRepeats(words: TranscriptWord[]): RepeatGroup[] {
   const groups: RepeatGroup[] = []
   const used = new Set<number>()
   // restarts: an n-gram followed at once (or after up to two stray words) by the same n-gram
-  for (let n = 6; n >= 2; n--) {
+  for (let n = Math.min(LONGEST_RESTART, Math.floor(tokens.length / 2)); n >= 2; n--) {
     for (let a = 0; a + 2 * n <= tokens.length; a++) {
       if ([...Array(n).keys()].some((k) => used.has(a + k) || !tokens[a + k])) continue
       for (let skip = 0; skip <= 2; skip++) {
@@ -163,6 +205,20 @@ export function findRepeats(words: TranscriptWord[]): RepeatGroup[] {
   // retakes: whole lines said again, chained (take 1, take 2, take 3 of one line)
   const lines = linesOf(words)
   const inGroup = new Set<number>()
+  const lineAt = lines.flatMap((l, k) => Array<number>(l.last - l.first + 1).fill(k))
+  for (let a = 0; a < words.length; a++) {
+    if (used.has(a) || inGroup.has(lineAt[a]) || (a > 0 && !sentenceEnd(words[a - 1]) && lineAt[a - 1] === lineAt[a])) continue
+    const goes = longRepeat(words, tokens, a, lineAt)
+    if (!goes || goes.some((g) => [...Array(g.to - g.from + 1).keys()].some((k) => used.has(g.from + k)))) continue
+    groups.push({
+      id: `retake-${Math.round(words[a].start * 1000)}`,
+      kind: 'retake',
+      takes: goes.map((g) => ({ start: r3(words[g.from].start), end: r3(words[g.to].end), text: words.slice(g.from, g.to + 1).map((w) => w.w).join(' ').trim() })),
+      // the last one that was finished
+      keep: goes.length - 1 - [...goes].reverse().findIndex((g) => !g.givenUp),
+    })
+    for (let k = lineAt[a]; k <= lineAt[goes[goes.length - 1].to]; k++) inGroup.add(k)
+  }
   for (let i = 0; i < lines.length; i++) {
     if (inGroup.has(i)) continue
     const chain = [i]

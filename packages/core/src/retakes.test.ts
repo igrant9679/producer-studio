@@ -58,6 +58,39 @@ describe('finding what to cut', () => {
     expect(findRepeats(again).map((g) => [g.takes.length, g.keep])).toEqual([[3, 2]])
   })
 
+  // found by the scoring (step 44): real recordings with lines said again at known places
+  const left = (words: TranscriptWord[], plan = buildCutPlan(transcriptOf(words), clip(words))) => words.filter((w) => !plan.cuts.some((c) => c.on && c.kind !== 'pause' && c.start <= w.start + 0.01 && c.end >= w.end - 0.01)).map((w) => w.w).join(' ')
+
+  it('a long line said again in one breath is a restart too', () => {
+    const words = said('And then freshman year of college actually I took a very good class on and then freshman year of college actually I took a very good class on different issues.')
+    expect(left(words)).toBe('and then freshman year of college actually I took a very good class on different issues.')
+  })
+
+  it('a second go that runs straight on into something new: only the go is cut, never the words said once', () => {
+    const words = said('They all have a military background and I come from a more raw technical background and they go well together. |0.2 They all have a military background and I come from a more raw, I think we will work together great and I hope to be the one who really is that expert.')
+    const plan = buildCutPlan(transcriptOf(words), clip(words))
+    expect(plan.groups.map((g) => [g.takes.length, g.keep, g.takes[1].text])).toEqual([[2, 0, 'They all have a military background and I come from a more raw,']])
+    expect(left(words)).toBe('They all have a military background and I come from a more raw technical background and they go well together. I think we will work together great and I hope to be the one who really is that expert.')
+    // the AI may still keep the second: then the first goes, all of it named
+    const other = buildCutPlan(transcriptOf(words), clip(words), { decisions: { [plan.groups[0].id]: { keep: 1 } } })
+    expect(other.cuts.find((c) => c.kind === 'retake')!.text).toMatch(/go well together\.$/)
+  })
+
+  it('a pause inside the first take: the cut names every word it takes, and a third take is seen', () => {
+    const first = 'I am also the |0.5 science lead, so I help to share the data that we get with the public.'
+    const two = said(`${first} |0.6 I am also the science lead, so I help to share the data.`)
+    const plan = buildCutPlan(transcriptOf(two), clip(two))
+    expect(plan.groups.map((g) => g.takes.map((t) => t.text))).toEqual([['I am also the science lead, so I help to share the data that we get with the public.', 'I am also the science lead, so I help to share the data.']])
+    const three = said(`${first} |0.6 I am also the science lead, so I help to share the data. |0.6 I am also the science lead, so I help to share the data that we get with everyone. |0.6 We grew.`)
+    expect(findRepeats(three).map((g) => [g.takes.length, g.keep])).toEqual([[3, 2]])
+    expect(left(three)).toBe('I am also the science lead, so I help to share the data that we get with everyone. We grew.')
+  })
+
+  it('a refrain that ends another way is two takes, for the AI to choose between', () => {
+    const words = said('We launched in the spring with a very small team of three people. |0.8 We launched in the spring with a very small team of good friends.')
+    expect(findRepeats(words).map((g) => [g.takes.length, g.keep])).toEqual([[2, 1]])
+  })
+
   it('lines that only begin alike are not a go that was given up', () => {
     const groups = (s: string) => findRepeats(said(s)).length
     // the sentence goes on after a breath
