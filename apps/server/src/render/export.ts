@@ -758,6 +758,21 @@ export function pieceSlots(o: { cpus: number; share: number }): { slots: number;
   return { slots: Math.max(1, Math.min(8, Math.floor(o.cpus / Math.max(1, o.share) / threads))), threads }
 }
 
+/**
+ * Why an export in parts was given up, in words an operator can act on. It is kept with the export and goes into the morning
+ * report, so it never quotes a command or a file: the server's log has the whole error.
+ */
+export function partsFailure(err: unknown): string {
+  const said = err instanceof Error ? err.message : String(err)
+  const counted = /^(\d+) pictures drawn of (\d+)$/.exec(said) ?? /^(?:piece \d+ \(\w+\)|the joined video) has \d+ frames of \d+$/.exec(said)
+  if (counted) return said
+  if (/stood still|stopped partway/i.test(said)) return 'something stood still twice while it drew'
+  if (/thread_encoder_init|resource temporarily unavailable|pthread_create|EAGAIN/i.test(said)) return 'the server was short of threads'
+  if (/no space left|ENOSPC/i.test(said)) return 'the server’s disk was full'
+  if (/^ffmpeg\b/i.test(said)) return 'ffmpeg failed'
+  return 'the server’s log says why'
+}
+
 /** The export the way it always was: every frame drawn by the browser. */
 async function renderWhole(jc: JobContext, steps: RenderSteps, project: Project, workspaceId: string, dir: string, plan: ReturnType<typeof renderPlan>, share: number, stuck?: () => void): Promise<{ raw: string; duration: number }> {
   const tgt = plan.size
@@ -829,7 +844,7 @@ export async function exportRender(jc: JobContext, steps: RenderSteps = STEPS): 
       } catch (err) {
         if (jc.signal.aborted || err instanceof CancelledError) throw err
         log.warn('export in parts failed; it is made whole', { jobId: jc.job.id, err })
-        how = { how: 'whole', fellBack: true }
+        how = { how: 'whole', fellBack: true, why: partsFailure(err) }
       }
       if (!made) fs.rmSync(at, { recursive: true, force: true, maxRetries: 3 })
     }

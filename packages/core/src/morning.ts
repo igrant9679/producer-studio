@@ -16,13 +16,15 @@ export interface ExportMade {
   kept?: number
   /** It was tried in parts first and that failed. */
   fellBack?: boolean
+  /** Why, in a few words (the server's log has the rest). */
+  why?: string
   /** Times something stood still while it drew and was stopped and started again. */
   frozen?: number
 }
 
 /** "made in parts, 3 of 12 pieces reused; one part froze and was made again" */
 export function exportMadeLine(m: ExportMade): string {
-  const how = m.how === 'parts' ? `made in parts${m.pieces ? `, ${m.kept ?? 0} of ${m.pieces} ${m.pieces === 1 ? 'piece' : 'pieces'} reused` : ''}` : m.fellBack ? 'making it in parts failed, so it was made whole' : 'made whole'
+  const how = m.how === 'parts' ? `made in parts${m.pieces ? `, ${m.kept ?? 0} of ${m.pieces} ${m.pieces === 1 ? 'piece' : 'pieces'} reused` : ''}` : m.fellBack ? `making it in parts failed, so it was made whole${m.why ? `: ${m.why}` : ''}` : 'made whole'
   return m.frozen ? `${how}; it froze ${m.frozen === 1 ? 'once' : `${m.frozen} times`} and carried on by itself` : how
 }
 

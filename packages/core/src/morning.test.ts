@@ -68,6 +68,7 @@ describe('what it says', () => {
     expect(muchSlower(282_000, [60_000, 70_000])).toBeNull()
     expect(muchSlower(20_000, [5000, 5000, 5000])).toBeNull()
     expect(exportMadeLine({ how: 'whole', fellBack: true })).toBe('making it in parts failed, so it was made whole')
+    expect(exportMadeLine({ how: 'whole', fellBack: true, why: '240 pictures drawn of 239' })).toBe('making it in parts failed, so it was made whole: 240 pictures drawn of 239')
     expect(exportMadeLine({ how: 'whole' })).toBe('made whole')
   })
 

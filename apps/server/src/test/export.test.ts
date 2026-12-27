@@ -12,7 +12,7 @@ import { cancelJob, enqueue, getJob, onCancel } from '../jobs/queue'
 import { CancelledError, inlineContext } from '../jobs/worker'
 import { ffmpeg } from '../media/proc'
 import { probe, processAsset } from '../media/process'
-import { type RenderSteps, exportRender, lintComposition, parseRenderProgress, prepareRenderDir, renderArgs, renderWorkers, targetSize } from '../render/export'
+import { type RenderSteps, exportRender, lintComposition, parseRenderProgress, partsFailure, prepareRenderDir, renderArgs, renderWorkers, targetSize } from '../render/export'
 import { createAssetFromFile } from '../services/assets'
 import { type Client, claimJob, setup, signup } from './helpers'
 
@@ -237,6 +237,18 @@ describe('saving an export (PIP-28, PIP-2)', () => {
     expect(await getJob(id)).toMatchObject({ status: 'done', result: r })
   })
 
+  it('says why making it in parts failed, without quoting a command or a file', () => {
+    const why = (m: string) => partsFailure(new Error(m))
+    // as they came on the live site, 21 to 27 Dec 2026
+    expect(why('240 pictures drawn of 239')).toBe('240 pictures drawn of 239')
+    expect(why('piece 3 (video) has 58 frames of 60')).toBe('piece 3 (video) has 58 frames of 60')
+    expect(why('ffmpeg failed (exit 1/1): [mjpeg @ 0x56351e316900] ff_frame_thread_encoder_init failed Error initializing output stream 0:0')).toBe('the server was short of threads')
+    expect(why('ffmpeg failed (exit 1): [auto_scale_0 @ 0x558f84bd9f40] Failed to configure output pad | Failed to inject frame into filter network: Resource temporarily unavailable')).toBe('the server was short of threads')
+    expect(why('ffmpeg stood still at frame 12 of a piece, 2 times')).toBe('something stood still twice while it drew')
+    expect(why('ffmpeg failed (exit 1): /data/renders/j_1/Client name.mp4: Invalid data found')).toBe('ffmpeg failed')
+    expect(why('ENOENT: no such file, open /data/renders/j_1/x')).toBe('the server’s log says why')
+  })
+
   it('an export made in parts is saved as it is; one whose parts fail is made whole (step 21)', async () => {
     // the parts' video is the clip itself
     let rendered = 0
@@ -261,7 +273,7 @@ describe('saving an export (PIP-28, PIP-2)', () => {
     // a part that fails: the browser makes it all, as it always did
     const b = await start()
     const whole = (await exportRender(b.jc, { ...inParts, parts: async () => Promise.reject(new Error('ffmpeg went wrong')) })) as ExportResult
-    expect(whole.made).toEqual({ how: 'whole', fellBack: true })
+    expect(whole.made).toEqual({ how: 'whole', fellBack: true, why: 'ffmpeg failed' })
     b.off()
     expect(rendered).toBe(1)
     expect(await exportsOf(b.id)).toHaveLength(1)
