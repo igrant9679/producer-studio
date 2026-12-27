@@ -1238,6 +1238,12 @@ the person in on `/connect` instead of taking a key. All of it: `docs/integratio
   noise; the limit is 2.5), no step at any join, the sound's correlation above 0.99; in Debian 0.82. Each is in
   `src/test/parts-export.real.test.ts` (REAL_RENDER=1), also run in Debian bookworm's image with its ffmpeg 5.1 by
   `.github/workflows/exports-in-parts.yml`. WebM and GIF are made whole.
+  **27 Dec 2026**: 17 exports of the week before had been made whole after their parts failed, found in Railway's log.
+  Fourteen drew a picture too many ("240 pictures drawn of 239"): the page's length was rounded up at the fourth decimal
+  for a third of all counts (3k + 2), and HyperFrames draws every frame a length reaches into, so it is now written a
+  hundredth of a frame short (`framesLength` in `core/compile.ts`). Three were ffmpegs refused their threads: each sizes
+  its pools for the 48 cores the container reports. The JPEG reader of a piece, stills, reversed clips, covers and colour
+  copies now get a few (`fewThreads` in `media/proc.ts`), as the frame extractions already did (`hf-ffmpeg.mjs`).
 - **A trial member's first ten minutes** (roadmap step 31, 19 Dec 2026; migration v41 `membership_notices`). What a
   new member from the website meets, and what they are told, in five parts:
   - *The first screen* (31a): a new space's Home asks what the person came to do, with four ways in (core

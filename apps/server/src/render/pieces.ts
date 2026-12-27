@@ -8,7 +8,7 @@ import { childEnv } from '../child-env'
 import { ctx } from '../context'
 import { CancelledError } from '../jobs/worker'
 import { log } from '../log'
-import { killTree, run, runOk } from '../media/proc'
+import { fewThreads, killTree, run, runOk } from '../media/proc'
 import { engineFfmpeg } from './export'
 
 type Quality = ExportRequest['quality']
@@ -202,7 +202,7 @@ export function pieceCommands(piece: DrawnPiece, o: PieceOptions): PiecePlan {
     read = [
       ...(o.threads ? ['-threads', String(o.threads), '-filter_threads', String(o.threads)] : []), ...(from > 0 ? ['-ss', from.toFixed(6)] : []), '-i', s.file, '-map', '0:v:0', '-an',
       '-vf', [...s.colours, `fps=${o.fps}`, `tpad=stop_mode=clone:stop=${count}`].join(','),
-      '-frames:v', String(count), '-q:v', '2', '-c:v', 'mjpeg', '-f', 'image2pipe', '-',
+      '-frames:v', String(count), '-q:v', '2', '-c:v', 'mjpeg', ...(o.threads ? ['-threads', String(o.threads)] : []), '-f', 'image2pipe', '-',
     ]
     inputs.push(...one, '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(o.fps), '-i', '-')
     const rects = piece.rects.map((r) => ({ x: r.x * o.scale, y: r.y * o.scale, w: r.w * o.scale, h: r.h * o.scale }))
@@ -343,7 +343,7 @@ export async function countFrames(file: string, signal?: AbortSignal): Promise<n
 
 /** A picture with nothing on it, the size of the others: ffmpeg starts its filters again when a size changes. */
 export async function blankPicture(file: string, size: { w: number; h: number }, signal?: AbortSignal): Promise<void> {
-  await engineRun(['-f', 'lavfi', '-i', `color=c=black@0:s=${size.w}x${size.h}:r=1:d=1,format=rgba`, '-frames:v', '1', file], { signal })
+  await engineRun(fewThreads(['-f', 'lavfi', '-i', `color=c=black@0:s=${size.w}x${size.h}:r=1:d=1,format=rgba`, '-frames:v', '1', file], 1), { signal })
 }
 
 // ---------- does this ffmpeg do it right ----------
@@ -380,15 +380,15 @@ export async function checkPieces(dir: string): Promise<string | undefined> {
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
   try {
-    await engineRun(['-f', 'lavfi', '-i', `testsrc2=s=320x180:r=${fps}:d=1`, '-frames:v', '24', '-vf', 'gblur=sigma=4,format=yuv420p', '-c:v', 'libx264', '-crf', '8', '-colorspace', 'smpte170m', path.join(dir, 'in.mp4')])
-    await engineRun(['-f', 'lavfi', '-i', 'color=c=white:s=320x180:r=1:d=1,format=rgba', '-frames:v', '1', path.join(dir, 'white.png')])
+    await engineRun(fewThreads(['-f', 'lavfi', '-i', `testsrc2=s=320x180:r=${fps}:d=1`, '-frames:v', '24', '-vf', 'gblur=sigma=4,format=yuv420p', '-c:v', 'libx264', '-crf', '8', '-colorspace', 'smpte170m', path.join(dir, 'in.mp4')]))
+    await engineRun(fewThreads(['-f', 'lavfi', '-i', 'color=c=white:s=320x180:r=1:d=1,format=rgba', '-frames:v', '1', path.join(dir, 'white.png')], 1))
     await blankPicture(path.join(dir, 'none.png'), size)
     fs.writeFileSync(path.join(dir, 'same.cube'), colourCube({ css: '', mix: 1 }, undefined, 17))
     const runs = [{ picture: -1, frames: 5 }, { picture: 1, frames: 3 }, { picture: -1, frames: 4 }]
     fs.writeFileSync(path.join(dir, 'list.txt'), pictureList(runs, fps, (n) => (n < 0 ? 'none.png' : 'white.png')))
     const rect = { x: 0, y: 0, w: 320, h: 180 }
     const base = { kind: 'video' as const, from: 0, count, itemId: 'i', assetId: 'a', at: 0.2, before: 1, covers: true, fill: '#000000' }
-    const o = { fps, scale: 1, size, quality: 'standard' as const, source: { file: path.join(dir, 'in.mp4'), colours: [] }, background: '#000000' }
+    const o = { fps, scale: 1, size, quality: 'standard' as const, source: { file: path.join(dir, 'in.mp4'), colours: [] }, threads: 2, background: '#000000' }
     await runPiece(pieceCommands({ ...base, rects: [rect], stages: [] }, { ...o, out: 'plain.mp4', lists: [], cubes: [] }), dir)
     const moved = Array.from({ length: count }, (_, i) => ({ ...rect, x: i === count - 1 ? -0.04 : 0 }))
     await runPiece(pieceCommands({ ...base, rects: moved, stages: [{ pictures: runs }] }, { ...o, out: 'over.mp4', lists: ['list.txt'], cubes: [] }), dir)

@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { ffmpeg } from '../media/proc'
+import { fewThreads, ffmpeg } from '../media/proc'
 import { frameCount, worthParts } from '../render/passes'
 import { checkPieces, countFrames, encoderArgs, ffColour, lineExpr, pictureList, pieceCommands, placeFilters, runPiece } from '../render/pieces'
 import { fileSum, keepPiece, pieceCacheDir, pieceKey, prunePieces, takePiece } from '../render/pieceCache'
@@ -172,6 +172,12 @@ describe('an ffmpeg that stands still', () => {
     const { write } = pieceCommands({ kind: 'still', from: 0, count: 30, pictures: [{ picture: 0, frames: 30 }] } as never, o)
     expect(write.slice(0, 2)).toEqual(['-filter_complex_threads', '2'])
     expect(write.join(' ')).toContain('-threads 1 -f concat')
+    // footage is read by an ffmpeg of its own: its decoder, its filters and its JPEG writer (the live site ran out of threads there)
+    const { read } = pieceCommands({ kind: 'video', from: 0, count: 20, itemId: 'i', assetId: 'a', at: 1, before: 1, covers: true, fill: '#000000', rects: [{ x: 0, y: 0, w: 64, h: 64 }], stages: [] }, { ...o, source: { file: 'in.mp4', colours: [] } })
+    expect(read!.slice(0, 4)).toEqual(['-threads', '2', '-filter_threads', '2'])
+    expect(read!.join(' ')).toContain('-c:v mjpeg -threads 2 -f image2pipe -')
+    // and the single commands of an export
+    expect(fewThreads(['-ss', '1', '-i', 'in.mp4', '-frames:v', '1', 'out.png'])).toEqual(['-threads', '2', '-filter_threads', '2', '-ss', '1', '-i', 'in.mp4', '-frames:v', '1', '-threads', '2', 'out.png'])
   })
 })
 

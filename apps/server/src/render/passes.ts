@@ -229,7 +229,8 @@ export async function renderInPasses(project: Project, workspaceId: string, dir:
     const out = `piece-${i}.mp4`
     if (piece.kind === 'full') {
       const first = STRETCH_LEAD + stretches.slice(0, stretches.findIndex((s) => s.from === piece.from)).reduce((s, x) => s + x.count, 0)
-      const at = ['-ss', ((first - 0.25) / o.fps).toFixed(6)]
+      const few = String(o.pieces.threads)
+      const at = ['-threads', few, '-filter_threads', few, '-ss', ((first - 0.25) / o.fps).toFixed(6)]
       await runPiece({ write: [...at, '-i', fullFile, '-frames:v', String(piece.count), '-vf', 'setpts=PTS-STARTPTS', ...encoderArgs(o.quality, o.fps, o.pieces.threads), out] }, piecesDir, signal, { stuck: o.stuck })
     } else {
       const { lists, cubes } = pieceFiles(piece, i, o.fps, project, piecesDir, looks)

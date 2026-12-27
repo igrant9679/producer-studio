@@ -171,6 +171,16 @@ export function ffmpeg(args: string[], opts: RunOptions = {}) {
   return runOk(ctx().config.ffmpegPath, ['-hide_banner', '-nostdin', '-y', ...args], opts, 'ffmpeg')
 }
 
+/**
+ * The same ffmpeg command, with at most `n` threads in each of its pools: the reader's, the filters' and the writer's.
+ * Each sizes itself for every core it can see otherwise (48 on the live site, whatever the container may use), and is
+ * refused when the server runs short ("ff_frame_thread_encoder_init failed"). For one input first and one output last.
+ */
+export function fewThreads(args: string[], n = 2): string[] {
+  const t = String(Math.max(1, n))
+  return ['-threads', t, '-filter_threads', t, ...args.slice(0, -1), '-threads', t, args.at(-1)!]
+}
+
 export function parseTimecode(s: string): number {
   const m = s.match(/(\d+):(\d+):(\d+(?:\.\d+)?)/)
   return m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : 0

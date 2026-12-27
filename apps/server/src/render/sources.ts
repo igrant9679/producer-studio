@@ -13,8 +13,9 @@ import path from 'node:path'
 import { clipSourceAt, exportWindow, smoothSource, type Project } from '@producer/core'
 import { isBt601, toBt601Filters, colourTagArgs, videoMatrix } from '../media/colour'
 import { encodeH264, h264Args } from '../media/hwenc'
-import { ffmpeg, runOk } from '../media/proc'
+import { fewThreads, ffmpeg, runOk } from '../media/proc'
 import { probe, type ProbeResult } from '../media/process'
+import { videoThreads } from './export'
 import { ctx } from '../context'
 import { log } from '../log'
 
@@ -155,7 +156,7 @@ export async function prepareVideoSource(
       const crf = opts.quality === 'high' ? 10 : opts.quality === 'standard' ? 14 : 20
       await encodeH264(
         (enc) => [...range, ...vmap, '-vf', toBt601Filters(matrix, info.colorRange).join(','), ...colourTagArgs('smpte170m'), ...h264Args(enc, { crf, gop: 30 }), ...(info.hasAudio ? ['-c:a', 'aac', '-b:a', '320k'] : ['-an']), '-movflags', '+faststart', file],
-        (args) => ffmpeg(args, { signal: opts.signal }),
+        (args) => ffmpeg(fewThreads(args, videoThreads()), { signal: opts.signal }),
         opts.signal,
       )
     } else {

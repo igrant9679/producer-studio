@@ -16,7 +16,7 @@ import { emitJob } from '../jobs/queue'
 import { CancelledError, type JobContext, QUICK_KINDS, workerState } from '../jobs/worker'
 import { log } from '../log'
 import { type ProbeResult, probe, renderMediaKey, sdrStillArgs } from '../media/process'
-import { ffmpeg, run, type RunResult } from '../media/proc'
+import { fewThreads, ffmpeg, run, type RunResult } from '../media/proc'
 import { type AssetRow, assetPrefix, createAssetFromFile, localSource, updateAsset } from '../services/assets'
 import { recordActivity } from '../services/activity'
 import { hydrateAssets, loadProjectRow } from '../services/projects'
@@ -109,7 +109,7 @@ export async function reverseRange(src: string, out: string, range: { from: numb
       // a sliver under half a frame (a range a hair over whole chunks) is no frame at all; written as -t 0, ffmpeg
       // would take it as "to the end of the file" and put the rest of the recording at the copy's start
       if (round3(t) < 0.5 / fps) continue
-      await ffmpeg(['-ss', String(round3(start)), '-t', String(round3(t)), '-i', src, '-vf', vf, '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', part], { signal: opts.signal })
+      await ffmpeg(fewThreads(['-ss', String(round3(start)), '-t', String(round3(t)), '-i', src, '-vf', vf, '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', part], videoThreads()), { signal: opts.signal })
       list.push(`file '${part.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`)
     }
     const listFile = path.join(parts, 'list.txt')
@@ -121,6 +121,15 @@ export async function reverseRange(src: string, out: string, range: { from: numb
 }
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000
+
+/** Threads for an ffmpeg that works alone on a long piece of video: the cores this server may use, not all it can see. */
+export const videoThreads = () => Math.min(8, systemCpus())
+
+/** The picture at `at` seconds into a recording, or its last one when it ends before that. */
+async function stillOf(src: string, at: number, filters: string[], out: string, signal?: AbortSignal) {
+  await ffmpeg(fewThreads(['-ss', String(at), '-i', src, ...filters, '-frames:v', '1', out]), { signal })
+  if (!fs.existsSync(out)) await ffmpeg(fewThreads(['-sseof', '-0.1', '-i', src, ...filters, '-frames:v', '1', out]), { signal })
+}
 
 export interface PreparedRender {
   dir: string
@@ -211,16 +220,14 @@ export async function prepareRenderDir(
       if (it.freezeAt === undefined && timing.hold) {
         const out = `stills/${it.id}-hold.png`
         fs.mkdirSync(path.join(dir, 'stills'), { recursive: true })
-        await ffmpeg(['-ss', String(timing.hold.at), '-i', src, ...sdr, '-frames:v', '1', path.join(dir, out)], { signal: opts.signal })
-        if (!fs.existsSync(path.join(dir, out))) await ffmpeg(['-sseof', '-0.1', '-i', src, ...sdr, '-frames:v', '1', path.join(dir, out)], { signal: opts.signal })
+        await stillOf(src, timing.hold.at, sdr, path.join(dir, out), opts.signal)
         holds.set(it.id, out)
         files.push(out)
       }
       if (it.freezeAt !== undefined) {
         const out = `stills/${it.id}.png`
         fs.mkdirSync(path.join(dir, 'stills'), { recursive: true })
-        await ffmpeg(['-ss', String(Math.max(0, it.freezeAt)), '-i', src, ...sdr, '-frames:v', '1', path.join(dir, out)], { signal: opts.signal })
-        if (!fs.existsSync(path.join(dir, out))) await ffmpeg(['-sseof', '-0.1', '-i', src, ...sdr, '-frames:v', '1', path.join(dir, out)], { signal: opts.signal })
+        await stillOf(src, Math.max(0, it.freezeAt), sdr, path.join(dir, out), opts.signal)
         freeze.set(it.id, out)
         files.push(out)
       } else if (it.reverse && timing.reversed) {
@@ -869,7 +876,7 @@ export async function exportRender(jc: JobContext, steps: RenderSteps = STEPS): 
           if (input.coverBrand) {
             try {
               const frame = path.join(dir, 'cover-frame.jpg')
-              await ffmpeg(['-ss', at, '-i', out, '-frames:v', '1', '-q:v', '2', frame], { signal: jc.signal })
+              await ffmpeg(fewThreads(['-ss', at, '-i', out, '-frames:v', '1', '-q:v', '2', frame]), { signal: jc.signal })
               await brandCover(row.workspaceId, whole.brand, { frame, width: info?.width ?? tgt.w, height: info?.height ?? tgt.h, title: input.coverBrand.title || whole.name, out: thumb, dir, signal: jc.signal })
               branded = true
             } catch (err) {
@@ -877,7 +884,7 @@ export async function exportRender(jc: JobContext, steps: RenderSteps = STEPS): 
               log.warn('branded cover failed; the plain cover is used', { err })
             }
           }
-          if (!branded) await ffmpeg(['-ss', at, '-i', out, '-frames:v', '1', '-vf', 'scale=-2:360', '-q:v', '4', thumb], { signal: jc.signal })
+          if (!branded) await ffmpeg(fewThreads(['-ss', at, '-i', out, '-frames:v', '1', '-vf', 'scale=-2:360', '-q:v', '4', thumb]), { signal: jc.signal })
           const key = `${assetPrefix(row.workspaceId, assetRow.id)}/thumb.jpg`
           await ctx().storage.putFile(key, thumb, 'image/jpeg')
           await updateAsset(assetRow.id, { thumbKey: key })
