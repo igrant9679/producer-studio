@@ -229,7 +229,10 @@ const TOKENS_A_WORD = 1.5
 /** One cutaway in this many seconds, about (the AI spaces them at least 30 apart). */
 const CUTAWAY_EVERY = 45
 
-/** About what the AI reads and writes for one recording. */
+/**
+ * About what the AI reads and writes for one recording. What it writes grows with the recording, and was set by what
+ * two-minute ones really cost (the scoring of 26 Dec 2026, which found these prices two and a half times too high).
+ */
 export function recipeTokens(s: RecipeSteps, seconds: number): { input: number; output: number; questions: number } {
   const said = Math.ceil(Math.max(0, seconds) * WORDS_A_SECOND * TOKENS_A_WORD)
   let input = 0
@@ -240,15 +243,15 @@ export function recipeTokens(s: RecipeSteps, seconds: number): { input: number; 
     output += o
     questions++
   }
-  if (s.cuts.includes('retake') || s.cuts.includes('restart')) ask(700 + said, 900)
+  if (s.cuts.includes('retake') || s.cuts.includes('restart')) ask(700 + said, 500)
   if (s.graphics || s.cutaways) {
-    ask(2800 + said, 2500)
+    ask(2800 + said, Math.min(4000, 400 + 3 * seconds))
     // where the person is in the frame: one strip of small pictures
-    ask(1900, 300)
+    ask(1900, 150)
   }
   // each moment of their own footage, then each stock result, is looked at before it is used; about three looks a cutaway
   if (s.cutaways) for (let k = 0; k < 3 * Math.max(1, Math.floor(seconds / CUTAWAY_EVERY)); k++) ask(1700, 150)
-  if (s.shorts) ask(1100 + said, 1800)
+  if (s.shorts) ask(1100 + said, Math.min(1800, 500 + seconds))
   return { input, output, questions }
 }
 
