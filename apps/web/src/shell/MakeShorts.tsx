@@ -293,7 +293,7 @@ export function MakeShortsModal({ onClose, assetId, cutaways }: { onClose: () =>
             </div>
           </div>
           <p className="muted" style={{ fontSize: 13, marginTop: 12 }}>
-            Picking the moments is one question to your space’s AI about the transcript (text only, no pictures), so it costs about as much as writing a short script. Nothing is made until you choose.
+            Picking the moments is two questions to your space’s AI (text only, no pictures): one picks and names them, and one checks each title and hook against what is said. Together they cost about as much as writing a short script. Nothing is made until you choose.
           </p>
         </>
       )}
@@ -417,6 +417,7 @@ function Moments({ rec, plan, rows, setRows, opts, setOpts, cutaways, onClose, o
                     : 'The recording fills the 9:16 frame from its middle. You can move it in each short’s project.'}
               </p>
               {plan.rules ? <p className="muted">Your AI followed {plan.rules === 1 ? 'your space’s rule' : `your space’s ${plan.rules} rules`} for cutting.</p> : null}
+              {plan.checked ? <p className="muted">Your AI checked the titles and hooks against what is said{plan.checked.fixed.length ? ` and put ${plan.checked.fixed.length} right` : ''}.</p> : null}
               {plan.learned ? <p className="muted">It was told how {plan.learned === 1 ? 'one earlier video' : `${plan.learned} earlier videos`} of yours did well. <a href="/results" target="_blank" rel="noreferrer">Results</a></p> : null}
             </fieldset>
           </div>

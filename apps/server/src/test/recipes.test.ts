@@ -74,7 +74,7 @@ async function recording(o: { name?: string; kind?: string; status?: string; has
 
 type Ask = { system: string; prompt: string; images?: unknown[] }
 /** A stand-in AI answering by what it is asked for: the takes, the framing, the graphics, the shorts. */
-function fakeAi(answers: { takes?: unknown; framing?: unknown; beats?: unknown; moments?: unknown } = {}, available = true) {
+function fakeAi(answers: { takes?: unknown; framing?: unknown; beats?: unknown; moments?: unknown; claims?: unknown } = {}, available = true) {
   const asked: string[] = []
   setProvider({
     id: 'anthropic-key',
@@ -82,9 +82,9 @@ function fakeAi(answers: { takes?: unknown; framing?: unknown; beats?: unknown; 
     write: async () => '',
     runAgent: async () => ({ text: '' }),
     structured: (async (req: Ask) => {
-      const what = req.images?.length ? 'framing' : /THE TRANSCRIPT \(\d+ lines\)/.test(req.prompt) && /short/i.test(req.system.slice(0, 300)) ? 'moments' : /graphic/i.test(req.system.slice(0, 600)) ? 'beats' : 'takes'
+      const what = req.images?.length ? 'framing' : /^You check the title/.test(req.system) ? 'claims' : /THE TRANSCRIPT \(\d+ lines\)/.test(req.prompt) && /short/i.test(req.system.slice(0, 300)) ? 'moments' : /graphic/i.test(req.system.slice(0, 600)) ? 'beats' : 'takes'
       asked.push(what)
-      const a = { takes: { decisions: [] }, framing: { people: 0, parts: [] }, beats: { beats: [] }, moments: { moments: [] }, ...answers }[what]
+      const a = { takes: { decisions: [] }, framing: { people: 0, parts: [] }, beats: { beats: [] }, moments: { moments: [] }, claims: { parts: [] }, ...answers }[what]
       if (a instanceof Error) throw a
       return a
     }) as AiProvider['structured'],
@@ -265,7 +265,7 @@ describe('an agent', () => {
     const r = await recipe({ cuts: ['retake'], shorts: 2 }, 'Costs')
     const [a, b] = [await recording(), await recording()]
     const x = (await tool('run_recipe', { recipeId: r.id, assetIds: [a, b] })).data
-    expect(x).toMatchObject({ started: false, price: expect.stringMatching(/roughly .*for these 2 recordings \(about 4 questions\)/) })
+    expect(x).toMatchObject({ started: false, price: expect.stringMatching(/roughly .*for these 2 recordings \(about 6 questions\)/) })
     const url = new URL(x.url, 'http://x')
     expect([url.pathname, url.searchParams.get('run'), url.searchParams.get('on')]).toEqual(['/recipes', r.id, `${a},${b}`])
     expect((await ctx().db.select().from(jobs).where(eq(jobs.kind, 'recipe.run'))).filter((j) => j.input.recipeId === r.id)).toEqual([])

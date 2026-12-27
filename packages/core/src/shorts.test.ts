@@ -3,7 +3,7 @@ import { captionTracks } from './captions'
 import { addAsset, addItem, itemEnd } from './ops'
 import { createImageItem, createProject, createTrack, createVideoItem } from './factory'
 import { verticalSafeRect } from './safeZones'
-import { HOOK_SECONDS, MAX_SHORTS, SHORT_SECONDS, SHORT_SIZE, checkMoments, cleanLines, cleanWords, momentSeconds, momentText, nudgeMoment, overlapping, shortCaptionStyle, shortLines, shortProject, cutawaysOver } from './shorts'
+import { HOOK_SECONDS, MAX_SHORTS, SHORT_SECONDS, SHORT_SIZE, SHORT_WORDS, type ShortLine, type ShortMoment, applyMomentCheck, checkMoments, cleanLines, cleanWords, momentSeconds, momentCheckParts, momentText, nudgeMoment, overlapping, shortCaptionStyle, shortLines, shortProject, cutawaysOver } from './shorts'
 import { checkProject } from './finishCheck'
 import type { Asset, ImageItem, Project, TextItem, Transcript, TranscriptWord, VideoItem } from './types'
 
@@ -24,6 +24,43 @@ function talk(n: number): Transcript {
 const T = talk(40)
 const lines = shortLines(T)
 const asset: Asset = { id: 'rec', kind: 'video', name: 'talk.mp4', src: '/talk.mp4', duration: 170, width: 1920, height: 1080, hasAudio: true, transcript: T }
+
+describe('the titles and hooks, read again', () => {
+  const ls: ShortLine[] = ['They all have a military background.', 'I come from an engineering one, with 12 years of it.', 'I thought I would teach.', 'Then I took a class.'].map((text, i) => ({ start: i * 10, end: i * 10 + 9, text }))
+  const ms = checkMoments(ls, [{ fromLine: 0, toLine: 1, title: 'The only engineer', hook: 'I’m the engineer', why: 'w' }, { fromLine: 2, toLine: 3, title: 'The class', hook: 'One class changed it all', why: 'w' }])
+  const fix = (part: string, text: string, supported = false) => ({ part, text, claims: [{ words: 'only', supported }] })
+  const words = (r: { moments: ShortMoment[] }) => r.moments.map((m) => [m.title, m.hook])
+
+  it('gives each short its own words only, with its title and hook by name', () => {
+    expect(momentCheckParts(ls, ms)).toEqual([
+      { said: `${ls[0].text} ${ls[1].text}`, parts: [{ part: 'title0', text: 'The only engineer' }, { part: 'hook0', text: 'I’m the engineer' }] },
+      { said: `${ls[2].text} ${ls[3].text}`, parts: [{ part: 'title1', text: 'The class' }, { part: 'hook1', text: 'One class changed it all' }] },
+    ])
+    expect(momentCheckParts(ls, [{ ...ms[0], hook: ' ' }])[0].parts.map((p) => p.part)).toEqual(['title0'])
+  })
+  it('puts right only what it found unsaid, says which and why, and leaves the moment itself alone', () => {
+    const r = applyMomentCheck(ls, ms, { parts: [fix('title0', '“An engineer among military crewmates”'), fix('hook0', 'Not wanted', true), fix('hook1', 'Then I took a class')] })
+    expect(words(r)).toEqual([['An engineer among military crewmates', 'I’m the engineer'], ['The class', 'Then I took a class']])
+    expect(r.fixed).toEqual([{ id: 'm0-1', part: 'title', wrong: 'only' }, { id: 'm2-3', part: 'hook', wrong: 'only' }])
+    expect(r.moments[0]).toEqual({ ...ms[0], title: 'An engineer among military crewmates' })
+    expect(ms[0].title).toBe('The only engineer')
+  })
+  it('leaves words as they were when what came back can’t go in', () => {
+    const parts = [
+      fix('title0', 'the class'), // another short's title
+      fix('hook0', 'An engineer for 20 years'), // a number that isn't said in it
+      fix('title1', 'x'.repeat(SHORT_WORDS.title + 1)),
+      fix('hook1', '  '),
+      fix('title9', 'No such short'),
+      fix('why0', 'No such part'),
+      { part: 'hook1', text: 'No claims given' },
+    ]
+    expect(applyMomentCheck(ls, ms, { parts })).toEqual({ moments: ms, fixed: [] })
+    expect(applyMomentCheck(ls, ms, {})).toEqual({ moments: ms, fixed: [] })
+    // one that is said may go in
+    expect(applyMomentCheck(ls, ms, { parts: [fix('hook0', 'An engineer for 12 years')] }).moments[0].hook).toBe('An engineer for 12 years')
+  })
+})
 
 describe('the lines', () => {
   it('are the recording’s sentences with their times', () => {

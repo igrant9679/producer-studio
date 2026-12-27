@@ -267,6 +267,9 @@ export function shortItems(plans: readonly ShortsPlan[], heard: readonly Transcr
       if (k === 0) {
         const opens = (w.first ?? '').replace(/[^\p{L}]/gu, '')
         items.push({ id: `shorts-own-${i}`, part: 'shorts', thing: `short-0-${i}`, what: `“${m.title}” makes sense on its own`, ok: null, by: 'person', made: `${m.hook}\n(${m.why})`, said: cut(saidBetween(words, m.start, m.end), 2500), ...(LEANS.test(opens) ? { detail: `It opens with “${w.first}”, which may lean on what came before` } : {}) })
+        const said = saidBetween(words, m.start, m.end)
+        const unheard = unheardWords(`${m.title} ${m.hook}`, said)
+        items.push({ id: `shorts-claims-${i}`, part: 'shorts', thing: `short-0-${i}`, what: `The title and hook of “${m.title}” claim nothing that isn’t said in it`, ok: null, by: 'person', made: `${m.title}\n${m.hook}`, said: cut(said, 2500), ...(unheard.length ? { detail: `Words nobody said: ${unheard.slice(0, 10).join(', ')}` } : {}) })
       }
     }),
   )

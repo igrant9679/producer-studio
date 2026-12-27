@@ -6,7 +6,7 @@ import { type ShortsPlan, type Transcript, type TranscriptWord, uid } from '@pro
 import { ctx } from '../context'
 import { assets } from '../db/schema'
 import { type AiProvider, setProvider } from '../ai/provider'
-import { SHORTS_MAX_WORDS, SHORTS_SYSTEM, shortsJob, shortsPrompt } from '../ai/shorts'
+import { SHORTS_CHECK_SYSTEM, SHORTS_MAX_WORDS, SHORTS_SYSTEM, shortsJob, shortsPrompt } from '../ai/shorts'
 import { getJob } from '../jobs/queue'
 import { inlineContext } from '../jobs/worker'
 import { type Client, setup, signup } from './helpers'
@@ -97,8 +97,15 @@ describe('picking the moments', () => {
       ],
     }))
     const p = await plan(await addRecording())
-    expect(asked).toHaveLength(1)
+    // it picks them, then reads its titles and hooks again, each beside its own moment's words
+    expect(asked).toHaveLength(2)
     expect(asked[0].system).toBe(SHORTS_SYSTEM)
+    expect(asked[1].system).toBe(SHORTS_CHECK_SYSTEM)
+    expect(asked[1].prompt).toContain('SHORT 1, everything said in it:\ns12w0')
+    expect(asked[1].prompt).toContain('[title0]\nThe turn\n[hook0]\nThis changed everything')
+    expect(asked[1].prompt).toContain('[title1]\nToo short\n[hook1]\nWait for it')
+    expect(asked[1].prompt).not.toContain('s20w0')
+    expect(p.checked).toEqual({ fixed: [] })
     expect(asked[0].prompt).toContain('THE TRANSCRIPT (40 lines)')
     expect(asked[0].prompt).toContain('L0 [0:00] s0w0 s0w1')
     expect(asked[0].prompt).toContain('L12 [0:49] s12w0')
@@ -111,6 +118,27 @@ describe('picking the moments', () => {
     ])
     expect(p.moments[0].start).toBe(p.lines[12].start)
     expect(p.note).toMatch(/1 of your AI’s picks overlapped or couldn’t be made 15–75 seconds long/)
+  })
+
+  const PICK = { moments: [{ fromLine: 2, toLine: 8, title: 'The only engineer', hook: 'It changed everything', why: 'W' }] }
+  it('a title that says more than its moment is put right before anyone sees it, in the recording’s language', async () => {
+    const asked = fakeAi((r) => (r.system.startsWith(SHORTS_CHECK_SYSTEM) ? { parts: [{ part: 'title0', claims: [{ words: 'only', said: '', supported: false }], text: 'An engineer' }, { part: 'hook0', claims: [{ words: 'changed', said: 'x', supported: true }], text: 'Not wanted' }] } : PICK))
+    const p = await plan(await addRecording({ transcript: { ...talk(40), language: 'es' } }))
+    expect(p.moments.map((m) => [m.id, m.title, m.hook])).toEqual([['m2-8', 'An engineer', 'It changed everything']])
+    expect(p.checked).toEqual({ fixed: [{ id: 'm2-8', part: 'title', wrong: 'only' }] })
+    expect(p.note).toBeUndefined()
+    expect(asked[1].system).toContain('The recording is in Spanish')
+  })
+
+  it('a second reading that fails keeps the picks as they were, and says to read them', async () => {
+    fakeAi((r) => {
+      if (r.system.startsWith(SHORTS_CHECK_SYSTEM)) throw new Error('overloaded')
+      return PICK
+    })
+    const p = await plan(await addRecording())
+    expect(p).toMatchObject({ decidedBy: 'ai', note: 'Your AI couldn’t check the titles and hooks against what is said, so read them before you use them.' })
+    expect(p.moments[0].title).toBe('The only engineer')
+    expect(p.checked).toBeUndefined()
   })
 
   it('a line said twice is given once, unless the shorts keep repeats', async () => {
@@ -127,7 +155,8 @@ describe('picking the moments', () => {
     expect(p.moments[0].seconds).toBeLessThan(p.moments[0].end - p.moments[0].start - 3)
     const job = inlineContext({ id: 'j_repeats', kind: 'ai.recording.shorts', workspaceId, userId, projectId: null, input: { workspaceId, assetId: id, repeats: true } } as never)
     expect((await shortsJob(job)).plan.lines).toHaveLength(30)
-    expect(asked[1].prompt.match(/end5\./g)).toHaveLength(2)
+    // the third question: the first plan's titles were read again in between
+    expect(asked[2].prompt.match(/end5\./g)).toHaveLength(2)
   })
 
   it('without a usable AI there are no moments, and the note says why and where to fix it', async () => {
@@ -143,8 +172,9 @@ describe('picking the moments', () => {
       throw new Error('overloaded')
     })
     expect((await plan(await addRecording())).note).toMatch(/couldn’t pick the moments \(overloaded\)/)
-    fakeAi(() => ({ moments: [] }))
+    const none = fakeAi(() => ({ moments: [] }))
     expect((await plan(await addRecording())).note).toBe('Your AI found no moment that would stand on its own as a short.')
+    expect(none).toHaveLength(1)
     const asked = fakeAi(() => ({ moments: [] }))
     const short = await plan(await addRecording({ transcript: talk(2) }))
     expect(short.note).toMatch(/lasts 8 seconds: too short to cut shorts from/)

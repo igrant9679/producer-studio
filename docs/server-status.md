@@ -1754,6 +1754,11 @@ runs), web `AiQuality.tsx`. Routes `/api/operator/score` (GET, `POST /run {mater
   the rehearsal judge them so (`cleanWords`). A go given up inside a short is cut even when the line was said whole before the
   short starts (`givenUpWithin`). A recipe that keeps repeats picks from all of it (`repeats`). The agents' `get_recording_lines`
   still gives every line. Captions no longer show a word under a quarter of a second long that a cut starts at.
+- **Scored a third time** (27 Dec 2026, $3.78): 82 of 83 checks passed, words to post 12 of 12. What was left: a seed whose lid hid the
+  plant in it, and shorts named for more than is said in them ("The only engineer on the crew"), which no question covered.
+  `ai.recording.shorts` now asks a second question too (`SHORTS_CHECK_SYSTEM`): each title and hook beside its own moment's words
+  only. Code decides what goes in (`applyMomentCheck`), `plan.checked.fixed` says what was put right, and a check that fails keeps
+  them and says so. The scoring asks about them (`shorts-claims-*`). Not yet run with a real AI.
 - **A free dry run**: `REAL_SCORE=c npx vitest run src/test/scoring.real.test.ts` in `apps/server` does all of it for real with only
   the AI stood in for (a few minutes; needs whisper, ffmpeg and Chrome). `REAL_SCORE_OUT=<path>` writes the run and its pictures.
 

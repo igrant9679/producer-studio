@@ -93,8 +93,13 @@ describe('what is asked and what code answers', () => {
     const s0 = words.find((w) => w.w === 'The')!.start
     const s1 = words.find((w) => w.w === 'indeed.')!.end
     const { items, agree } = shortItems([shorts([moment(s0, s1)]), shorts([moment(s0, s1 - 1)])], words)
-    expect(items.map((i) => [i.id, i.ok])).toEqual([['shorts-0-0', true], ['shorts-own-0', null], ['shorts-1-0', false]])
+    expect(items.map((i) => [i.id, i.ok])).toEqual([['shorts-0-0', true], ['shorts-own-0', null], ['shorts-claims-0', null], ['shorts-1-0', false]])
     expect(items[1]!.said).toBe('The rocket has 5 engines and stands very tall indeed.')
+    // the title and hook beside what is said, with the words in them that nobody said
+    expect(items[2]).toMatchObject({ thing: 'short-0-0', made: 'The rocket\nh', said: items[1]!.said })
+    expect(items[2]!.detail).toBeUndefined()
+    const bold = shortItems([shorts([{ ...moment(s0, s1), hook: 'The tallest rocket ever' }])], words).items
+    expect(bold.find((i) => i.id === 'shorts-claims-0')!.detail).toBe('Words nobody said: tallest')
     expect(agree).toBeGreaterThan(0.5)
     expect(shortItems([shorts([])], words).items).toMatchObject([{ id: 'shorts-ai', ok: false }])
   })

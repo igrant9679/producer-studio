@@ -8,6 +8,7 @@
 import { generateCaptions } from './captions'
 import { createImageItem, createProject, createTextItem, createTrack, createVideoItem } from './factory'
 import { addAsset, addItem, projectDuration } from './ops'
+import { type PostCheckAnswer, numbersNotSaid, saidNumbers } from './postWords'
 import { clipSourceAt } from './speed'
 import { timelineAtSource } from './replace'
 import { CUTAWAY_PUSH } from './overlays'
@@ -57,6 +58,8 @@ export interface ShortsPlan {
   rules?: number
   /** How many earlier videos that did well it was told about (step 19, results.ts). */
   learned?: number
+  /** The AI read each title and hook again beside what is said in its moment: what it put right, and what was wrong with it. */
+  checked?: { fixed: Array<{ id: string; part: 'title' | 'hook'; wrong: string }> }
 }
 
 /** How long a short may be (seconds): what the AI is asked for, and what code lets through. */
@@ -64,6 +67,8 @@ export const SHORT_SECONDS = { ideal: [20, 60] as const, min: 15, max: 75 }
 /** A nudged moment may be a little outside that, by the person's choice. */
 export const NUDGE_SECONDS = { min: 5, max: 120 }
 export const MAX_SHORTS = 10
+/** Characters a short's title and hook may have. */
+export const SHORT_WORDS = { title: 80, hook: 90 } as const
 /** The short's canvas. */
 export const SHORT_SIZE = { width: 1080, height: 1920 }
 
@@ -170,8 +175,8 @@ export function checkMoments(lines: ShortLine[], raw: Array<{ fromLine: number; 
     if (len < SHORT_SECONDS.min || len > SHORT_SECONDS.max) continue
     if (out.some((m) => a <= m.toLine && b >= m.fromLine)) continue
     const clean = (s: string | undefined, cap: number) => (s ?? '').replace(/\s+/g, ' ').trim().slice(0, cap)
-    const title = clean(r.title, 80) || clean(lines[a].text, 60)
-    out.push(moment(lines, a, b, { title, hook: clean(r.hook, 90) || title, why: clean(r.why, 160) }))
+    const title = clean(r.title, SHORT_WORDS.title) || clean(lines[a].text, 60)
+    out.push(moment(lines, a, b, { title, hook: clean(r.hook, SHORT_WORDS.hook) || title, why: clean(r.why, 160) }))
   }
   return out
 }
@@ -192,6 +197,39 @@ export function momentText(lines: ShortLine[], m: Pick<ShortMoment, 'fromLine' |
     .slice(m.fromLine, m.toLine + 1)
     .map((l) => l.text)
     .join(' ')
+}
+
+/** The titles and hooks a second reading goes through ('title0', 'hook0', …), each beside what is said in its moment. */
+export function momentCheckParts(lines: ShortLine[], moments: ShortMoment[]): Array<{ said: string; parts: Array<{ part: string; text: string }> }> {
+  return moments.map((m, i) => ({ said: momentText(lines, m), parts: [{ part: `title${i}`, text: m.title }, { part: `hook${i}`, text: m.hook }].filter((p) => p.text.trim()) }))
+}
+
+/**
+ * The second reading's corrections, put in where they may be: only a title or hook it found something unsaid in, and
+ * only when what it wrote instead is different, fits, has no number that isn't said in the moment, and (a title) isn't
+ * another short's. One it couldn't put right stays as it was, for the person to see.
+ */
+export function applyMomentCheck(lines: ShortLine[], moments: ShortMoment[], raw: PostCheckAnswer): { moments: ShortMoment[]; fixed: NonNullable<ShortsPlan['checked']>['fixed'] } {
+  const out = moments.map((m) => ({ ...m }))
+  const fixed: NonNullable<ShortsPlan['checked']>['fixed'] = []
+  const tidy = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim()
+  for (const r of raw.parts ?? []) {
+    const at = /^(title|hook)(\d+)$/.exec(r.part ?? '')
+    const m = at ? out[Number(at[2])] : undefined
+    if (!at || !m) continue
+    const part = at[1] as 'title' | 'hook'
+    const wrong = (r.claims ?? []).filter((c) => c.supported === false).map((c) => tidy(c.words)).filter(Boolean)
+    if (!wrong.length || fixed.some((f) => f.id === m.id && f.part === part)) continue
+    const text = tidy(r.text).replace(/^["“'‘]+|["”'’]+$/g, '')
+    if (!text || text === m[part] || text.length > SHORT_WORDS[part]) continue
+    const known = saidNumbers(momentText(lines, m))
+    const before = numbersNotSaid(m[part], known)
+    if (numbersNotSaid(text, known).some((n) => !before.includes(n))) continue
+    if (part === 'title' && out.some((x) => x !== m && x.title.toLowerCase() === text.toLowerCase())) continue
+    m[part] = text
+    fixed.push({ id: m.id, part, wrong: wrong.join('; ').slice(0, 300) })
+  }
+  return { moments: out, fixed }
 }
 
 /** Moments that overlap another (after nudging): the later one of each pair, by id. */

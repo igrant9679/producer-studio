@@ -130,7 +130,7 @@ describe('the price', () => {
     expect(recipeTokens(steps({ cuts: ['retake'] }), 600).questions).toBe(1)
     expect(recipeTokens(steps({ graphics: true }), 600).questions).toBe(2)
     expect(recipeTokens(steps({ cutaways: true }), 90).questions).toBe(8)
-    expect(recipeTokens(steps({ shorts: 2 }), 600).questions).toBe(1)
+    expect(recipeTokens(steps({ shorts: 2 }), 600).questions).toBe(2)
     const s = steps({ cuts: ['retake'], graphics: true, shorts: 3 })
     const one = recipePrice(s, [600], 'anthropic-key', 'claude-opus-5-5')
     expect(one).toBeGreaterThan(0)

@@ -208,7 +208,7 @@ export const GUIDES: Guide[] = [
       'Press **Open** on one to edit it, or **Export them all** with the posts written for each.',
     ],
     notes: [
-      'Picking the moments is one question to your space’s AI, about the cost of writing a short script.',
+      'Picking the moments is two questions to your space’s AI, together about the cost of writing a short script. The second checks each title and hook against what is said.',
       'Each short is its own project in your Library.',
     ],
     ui: {

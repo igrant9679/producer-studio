@@ -50,6 +50,7 @@ const standIn: AiProvider = {
         return { group: g.match(/^G\d+/)![0], keep: takes.sort((a, b) => b.long - a.long)[0]!.n, why: 'said whole' }
       }) }
     else if ('moments' in base) out = { moments: [{ fromLine: 2, toLine: 6, title: 'A first moment', hook: 'Look at this', why: 'it is whole' }, { fromLine: 9, toLine: 13, title: 'A second moment', hook: 'And this', why: 'so is it' }] }
+    else if ('parts' in base) out = { parts: [] }
     else if ('beats' in base) out = { beats: [{ ...item('beats'), from: 3, to: 3, kind: 'stat', why: 'a number', value: '97%', label: 'never said' }, { ...item('beats'), from: 7, to: 7, kind: 'picture', why: 'a thing', picture: 'A small ball that bounces gently' }] }
     else if ('titles' in base) out = { ...base, titles: ['One title', 'Two titles?', 'A third title'].map((text, i) => ({ text, line: i + 1 })), description: 'What is said here, in short.', hashtags: ['space'], captions: { tiktok: 'Short', instagram: 'Short', linkedin: 'Longer words' } }
     else if ('scenes' in base) {

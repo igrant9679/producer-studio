@@ -69,7 +69,8 @@ Everywhere, the description and captions too: only what the speaker says, no str
 
 Write in the speaker's own voice and language. Every number you write must be one the speaker says.`
 
-const Check = z.object({
+/** A second reading's answer: each part, what it claims, and the part put right (shorts' titles and hooks use it too). */
+export const ClaimsCheck = z.object({
   parts: z
     .array(
       z.object({
@@ -135,7 +136,7 @@ async function checkAgain(jc: JobContext, provider: AiProvider, w: PostWords, re
   if (!postCheckParts(w).length) return w
   jc.progress(0.85, 'Checking them against what is said')
   try {
-    const out = await provider.structured({ system: [POST_CHECK_SYSTEM, spokenLanguageNote(language)].filter(Boolean).join('\n\n'), prompt: postCheckPrompt(read, w, note), images: [], schema: Check, signal: jc.signal, onActivity: () => jc.progress(0.95, 'Checking them against what is said'), effort: 'low' })
+    const out = await provider.structured({ system: [POST_CHECK_SYSTEM, spokenLanguageNote(language)].filter(Boolean).join('\n\n'), prompt: postCheckPrompt(read, w, note), images: [], schema: ClaimsCheck, signal: jc.signal, onActivity: () => jc.progress(0.95, 'Checking them against what is said'), effort: 'low' })
     return applyPostCheck(w, out)
   } catch (err) {
     if (jc.signal.aborted || err instanceof CancelledError) throw err

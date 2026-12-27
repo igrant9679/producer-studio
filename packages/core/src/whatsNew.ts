@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'shorts-checked',
+    at: '2026-12-27T14:47:38-05:00',
+    title: 'Titles and hooks on shorts are checked too',
+    text: 'When your AI finds shorts in a recording, it now reads each title and hook again beside what is said in that short, and puts right any that promise more. It says how many it changed.',
+    where: 'Create new → Make shorts from a recording',
+  },
+  {
     id: 'posts-checked',
     at: '2026-12-27T11:52:18-05:00',
     title: 'Titles and posts are checked against what you said',

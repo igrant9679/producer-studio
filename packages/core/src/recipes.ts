@@ -251,7 +251,11 @@ export function recipeTokens(s: RecipeSteps, seconds: number): { input: number; 
   }
   // each moment of their own footage, then each stock result, is looked at before it is used; about three looks a cutaway
   if (s.cutaways) for (let k = 0; k < 3 * Math.max(1, Math.floor(seconds / CUTAWAY_EVERY)); k++) ask(1700, 150)
-  if (s.shorts) ask(1100 + said, Math.min(1800, 500 + seconds))
+  if (s.shorts) {
+    ask(1100 + said, Math.min(1800, 500 + seconds))
+    // their titles and hooks, read again beside what is said in each (at most ten moments of about 45 seconds)
+    ask(900 + Math.min(said, 1700), Math.min(1200, 300 + seconds))
+  }
   return { input, output, questions }
 }
 
