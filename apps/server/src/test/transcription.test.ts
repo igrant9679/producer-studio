@@ -13,7 +13,7 @@ import { assets } from '../db/schema'
 import { produceScript } from '../ai/produce'
 import * as provider from '../ai/provider'
 import { transcribeAsset } from '../ai/speech'
-import { heardLanguage, whisperLanguage } from '../ai/whisper'
+import { heardLanguage, notInSilence, readSilences, whisperLanguage } from '../ai/whisper'
 import { inlineContext } from '../jobs/worker'
 import * as proc from '../media/proc'
 import { processAsset } from '../media/process'
@@ -310,5 +310,26 @@ describe('transcription languages (PIP-31)', () => {
     expect(heardLanguage('auto-detected language: EN (p = 1.0)')).toBe('en')
     expect(heardLanguage('auto-detected language: xx (p = 0.5)')).toBeUndefined()
     expect(heardLanguage('nothing here')).toBeUndefined()
+  })
+})
+
+describe('lines Whisper makes up in silence (found by the scoring, step 44)', () => {
+  const line = (start: number, end: number, text: string) => ({ start, end, text, words: text.split(' ').map((w) => ({ w, start, end })) })
+  const tr = (...segments: ReturnType<typeof line>[]) => ({ language: 'en', engine: 'whisper.cpp', segments })
+  const LOG = `[silencedetect @ 0x1] silence_start: 0
+[silencedetect @ 0x1] silence_end: 3.9 | silence_duration: 3.9
+[silencedetect @ 0x1] silence_start: 78.58
+[silencedetect @ 0x1] silence_end: 110 | silence_duration: 31.42`
+
+  it('reads the silences; one that runs to the end has no end', () => {
+    expect(readSilences(LOG, 110)).toEqual([{ start: 0, end: 3.9 }, { start: 78.58, end: Infinity }])
+    expect(readSilences('silence_start: -0.01\nsilence_end: 4 | x\nsilence_start: 8', 10)).toEqual([{ start: 0, end: 4 }, { start: 8, end: Infinity }])
+  })
+  it('leaves out a line wholly in silence, and keeps one that comes near any sound', () => {
+    const quiet = readSilences(LOG, 110)
+    const kept = notInSilence(tr(line(0, 2, 'Thank you.'), line(0.5, 9, 'I am Christina.'), line(75.1, 78.9, 'contribute the most.'), line(78.8, 80, 'said just after'), line(86.6, 87.8, 'a great thing'), line(108, 110, 'a great thing')), quiet)
+    expect(kept.segments.map((s) => s.text)).toEqual(['I am Christina.', 'contribute the most.', 'said just after'])
+    const all = tr(line(5, 6, 'Hello'))
+    expect(notInSilence(all, [])).toBe(all)
   })
 })

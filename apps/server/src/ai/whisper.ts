@@ -211,7 +211,45 @@ export async function transcribeFile(file: string, opts: { language?: string; wo
     await hear([])
   }
   const json = JSON.parse(fs.readFileSync(base + '.json', 'utf8'))
-  return followSound(mapWhisperJson(json, lang === 'auto' ? 'und' : lang), wav)
+  const heard = mapWhisperJson(json, lang === 'auto' ? 'und' : lang)
+  return followSound(notInSilence(heard, heard.segments.length ? await silences(wav, opts.signal) : []), wav)
+}
+
+/** The stretches of at least two seconds with no sound at all (below -60 dB: nothing anybody could hear). */
+async function silences(wav: string, signal?: AbortSignal): Promise<Array<{ start: number; end: number }>> {
+  try {
+    const r = await runOk(ctx().config.ffmpegPath, ['-hide_banner', '-nostats', '-i', wav, '-af', 'silencedetect=n=-60dB:d=2', '-f', 'null', '-'], { signal }, 'ffmpeg')
+    // 16-bit mono at 16 kHz: 32,000 bytes a second
+    return readSilences(`${r.stderr ?? ''}`, fs.statSync(wav).size / 32_000)
+  } catch (err) {
+    if (signal?.aborted) throw err
+    log.warn('transcription: the silences could not be found; every line heard stays', { err })
+    return []
+  }
+}
+
+/** ffmpeg's silencedetect lines. A silence that runs to the end of the file has no end: nothing comes after it. */
+export function readSilences(stderr: string, seconds: number): Array<{ start: number; end: number }> {
+  const out: Array<{ start: number; end: number }> = []
+  for (const m of stderr.matchAll(/silence_(start|end): (-?[\d.]+)/g)) {
+    if (m[1] === 'start') out.push({ start: Math.max(0, Number(m[2])), end: Infinity })
+    else if (out.length) out[out.length - 1]!.end = Number(m[2]) >= seconds - 0.1 ? Infinity : Number(m[2])
+  }
+  return out
+}
+
+/**
+ * Whisper makes words up in silence, often one line over and over ("I think that's a great thing to do", sixteen times
+ * in the 31 silent seconds at the end of a recording, found by the scoring on 26 Dec 2026), and they went into captions.
+ * A line all of whose words lie in silence is left out. Its times can be half a second out, so a line that comes near
+ * any sound stays.
+ */
+export function notInSilence(tr: Transcript, quiet: ReadonlyArray<{ start: number; end: number }>): Transcript {
+  if (!quiet.length) return tr
+  const invented = (s: { start: number; end: number }) => quiet.some((q) => s.start >= q.start + (q.start > 0 ? 0.5 : 0) && s.end <= q.end - 0.5)
+  const segments = tr.segments.filter((s) => !invented(s))
+  if (segments.length < tr.segments.length) log.info('transcription: lines heard in silence were left out', { lines: tr.segments.length - segments.length })
+  return { ...tr, segments }
 }
 
 /** The transcript with every word put where the sound has it (alignWords.ts); as Whisper timed it when that fails. */
