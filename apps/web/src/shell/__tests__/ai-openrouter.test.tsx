@@ -103,7 +103,7 @@ describe('Operator → AI', () => {
         <OperatorPage />
       </MemoryRouter>,
     )
-    fireEvent.click(await screen.findByRole('tab', { name: /AI/ }))
+    fireEvent.click(await screen.findByRole('tab', { name: 'AI' }))
     const radios = await screen.findAllByRole('radio')
     expect((radios[1] as HTMLInputElement).disabled).toBe(true)
     expect(screen.getByText(/set OPENROUTER_API_KEY on the server/)).toBeTruthy()
@@ -114,7 +114,7 @@ describe('Operator → AI', () => {
         <OperatorPage />
       </MemoryRouter>,
     )
-    fireEvent.click(await screen.findByRole('tab', { name: /AI/ }))
+    fireEvent.click(await screen.findByRole('tab', { name: 'AI' }))
     const on = (await screen.findAllByRole('radio'))[1] as HTMLInputElement
     expect(on.disabled).toBe(false)
     fireEvent.click(on)

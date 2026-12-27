@@ -1,6 +1,6 @@
 // Client for the operations routes (contract: packages/core/src/operations.ts): a space's audit log (P-8) and the
 // operator tools (P-10). Kept beside lib/api.ts so the two change independently.
-import type { AuditEntry, BackupsView, CrashGroup, DemosView, LiveSite, MembershipsView, Problem, ProblemProject, LibraryItemStatus, LibraryKind, OperatorJob, OperatorUser, OperatorUserDetail, OrphanScan, Page, PlatformAiProvider, PlatformAiSettings, RehearsalView, StorageUsageRow } from '@producer/core'
+import type { AuditEntry, BackupsView, CrashGroup, DemosView, LiveSite, MembershipsView, Problem, ProblemProject, LibraryItemStatus, LibraryKind, OperatorJob, OperatorUser, OperatorUserDetail, OrphanScan, Page, PlatformAiProvider, PlatformAiSettings, RehearsalView, ScoreView, StorageUsageRow } from '@producer/core'
 import { req } from './api'
 
 const enc = encodeURIComponent
@@ -63,6 +63,12 @@ export const opsApi = {
   stopDemos: () => req<DemosView>('POST', '/operator/demos/stop', {}),
   demoRecording: (assetId: string) => req<DemosView>('PUT', '/operator/demos/recording', { assetId, agreed: true }),
   showDemo: (id: string, shown: boolean) => req<DemosView>('PUT', `/operator/demos/${enc(id)}/shown`, { shown }),
+
+  /** How good the AI is (step 44): recordings scored one at a time, and a person's answers where code can't tell. */
+  score: () => req<ScoreView>('GET', '/operator/score'),
+  runScore: (material: string) => req<ScoreView>('POST', '/operator/score/run', { material }),
+  stopScore: () => req<ScoreView>('POST', '/operator/score/stop', {}),
+  answerScore: (run: string, item: string, ok: boolean | null, note?: string) => req<ScoreView>('PUT', `/operator/score/${enc(run)}/${enc(item)}`, { ok, ...(note?.trim() ? { note } : {}) }),
 
   audit: (o: { q?: string; kind?: string; userId?: string; workspaceId?: string; cursor?: string } = {}) => req<Page<AuditEntry>>('GET', `/operator/audit${qs({ limit: 50, ...o })}`),
 }

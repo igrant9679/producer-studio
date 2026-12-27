@@ -248,8 +248,8 @@ export async function rehearsalTick(now = Date.now()): Promise<void> {
   if (today) return
   const skip = (reason: string) =>
     db.insert(rehearsalNights).values({ id: newId('rh'), day, status: 'skipped', reason, steps: [], score: null, usd: 0, startedBy: 'schedule', startedAt: now, finishedAt: now }).onConflictDoNothing()
-  // a demo video being made (step 38) is waited for like a member's job
-  if ((await membersBusy()) || (await import('../demos')).demosRunning()) {
+  // a demo video being made (step 38) or a recording being scored (step 44) is waited for like a member's job
+  if ((await membersBusy()) || (await import('../demos')).demosRunning() || (await import('../scoring')).scoringRunning()) {
     if (now > opens + WINDOW_MS) await skip(`members’ jobs kept the server busy from ${String(c.hourUtc).padStart(2, '0')}:00 to ${String((c.hourUtc + 4) % 24).padStart(2, '0')}:00 UTC`)
     return
   }

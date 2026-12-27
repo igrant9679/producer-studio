@@ -1,0 +1,27 @@
+/* Operator → AI quality (roadmap step 44). */
+.ps-score { display: grid; gap: 14px; font-size: 0.8125rem; }
+.ps-score p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.ps-score h3 { margin: 0; font-size: 0.9375rem; }
+.ps-score h4 { margin: 0; font-size: 0.9375rem; }
+.ps-score h5 { margin: 0 0 4px; font-size: 0.75rem; color: var(--text-3); }
+.ps-score > .card, .ps-score-q { padding: 14px; display: grid; gap: 10px; min-width: 0; }
+.ps-score-ask { display: grid; gap: 10px; }
+.ps-score-q label { display: grid; gap: 4px; max-width: 520px; }
+.ps-score-scroll { overflow-x: auto; }
+.ps-score table { width: 100%; border-collapse: collapse; }
+.ps-score th, .ps-score td { text-align: left; padding: 7px 14px 7px 0; border-top: 1px solid var(--border); vertical-align: top; }
+.ps-score thead th { border-top: 0; color: var(--text-3); font-weight: 500; }
+.ps-score-good { color: var(--green); }
+.ps-score-weak, .ps-score-bad { color: var(--danger-text); }
+.ps-score-bad svg { vertical-align: -2px; }
+.ps-score-recs ul, .ps-score-run ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ps-score-recs li { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.ps-score-recs li > div { flex: 1; min-width: 220px; }
+.ps-score-recs > .btn { justify-self: start; }
+.ps-score-run summary { cursor: pointer; }
+.ps-score-run li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; }
+.ps-score-run li > svg { margin-top: 2px; }
+.ps-score-evidence { display: grid; gap: 10px; }
+.ps-score-evidence > div > p { white-space: pre-wrap; max-width: 84ch; max-height: 260px; overflow: auto; }
+.ps-score-evidence img { max-width: min(100%, 760px); max-height: 460px; border-radius: 8px; border: 1px solid var(--border); background: #808080; }
+@media (max-width: 640px) { .ps-score-parts :is(th, td):nth-child(2), .ps-score-parts :is(th, td):nth-child(4) { display: none; } }

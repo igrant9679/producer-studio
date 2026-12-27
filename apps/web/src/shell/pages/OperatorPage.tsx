@@ -4,7 +4,7 @@
 // page that isn't there.
 import { exportMadeLine } from '@producer/core'
 import type { AuditEntry, LibraryItemStatus, LibraryKind, OperatorJob, OperatorUser, OperatorUserDetail, OrphanScan, PlatformAiProvider, PlatformAiSettings, StorageUsageRow } from '@producer/core'
-import { Activity, BadgeCheck, Ban, Bot, Bug, Clapperboard, Copy, FlaskConical, HardDrive, ListChecks, MessageCircleWarning, RotateCcw, Search, ShieldCheck, Sparkles, Trash2, UserCheck, UserX, Users, Video } from 'lucide-react'
+import { Activity, BadgeCheck, Ban, Bot, Bug, Clapperboard, Copy, FlaskConical, Gauge, HardDrive, ListChecks, MessageCircleWarning, RotateCcw, Search, ShieldCheck, Sparkles, Trash2, UserCheck, UserX, Users, Video } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { opsApi } from '../../lib/opsApi'
 import { toast, toastError } from '../../lib/toast'
@@ -14,6 +14,7 @@ import { formatBytes, relativeTime } from '../util'
 import { AuditList } from './AuditPage'
 import { Crashes } from './Crashes'
 import { Problems } from './Problems'
+import { AiQuality } from './AiQuality'
 import { DemoVideos } from './DemoVideos'
 import { LiveSite } from './LiveSite'
 import { Rehearsal, RehearsalBanner } from './Rehearsal'
@@ -21,7 +22,7 @@ import { BackupBanner, Backups } from './Backups'
 import { Memberships } from './Memberships'
 import './activity.css'
 
-type Tab = 'people' | 'live' | 'rehearsal' | 'memberships' | 'problems' | 'jobs' | 'crashes' | 'storage' | 'library' | 'demos' | 'ai' | 'audit'
+type Tab = 'people' | 'live' | 'rehearsal' | 'memberships' | 'problems' | 'jobs' | 'crashes' | 'storage' | 'library' | 'demos' | 'score' | 'ai' | 'audit'
 const TABS: Array<{ id: Tab; label: string; icon: JSX.Element }> = [
   { id: 'people', label: 'People', icon: <Users size={15} /> },
   { id: 'live', label: 'Live site', icon: <Activity size={15} /> },
@@ -33,6 +34,7 @@ const TABS: Array<{ id: Tab; label: string; icon: JSX.Element }> = [
   { id: 'storage', label: 'Storage', icon: <HardDrive size={15} /> },
   { id: 'library', label: 'Media library', icon: <Clapperboard size={15} /> },
   { id: 'demos', label: 'Demo videos', icon: <Video size={15} /> },
+  { id: 'score', label: 'AI quality', icon: <Gauge size={15} /> },
   { id: 'ai', label: 'AI', icon: <Bot size={15} /> },
   { id: 'audit', label: 'Audit log', icon: <ShieldCheck size={15} /> },
 ]
@@ -671,7 +673,7 @@ export default function OperatorPage() {
       {tab !== 'storage' && <BackupBanner onOpen={() => setTab('storage')} />}
       <Tabs id="ps-operator" tabs={TABS} value={tab} onChange={setTab} label="Operator tools" />
       <TabPanel tabs="ps-operator" value={tab}>
-        {tab === 'people' ? <People /> : tab === 'live' ? <LiveSite /> : tab === 'rehearsal' ? <Rehearsal /> : tab === 'memberships' ? <Memberships /> : tab === 'problems' ? <Problems /> : tab === 'jobs' ? <Jobs /> : tab === 'crashes' ? <Crashes /> : tab === 'storage' ? <Storage /> : tab === 'library' ? <MediaLibrary /> : tab === 'demos' ? <DemoVideos /> : tab === 'ai' ? <ServerAi /> : <Audit />}
+        {tab === 'people' ? <People /> : tab === 'live' ? <LiveSite /> : tab === 'rehearsal' ? <Rehearsal /> : tab === 'memberships' ? <Memberships /> : tab === 'problems' ? <Problems /> : tab === 'jobs' ? <Jobs /> : tab === 'crashes' ? <Crashes /> : tab === 'storage' ? <Storage /> : tab === 'library' ? <MediaLibrary /> : tab === 'demos' ? <DemoVideos /> : tab === 'score' ? <AiQuality /> : tab === 'ai' ? <ServerAi /> : <Audit />}
       </TabPanel>
     </div>
   )

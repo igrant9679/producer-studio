@@ -1701,6 +1701,31 @@ provider's steps; `services/ownKey.ts` the counting and the checks; `shell/pages
 - **Desktop**: for a cloud space the figures are the website's (`desktop/settings-proxy.ts`); the keys are the computer's own.
 - `RATES` in core `usage.ts` had old prices for OpenAI and Gemini; corrected the same day, so those estimates on Usage rose.
 
+### How good is the AI? (roadmap step 44, 26 Dec 2026)
+
+Operator → AI quality. The rehearsal says whether things work; this says whether what came out is good. Core `aiScore.ts` (the
+measures, pass marks and rules, set before anything ran), server `scoring/` (`run.ts` does one recording, `index.ts` keeps the
+runs), web `AiQuality.tsx`. Routes `/api/operator/score` (GET, `POST /run {material}`, `POST /stop`, `PUT /:run/:item {ok, note}`,
+`GET /:run/:item/picture`). State is one `platform_settings` row, `ai-score`; pictures are `scoring/<run>/<item>` in storage.
+
+- **One limit for all of it, $25** (`SCORE_LIMIT_USD`), not a month's, in a house space of its own (`ws_scoring`), so it can't use up
+  the rehearsal's money. A run whose estimate doesn't fit in what is left isn't started, and a part that doesn't fit stops it.
+- **The first recording is scored alone** (`scoreBlocked`): its cost is known before the others can be started.
+- **What is scored**: takes (retakes at known places: three in recording C already, put into A and B by `plantTakes` at breaths the
+  speech model heard); shorts picked twice (whole sentences, and how far the two agree); graphics; words to post, from an export of
+  the cleaned recording; one drawn scene, another style for each recording; and each price Producer gave against what it cost.
+- **Code or a person**: every item says which. Code checks what it can count. The rest are questions with the part's rule beside what
+  was said there, answered on the page. Checks of one thing (`thing`) count once: a graphic is right only when all of its are.
+- **Own recordings**: added on the page. They have no planted takes, so each repeated line is a question, and no drawn scene.
+- It waits for members' jobs, a rehearsal and a demo, and they wait for it. A release or a restart stops it, keeping what it had.
+- **Found by the first dry run**: Whisper made up a line sixteen times in 31 silent seconds, and it would have gone into captions.
+  `ai/whisper.ts` (`notInSilence`) leaves out a line wholly within two seconds or more of no sound at all (below -60 dB).
+- **Also found**: of nine lines said twice at known places, four came out wrong whichever take was kept. `core/retakes.ts` now sees a
+  restart of up to 30 words, and `longRepeat` finds a second go that runs straight on into something new, or a first go with a
+  pause in it. By lines, those cuts took words said only once.
+- **A free dry run**: `REAL_SCORE=c npx vitest run src/test/scoring.real.test.ts` in `apps/server` does all of it for real with only
+  the AI stood in for (a few minutes; needs whisper, ffmpeg and Chrome). `REAL_SCORE_OUT=<path>` writes the run and its pictures.
+
 ## Known gaps
 
 (Reviewed 24 Nov 2026: entries proven by production since are gone. Production runs Postgres and S3 on Railway, and

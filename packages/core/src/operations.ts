@@ -79,6 +79,8 @@ export type AuditKind =
   | 'operator.rehearsal.stop'
   | 'operator.backup.run'
   | 'operator.backup.drill'
+  | 'operator.score.run'
+  | 'operator.score.stop'
   | 'operator.demos.make'
   | 'operator.demos.stop'
   | 'operator.demos.recording'

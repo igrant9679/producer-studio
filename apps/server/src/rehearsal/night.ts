@@ -197,12 +197,12 @@ export function drawOnly(scenes: ScriptScene[], n: number, style: string, about?
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-/** What the space's AI has cost this month (usage rows priced), to take a step's cost as the difference. */
-export async function spentThisMonth(workspaceId = REHEARSAL_SPACE): Promise<number> {
+/** What the space's AI has cost this month, or from another day on (usage rows priced), to take a step's cost as the difference. */
+export async function spentThisMonth(workspaceId = REHEARSAL_SPACE, from = monthStart()): Promise<number> {
   const rows = await ctx()
     .db.select({ metric: usageDaily.metric, subject: usageDaily.subject, amount: sql<number>`sum(${usageDaily.amount})` })
     .from(usageDaily)
-    .where(and(eq(usageDaily.workspaceId, workspaceId), gte(usageDaily.day, monthStart()), inArray(usageDaily.metric, ['ai.input_tokens', 'ai.output_tokens', 'ai.cost_microusd'])))
+    .where(and(eq(usageDaily.workspaceId, workspaceId), gte(usageDaily.day, from), inArray(usageDaily.metric, ['ai.input_tokens', 'ai.output_tokens', 'ai.cost_microusd'])))
     .groupBy(usageDaily.metric, usageDaily.subject)
   return usageCost(rows.map((r) => ({ ...r, amount: Number(r.amount) })))
 }

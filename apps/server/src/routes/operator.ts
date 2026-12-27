@@ -12,6 +12,7 @@ import { assets, auditLog, devices, jobs, memberships, sessions, users, workspac
 import { HttpError, body, invalid, notFound, requireRole } from '../http'
 import { rehearsalView, startRehearsal, stopRehearsal } from '../rehearsal'
 import { backupsView, startBackupWork } from '../services/backups'
+import { answerScore, scoreFile, scoreView, startScoring, stopScoring } from '../scoring'
 import { demoFile, demosView, setDemoRecording, showDemo, startDemos, stopDemos } from '../demos'
 import { serveObject } from '../media/serve'
 import { cancelJob, getJob, requeueJob } from '../jobs/queue'
@@ -441,6 +442,47 @@ operatorRoutes.on(['GET', 'HEAD'], '/demos/:id/:file', async (c) => {
   requireOperator(c)
   const f = await demoFile(c.req.param('id'), c.req.param('file'))
   return serveObject(c, { key: f.key, contentType: f.contentType, ...(c.req.query('download') ? { filename: f.filename } : {}) }, { cache: 'private, max-age=3600' })
+})
+
+// ---------------- how good the AI is (roadmap step 44) ----------------
+
+/** The recordings scored, what each cost against the whole's limit, and the questions that wait for an answer. */
+operatorRoutes.get('/score', async (c) => {
+  const u = requireOperator(c)
+  c.header('Cache-Control', 'no-store')
+  return c.json(await scoreView(u.id))
+})
+
+/** Score one recording: `{ material }`. In the background; it uses the server's AI. */
+operatorRoutes.post('/score/run', async (c) => {
+  const u = requireOperator(c)
+  const b = (await c.req.json().catch(() => ({}))) as { material?: unknown }
+  if (typeof b.material !== 'string') throw new HttpError(400, 'invalid', 'Say which recording.')
+  await startScoring(b.material, u.id)
+  await audit(c, { kind: 'operator.score.run', targetId: b.material })
+  return c.json(await scoreView(u.id))
+})
+
+operatorRoutes.post('/score/stop', async (c) => {
+  const u = requireOperator(c)
+  if (!stopScoring('an operator stopped it')) throw new HttpError(409, 'conflict', 'Nothing is being scored.')
+  await audit(c, { kind: 'operator.score.stop' })
+  return c.json(await scoreView(u.id))
+})
+
+/** A person's answer to one question: `{ ok: true | false | null, note? }` (null takes it back). */
+operatorRoutes.put('/score/:run/:item', async (c) => {
+  const u = requireOperator(c)
+  const b = (await c.req.json().catch(() => ({}))) as { ok?: unknown; note?: unknown }
+  if (b.ok !== true && b.ok !== false && b.ok !== null) throw new HttpError(400, 'invalid', 'Say yes or no.')
+  await answerScore(u.id, c.req.param('run'), c.req.param('item'), b.ok, typeof b.note === 'string' ? b.note : undefined)
+  return c.json(await scoreView(u.id))
+})
+
+/** What a question is about: a drawing over the footage, or six frames of a drawn scene. */
+operatorRoutes.on(['GET', 'HEAD'], '/score/:run/:item/picture', async (c) => {
+  requireOperator(c)
+  return serveObject(c, await scoreFile(c.req.param('run'), c.req.param('item')), { cache: 'private, max-age=3600' })
 })
 
 // ---------------- ended memberships (roadmap step 29) ----------------

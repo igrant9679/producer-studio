@@ -188,8 +188,9 @@ async function makeOne(id: DemoId, by: string) {
     const demo = demoOf(id)!
     if (before + demo.usd > cap) throw new Error(`This month’s $${cap.toFixed(2)} for the demos’ AI doesn’t stretch to it ($${before.toFixed(2)} spent, about $${demo.usd.toFixed(2)} needed).`)
     // members first: it starts when none of their jobs is running (and once started, theirs still go ahead of its own)
-    for (; rehearsalRunning() || (await membersBusy()); await restOr(() => !!run.stop)) {
-      run.doing = rehearsalRunning() ? 'Waiting for the nightly rehearsal to finish' : 'Waiting for members’ jobs to finish'
+    const scoring = (await import('../scoring')).scoringRunning
+    for (; rehearsalRunning() || scoring() || (await membersBusy()); await restOr(() => !!run.stop)) {
+      run.doing = rehearsalRunning() ? 'Waiting for the nightly rehearsal to finish' : scoring() ? 'Waiting for the AI’s scoring to finish' : 'Waiting for members’ jobs to finish'
       stopped()
       if (Date.now() - at > WAIT_MS) throw new Error('The server was busy with other jobs for two hours.')
     }
