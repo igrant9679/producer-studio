@@ -49,12 +49,25 @@ describe('whole sentences', () => {
     expect(wholeSentences(ws, 3, 8.9)).toMatchObject({ starts: true, ends: false, last: 'then' })
   })
 
+  it('isn’t whole where the speaker broke off, even at the recording’s end', () => {
+    const off = words('It just made sense for me in terms of --')
+    expect(wholeSentences(off, 0, 9.9)).toMatchObject({ starts: true, ends: false, last: 'of' })
+    expect(wholeSentences(words('It made sense in terms of...'), 0, 9).ends).toBe(false)
+  })
+
   it('isn’t whole when there are no words inside', () => {
     expect(wholeSentences(ws, 40, 50)).toEqual({ starts: false, ends: false })
   })
 })
 
 describe('retakes put in on purpose', () => {
+  it('a false start cut from inside the take to keep is not damage; other words cut from it are', () => {
+    const w = words('You learn about not just You learn about not just -- it’s not just about me.')
+    const p = [{ kind: 'broke' as const, drop: { start: 0, end: 4.8 }, keep: { start: 5, end: 14.8 } }]
+    const cut = (start: number, end: number, kind: string) => ({ start, end, on: true, kind })
+    expect(scoreTakes(p, w, [cut(0, 5, 'retake'), cut(8, 11, 'restart')])).toMatchObject({ once: 1, damaged: 0 })
+    expect(scoreTakes(p, w, [cut(0, 5, 'retake'), cut(5, 7, 'restart')])).toMatchObject({ once: 0, damaged: 1 })
+  })
   // a given-up go (0–3), then the whole sentence (4–9)
   const ws = words('They didn’t just stretch They didn’t just stretch the academics.', 0)
   const planted = [{ kind: 'broke' as const, drop: { start: 0, end: 3.8 }, keep: { start: 4, end: 9.8 } }]

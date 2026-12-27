@@ -224,6 +224,18 @@ export function takeItems(plan: CutPlan, words: readonly TranscriptWord[], plant
     const how = ranOn ? `the cut also took words said only once: “${over.map((w) => w.w).join(' ').slice(0, 120)}”` : unheard ? 'the dropped take wasn’t heard, so it is still there' : s.once ? 'said once and whole' : s.twice ? 'part of the dropped take is still there' : 'the take to keep was cut into'
     items.push({ id: `takes-${i}`, part: 'takes', what: `Line ${i + 1} (${p.kind === 'broke' ? 'begun, then said whole' : 'said whole, then begun again'})`, ok: s.once === 1 && !unheard && !ranOn, by: 'code', detail: how, said: cut(saidBetween(words, whole.keep.start, whole.keep.end), 300) })
   })
+  // cuts away from those lines: nothing said only once may go with them (a list taken for a false start). By code only
+  // where the lines were put in: there, a repeat anywhere else is the speaker's own
+  const plain = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}']+/gu, '')
+  const lost = !planted.length
+    ? []
+    : plan.cuts
+        .filter((c) => c.on && (c.kind === 'retake' || c.kind === 'restart') && !planted.some((p) => c.start < p.drop.end + 0.5 && c.end > p.drop.start - 0.5))
+        .flatMap((c) => {
+          const near = new Set(words.filter((w) => (w.start >= c.end - 0.01 && w.start < c.end + 20) || (w.end <= c.start + 0.01 && w.end > c.start - 20)).map((w) => plain(w.w)))
+          return words.filter((w) => w.start >= c.start - 0.01 && w.end <= c.end + 0.01 && plain(w.w).length > 3 && !near.has(plain(w.w)))
+        })
+  if (lost.length) items.push({ id: 'takes-other', part: 'takes', what: 'Nothing said only once was cut anywhere else', ok: false, by: 'code', detail: `Cut, and said nowhere near: “${lost.map((w) => w.w).join(' ').slice(0, 200)}”` })
   if (!planted.length)
     plan.groups.forEach((g, i) =>
       items.push({

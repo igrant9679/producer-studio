@@ -1723,6 +1723,14 @@ runs), web `AiQuality.tsx`. Routes `/api/operator/score` (GET, `POST /run {mater
 - **Also found**: of nine lines said twice at known places, four came out wrong whichever take was kept. `core/retakes.ts` now sees a
   restart of up to 30 words, and `longRepeat` finds a second go that runs straight on into something new, or a first go with a
   pause in it. By lines, those cuts took words said only once.
+- **The first paid runs** (26 Dec 2026, claude-opus-5) found more in the same place, fixed in `core/retakes.ts`: a long run of
+  words said again after a pause in mid-sentence is a restart; a second go given up where the first went on is the one to cut, with
+  the words it gave up on; the same words stopped early, full stop and all, too; a cut up to the next go no longer takes what was
+  said only once between the two (`saidOnceBetween`); and a list whose parts begin alike ("we have flooding, we have drought") is
+  no false start. Also: a short doesn't end where the speaker broke off (`checkMoments`), the post words claim no more than was
+  said (`POST_SYSTEM`), and a recipe's small prices, two and a half times too high, follow the recording's length (`recipeTokens`).
+  A short keeps its sentence's first word where a pause stood after it, and a drawn label is told to stay clear of a thing that grows.
+  `takes-other` marks a run that cuts words said nowhere near, away from the planted lines.
 - **A free dry run**: `REAL_SCORE=c npx vitest run src/test/scoring.real.test.ts` in `apps/server` does all of it for real with only
   the AI stood in for (a few minutes; needs whisper, ffmpeg and Chrome). `REAL_SCORE_OUT=<path>` writes the run and its pictures.
 

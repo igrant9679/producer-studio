@@ -69,6 +69,13 @@ describe('lines said twice on purpose', () => {
     const [i] = takeItems(plan({ cuts: [cutOf({ start: p1.drop.start, end: p1.drop.end + 4 })] }), heard, [p1])
     expect(i).toMatchObject({ ok: false, detail: expect.stringContaining('said only once') })
   })
+  it('is wrong when a cut away from those lines takes a word said nowhere near', () => {
+    const w = 'Here is one line. We have flooding, we have drought most years.'.split(' ').map((x, i) => ({ w: x, start: 200 + i, end: 200.8 + i }))
+    const all = [...heard, ...w]
+    const other = takeItems(plan({ cuts: [cutOf({ start: 204, end: 207 })] }), all, p.planted).find((i) => i.id === 'takes-other')
+    expect(other).toMatchObject({ ok: false, detail: expect.stringContaining('flooding') })
+    expect(takeItems(plan({ cuts: [cutOf({ start: 204, end: 206 })] }), all, p.planted).some((i) => i.id === 'takes-other')).toBe(false)
+  })
   it('doesn’t pick a sentence the speech model made up: eight words in a second', () => {
     const quick = 'I think that is a great thing to do.'.split(' ').map((w, i) => ({ w, start: 20 + i * 0.1, end: 20.08 + i * 0.1 }))
     expect(plantTakes(quick, 30).planted).toEqual([])

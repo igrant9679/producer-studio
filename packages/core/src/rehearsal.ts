@@ -434,7 +434,10 @@ export function wholeSentences(words: readonly TranscriptWord[], start: number, 
   const a = inside[0]
   const b = inside[inside.length - 1]
   const starts = a.i === 0 || ENDS_SENTENCE.test(spoken[a.i - 1].w.trim())
-  const ends = b.i === spoken.length - 1 || ENDS_SENTENCE.test(b.w.w.trim())
+  // broken off ("in terms of --"): not the end of a sentence, even where the recording stops
+  const next = words[words.indexOf(b.w) + 1]
+  const broken = /(-|–|—|…|\.\.\.)$/.test(b.w.w.trim()) || (!!next && !plain(next.w) && /^[-–—…]+$/.test(next.w.trim()))
+  const ends = !broken && (b.i === spoken.length - 1 || ENDS_SENTENCE.test(b.w.w.trim()))
   return { starts, ends, first: a.w.w.trim(), last: b.w.w.trim() }
 }
 
@@ -465,7 +468,15 @@ export function scoreTakes(planted: readonly PlantedTake[], words: readonly Tran
   const within = (r: { start: number; end: number }) => words.filter((w) => plain(w.w) && mid(w) >= r.start && mid(w) <= r.end)
   const out = { planted: planted.length, once: 0, twice: 0, damaged: 0 }
   for (const p of planted) {
-    const keepCut = within(p.keep).filter(gone).length
+    // a false start inside the kept take ("not just -- it's not just about me") is cut rightly: its words are said again
+    const falseStart = (w: TranscriptWord) => {
+      const c = takes.find((x) => x.kind === 'restart' && x.start >= p.keep.start && x.end <= p.keep.end && x.start <= mid(w) && mid(w) < x.end)
+      if (!c) return false
+      const out = words.filter((x) => plain(x.w) && c.start <= mid(x) && mid(x) < c.end).map((x) => plain(x.w))
+      const on = words.filter((x) => plain(x.w) && mid(x) >= c.end).slice(0, out.length + 3).map((x) => plain(x.w))
+      return out.every((x) => on.includes(x))
+    }
+    const keepCut = within(p.keep).filter((w) => gone(w) && !falseStart(w)).length
     const dropLeft = within(p.drop).filter((w) => !gone(w)).length
     if (keepCut > 0) out.damaged++
     else if (dropLeft > 0) out.twice++
