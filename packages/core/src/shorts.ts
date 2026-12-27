@@ -12,18 +12,20 @@ import { clipSourceAt } from './speed'
 import { timelineAtSource } from './replace'
 import { CUTAWAY_PUSH } from './overlays'
 import { CAPTION_PRESETS } from './presets'
-import { type CutKind, applyCutPlan, buildCutPlan } from './retakes'
+import { type CutCandidate, type CutKind, applyCutPlan, buildCutPlan, planRanges } from './retakes'
 import { verticalSafeRect } from './safeZones'
 import { type Conversation, canFrame, frameConversation } from './conversation'
 import { type PersonSample, applyFollow, headHeight } from './follow'
 import { FACE_Y, type PunchStyle, applyPunchIns } from './punchIn'
-import type { Asset, AudioItem, CaptionStyle, Item, Project, Transcript, VideoItem } from './types'
+import type { Asset, AudioItem, CaptionStyle, Item, Project, Transcript, TranscriptWord, VideoItem } from './types'
 
 /** A line of what was said (source seconds), as the moments are counted in. */
 export interface ShortLine {
   start: number
   end: number
   text: string
+  /** Where it is once the takes that go are cut (`cleanLines`): what a moment's length is measured by. */
+  clean?: { start: number; end: number }
 }
 
 /** A moment proposed for a short: whole lines `fromLine`..`toLine` (0-based, inclusive). */
@@ -34,6 +36,8 @@ export interface ShortMoment {
   /** Source seconds: the first line's start to the last line's end. */
   start: number
   end: number
+  /** Seconds of it once the repeated lines inside are cut, when that is less than its part of the recording. */
+  seconds?: number
   /** A few words naming it (the project's name). */
   title: string
   /** The line on screen for the first seconds, to stop the scroll. */
@@ -76,11 +80,57 @@ export function shortLines(transcript: Transcript): ShortLine[] {
   return buildCutPlan(transcript, { itemId: '', assetId: '', range: { start: 0, end: words[words.length - 1].end + 1 } }).lines
 }
 
-const span = (lines: ShortLine[], a: number, b: number) => lines[b].end - lines[a].start
+/** Repeated lines and false starts that go when the recording is cut by code (every repeated line keeps its last finished take), as merged source ranges. */
+function repeatsOf(transcript: Transcript): { lines: ShortLine[]; gone: Array<{ start: number; end: number }> } {
+  const words = transcript.segments.flatMap((s) => s.words).filter((w) => w.w.trim())
+  if (!words.length) return { lines: [], gone: [] }
+  const plan = buildCutPlan(transcript, { itemId: '', assetId: '', range: { start: 0, end: words[words.length - 1].end + 1 } })
+  return { lines: plan.lines, gone: planRanges(plan, new Set(plan.cuts.filter((c) => c.on && (c.kind === 'retake' || c.kind === 'restart')).map((c) => c.id))) }
+}
+
+const inside = (w: { start: number; end: number }, gone: Array<{ start: number; end: number }>) => gone.some((g) => (w.start + w.end) / 2 >= g.start && (w.start + w.end) / 2 < g.end)
+
+/** The words a short made of the recording has: without the repeated lines and false starts `shortProject` cuts. */
+export function cleanWords<T extends TranscriptWord>(words: readonly T[]): T[] {
+  if (!words.length) return []
+  const { gone } = repeatsOf({ language: 'en', engine: 'whisper', segments: [{ start: words[0].start, end: words[words.length - 1].end, text: '', words: [...words] }] })
+  return words.filter((w) => !inside(w, gone))
+}
+
+/**
+ * The recording's lines as a short made of them says them: a repeated line once, a false start gone. Moments are picked
+ * from these, so what the AI reads, a short's length and its words on the card are the ones it ends up with (picked from
+ * all that was said, a short's 15 seconds could be 9 once its repeats were cut). `clean` is each line's time without them.
+ */
+export function cleanLines(transcript: Transcript): ShortLine[] {
+  const { lines, gone } = repeatsOf(transcript)
+  if (!gone.length) return lines
+  const words = transcript.segments.flatMap((s) => s.words).filter((w) => w.w.trim())
+  const before = (t: number) => gone.reduce((n, g) => n + Math.max(0, Math.min(t, g.end) - g.start), 0)
+  const out: ShortLine[] = []
+  let i = 0
+  for (const l of lines) {
+    while (i < words.length && words[i].start < l.start - 0.005) i++
+    const all: TranscriptWord[] = []
+    for (; i < words.length && words[i].end <= l.end + 0.005; i++) all.push(words[i])
+    const kept = all.filter((w) => !inside(w, gone))
+    if (!kept.some((w) => /[\p{L}\p{N}]/u.test(w.w))) continue
+    const [start, end] = [r3(kept[0].start), r3(kept[kept.length - 1].end)]
+    out.push({ start, end, text: kept.length === all.length ? l.text : kept.map((w) => w.w.trim()).join(' '), clean: { start: r3(start - before(start)), end: r3(end - before(end)) } })
+  }
+  return out
+}
+
+/** Seconds of lines a..b, without what is cut from between them. */
+const span = (lines: ShortLine[], a: number, b: number) => (lines[b].clean ?? lines[b]).end - (lines[a].clean ?? lines[a]).start
+
+/** How long a moment is as a short, before its pauses are cut. */
+export const momentSeconds = (m: Pick<ShortMoment, 'start' | 'end' | 'seconds'>): number => m.seconds ?? m.end - m.start
 
 /** A moment for lines a..b with the AI's words. */
 function moment(lines: ShortLine[], a: number, b: number, words: { title: string; hook: string; why: string }): ShortMoment {
-  return { id: `m${a}-${b}`, fromLine: a, toLine: b, start: r3(lines[a].start), end: r3(lines[b].end), title: words.title, hook: words.hook, why: words.why }
+  const seconds = r3(span(lines, a, b))
+  return { id: `m${a}-${b}`, fromLine: a, toLine: b, start: r3(lines[a].start), end: r3(lines[b].end), ...(seconds < r3(lines[b].end - lines[a].start) - 0.05 ? { seconds } : {}), title: words.title, hook: words.hook, why: words.why }
 }
 
 /**
@@ -242,6 +292,24 @@ function addCutaways(p0: Project, assetId: string, cuts: CarriedCutaway[]): Proj
   return { ...p, tracks: [...p.tracks, track], updatedAt: Date.now() }
 }
 
+/** Seconds before a moment its given-up goes' good ones are looked for. */
+const GIVEN_UP_BACK = 120
+
+/**
+ * Goes at a line given up inside a moment, where the line was said whole before the moment starts: the moment alone
+ * doesn't show it is a repeat. (An early go whose good one comes after the moment's end stays: here it is said once.)
+ */
+function givenUpWithin(transcript: Transcript, m: { start: number; end: number }): CutCandidate[] {
+  // a repeat is only looked for a little way ahead (retakes.ts), so a little way back is enough
+  const plan = buildCutPlan(transcript, { itemId: '', assetId: '', range: { start: Math.max(0, m.start - GIVEN_UP_BACK), end: m.end } })
+  return plan.cuts.filter((c) => {
+    if (!c.on || c.kind !== 'retake' || c.start < m.start - 0.005 || c.end > m.end + 0.005) return false
+    const g = plan.groups.find((x) => x.id === c.group)
+    const kept = g && g.keep >= 0 ? g.takes[Math.min(g.takes.length - 1, g.keep)] : undefined
+    return !!kept && kept.start < m.start - 0.005 && kept.start < c.start
+  })
+}
+
 /** Seconds the hook stays on screen. */
 export const HOOK_SECONDS = 2.5
 
@@ -255,6 +323,7 @@ export function shortProject(o: ShortOptions): Project {
   p = addItem(p, clip)
   if (o.cut !== false && asset.transcript) {
     const plan = buildCutPlan(asset.transcript, { itemId: clip.id, assetId: asset.id, range: { start: m.start, end: m.end } })
+    plan.cuts.push(...givenUpWithin(asset.transcript, m))
     const kinds = typeof o.cut === 'object' ? o.cut : undefined
     p = applyCutPlan(p, plan, kinds && new Set(plan.cuts.filter((c) => c.on && kinds.includes(c.kind)).map((c) => c.id)))
   }

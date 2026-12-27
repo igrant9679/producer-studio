@@ -8,7 +8,7 @@ import { numbersNotSaid, type PostWords } from './postWords'
 import { scoreTakes, shortsAgreement, wholeSentences, type PlantedTake } from './rehearsal'
 import type { BeatGraphic } from './beats'
 import type { CutPlan } from './retakes'
-import type { ShortsPlan } from './shorts'
+import { type ShortsPlan, cleanWords, momentSeconds } from './shorts'
 import type { TranscriptWord } from './types'
 
 /** The most the whole of it may ever cost on the server's key, in US dollars (approved 26 Dec 2026). Not a month's. */
@@ -254,14 +254,15 @@ export function takeItems(plan: CutPlan, words: readonly TranscriptWord[], plant
 /** Words that lean on something said before: a short that opens with one is looked at harder. */
 const LEANS = /^(and|but|so|because|which|that|those|these|this|it|they|he|she|him|her|them|then|also|or|there)$/i
 
-/** The shorts picked twice: whole sentences by code (both pickings), and each of the first picking as a question. */
-export function shortItems(plans: readonly ShortsPlan[], words: readonly TranscriptWord[]): { items: ScoreItem[]; agree: number | null } {
+/** The shorts picked twice, as they are once their repeated lines are cut: whole sentences by code (both pickings), and each of the first picking as a question. */
+export function shortItems(plans: readonly ShortsPlan[], heard: readonly TranscriptWord[]): { items: ScoreItem[]; agree: number | null } {
+  const words = cleanWords(heard)
   const items: ScoreItem[] = []
   if (!plans.length || plans.some((p) => p.decidedBy !== 'ai' || !p.moments.length)) items.push({ id: 'shorts-ai', part: 'shorts', what: 'The AI picked moments', ok: false, by: 'code', detail: plans.map((p) => (p.decidedBy === 'ai' ? `${p.moments.length} picked` : (p.note ?? 'none'))).join('; ') || 'none' })
   plans.forEach((p, k) =>
     p.moments.forEach((m, i) => {
       const w = wholeSentences(words, m.start, m.end)
-      const len = `${Math.round(m.end - m.start)} s`
+      const len = `${Math.round(momentSeconds(m))} s`
       items.push({ id: `shorts-${k}-${i}`, part: 'shorts', thing: `short-${k}-${i}`, what: `“${m.title}”${k ? ' (picked again)' : ''} starts and ends on a whole sentence`, ok: w.starts && w.ends, by: 'code', detail: `${len}: “${w.first ?? ''} … ${w.last ?? ''}”` })
       if (k === 0) {
         const opens = (w.first ?? '').replace(/[^\p{L}]/gu, '')

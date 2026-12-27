@@ -234,7 +234,7 @@ async function putGraphics(jc: JobContext, i: RecipeRunInput, p: Project, ids: s
 /** The recording's best moments, each its own tall project in the recipe's manner. */
 async function makeShorts(jc: JobContext, i: RecipeRunInput, p: Project, asset: Asset, look: string[]): Promise<Project[]> {
   const { steps } = i
-  const plan = await shortsPlan(subContext(jc, 0.84, 0.88), { workspaceId: i.workspaceId, assetId: i.assetId })
+  const plan = await shortsPlan(subContext(jc, 0.84, 0.88), { workspaceId: i.workspaceId, assetId: i.assetId, repeats: !steps.cuts.includes('retake') || !steps.cuts.includes('restart') })
   if (plan.note) look.push(`Shorts: ${plan.note}`)
   const moments = plan.moments.slice(0, steps.shorts)
   if (!moments.length) return []

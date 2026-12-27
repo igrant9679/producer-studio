@@ -98,6 +98,12 @@ describe('what is asked and what code answers', () => {
     expect(agree).toBeGreaterThan(0.5)
     expect(shortItems([shorts([])], words).items).toMatchObject([{ id: 'shorts-ai', ok: false }])
   })
+  it('shorts are judged as they are made: a line said twice counts once', () => {
+    const said = 'We asked every member what they needed. We asked every member what they needed. It changed our whole plan.'.split(' ').map((w, i) => ({ w, start: i, end: i + 0.8 }))
+    const { items } = shortItems([shorts([moment(0, said.length)])], said)
+    expect(items[0]).toMatchObject({ id: 'shorts-0-0', ok: true })
+    expect(items[1]!.said).toBe('We asked every member what they needed. It changed our whole plan.')
+  })
   it('graphics: a number nobody said is a fault; a drawing’s description is only shown to the person', () => {
     const items = graphicScoreItems(
       [

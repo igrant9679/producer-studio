@@ -2,7 +2,7 @@
 // uploaded or picked from the library, goes to the space's AI, which proposes its strongest moments by what is said
 // (job 'ai.recording.shorts'; code checks every one). The person ticks, renames and nudges them a line at a time, plays
 // each one, and every ticked moment becomes its own 9:16 project (core/shorts.ts shortProject): cut, captioned, hooked.
-import { type AssetRecord, type CarriedCutaway, type ExportRoom, PUNCH_STYLES, canFrame, type Conversation, type Project, type PersonSample, type PunchStyle, type ShortMoment, type ShortsPlan, SHORT_SIZE, exportAllPlan, momentText, nudgeMoment, overlapping, shortProject } from '@producer/core'
+import { type AssetRecord, type CarriedCutaway, type ExportRoom, PUNCH_STYLES, canFrame, type Conversation, type Project, type PersonSample, type PunchStyle, type ShortMoment, type ShortsPlan, SHORT_SIZE, exportAllPlan, momentSeconds, momentText, nudgeMoment, overlapping, shortProject } from '@producer/core'
 import clsx from 'clsx'
 import { Download, Library, Megaphone, Package, Pause, Play, Smartphone, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -52,7 +52,12 @@ type Stage =
   | { step: 'making'; done: number; total: number; following?: number; jobId?: string }
   | { step: 'done'; made: Made[]; failed: string[]; note?: string }
 
-const secs = (m: Pick<ShortMoment, 'start' | 'end'>) => Math.round(m.end - m.start)
+/** Its seconds: as it will be, or the whole stretch when nothing is cut. */
+const secs = (m: Pick<ShortMoment, 'start' | 'end' | 'seconds'>, cut = true) => Math.round(cut ? momentSeconds(m) : m.end - m.start)
+
+/** Everything said in a moment, repeats and all: what a short that isn't cut says. */
+const allSaid = (asset: AssetRecord['asset'], m: Pick<ShortMoment, 'start' | 'end'>) =>
+  (asset.transcript?.segments ?? []).flatMap((s) => s.words).filter((w) => w.start >= m.start - 0.01 && w.end <= m.end + 0.01).map((w) => w.w.trim()).join(' ')
 
 /** Server minutes to follow the person through these moments: two looks a second, about a third of a second each. */
 export function followMinutes(moments: Array<Pick<ShortMoment, 'start' | 'end'>>): number {
@@ -427,7 +432,7 @@ function Moments({ rec, plan, rows, setRows, opts, setOpts, cutaways, onClose, o
                     {playing === r.m.id ? <Pause size={14} /> : <Play size={14} />}
                   </button>
                   <span className="ps-ms-time">
-                    {formatDuration(r.m.start)}–{formatDuration(r.m.end)} · {secs(r.m)} s
+                    {formatDuration(r.m.start)}–{formatDuration(r.m.end)} · {secs(r.m, opts.cut)} s
                   </span>
                   {r.on && clash.has(r.m.id) && <span className="ps-ms-warn">Overlaps another short</span>}
                 </div>
@@ -444,7 +449,7 @@ function Moments({ rec, plan, rows, setRows, opts, setOpts, cutaways, onClose, o
                 {r.m.why && <p className="ps-ms-why"><strong>Why:</strong> {r.m.why}</p>}
                 <details className="ps-ms-said">
                   <summary>What is said</summary>
-                  <p>{momentText(plan.lines, r.m)}</p>
+                  <p>{(!opts.cut && allSaid(rec.asset, r.m)) || momentText(plan.lines, r.m)}</p>
                 </details>
                 <div className="ps-ms-nudge" role="group" aria-label={`Moment ${i + 1}’s edges`}>
                   <span>Start</span>

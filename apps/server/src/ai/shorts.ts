@@ -1,10 +1,10 @@
 // Shorts from one recording (roadmap step 7, part 7a). An 'ai.recording.shorts' job: the recording's word-timed
 // transcript (made once and kept), split into numbered lines, and one question to the space's AI, from text only: which
-// runs of whole lines would stand on their own as a short, best first, each with a title, a hook and why. Code checks
-// every answer (core/shorts.ts checkMoments) and the plan goes back to the person, who ticks and nudges; nothing here
-// makes a project. Without a usable AI there are no moments, and the note says why.
+// runs of whole lines would stand on their own as a short, best first, each with a title, a hook and why. Repeated
+// lines and false starts, which a short is cut of, are left out of the lines (core/shorts.ts cleanLines). Code checks every
+// answer (checkMoments) and the plan goes back to the person, who ticks and nudges; nothing here makes a project. Without a usable AI there are no moments, and the note says why.
 import { spokenLanguageNote } from './spokenLanguage'
-import { MAX_SHORTS, SHORT_SECONDS, type PastMoment, type ShortLine, type ShortsPlan, checkMoments, shortLines } from '@producer/core'
+import { MAX_SHORTS, SHORT_SECONDS, type PastMoment, type ShortLine, type ShortsPlan, checkMoments, cleanLines, shortLines } from '@producer/core'
 import * as z from 'zod/v4'
 import { CancelledError, type JobContext, subContext } from '../jobs/worker'
 import { log } from '../log'
@@ -15,6 +15,8 @@ import { ensureTranscript } from './speech'
 export interface ShortsInput {
   workspaceId: string
   assetId: string
+  /** The shorts are made without cutting repeated lines (a recipe that doesn't): the moments are picked from all that was said. */
+  repeats?: boolean
 }
 
 /** Words of transcript the AI is given at most (about two hours of talk); the rest is left out and the note says so. */
@@ -37,7 +39,7 @@ const MomentsSchema = z.object({
 export const SHORTS_SYSTEM = `You help someone turn a long recording of them talking (a talk, a webinar, a podcast, a long video) into short vertical videos for TikTok, Reels and YouTube Shorts. You get the transcript in numbered lines with their times. Pick the moments that would work as shorts on their own.
 
 A good moment:
-- makes sense with no context: it doesn't start with "and", "so as I said", or refer back to something earlier;
+- makes sense with no context: it doesn't start with "and", "so as I said", or refer back to something earlier; one that opens with "these", "they" or "it" for something only named before it starts at the line that names it, or isn't picked;
 - has one clear point: a claim with a reason, a number that surprises, a short story with a turn, a mistake and its fix, a direct answer to a question people ask;
 - starts strong (the first line grabs) and ends on a finished thought;
 - is ${SHORT_SECONDS.ideal[0]} to ${SHORT_SECONDS.ideal[1]} seconds long (use the times).
@@ -58,7 +60,7 @@ export function shortsPrompt(lines: ShortLine[]): { prompt: string; shown: numbe
   for (const [i, l] of lines.entries()) {
     words += l.text.split(/\s+/).length
     if (words > SHORTS_MAX_WORDS) break
-    out.push(`L${i} [${clock(l.start)}] ${l.text}`)
+    out.push(`L${i} [${clock((l.clean ?? l).start)}] ${l.text}`)
     shown++
   }
   return { prompt: `THE TRANSCRIPT (${lines.length} lines${shown < lines.length ? `, the first ${shown} shown` : ''})\n${out.join('\n')}\n\nPick the moments that would work as shorts, best first.`, shown }
@@ -81,10 +83,10 @@ export async function shortsPlan(jc: JobContext, i: ShortsInput): Promise<Shorts
   jc.progress(0.02, 'Reading what was said')
   const transcript = await ensureTranscript(i.assetId, subContext(jc, 0.02, 0.6, 'Transcribing'), { exact: true })
   jc.check()
-  const lines = shortLines(transcript)
+  const lines = i.repeats ? shortLines(transcript) : cleanLines(transcript)
   const none = (note: string): ShortsPlan => ({ assetId: i.assetId, lines, moments: [], decidedBy: 'none', note })
   if (!lines.length) return none('No speech was heard in this recording, so there are no moments to pick by what is said.')
-  const total = lines[lines.length - 1].end - lines[0].start
+  const total = (lines[lines.length - 1].clean ?? lines[lines.length - 1]).end - (lines[0].clean ?? lines[0]).start
   if (total < SHORT_SECONDS.min) return none(`What is said here lasts ${Math.round(total)} seconds: too short to cut shorts from.`)
   let provider
   try {

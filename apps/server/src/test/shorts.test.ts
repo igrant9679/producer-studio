@@ -113,6 +113,23 @@ describe('picking the moments', () => {
     expect(p.note).toMatch(/1 of your AI’s picks overlapped or couldn’t be made 15–75 seconds long/)
   })
 
+  it('a line said twice is given once, unless the shorts keep repeats', async () => {
+    const t = talk(30)
+    const words = t.segments[0].words
+    // sentence 5 again as sentence 6
+    const twice: Transcript = { ...t, segments: [{ ...t.segments[0], words: words.map((w, i) => (i >= 60 && i < 70 ? { ...w, w: words[i - 10].w } : w)) }] }
+    const asked = fakeAi(() => ({ moments: [{ fromLine: 2, toLine: 8, title: 'T', hook: 'H', why: 'W' }] }))
+    const id = await addRecording({ transcript: twice })
+    const p = await plan(id)
+    expect(asked[0].prompt).toContain('THE TRANSCRIPT (29 lines)')
+    expect(asked[0].prompt.match(/end5\./g)).toHaveLength(1)
+    expect(p.lines).toHaveLength(29)
+    expect(p.moments[0].seconds).toBeLessThan(p.moments[0].end - p.moments[0].start - 3)
+    const job = inlineContext({ id: 'j_repeats', kind: 'ai.recording.shorts', workspaceId, userId, projectId: null, input: { workspaceId, assetId: id, repeats: true } } as never)
+    expect((await shortsJob(job)).plan.lines).toHaveLength(30)
+    expect(asked[1].prompt.match(/end5\./g)).toHaveLength(2)
+  })
+
   it('without a usable AI there are no moments, and the note says why and where to fix it', async () => {
     fakeAi(() => ({ moments: [] }), false)
     const p = await plan(await addRecording())

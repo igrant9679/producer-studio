@@ -3,7 +3,7 @@ import { captionTracks } from './captions'
 import { addAsset, addItem, itemEnd } from './ops'
 import { createImageItem, createProject, createTrack, createVideoItem } from './factory'
 import { verticalSafeRect } from './safeZones'
-import { HOOK_SECONDS, MAX_SHORTS, SHORT_SECONDS, SHORT_SIZE, checkMoments, momentText, nudgeMoment, overlapping, shortCaptionStyle, shortLines, shortProject, cutawaysOver } from './shorts'
+import { HOOK_SECONDS, MAX_SHORTS, SHORT_SECONDS, SHORT_SIZE, checkMoments, cleanLines, cleanWords, momentSeconds, momentText, nudgeMoment, overlapping, shortCaptionStyle, shortLines, shortProject, cutawaysOver } from './shorts'
 import { checkProject } from './finishCheck'
 import type { Asset, ImageItem, Project, TextItem, Transcript, TranscriptWord, VideoItem } from './types'
 
@@ -32,6 +32,87 @@ describe('the lines', () => {
     expect(lines[0].start).toBe(0.5)
     expect(lines[1].start).toBeCloseTo(0.5 + 10 * 0.35 + 0.6, 3)
     expect(shortLines({ language: 'en', engine: 'whisper', segments: [] })).toEqual([])
+  })
+})
+
+describe('the lines without what is said again', () => {
+  /** Words 0.35 s apart; '|' is a pause of 0.8 s. */
+  const say = (text: string): Transcript => {
+    const words: TranscriptWord[] = []
+    let t = 1
+    for (const w of text.split(/\s+/)) {
+      if (w === '|') t += 0.8
+      else {
+        words.push({ w, start: Math.round(t * 1000) / 1000, end: Math.round((t + 0.3) * 1000) / 1000 })
+        t += 0.35
+      }
+    }
+    return { language: 'en', engine: 'whisper', segments: [{ start: 1, end: t, text, words }] }
+  }
+  const after = 'Nobody had told me that before. | We changed the plan the same week. | Our members noticed it at once. | They wrote to us about it. | We still have those letters today.'
+  const captionsOf = (p: Project) => captionTracks(p).flatMap((t) => t.items).map((i) => (i as { text: string }).text).join(' ')
+  const make = (t: Transcript, m: Parameters<typeof momentText>[1] & Parameters<typeof shortProject>[0]['moment'], cut = true) => shortProject({ asset: { ...asset, transcript: t }, moment: m, hook: false, punch: 'none', cut })
+
+  it('have a repeated line once, and the moment is as long as the short will be', () => {
+    const t = say(`We asked every member what they needed from us. | We asked every member what they needed from us. | ${after}`)
+    const clean = cleanLines(t)
+    expect(shortLines(t)).toHaveLength(7)
+    expect(clean).toHaveLength(6)
+    const [m] = checkMoments(clean, [{ fromLine: 0, toLine: 5 }])
+    expect(momentText(clean, m).match(/We asked every member/g)).toHaveLength(1)
+    // it starts at the take that stays, so nothing of it is cut
+    expect(m.start).toBe(shortLines(t)[1].start)
+    expect(m.seconds).toBeUndefined()
+    expect(captionsOf(make(t, m))).toBe(momentText(clean, m))
+  })
+
+  it('leave out a false start, and a length counts without it', () => {
+    const t = say(`It was a hard year for us. | You learn a lot about not just -- it's not just about the money. | ${after}`)
+    const clean = cleanLines(t)
+    expect(clean.map((l) => l.text).join(' ')).toContain("You learn a lot about it's not just about the money.")
+    const [m] = checkMoments(clean, [{ fromLine: 0, toLine: 6 }])
+    expect(momentSeconds(m)).toBeLessThan(m.end - m.start - 0.5)
+    // a short word the cut starts at isn't heard, and isn't in the captions either
+    expect(captionsOf(make(t, m))).toBe(momentText(clean, m))
+    // a short the person doesn't want cut says it all
+    expect(captionsOf(make(t, m, false))).toContain('about not just')
+  })
+
+  it('a moment is long enough by what stays: lines are added until it is', () => {
+    const twice = 'We asked every single member what they really needed from us this year.'
+    const t = say(`I will tell you how. | ${twice} | ${twice} | ${twice} | ${after}`)
+    const raw = checkMoments(shortLines(t), [{ fromLine: 0, toLine: 3 }])[0]
+    const clean = cleanLines(t)
+    const [m] = checkMoments(clean, [{ fromLine: 0, toLine: 1 }])
+    expect(raw.end - raw.start).toBeGreaterThanOrEqual(SHORT_SECONDS.min)
+    expect(m.toLine).toBeGreaterThan(1)
+    expect(momentSeconds(m)).toBeGreaterThanOrEqual(SHORT_SECONDS.min)
+  })
+
+  it('a go given up inside the short is cut even when the line was said whole before it starts', () => {
+    const t = say(`You learn a lot about it, not just about me. | It is about my teammates too and lifting them up. | You learn a lot about it, not just -- | ${after}`)
+    const clean = cleanLines(t)
+    const from = clean.findIndex((l) => l.text.startsWith('It is about'))
+    const [m] = checkMoments(clean, [{ fromLine: from, toLine: clean.length - 1 }])
+    expect(m.fromLine).toBe(from)
+    expect(momentText(clean, m)).not.toContain('You learn')
+    expect(captionsOf(make(t, m))).toBe(momentText(clean, m))
+  })
+
+  it('keep each word in its own line where two lines touch', () => {
+    const t = say(`We asked every member what they needed. | We asked every member what they needed. | ${after}`)
+    // no gap at all between the words of the rest: each line starts at the moment the one before it ends
+    const words = t.segments[0].words.map((w, i, all) => (i >= 14 && all[i + 1] ? { ...w, end: all[i + 1].start } : w))
+    const clean = cleanLines({ ...t, segments: [{ ...t.segments[0], words }] })
+    expect(clean.map((l) => l.text)).toEqual(['We asked every member what they needed.', ...after.split(' | ')])
+  })
+
+  it('are the same lines when nothing is said again, and a list stays', () => {
+    expect(cleanLines(T)).toEqual(lines)
+    const list = say('We have flooding, we have drought, there are no landslides here.')
+    expect(cleanWords(list.segments[0].words)).toHaveLength(11)
+    expect(cleanWords([])).toEqual([])
+    expect(cleanLines({ language: 'en', engine: 'whisper', segments: [] })).toEqual([])
   })
 })
 

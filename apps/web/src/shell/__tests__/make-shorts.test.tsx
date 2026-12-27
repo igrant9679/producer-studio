@@ -2,7 +2,7 @@
 // moments to tick, rename and nudge, plays each one, warns when two overlap, and makes a 9:16 project for each ticked
 // moment from the recording with its transcript. With no moments it says why and offers to try again.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { type ConversationInfo, SHORT_SIZE, captionTracks, checkMoments, shortLines, type PersonSample, type Asset, type AssetRecord, type Job, type Project, type ShortsPlan, type Transcript, type TranscriptWord } from '@producer/core'
+import { type ConversationInfo, SHORT_SIZE, captionTracks, checkMoments, cleanLines, shortLines, type PersonSample, type Asset, type AssetRecord, type Job, type Project, type ShortsPlan, type Transcript, type TranscriptWord } from '@producer/core'
 import { StrictMode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -104,6 +104,25 @@ describe('Make shorts from a recording', () => {
     expect(screen.getByText('Your AI followed your space’s 2 rules for cutting.')).toBeTruthy()
     expect(screen.getByText(/It was told how 3 earlier videos of yours did well/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Make 2 shorts' })).toBeTruthy()
+  })
+
+  it('a moment with a line said twice shows the short’s own words and seconds, or all of it when nothing is cut', async () => {
+    const words = transcript.segments[0].words.map((w, i, all) => (i >= 60 && i < 70 ? { ...w, w: all[i - 10].w } : w))
+    const twice: Transcript = { ...transcript, segments: [{ ...transcript.segments[0], words }] }
+    const clean = cleanLines(twice)
+    const moments = checkMoments(clean, [{ fromLine: 3, toLine: 8, title: 'Said twice', hook: 'h', why: 'w' }])
+    mockAll({ assetId: 'rec', lines: clean, decidedBy: 'ai', moments })
+    vi.spyOn(api, 'asset').mockResolvedValue(record({ ...asset, transcript: twice }) as never)
+    show(<MakeShortsModal assetId="rec" onClose={() => undefined} />)
+    const one = within(await screen.findByRole('list', { name: 'Moments' })).getAllByRole('listitem')[0]
+    const m = moments[0]
+    expect(Math.round(m.seconds!)).toBeLessThan(Math.round(m.end - m.start))
+    expect(one.textContent).toContain(`· ${Math.round(m.seconds!)} s`)
+    const said = () => within(one).getByText('What is said').closest('details')!.textContent!
+    expect(said().match(/s5w0/g)).toHaveLength(1)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Pauses, fillers and retakes cut' }))
+    expect(said().match(/s5w0/g)).toHaveLength(2)
+    expect(one.textContent).toContain(`· ${Math.round(m.end - m.start)} s`)
   })
 
   it('makes a 9:16 project for each ticked moment, with the edited title, nudged edges and the choices made', async () => {

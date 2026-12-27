@@ -86,6 +86,8 @@ import {
   type RehearsalStep,
   type RehearsalStepId,
   type ShortsPlan,
+  cleanWords,
+  momentSeconds,
   type RoughCutView,
   type Transcript,
   type TranscriptWord,
@@ -482,14 +484,15 @@ export class Night {
 
   private async shorts(): Promise<RehearsalCheck[]> {
     const asset = this.made.assets.a!
-    const words: TranscriptWord[] = (asset.transcript?.segments ?? []).flatMap((s) => s.words)
+    // as the shorts say them: without the repeated lines they are cut of
+    const words: TranscriptWord[] = cleanWords((asset.transcript?.segments ?? []).flatMap((s) => s.words))
     const plans: ShortsPlan[] = []
     for (let k = 0; k < 2; k++) plans.push((await this.job<{ plan: ShortsPlan }>(() => this.call.json('POST', '/api/ai/recording/shorts', { assetId: asset.id }), 'ai.recording.shorts')).plan)
     this.score.shortsAgree = shortsAgreement(plans[0].moments, plans[1].moments)
     const checks: RehearsalCheck[] = [{ what: 'The space’s AI picked moments', ok: plans.every((p) => p.decidedBy === 'ai' && p.moments.length > 0), detail: [...new Set(plans.map((p) => (p.decidedBy === 'ai' ? `${p.moments.length} moments` : (p.note ?? 'none'))))].join(' and ') }]
     const all = plans.flatMap((p) => p.moments)
-    const long = all.filter((m) => m.end - m.start < SHORT_SECONDS.min - 0.5 || m.end - m.start > SHORT_SECONDS.max + 0.5)
-    checks.push({ what: `Each short is ${SHORT_SECONDS.min} to ${SHORT_SECONDS.max} seconds`, ok: !long.length, detail: long.length ? long.map((m) => `“${m.title}” ${(m.end - m.start).toFixed(0)} s`).join('; ') : `${all.length} checked` })
+    const long = all.filter((m) => momentSeconds(m) < SHORT_SECONDS.min - 0.5 || momentSeconds(m) > SHORT_SECONDS.max + 0.5)
+    checks.push({ what: `Each short is ${SHORT_SECONDS.min} to ${SHORT_SECONDS.max} seconds`, ok: !long.length, detail: long.length ? long.map((m) => `“${m.title}” ${momentSeconds(m).toFixed(0)} s`).join('; ') : `${all.length} checked` })
     const broken = all.map((m) => ({ m, w: wholeSentences(words, m.start, m.end) })).filter((x) => !x.w.starts || !x.w.ends)
     checks.push({
       what: 'Each short starts and ends on a whole sentence',
