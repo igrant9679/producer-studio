@@ -3,7 +3,7 @@ import path from 'node:path'
 import { Hono } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import * as z from 'zod/v4'
-import { AI_LOOKS, CAPTION_PRESETS, DRAWING_STYLES, FILTERS, FONTS, MAX_AI_CLIPS_FULL_MOTION, MUSIC_LIBRARY, MUSIC_STYLES, PICTURE_MAX, PRODUCE_LIMITS, VOICES, isProfileVoice, profileIdOf, uid, type AssistantRequest, type ProduceCapabilities, type Project, type ScriptScene, type VisualKind } from '@producer/core'
+import { AI_LOOKS, CAPTION_PRESETS, DRAWING_STYLES, FILTERS, FONTS, MAX_AI_CLIPS_FULL_MOTION, MUSIC_LIBRARY, MUSIC_STYLES, PICTURE_MAX, PRODUCE_LIMITS, VOICES, isProfileVoice, profileIdOf, uid, type AssistantRequest, type ProduceCapabilities, type Project, type ScriptScene, type TranscriptionInfo, type VisualKind } from '@producer/core'
 import { type AppEnv, requireUser } from '../auth'
 import { ctx } from '../context'
 import { jobDto } from '../dto'
@@ -15,6 +15,7 @@ import { assertQueueRoom, limitAi } from '../limits'
 import { inlineContext } from '../jobs/worker'
 import { log } from '../log'
 import { loadAsset } from '../services/assets'
+import { paceLately } from '../services/hearing'
 import { getSpaceSettings, patchSpaceSettings } from '../services/settings'
 import { assertProjectInWorkspace, insertProject, loadProjectRow, withFreshIds } from '../services/projects'
 import { PICTURE_JOB, PICTURE_RENDER_JOB } from '../ai/graphicPicture'
@@ -174,9 +175,10 @@ aiRoutes.post('/recording/graphics-picture/render', async (c) => {
 })
 
 // What transcription here can do: the language picker's choices and the sentence saying which model is installed (P-20).
-aiRoutes.get('/transcription', (c) => {
+aiRoutes.get('/transcription', async (c) => {
   requireUser(c)
-  return c.json(transcriptionInfo())
+  const pace = await paceLately()
+  return c.json({ ...transcriptionInfo(), ...(pace ? { pace } : {}) } satisfies TranscriptionInfo)
 })
 
 aiRoutes.post('/tts', async (c) => {

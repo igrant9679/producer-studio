@@ -295,7 +295,7 @@ export async function runGenerate(workspaceId: string, onProjectCreated?: (id: s
       await runJob(
         patch,
         () => api.transcribe(id),
-        (j) => patch((st) => ({ run: { ...st.run, message: timeLeftIn(j.message) ? `${label}: ${timeLeftIn(j.message)}` : `${label}…`, progress: (i + Math.max(0, j.progress)) / todo.length } })),
+        (j) => patch((st) => ({ run: { ...st.run, message: timeLeftIn(j.message) ? `${label}: ${timeLeftIn(j.message)}` : `${label}…`, progress: (i + Math.max(0, j.progress)) / todo.length, heard: Math.max(0, j.progress) } })),
         i === 0 && resumePhase === 'transcribe' ? resumeJob : undefined,
       )
       patch((st) => ({ transcribed: [...st.transcribed, id] }))

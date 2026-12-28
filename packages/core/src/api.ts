@@ -1,5 +1,6 @@
 // HTTP API contract shared by apps/web and apps/server. All routes are under /api, JSON bodies,
 // cookie auth (httpOnly `ps_session`). Errors: non-2xx with `ApiError` body.
+import type { HearingPace } from './hearing'
 import type { ExportMade } from './morning'
 import type { Conversation } from './conversation'
 import type { Asset, Project, ProducerMeta, ScriptScene, Transcript } from './types'
@@ -476,6 +477,8 @@ export interface TranscriptionInfo {
   languages: Array<{ code: string; name: string }>
   /** One sentence for people: what it can do, and what's needed for more. */
   summary: string
+  /** How long the last recordings took to hear against `hearSeconds` (left out: too few to tell). */
+  pace?: HearingPace
 }
 
 export interface TtsRequest {

@@ -52,6 +52,8 @@ export interface WizardState {
     phase?: 'create' | 'transcribe' | 'script' | 'rough' | 'assemble'
     message?: string
     progress?: number
+    /** The share (0..1) of the recording being transcribed that has been heard. */
+    heard?: number
     error?: string
     jobId?: string
     interrupted?: boolean

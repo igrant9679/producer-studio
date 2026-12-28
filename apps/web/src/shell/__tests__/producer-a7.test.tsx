@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import { brandApi } from '../../lib/brandApi'
 import { useSession } from '../../lib/session'
-import { assembleRemaining, estimateAssemble, estimateDrawnCost, estimateWrite, formatEstimate, remainingSeconds } from '../producer/estimates'
+import { assembleRemaining, estimateAssemble, estimateDrawnCost, estimateWrite, formatEstimate, formatRange, remainingSeconds } from '../producer/estimates'
 import { FootagePicker, clampWindow } from '../producer/FootagePicker'
 import ProducerWizard from '../producer/ProducerWizard'
 import { NarratorControl, producerApi } from '../producer/sceneTools'
@@ -60,9 +60,13 @@ describe('time estimates', () => {
   it('estimate writing from what still needs transcribing, and assembly from narration, reused voices and visuals', () => {
     const rec = { localId: 'a', assetId: 'as_1', name: 'tour.mp4', size: 1, status: 'ready' as const, progress: 1, duration: 240 }
     const s = wizard({ assets: [rec], transcribed: [] })
-    expect(estimateWrite(s)).toBe(8 + 20 + 36 + 20 + 16)
-    expect(estimateWrite({ ...s, transcribed: ['as_1'] })).toBe(36)
-    expect(estimateWrite(wizard({ brief: { ...s.brief, source: 'idea' } }))).toBe(30)
+    // four minutes heard take 59 s in a quiet hour; as slow or quick as the last ones went, four times that at worst before any
+    expect(estimateWrite(s)).toEqual({ from: 95, to: 271 })
+    expect(estimateWrite(s, { from: 1, to: 2 })).toEqual({ from: 95, to: 154 })
+    expect(estimateWrite({ ...s, transcribed: ['as_1'] })).toEqual({ from: 36, to: 36 })
+    // half heard: half of it is left
+    expect(estimateWrite({ ...s, run: { status: 'running', phase: 'transcribe', heard: 0.5 } }, { from: 1, to: 2 })).toEqual({ from: 65, to: 95 })
+    expect(estimateWrite(wizard({ brief: { ...s.brief, source: 'idea' } }))).toEqual({ from: 30, to: 30 })
     // AI-drawn scenes take minutes each (two at a time), and far longer in 3D; one already drawn is quick
     const drawnScene = (id: string, done = false) => scene(id, { visual: { kind: 'drawn', prompt: 'x', ...(done ? { code: 'c', assetId: 'a' } : {}) } as never })
     const one = estimateAssemble([drawnScene('s01')])
@@ -118,6 +122,10 @@ describe('time estimates', () => {
     expect(formatEstimate(30)).toBe('less than a minute')
     expect(formatEstimate(70)).toBe('about a minute')
     expect(formatEstimate(200)).toBe('about 3 minutes')
+    expect(formatRange({ from: 70, to: 235 })).toBe('1 to 4 minutes')
+    expect(formatRange({ from: 30, to: 180 })).toBe('up to about 3 minutes')
+    expect(formatRange({ from: 60, to: 70 })).toBe('about a minute')
+    expect(formatRange({ from: 30, to: 30 })).toBe('less than a minute')
     expect(remainingSeconds(100, 0.75)).toBe(25)
     expect(remainingSeconds(100, undefined)).toBe(100)
   })

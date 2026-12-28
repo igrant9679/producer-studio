@@ -1,26 +1,37 @@
 // How long Producer's steps take, roughly (A-7): told before a step starts and while it runs. Rules of thumb from what
 // each step does on the server (transcription, a voice a third of its length, AI
 // clips minutes), shown as an estimate, never a promise.
-import { drawnTokens, estimateCost, is3dDrawingStyle, isBlenderStyle, isLottieStyle, type ScriptScene } from '@producer/core'
+import { PACE_UNKNOWN, drawnTokens, estimateCost, hearSeconds, type HearingPace, is3dDrawingStyle, isBlenderStyle, isLottieStyle, type ScriptScene } from '@producer/core'
 import { isIdea, narrationSeconds, readyAssetIds, type WizardState } from './wizardLogic'
 
-/** Seconds to hear a recording, as measured live on 27 Dec 2026: 2 min of speech took 67 s, 10 min 101 s, an hour 462 s (over
- * two and a half minutes it is heard in parts, side by side: server ai/hearParts.ts). */
-const hearSeconds = (d: number) => 8 + (d < 150 ? d * 0.5 : 20 + d * 0.15)
+/** A time that can't be told closer: from this many seconds to that. */
+export interface TimeRange {
+  from: number
+  to: number
+}
 
-/** Seconds to transcribe what still needs it and write the script. */
-export function estimateWrite(s: WizardState): number {
-  if (isIdea(s)) return 30
+/**
+ * Seconds to transcribe what still needs it and write the script. Hearing takes several times as long in some hours as in
+ * others, so it is a range, from how the last recordings went (`pace`, TranscriptionInfo); one time once all are heard.
+ */
+export function estimateWrite(s: WizardState, pace: HearingPace = PACE_UNKNOWN): TimeRange {
+  if (isIdea(s)) return { from: 30, to: 30 }
+  // the share of the one being heard now that is done
+  let part = s.run.phase === 'transcribe' ? (s.run.heard ?? 0) : 0
   let t = 0
   let footage = 0
   for (const id of readyAssetIds(s)) {
     const a = s.assets.find((x) => x.assetId === id)
     const d = a?.duration ?? 60
     footage += d
-    if (!s.transcribed.includes(id) && a?.hasAudio !== false) t += hearSeconds(d)
+    if (!s.transcribed.includes(id) && a?.hasAudio !== false) {
+      t += hearSeconds(d) * (1 - part)
+      part = 0
+    }
   }
   // the writer reads the transcript (and looks at frames): longer footage, longer read
-  return Math.round(t + 20 + Math.min(90, (footage / 60) * 4))
+  const write = 20 + Math.min(90, (footage / 60) * 4)
+  return { from: Math.round(t * pace.from + write), to: Math.round(t * pace.to + write) }
 }
 
 const VISUAL_SECONDS: Record<string, number> = { image: 20, stock: 10, photo: 5, animation: 6, aiVideo: 120 }
@@ -116,6 +127,14 @@ export function formatEstimate(seconds: number): string {
   if (seconds < 50) return 'less than a minute'
   const m = Math.max(1, Math.round(seconds / 60))
   return m === 1 ? 'about a minute' : `about ${m} minutes`
+}
+
+/** "about 3 minutes", or "1 to 4 minutes" when it can't be told closer. */
+export function formatRange({ from, to }: TimeRange): string {
+  const least = Math.round(from / 60)
+  const most = Math.round(to / 60)
+  if (most <= Math.max(1, least)) return formatEstimate(to)
+  return from < 50 ? `up to about ${most} minutes` : `${least} to ${most} minutes`
 }
 
 /** What's left of an estimate at a progress 0..1 (unknown progress: the whole of it). */

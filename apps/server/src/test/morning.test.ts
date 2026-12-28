@@ -9,6 +9,7 @@ import { assets, jobs, membershipNotices, rehearsalNights, websiteCalls, workspa
 import { setMailTransport, type Mail } from '../mail'
 import { REHEARSAL_TRIAL_ID } from '../rehearsal/ids'
 import { REHEARSAL_SPACE } from '../rehearsal/space'
+import { paceLately } from '../services/hearing'
 import { morningFacts, morningTick } from '../services/morning'
 import { setup, signup, type Client, type TestEnv } from './helpers'
 
@@ -142,6 +143,8 @@ describe('the morning report', () => {
     await heard(4, 600, 50, half - 3 * DAY, { keep: true })
     await heard(5, 600, 400_000, half - 3600_000, {}, { cpu: { cores: 1.7, waited: 0.62, held: 0, machine: 0.97 } })
     expect((await morningFacts(half)).heard).toHaveLength(4)
+    // what is told before the next one: from the quickest to the slowest of them
+    expect(await paceLately(half)).toEqual({ from: 0.59, to: 3.92 })
     expect(await morningTick(half)).toBe(true)
     expect(sent[0].text).toMatch(/Slow to hear: 10 min of speech in “[^”]+” took 6 min 40 s, usually about 1 min \(kept waiting for the processor 62% of the time, the whole machine 97% busy\)\./)
   })

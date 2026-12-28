@@ -100,7 +100,8 @@ import {
   uploadToWizard,
   useWizard,
 } from './wizardStore'
-import { assembleRemaining, estimateAssemble, estimateDrawnCost, estimateWrite, formatEstimate, remainingSeconds } from './estimates'
+import { assembleRemaining, estimateAssemble, estimateDrawnCost, estimateWrite, formatEstimate, formatRange, remainingSeconds, type TimeRange } from './estimates'
+import { loadTranscriptionInfo, useTranscribeLanguage } from '../../editor/panels/TranscribeLanguage'
 import { FootagePicker } from './FootagePicker'
 import { NarratorControl, ScriptVersionsButton } from './sceneTools'
 import { brandApi } from '../../lib/brandApi'
@@ -903,11 +904,12 @@ function BriefStep({ s, templates, tplLoading }: { s: WizardState; templates: Te
 }
 
 /** How long a step should take (an estimate), and while it runs about how long is left. */
-function TimeEstimate({ total, running, progress, left: leftNow }: { total: number; running: boolean; progress?: number; /** What is left, when the caller knows better than total × what's undone. */ left?: number }) {
-  const left = leftNow ?? remainingSeconds(total, progress)
+function TimeEstimate({ total, running, progress, left: leftNow }: { total: number | TimeRange; running: boolean; progress?: number; /** What is left, when the caller knows better than total × what's undone. */ left?: number }) {
+  const { from, to } = typeof total === 'number' ? { from: total, to: total } : total
+  const left = leftNow !== undefined ? formatEstimate(leftNow) : formatRange({ from: remainingSeconds(from, progress), to: remainingSeconds(to, progress) })
   return (
     <p className="muted ps-estimate" style={{ fontSize: '0.8125rem', margin: '0 0 12px' }}>
-      {running ? `Estimated time left: ${formatEstimate(left)}.` : `This usually takes ${formatEstimate(total)}.`} You can leave this page: it keeps going.
+      {running ? `Estimated time left: ${left}.` : `This usually takes ${formatRange({ from, to })}.`} You can leave this page: it keeps going.
     </p>
   )
 }
@@ -966,6 +968,10 @@ function PipelineRow({ label, state, detail }: { label: string; state: 'todo' | 
 
 function GenerateStep({ s, onRun }: { s: WizardState; onRun: () => void }) {
   const r = s.run
+  const pace = useTranscribeLanguage((st) => st.info?.pace)
+  useEffect(() => {
+    void loadTranscriptionInfo()
+  }, [])
   const ids = readyAssetIds(s)
   const phases = ['create', 'transcribe', 'script'] as const
   const pi = r.phase ? phases.indexOf(r.phase as (typeof phases)[number]) : -1
@@ -991,7 +997,7 @@ function GenerateStep({ s, onRun }: { s: WizardState; onRun: () => void }) {
           <Progress value={r.progress ?? -1} />
         </div>
       )}
-      {r.status !== 'error' && !s.scenes.length && <TimeEstimate total={estimateWrite(s)} running={r.status === 'running'} progress={r.phase === 'script' ? r.progress : undefined} />}
+      {r.status !== 'error' && !s.scenes.length && <TimeEstimate total={estimateWrite(s, pace)} running={r.status === 'running'} progress={r.phase === 'script' ? r.progress : undefined} />}
       <div className="ps-pipe">
         <PipelineRow label="Create project" state={stateOf(0)} detail={s.projectId ? 'Saved to your library' : undefined} />
         {!isIdea(s) && <PipelineRow label="Transcribe recordings" state={stateOf(1)} detail={`${s.transcribed.filter((id) => ids.includes(id)).length} of ${ids.length} done`} />}

@@ -1814,6 +1814,8 @@ use still has some (vitest, jsdom, electron-builder's own): nothing of theirs is
   memory), so a busy machine still slows them. A desktop hears a short one whole, as before.
 - **The words**: on the three rehearsal recordings 836 of 849 words as heard whole, word times as right (median 0.14 to 0.18 s from
   another model's). Now and then a word differs (“Kristina” for “Christina”); it keeps a few that whole hearing leaves out.
+- **A range for the time** (core `hearing.ts`): `GET /api/ai/transcription` gives `pace`, how the last 12 recordings went against
+  `hearSeconds`, and the wizard says “1 to 4 minutes”. Before three have been heard: one to four times it.
 - **Was it the processor?** (`media/cpuUse.ts`): each hearing logs, and its job keeps (`result.cpu`), the cores used, how long our work
   waited for one, whether our own limit held it back and how busy the whole machine was. The morning report adds it to a slow
   recording. Linux only, and only what the system tells; the figures are the whole server's.
