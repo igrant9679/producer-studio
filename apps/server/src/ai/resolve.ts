@@ -11,6 +11,7 @@ import { HttpError } from '../http'
 import { buildKeyProvider } from './keys'
 import { sharedFrom, sharedWith } from './shares'
 import type { AiProvider, AiScope } from './provider'
+import { SCORE_SPACE, scoreTrial } from '../scoring/ids'
 import { type AiSettingsDoc, FEATURES, KEY_PROVIDERS, MEDIA_KEY_PROVIDERS, keyMeta, loadDoc, readKey } from './store'
 
 let builtin: AiProvider | undefined
@@ -184,6 +185,10 @@ async function gated(scope: AiScope, b: AiProvider): Promise<AiProvider> {
 }
 
 async function builtinFor(scope: AiScope): Promise<AiProvider> {
+  if (scope === SCORE_SPACE && scoreTrial.model) {
+    const { AnthropicApiProvider } = await import('./anthropic')
+    return gated(scope, new AnthropicApiProvider({ model: scoreTrial.model }))
+  }
   return gated(scope, await builtinProvider())
 }
 

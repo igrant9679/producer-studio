@@ -56,6 +56,16 @@ describe('Operator → AI quality', () => {
     expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy()
   })
 
+  it('scores the words only on a model being tried, for a fraction of the price', async () => {
+    open()
+    fireEvent.change(await screen.findByLabelText('Score'), { target: { value: 'words' } })
+    fireEvent.change(screen.getByLabelText('with'), { target: { value: 'trial' } })
+    const b = screen.getByRole('button', { name: 'Score An astronaut talks' })
+    expect(b.textContent).toContain('about $0.31')
+    fireEvent.click(b)
+    await waitFor(() => expect(calls.find((c) => c.path === '/api/operator/score/run')?.body).toEqual({ material: 'c', only: 'words', trial: true }))
+  })
+
   it('shows each part against its mark, and asks one question at a time beside what was said', async () => {
     view.runs = [run()]
     open()

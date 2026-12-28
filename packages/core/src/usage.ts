@@ -39,6 +39,7 @@ export interface TokenRate {
 /** Longest matching model prefix wins; the provider's own row is the fallback for a model not listed. */
 const RATES: Array<[provider: string, modelPrefix: string, rate: TokenRate]> = [
   ['anthropic', 'claude-opus-5-5', { input: 4, output: 20 }],
+  ['anthropic', 'claude-opus-5-6', { input: 4, output: 20 }],
   ['anthropic', 'claude-opus', { input: 5, output: 25 }],
   ['anthropic', 'claude-sonnet-5', { input: 2, output: 10 }],
   ['anthropic', 'claude-sonnet', { input: 3, output: 15 }],

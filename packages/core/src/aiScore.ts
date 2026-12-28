@@ -54,6 +54,8 @@ export interface ScoreItem {
 /** The recordings Producer has for this (rehearsal/recordings.json): the first has lines said twice already. */
 export type ScoreMaterialId = 'c' | 'a' | 'b' | (string & {})
 
+export type ScoreOnly = 'words' | 'drawn'
+
 export interface ScoreRun {
   id: string
   /** 'c', 'a', 'b', or the id of a recording an operator added. */
@@ -62,6 +64,10 @@ export interface ScoreRun {
   seconds: number
   /** The operator's own recording. */
   own?: boolean
+  /** Only what is written was scored (step 47), cheap enough to run after every change; or only the drawn scene. */
+  only?: ScoreOnly
+  /** The model it was tried on, when that wasn't the server's own: kept beside the rest, and not in the totals. */
+  trial?: string
   at: number
   ms: number
   usd: number
@@ -101,7 +107,30 @@ export interface ScoreView {
 /** About what one recording costs: a drawn scene, a drawn picture, and the reading and writing (Producer's own
  * price is about $1.46 for each of the two drawings; the rest is a few cents apiece). A person's own
  * recording has no drawn scene: that is a video from an idea, which it has nothing to do with. */
-export const scoreEstimate = (seconds: number, own = false): number => Math.round(((own ? 1.5 : 3) + (Math.max(0, seconds) / 60) * 0.1) * 100) / 100
+export const scoreEstimate = (seconds: number, own = false, only?: ScoreOnly): number => (only === 'drawn' ? 1.5 : Math.round(((only === 'words' ? 0.1 : own ? 1.5 : 3) + (Math.max(0, seconds) / 60) * 0.1) * 100) / 100)
+
+/** A model an operator can score the recordings on before it is the server's (step 47). */
+export const SCORE_TRIAL = { model: 'claude-opus-5-6', name: 'Claude Opus 5.6' }
+
+/** What a scoring is of: a newer one takes the place of an older one of the same recording, parts and model only. */
+export const sameScoring = (a: Pick<ScoreRun, 'material' | 'only' | 'trial'>, b: Pick<ScoreRun, 'material' | 'only' | 'trial'>): boolean => a.material === b.material && a.only === b.only && a.trial === b.trial
+
+/**
+ * The runs the totals are made of: none on a model being tried, and of each recording its newest answers. Where the
+ * words were scored again without the drawings, the drawings' answers are the older run's. Newest first, as given.
+ */
+export function currentRuns<R extends Pick<ScoreRun, 'items' | 'material' | 'trial'>>(runs: readonly R[]): R[] {
+  const seen = new Map<string, Set<string>>()
+  // prices are one part of many things: each is taken by its own
+  const key = (i: ScoreItem) => (i.part === 'price' ? `price/${i.id}` : i.part)
+  return runs.flatMap((r) => {
+    if (r.trial) return []
+    const had = seen.get(r.material) ?? new Set<string>()
+    const items = r.items.filter((i) => !had.has(key(i)))
+    seen.set(r.material, new Set([...had, ...r.items.map(key)]))
+    return items.length ? [{ ...r, items }] : []
+  })
+}
 
 /**
  * Why this recording can't be scored now, or null. The first run is one recording, so what it costs is known before
@@ -263,7 +292,7 @@ export function shortItems(plans: readonly ShortsPlan[], heard: readonly Transcr
     p.moments.forEach((m, i) => {
       const w = wholeSentences(words, m.start, m.end)
       const len = `${Math.round(momentSeconds(m))} s`
-      items.push({ id: `shorts-${k}-${i}`, part: 'shorts', thing: `short-${k}-${i}`, what: `“${m.title}”${k ? ' (picked again)' : ''} starts and ends on a whole sentence`, ok: w.starts && w.ends, by: 'code', detail: `${len}: “${w.first ?? ''} … ${w.last ?? ''}”` })
+      items.push({ id: `shorts-${k}-${i}`, part: 'shorts', thing: `short-${k}-${i}`, what: `“${m.title}”${k ? ' (picked again)' : ''} starts and ends on a whole sentence`, ok: w.starts && w.ends, by: 'code', detail: `${len}: “${w.first ?? ''} … ${w.last ?? ''}”${m.weak ? `. Producer marked it: ${m.weak}` : ''}` })
       if (k === 0) {
         const opens = (w.first ?? '').replace(/[^\p{L}]/gu, '')
         items.push({ id: `shorts-own-${i}`, part: 'shorts', thing: `short-0-${i}`, what: `“${m.title}” makes sense on its own`, ok: null, by: 'person', made: `${m.hook}\n(${m.why})`, said: cut(saidBetween(words, m.start, m.end), 2500), ...(LEANS.test(opens) ? { detail: `It opens with “${w.first}”, which may lean on what came before` } : {}) })

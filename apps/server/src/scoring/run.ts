@@ -38,6 +38,7 @@ import {
   type ProjectDocResponse,
   type RecipeSteps,
   type ScoreItem,
+  type ScoreOnly,
   type ScorePart,
   type ScoreRun,
   type ScoredGraphic,
@@ -91,7 +92,7 @@ export class Scoring {
   private call!: Caller
 
   constructor(
-    private readonly run: { id: string; material: string; own?: { asset: Asset } },
+    private readonly run: { id: string; material: string; own?: { asset: Asset }; only?: ScoreOnly },
     private readonly ctl: ScoreControl,
   ) {}
 
@@ -103,6 +104,7 @@ export class Scoring {
   async score(): Promise<void> {
     this.call = await Caller.open(SCORE_USER, 6)
     try {
+      if (this.run.only === 'drawn') return await this.part('drawn', () => this.drawn())
       this.ctl.doing('Getting the recording ready')
       const { asset, planted } = await this.recording()
       const words = spokenWords(asset)
@@ -112,7 +114,7 @@ export class Scoring {
       await this.part('shorts', () => this.shorts(asset, words))
       await this.part('graphics', () => this.graphics(asset))
       await this.part('post', () => this.post(cleaned))
-      if (DRAWN[this.run.material]) await this.part('drawn', () => this.drawn())
+      if (DRAWN[this.run.material] && !this.run.only) await this.part('drawn', () => this.drawn())
     } finally {
       await this.call.close().catch(() => undefined)
     }
@@ -224,7 +226,7 @@ export class Scoring {
     const rows: ScoredGraphic[] = beats.map((b) => ({ start: b.start, end: b.end, graphic: b.graphic, why: b.why }))
     await this.price('graphics', 'finding the graphics', 'script', usd, (ai) => recipePrice({ ...NO_STEPS, graphics: true }, [asset.duration ?? 0], ai.provider, ai.model))
     // one picture drawn as its still: the part that costs, and what a person says yes to before it is animated
-    const i = beats.findIndex((b) => b.graphic.kind === 'picture')
+    const i = this.run.only ? -1 : beats.findIndex((b) => b.graphic.kind === 'picture')
     const pb = i < 0 ? undefined : placeBeats([{ ...beats[i]!, on: true }], words, projectDuration(made.project))[0]
     if (pb && pb.beat.graphic.kind === 'picture') {
       await this.ctl.go(1)

@@ -4,6 +4,7 @@ import { estimateCost, rateFamily, tokenRate } from './usage'
 describe('estimated AI cost (A-18)', () => {
   it('prices tokens by the longest matching model prefix of the provider', () => {
     expect(tokenRate('anthropic-api', 'claude-opus-5-5')).toEqual({ input: 4, output: 20 })
+    expect(tokenRate('anthropic-api', 'claude-opus-5-6')).toEqual({ input: 4, output: 20 })
     expect(tokenRate('anthropic-key', 'claude-opus-5')).toEqual({ input: 5, output: 25 })
     expect(tokenRate('anthropic-key', 'claude-sonnet-5-5')).toEqual({ input: 2, output: 10 })
     expect(tokenRate('openai', 'gpt-5.5')).toEqual({ input: 5, output: 30 })

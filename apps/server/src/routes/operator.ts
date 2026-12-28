@@ -453,12 +453,12 @@ operatorRoutes.get('/score', async (c) => {
   return c.json(await scoreView(u.id))
 })
 
-/** Score one recording: `{ material }`. In the background; it uses the server's AI. */
+/** Score one recording: `{ material, only?, trial? }` (only: 'words', none of the drawings, or 'drawn', the drawn scene alone; trial: on the model being tried). In the background; it uses the server's AI. */
 operatorRoutes.post('/score/run', async (c) => {
   const u = requireOperator(c)
-  const b = (await c.req.json().catch(() => ({}))) as { material?: unknown }
+  const b = (await c.req.json().catch(() => ({}))) as { material?: unknown; only?: unknown; trial?: unknown }
   if (typeof b.material !== 'string') throw new HttpError(400, 'invalid', 'Say which recording.')
-  await startScoring(b.material, u.id)
+  await startScoring(b.material, u.id, { only: b.only === 'words' || b.only === 'drawn' ? b.only : undefined, trial: b.trial === true })
   await audit(c, { kind: 'operator.score.run', targetId: b.material })
   return c.json(await scoreView(u.id))
 })

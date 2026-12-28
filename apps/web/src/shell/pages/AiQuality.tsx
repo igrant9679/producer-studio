@@ -1,7 +1,7 @@
 // Operator → AI quality (roadmap step 44): how good what the AI makes is, measured on real recordings. Each part has a
 // pass mark set beforehand. Code answers what it can; the rest are questions with a rule, shown beside what was really
 // said, answered here. One recording at a time, each with its cost, within one limit for the whole of it.
-import { SCORE_PARTS, partScores, scoreBlocked, scoreLine, type PartScore, type ScoreItem, type ScoreRun, type ScoreView } from '@producer/core'
+import { SCORE_PARTS, SCORE_TRIAL, currentRuns, partScores, sameScoring, scoreBlocked, scoreEstimate, scoreLine, type PartScore, type ScoreItem, type ScoreOnly, type ScoreRun, type ScoreView } from '@producer/core'
 import { CheckCircle2, CircleHelp, Gauge, Square, Upload, XCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { opsApi } from '../../lib/opsApi'
@@ -61,7 +61,7 @@ export function AiQuality() {
           <span className="muted">Started {relativeTime(v.running.since)}. You can leave this page.</span>
         </div>
       )}
-      <Parts runs={v.runs} />
+      <Parts runs={currentRuns(v.runs)} />
       {waiting.length > 0 && (
         <div className="ps-score-ask">
           <h3>{waiting.length === 1 ? '1 question for you' : `${waiting.length} questions for you`}</h3>
@@ -104,6 +104,8 @@ function Parts({ runs }: { runs: ScoreRun[] }) {
 /** The recordings: Producer's three, and the operator's own. */
 function Recordings({ v, busy, act }: { v: ScoreView; busy: boolean; act: Act }) {
   const [doing, setDoing] = useState<string>()
+  const [only, setOnly] = useState<ScoreOnly>()
+  const [trial, setTrial] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   async function add(f: File | undefined) {
     if (!f || !v.spaceId) return
@@ -124,18 +126,30 @@ function Recordings({ v, busy, act }: { v: ScoreView; busy: boolean; act: Act })
   return (
     <div className="card ps-score-recs">
       <h3>The recordings</h3>
+      <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
+        <label>Score <select className="input" value={only ?? 'all'} onChange={(e) => setOnly(e.target.value === 'all' ? undefined : (e.target.value as ScoreOnly))}>
+          <option value="all">everything</option>
+          <option value="words">the words only, no drawings</option>
+          <option value="drawn">the drawn scene only</option>
+        </select></label>
+        <label>with <select className="input" value={trial ? 'trial' : 'now'} onChange={(e) => setTrial(e.target.value === 'trial')}>
+          <option value="now">the AI Producer uses</option>
+          <option value="trial">{SCORE_TRIAL.name}, to try it</option>
+        </select></label>
+      </div>
       <ul>
         {v.materials.map((m) => {
-          const run = v.runs.find((r) => r.material === m.id)
-          const blocked = scoreBlocked(m, v)
+          const usd = only ? scoreEstimate(m.seconds, m.own, only) : m.usd
+          const run = v.runs.find((r) => sameScoring(r, { material: m.id, only, ...(trial ? { trial: SCORE_TRIAL.model } : {}) }))
+          const blocked = scoreBlocked({ ...m, usd }, v)
           return (
             <li key={m.id}>
               <div>
                 <strong>{m.name}</strong> <span className="muted">{m.own ? 'Yours, ' : ''}{m.seconds} seconds{run ? `. Scored ${relativeTime(run.at)} for ${money(run.usd)}` : ''}</span>
                 {blocked && <p className="muted">{blocked}</p>}
               </div>
-              <button className="btn sm" disabled={busy || !!v.running || !!blocked} onClick={() => void act(() => opsApi.runScore(m.id))} aria-label={`Score ${m.name}`}>
-                <Gauge size={13} /> {run ? 'Score it again' : 'Score it'} (about {money(m.usd)})
+              <button className="btn sm" disabled={busy || !!v.running || !!blocked || (only === 'drawn' && m.own)} onClick={() => void act(() => opsApi.runScore(m.id, { ...(only ? { only } : {}), ...(trial ? { trial } : {}) }))} aria-label={`Score ${m.name}`}>
+                <Gauge size={13} /> {run ? 'Score it again' : 'Score it'} (about {money(usd)})
               </button>
             </li>
           )
@@ -184,7 +198,7 @@ function Run({ r, busy, act }: { r: ScoreRun; busy: boolean; act: Act }) {
   return (
     <details className="card ps-score-run">
       <summary>
-        <strong>{r.name}</strong> <span className="muted">{relativeTime(r.at)}, {money(r.usd)}, {Math.max(1, Math.round(r.ms / 60_000))} min</span>
+        <strong>{r.name}</strong> <span className="muted">{r.only === 'words' ? 'words only, ' : r.only ? 'drawn scene only, ' : ''}{r.trial ? `tried on ${r.trial === SCORE_TRIAL.model ? SCORE_TRIAL.name : r.trial}, not in the totals, ` : ''}{relativeTime(r.at)}, {money(r.usd)}, {Math.max(1, Math.round(r.ms / 60_000))} min</span>
       </summary>
       {r.stopped && <p className="ps-score-bad" role="note"><XCircle size={13} aria-hidden /> It stopped before the end: {r.stopped}</p>}
       {r.failed.map((f) => <p key={f.part + f.error} className="ps-score-bad"><XCircle size={13} aria-hidden /> {partOf(f.part).title} couldn’t be scored: {f.error}</p>)}

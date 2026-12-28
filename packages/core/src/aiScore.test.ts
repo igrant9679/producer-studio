@@ -1,6 +1,6 @@
 // How good the AI is (roadmap step 44): the measures, worked out by code from what the AI made and what was said.
 import { describe, expect, it } from 'vitest'
-import { SCORE_LIMIT_USD, graphicScoreItems, partScores, plantTakes, postItems, priceItem, scoreBlocked, scoreEstimate, scoreLine, shortItems, takeItems, unheardWords, type ScoreItem, type ScoreRun } from './aiScore'
+import { SCORE_LIMIT_USD, currentRuns, sameScoring, graphicScoreItems, partScores, plantTakes, postItems, priceItem, scoreBlocked, scoreEstimate, scoreLine, shortItems, takeItems, unheardWords, type ScoreItem, type ScoreRun } from './aiScore'
 import type { PostWords } from './postWords'
 import type { CutPlan } from './retakes'
 import type { ShortsPlan } from './shorts'
@@ -157,6 +157,31 @@ describe('adding up', () => {
     expect(of([item('a', false), item('b', false), item('c', true), item('d', null)]).result).toBe('weak')
     expect(scoreLine([{ items: [item('a', false), item('b', null, { part: 'post', by: 'person' })] }])).toBe('0 of 2 parts are good enough. Weak: graphics and cutaways. 1 question waits for an answer.')
     expect(scoreLine([])).toBe('Nothing is scored yet.')
+  })
+})
+
+describe('words only, and a model being tried (step 47)', () => {
+  const item = (id: string, part: ScoreItem['part'], ok: boolean): ScoreItem => ({ id, part, what: id, ok, by: 'code' })
+  const words = { material: 'c', only: 'words' as const, items: [item('takes-0', 'takes', true), item('price-takes', 'price', true)] }
+  const all = { material: 'c', items: [item('takes-0', 'takes', false), item('drawn-check', 'drawn', true), item('price-takes', 'price', false), item('price-drawn', 'price', true)] }
+  const tried = { material: 'c', trial: 'claude-opus-5-6', items: [item('takes-0', 'takes', false)] }
+
+  it('the totals take the newest answers, the drawings from the run that had them, and nothing from a model being tried', () => {
+    const runs = currentRuns([tried, words, all])
+    expect(runs.map((r) => r.items.map((i) => i.id))).toEqual([['takes-0', 'price-takes'], ['drawn-check', 'price-drawn']])
+    expect(runs.flatMap((r) => r.items).every((i) => i.ok)).toBe(true)
+  })
+
+  it('a run takes the place of its own kind only', () => {
+    expect(sameScoring(words, { material: 'c', only: 'words' })).toBe(true)
+    expect(sameScoring(words, all)).toBe(false)
+    expect(sameScoring(all, tried)).toBe(false)
+  })
+
+  it('costs a fraction of a whole one', () => {
+    expect(scoreEstimate(125, false, 'words')).toBeLessThan(0.35)
+    expect(scoreEstimate(125, true, 'words')).toBe(scoreEstimate(125, false, 'words'))
+    expect(scoreEstimate(125, false, 'drawn')).toBeLessThan(scoreEstimate(125))
   })
 })
 

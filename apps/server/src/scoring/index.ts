@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { and, eq, inArray, isNull, ne } from 'drizzle-orm'
-import { SCORE_LIMIT_USD, scoreBlocked, scoreEstimate, type AssetRecord, type ScoreMaterial, type ScoreRun, type ScoreView } from '@producer/core'
+import { SCORE_LIMIT_USD, SCORE_TRIAL, sameScoring, scoreBlocked, scoreEstimate, type AssetRecord, type ScoreMaterial, type ScoreOnly, type ScoreRun, type ScoreView } from '@producer/core'
 import { ctx } from '../context'
 import { assets, jobs, platformSettings } from '../db/schema'
 import { assetRecord } from '../dto'
@@ -16,7 +16,8 @@ import { log } from '../log'
 import { rehearsalRunning } from '../rehearsal'
 import { RECORDINGS_DIR, membersBusy, readRecordings, spentThisMonth } from '../rehearsal/night'
 import { ensureHouseSpace, joinHouseSpace } from '../rehearsal/space'
-import { SCORE_SPACE, SCORE_USER } from './ids'
+import { aiConfigured } from '../ai/claude'
+import { SCORE_SPACE, SCORE_USER, scoreTrial } from './ids'
 import { ScoreStop, Scoring, scorePicture } from './run'
 
 const KEY = 'ai-score'
@@ -90,24 +91,36 @@ export async function scoreView(operatorId?: string): Promise<ScoreView> {
   }
 }
 
+export interface ScoreOptions {
+  /** Only what is written, none of the drawings; or only the drawn scene. */
+  only?: ScoreOnly
+  /** On the model being tried (core SCORE_TRIAL) instead of the server's own. */
+  trial?: boolean
+}
+
 /** Score one recording, in the background. It uses the server's AI. */
-export async function startScoring(material: string, by: string): Promise<void> {
+export async function startScoring(material: string, by: string, o: ScoreOptions = {}): Promise<void> {
   const off = scoringOff()
   if (off) throw new HttpError(409, 'conflict', off)
   if (current) throw new HttpError(409, 'conflict', 'A recording is being scored already.')
+  if (o.trial && !aiConfigured()) throw new HttpError(409, 'conflict', `The server has no Claude key to try ${SCORE_TRIAL.name} on.`)
   // taken before the first wait, so two presses can't both start
   const run: Running = (current = { material, name: '', doing: 'Starting', since: Date.now() })
   try {
     const v = await scoreView(by)
     const m = v.materials.find((x) => x.id === material)
     if (!m) throw new HttpError(404, 'not_found', 'That recording isn’t here.')
-    const blocked = scoreBlocked(m, v)
+    const blocked = scoreBlocked({ ...m, usd: scoreEstimate(m.seconds, m.own, o.only) }, v)
+    if (o.only === 'drawn' && m.own) throw new HttpError(400, 'invalid', 'Your own recording has no drawn scene.')
     if (blocked) throw new HttpError(409, 'conflict', blocked)
     run.name = m.name
     const own = m.own ? (await ownRecordings()).find((r) => r.asset.id === material) : undefined
-    void scoreOne(m, by, run, own)
+    void scoreOne(m, by, run, o, own)
       .catch((err) => log.error('scoring failed to run', { err }))
-      .finally(() => (current = undefined))
+      .finally(() => {
+        scoreTrial.model = undefined
+        current = undefined
+      })
   } catch (e) {
     current = undefined
     throw e
@@ -120,14 +133,14 @@ export function stopScoring(reason: string): boolean {
   return true
 }
 
-async function scoreOne(m: ScoreMaterial, by: string, run: Running, own?: AssetRecord) {
+async function scoreOne(m: ScoreMaterial, by: string, run: Running, o: ScoreOptions, own?: AssetRecord) {
   const at = Date.now()
   const id = newId('sc')
   const before = await scoringSpent()
   const stopped = () => {
     if (run.stop) throw new ScoreStop(run.stop)
   }
-  const s = new Scoring({ id, material: m.id, ...(own ? { own } : {}) }, {
+  const s = new Scoring({ id, material: m.id, only: o.only, ...(own ? { own } : {}) }, {
     stopped,
     go: async (about = 0.2) => {
       stopped()
@@ -144,6 +157,7 @@ async function scoreOne(m: ScoreMaterial, by: string, run: Running, own?: AssetR
       if (Date.now() - at > WAIT_MS) throw new ScoreStop('the server was busy with other jobs for two hours')
       for (let i = 0; i < 30 && !run.stop; i++) await nap(500)
     }
+    scoreTrial.model = o.trial ? SCORE_TRIAL.model : undefined
     await s.score()
   } catch (e) {
     why = e instanceof Error ? e.message : String(e)
@@ -153,9 +167,9 @@ async function scoreOne(m: ScoreMaterial, by: string, run: Running, own?: AssetR
   }
   const usd = Math.max(0, (await scoringSpent()) - before)
   const r = s.result()
-  const done: ScoreRun = { id, material: m.id, name: m.name, seconds: m.seconds, ...(m.own ? { own: true } : {}), at, ms: Date.now() - at, usd: Math.round(usd * 100) / 100, ...r, ...(why ? { stopped: why.slice(0, 400) } : {}) }
-  // the newest run of a recording takes the place of its older ones, unless it was stopped with nothing to show
-  await change(by, (runs) => (why && !r.items.length && runs.some((x) => x.material === m.id && x.items.length) ? runs : [done, ...runs.filter((x) => x.material !== m.id)]))
+  const done: ScoreRun = { id, material: m.id, name: m.name, seconds: m.seconds, ...(m.own ? { own: true } : {}), ...(o.only ? { only: o.only } : {}), ...(o.trial ? { trial: SCORE_TRIAL.model } : {}), at, ms: Date.now() - at, usd: Math.round(usd * 100) / 100, ...r, ...(why ? { stopped: why.slice(0, 400) } : {}) }
+  // the newest run takes the place of the older ones of its kind, unless it was stopped with nothing to show
+  await change(by, (runs) => (why && !r.items.length && runs.some((x) => sameScoring(x, done) && x.items.length) ? runs : [done, ...runs.filter((x) => !sameScoring(x, done))]))
   log.info('scoring finished', { id, material: m.id, usd, items: r.items.length, failed: r.failed.length, stopped: why })
 }
 

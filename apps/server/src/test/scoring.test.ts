@@ -13,17 +13,19 @@ import { isHouseSpace } from '../services/house'
 import { utcDay } from '../services/metering'
 import { setup, signup, type Client, type TestEnv } from './helpers'
 
-const fake = vi.hoisted(() => ({ hold: undefined as Promise<void> | undefined, fail: undefined as string | undefined, spend: 0, about: 0.2, calls: [] as Array<{ material: string; own?: unknown }> }))
+const fake = vi.hoisted(() => ({ hold: undefined as Promise<void> | undefined, fail: undefined as string | undefined, spend: 0, about: 0.2, calls: [] as Array<{ material: string; own?: unknown; only?: string; model?: string }> }))
 vi.mock('../scoring/run', async (load) => {
   const real = await load<typeof import('../scoring/run')>()
   class Scoring {
     items: ScoreItem[] = []
-    constructor(private run: { id: string; material: string; own?: unknown }, private ctl: { go(n?: number): Promise<void>; doing(w: string): void }) {}
+    constructor(private run: { id: string; material: string; own?: unknown; only?: string }, private ctl: { go(n?: number): Promise<void>; doing(w: string): void }) {}
     result() {
       return { items: this.items, failed: [], models: ['a-model'] }
     }
     async score() {
-      fake.calls.push({ material: this.run.material, own: this.run.own })
+      const { resolveProvider } = await import('../ai/resolve')
+      const model = (await (await resolveProvider(SCORE_SPACE, 'script')).provider.status().catch(() => undefined))?.model
+      fake.calls.push({ material: this.run.material, own: this.run.own, only: this.run.only, model })
       this.ctl.doing('Choosing which takes to keep')
       this.items.push({ id: 'takes-0', part: 'takes', what: 'Line 1', ok: true, by: 'code' })
       if (fake.spend) await ctx().db.insert(usageDaily).values({ day: utcDay(), workspaceId: SCORE_SPACE, userId: SCORE_USER, metric: 'ai.cost_microusd', subject: 'x', amount: fake.spend * 1e6, updatedAt: Date.now() } as typeof usageDaily.$inferInsert)
@@ -95,6 +97,32 @@ describe('scoring (Operator → AI quality)', () => {
     const again = await run('c')
     expect(again.status).toBe(409)
     expect(again.body.error).toMatch(/may not cover/)
+  })
+
+  it('scores the words only, and on a model being tried, each kept beside the whole one', async () => {
+    const start = (o: object) => O.client.json('POST', '/api/operator/score/run', { material: 'c', ...o })
+    await start({})
+    await settled()
+    // little is left: a whole one is refused, the words alone are not
+    fake.spend = 23.5
+    await start({ only: 'words' })
+    await settled()
+    fake.spend = 0
+    expect((await start({})).status).toBe(409)
+    const { config } = ctx()
+    const was = config.aiProvider
+    vi.stubEnv('ANTHROPIC_API_KEY', '')
+    expect((await start({ only: 'words', trial: true })).status).toBe(409)
+    vi.stubEnv('ANTHROPIC_API_KEY', 'sk-ant-test')
+    expect((await start({ only: 'words', trial: true })).status).toBe(200)
+    await settled()
+    vi.unstubAllEnvs()
+    expect(config.aiProvider).toBe(was)
+    expect(fake.calls.map((c) => [c.only, c.model === 'claude-opus-5-6'])).toEqual([[undefined, false], ['words', false], ['words', true]])
+    const runs = (await view()).runs
+    expect(runs.map((r) => [r.only, r.trial])).toEqual([['words', 'claude-opus-5-6'], ['words', undefined], [undefined, undefined]])
+    const { scoreTrial } = await import('../scoring/ids')
+    expect(scoreTrial.model).toBeUndefined()
   })
 
   it('refuses a second start, stops when asked, and keeps an earlier score a failed run has nothing to replace', async () => {
