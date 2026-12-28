@@ -1,5 +1,6 @@
 // Runtime configuration from environment variables (documented in the root .env.example).
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -183,15 +184,18 @@ const emailList = (raw: string | undefined): string[] =>
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean)
 
+// Loaded without waiting: a file that waits while it loads makes everything importing it wait too, and in the packaged
+// app's one-file engine two such files that import each other wait for each other for ever (desktop 0.12.1's first build).
+const req = createRequire(import.meta.url)
 let ffmpegStatic: string | undefined
 let ffprobeStatic: string | undefined
 try {
-  ffmpegStatic = (await import('ffmpeg-static')).default as unknown as string
+  ffmpegStatic = req('ffmpeg-static') as string
 } catch {
   /* optional */
 }
 try {
-  ffprobeStatic = ((await import('ffprobe-static')) as unknown as { default: { path: string } }).default.path
+  ffprobeStatic = (req('ffprobe-static') as { path: string }).path
 } catch {
   /* optional */
 }
