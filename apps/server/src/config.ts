@@ -285,7 +285,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     whisperCli,
     whisperModel,
     whisperModelMulti,
-    whisperThreads: Number(env.WHISPER_THREADS ?? Math.max(2, Math.min(4, os.cpus().length - 1))),
+    // two on a server: more wait for one another when the machine it shares is busy (ai/hearParts.ts)
+    whisperThreads: Number(env.WHISPER_THREADS ?? (mode === 'desktop' ? Math.max(2, Math.min(4, os.cpus().length - 1)) : 2)),
     whisperParts: envInt(env, 'WHISPER_PARTS', 0),
     kokoroCache,
     lookModelDir: env.LOOK_MODEL_DIR || firstExisting(['/opt/look/vision.onnx', path.join(dataDir, 'models', 'look', 'vision.onnx')])?.replace(/[\\/]vision\.onnx$/, ''),

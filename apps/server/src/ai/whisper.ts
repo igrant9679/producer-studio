@@ -8,7 +8,7 @@ import { probe } from '../media/process'
 import { HttpError, invalid } from '../http'
 import { log } from '../log'
 import { type HeardWord, alignTranscript, asHeard, soundLevels } from './alignWords'
-import { PART_THREADS, type Part, coresHere, partsAtOnce, planParts } from './hearParts'
+import { type Part, SHORT_BELOW, coresHere, partThreads, partsAtOnce, planParts } from './hearParts'
 
 interface WhisperToken {
   text: string
@@ -201,7 +201,14 @@ export async function hearWav(wav: string, language: string, opts: { workDir: st
   return asHeard(mapWhisperJson(JSON.parse(fs.readFileSync(`${base}.json`, 'utf8')), lang))
 }
 
-export async function transcribeFile(file: string, opts: { language?: string; workDir: string; signal?: AbortSignal; progress?: (f: number) => void }): Promise<Transcript> {
+export interface HearOptions {
+  language?: string
+  workDir: string
+  signal?: AbortSignal
+  progress?: (f: number) => void
+}
+
+export async function transcribeFile(file: string, opts: HearOptions): Promise<Transcript> {
   const cfg = ctx().config
   if (!whisperAvailable()) throw new HttpError(503, 'server', 'Transcription is not configured on this server (set WHISPER_CLI and WHISPER_MODEL)')
   let lang = whisperLanguage(opts.language)
@@ -245,17 +252,20 @@ async function hearOne(wav: string, model: string, lang: string, base: string, o
 }
 
 /** All of a recording heard: whole when it is short or there are no cores for more, else its parts side by side. */
-async function hearParts(wav: string, model: string, lang: string, levels: Float32Array | undefined, opts: { workDir: string; signal?: AbortSignal; progress?: (f: number) => void }): Promise<WhisperJson> {
+async function hearParts(wav: string, model: string, lang: string, levels: Float32Array | undefined, opts: HearOptions): Promise<WhisperJson> {
   const cfg = ctx().config
   const seconds = levels ? levels.length / 100 : 0
   const cores = coresHere()
-  const atOnce = cfg.whisperParts || partsAtOnce(cores, cfg.mode === 'desktop')
-  // a language still to be told is told once, from the start
-  const parts = levels && atOnce > 1 && lang !== 'auto' ? planParts(levels, seconds) : []
+  const desktop = cfg.mode === 'desktop'
+  const room = cfg.whisperParts || partsAtOnce(cores, desktop)
+  const { threads, atOnce } = partThreads(seconds, room)
+  // a language still to be told is told once, from the start; a person's own computer has nobody else on it, and hears a
+  // short one sooner whole
+  const parts = levels && room > 1 && lang !== 'auto' && !(desktop && seconds < SHORT_BELOW) ? planParts(levels, seconds) : []
   const started = Date.now()
   if (parts.length < 2) {
     const json = await hearOne(wav, model, lang, path.join(opts.workDir, 'whisper'), opts)
-    log.info('transcription: heard whole', { seconds: Math.round(seconds), tookMs: Date.now() - started, cores })
+    log.info('transcription: heard whole', { seconds: Math.round(seconds), threads: cfg.whisperThreads, tookMs: Date.now() - started, cores })
     return json
   }
   // one that fails stops the others: they are of no use without it
@@ -274,7 +284,7 @@ async function hearParts(wav: string, model: string, lang: string, levels: Float
       const p: Part = parts[i]!
       const file = path.join(opts.workDir, `part-${i}.wav`)
       await ffmpeg(['-ss', String(p.start), '-t', String(p.end - p.start), '-i', wav, '-c:a', 'pcm_s16le', file], { signal })
-      heard[i] = await hearOne(file, model, lang, path.join(opts.workDir, `part-${i}`), { signal, threads: PART_THREADS, progress: (f) => tell(i, f) })
+      heard[i] = await hearOne(file, model, lang, path.join(opts.workDir, `part-${i}`), { signal, threads, progress: (f) => tell(i, f) })
       await fs.promises.rm(file, { force: true })
       tell(i, 1)
     }
@@ -285,7 +295,7 @@ async function hearParts(wav: string, model: string, lang: string, levels: Float
     stop.abort()
     throw err
   }
-  log.info('transcription: heard in parts', { seconds: Math.round(seconds), parts: parts.length, atOnce, tookMs: Date.now() - started, cores })
+  log.info('transcription: heard in parts', { seconds: Math.round(seconds), parts: parts.length, atOnce, threads: Math.min(atOnce, parts.length) * threads, tookMs: Date.now() - started, cores })
   return joinParts(parts.map((p, i) => ({ at: p.start, json: heard[i]! })))
 }
 

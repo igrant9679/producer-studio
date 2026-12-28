@@ -1794,13 +1794,26 @@ use still has some (vitest, jsdom, electron-builder's own): nothing of theirs is
   recording don't help whisper.cpp. How many at once follows the cores there are (`partsAtOnce`; on the server two thirds of them, on
   a desktop half, and never more than its free memory holds). `WHISPER_PARTS` fixes it, 1 hears everything whole.
 - **The same words**: a part ends in silence, so no word is cut. On 345 s of the scored recordings, in parts matched each heard on its
-  own better than whole did (834 of 841 words against 819; whole, Whisper dropped a sentence). Under 150 s nothing changed.
+  own better than whole did (834 of 841 words against 819; whole, Whisper dropped a sentence). Under 150 s nothing changed then; see “When the shared machine is busy”.
 - **How long is left** is in the job's message ("Transcribing, about 6 minutes left"); the web reads it with `timeLeftIn`. The person
   can go on working: the "Transcript ready" notice was there already.
 - **Slower than usual**: the morning report names a recording heard at half the usual pace or slower (core `slowHearing`).
 - **Live** (27 Dec 2026): two minutes of speech took 67 s (175 to 284 s before, on 8 threads instead of 4), 10 minutes 101 s (377 s before), an hour 462 s (about 38 minutes before). The hour was the same
   345 s ten times over: 97 to 100% of the words alike from one round to the next, none cut where parts meet. Whisper skips a filler
   sentence now and then, as it did whole.
+
+### When the shared machine is busy (28 Dec 2026)
+
+- **What was seen**: the same 110 s recording took 46 to 211 s to hear with the same version and nothing else of ours running; the
+  server used about 1.7 of the 4 cores Whisper asked for and may use 24. Most likely the machine Railway shares was busy: Whisper's
+  threads wait for one another at every step, so one that isn't given a core holds up the rest.
+- **One thread per part under 150 s, on a server** (`partThreads`, `SHORT_BELOW`): from a minute up a short recording is heard in parts
+  of about 25 s with one thread each, which wait for nobody. On a PC with every core half taken, 58 s of speech took 23 to 25 s in two
+  such parts (21 s on a quiet one); with two threads each 59 to 159 s (13 s). Whatever a server hears whole has two threads, not four.
+  Longer recordings keep two threads a part (one would be about half as fast in a quiet hour, twice the parts at once twice the
+  memory), so a busy machine still slows them. A desktop hears a short one whole, as before.
+- **The words**: on the three rehearsal recordings 836 of 849 words as heard whole, word times as right (median 0.14 to 0.18 s from
+  another model's). Now and then a word differs (“Kristina” for “Christina”); it keeps a few that whole hearing leaves out.
 
 ### Better words, fewer wrong names (roadmap step 47, 27 Dec 2026)
 

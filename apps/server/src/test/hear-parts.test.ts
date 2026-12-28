@@ -1,6 +1,6 @@
 // A long recording heard in parts (roadmap step 46): where it is cut, how many at once, and the words put back in time.
 import { describe, expect, it } from 'vitest'
-import { coresHere, partsAtOnce, planParts, timeLeft } from '../ai/hearParts'
+import { coresHere, partThreads, partsAtOnce, planParts, timeLeft } from '../ai/hearParts'
 import { joinParts, mapWhisperJson } from '../ai/whisper'
 
 /** Levels (every 10 ms) of somebody speaking all through, but for these silences. */
@@ -12,7 +12,21 @@ function speech(seconds: number, quiet: Array<[number, number]>): Float32Array {
 
 describe('hearing in parts', () => {
   it('hears a short recording whole', () => {
-    expect(planParts(speech(140, [[70, 72]]), 140)).toEqual([{ start: 0, end: 140 }])
+    expect(planParts(speech(59, [[28, 30]]), 59)).toEqual([{ start: 0, end: 59 }])
+  })
+
+  it('hears one of a minute or more in small parts, cut close to the even places even when a longer silence is further off', () => {
+    // even places: 25, 50, 75
+    expect(planParts(speech(100, [[26, 26.6], [38, 41], [48, 48.4], [76, 77]]), 100).map((p) => p.end)).toEqual([26.3, 48.2, 76.5, 100])
+    // further off when there is none close by, on to the next when there is none at all, whole when nobody ever stops
+    expect(planParts(speech(100, [[26, 26.6], [61, 62]]), 100).map((p) => p.end)).toEqual([26.3, 61.5, 100])
+    expect(planParts(speech(100, []), 100)).toEqual([{ start: 0, end: 100 }])
+  })
+
+  it('gives each small part one thread, and as many cores as the long ones have', () => {
+    expect(partThreads(110, 2)).toEqual({ threads: 1, atOnce: 4 })
+    expect(partThreads(110, 8)).toEqual({ threads: 1, atOnce: 8 })
+    expect(partThreads(600, 8)).toEqual({ threads: 2, atOnce: 8 })
   })
 
   it('cuts in the middle of the longest silence near the even places', () => {
