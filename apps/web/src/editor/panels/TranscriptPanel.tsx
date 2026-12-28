@@ -6,7 +6,7 @@ import { assignSpeaker, cutNeighbour, cutSourceRanges, fillerKey, fillerList, fi
 import clsx from 'clsx'
 import { ChevronDown, Eraser, FileText, Loader2, Plus, RotateCcw, Scissors, Search, SpellCheck, Timer, Type, X } from 'lucide-react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { api, waitForJob } from '../../lib/api'
+import { api, timeLeftIn, waitForJob } from '../../lib/api'
 import { canEdit, useSession } from '../../lib/session'
 import { toast, toastError } from '../../lib/toast'
 import { viewOnlyTip } from '../../shell/ui'
@@ -419,9 +419,13 @@ export function TranscriptPanel() {
     if (demo) return toast('Sign in to transcribe your own media — the demo clips already have transcripts.')
     try {
       for (let i = 0; i < missingIds.length; i++) {
-        setBusy(`Transcribing ${i + 1}/${missingIds.length}…`)
+        const which = missingIds.length > 1 ? `Transcribing ${i + 1} of ${missingIds.length}` : 'Transcribing'
+        setBusy(`${which}…`)
         const job = await api.transcribe(missingIds[i], transcribeLanguage())
-        const done = await waitForJob<{ assetId: string; transcript: TranscriptT }>(job.id)
+        const done = await waitForJob<{ assetId: string; transcript: TranscriptT }>(job.id, (j) => {
+          const left = timeLeftIn(j.message)
+          setBusy(left ? `${which}, ${left}` : `${which}…`)
+        })
         // a media record, not an edit: undo never takes it away again
         if (done.result?.transcript) useEditor.getState().updateMedia({ id: missingIds[i], transcript: done.result.transcript })
       }
@@ -572,6 +576,7 @@ export function TranscriptPanel() {
           {busy ? <Loader2 size={13} className="spin" /> : <FileText size={13} />} {busy ?? `Transcribe ${missingIds.length} clip${missingIds.length > 1 ? 's' : ''}`}
         </button>
       )}
+      {busy && <p className="ed-note" style={{ marginTop: 0 }}>You can keep editing. You’ll get a notice when it’s ready.</p>}
       <div className="ed-search">
         <Search size={13} />
         <input placeholder="Search transcript" aria-label="Search transcript" value={query} onChange={(e) => setQuery(e.target.value)} />

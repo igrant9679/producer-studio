@@ -45,7 +45,7 @@ export function registerHandler(kind: JobKind, h: Handler) {
 export function subContext(jc: JobContext, from: number, to: number, prefix?: string): JobContext {
   return {
     ...jc,
-    progress: (p, m) => jc.progress(p < 0 ? -1 : from + (to - from) * Math.max(0, Math.min(1, p)), m !== undefined && prefix && m !== prefix ? `${prefix}: ${m}` : m),
+    progress: (p, m) => jc.progress(p < 0 ? -1 : from + (to - from) * Math.max(0, Math.min(1, p)), m !== undefined && prefix && !m.startsWith(prefix) ? `${prefix}: ${m}` : m),
   }
 }
 

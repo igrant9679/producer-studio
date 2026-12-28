@@ -8,6 +8,7 @@ import { probe } from '../media/process'
 import { HttpError, invalid } from '../http'
 import { log } from '../log'
 import { type HeardWord, alignTranscript, asHeard, soundLevels } from './alignWords'
+import { PART_THREADS, type Part, coresHere, partsAtOnce, planParts } from './hearParts'
 
 interface WhisperToken {
   text: string
@@ -115,8 +116,29 @@ export function dtwModel(file: string): string | undefined {
   return DTW_MODELS.has(name) ? name.replace(/^large-v3-turbo$/, 'large.v3.turbo').replace(/^large-/, 'large.') : undefined
 }
 
+export interface WhisperJson {
+  transcription?: WhisperSegment[]
+  result?: { language?: string }
+}
+
+/** What was heard in the parts of a recording, as if it had been heard in one go: each part's times from its own start. */
+export function joinParts(heard: ReadonlyArray<{ at: number; json: WhisperJson }>): WhisperJson {
+  const moved = (o: { from: number; to: number }, ms: number) => ({ from: o.from + ms, to: o.to + ms })
+  return {
+    ...(heard[0]?.json.result ? { result: heard[0].json.result } : {}),
+    transcription: heard.flatMap(({ at, json }) => {
+      const ms = Math.round(at * 1000)
+      return (json.transcription ?? []).map((s) => ({
+        ...s,
+        offsets: moved(s.offsets, ms),
+        ...(s.tokens ? { tokens: s.tokens.map((k) => ({ ...k, offsets: moved(k.offsets, ms), ...(k.t_dtw !== undefined && k.t_dtw >= 0 ? { t_dtw: k.t_dtw + ms / 10 } : {}) })) } : {}),
+      }))
+    }),
+  }
+}
+
 /** Map whisper.cpp `-ojf` output to the core Transcript shape. */
-export function mapWhisperJson(data: { transcription?: WhisperSegment[]; result?: { language?: string } }, language: string): Transcript {
+export function mapWhisperJson(data: WhisperJson, language: string): Transcript {
   const segments: TranscriptSegment[] = []
   // speakers where whisper gives them: a channel per speaker, or turns (two voices taking turns)
   const turns = (data.transcription ?? []).some((t) => t.speaker_turn_next)
@@ -151,10 +173,10 @@ export function mapWhisperJson(data: { transcription?: WhisperSegment[]; result?
 }
 
 /** One run of whisper.cpp over a 16 kHz WAV, its result in `<base>.json`. */
-const run = (wav: string, model: string, lang: string, base: string, extra: string[], opts: { signal?: AbortSignal; progress?: (f: number) => void }) =>
+const run = (wav: string, model: string, lang: string, base: string, extra: string[], opts: { signal?: AbortSignal; progress?: (f: number) => void; threads?: number }) =>
   runOk(
     ctx().config.whisperCli!,
-    ['-m', model, '-f', wav, '-l', lang, '-t', String(ctx().config.whisperThreads), '-ojf', '-of', base, '-pp', ...extra],
+    ['-m', model, '-f', wav, '-l', lang, '-t', String(opts.threads ?? ctx().config.whisperThreads), '-ojf', '-of', base, '-pp', ...extra],
     {
       signal: opts.signal,
       cwd: path.dirname(ctx().config.whisperCli!),
@@ -199,20 +221,72 @@ export async function transcribeFile(file: string, opts: { language?: string; wo
     }
     if (lang !== 'en') model = multi
   }
-  const base = path.join(opts.workDir, 'whisper')
-  const hear = (timing: string[]) => run(wav, model, lang, base, timing, opts)
+  const levels = await soundLevels(wav).catch((err: unknown) => {
+    log.warn('transcription: the sound’s levels could not be read; heard whole, the word times as Whisper gives them', { err })
+    return undefined
+  })
+  const json = await hearParts(wav, model, lang, levels, opts)
+  const heard = mapWhisperJson(json, lang === 'auto' ? 'und' : lang)
+  return followSound(notInSilence(heard, heard.segments.length ? await silences(wav, opts.signal) : []), levels)
+}
+
+/** One stretch of sound heard, with the word times its attention gives where the model has them. */
+async function hearOne(wav: string, model: string, lang: string, base: string, opts: { signal?: AbortSignal; progress?: (f: number) => void; threads?: number }): Promise<WhisperJson> {
   const dtw = dtwModel(model)
   try {
-    await hear(dtw ? ['-dtw', dtw] : [])
+    await run(wav, model, lang, base, dtw ? ['-dtw', dtw] : [], opts)
   } catch (err) {
     if (!dtw || opts.signal?.aborted) throw err
     // better a transcript with looser times than none
     log.warn('transcription: whisper.cpp failed while reading word times from its attention; hearing it without', { err })
-    await hear([])
+    await run(wav, model, lang, base, [], opts)
   }
-  const json = JSON.parse(fs.readFileSync(base + '.json', 'utf8'))
-  const heard = mapWhisperJson(json, lang === 'auto' ? 'und' : lang)
-  return followSound(notInSilence(heard, heard.segments.length ? await silences(wav, opts.signal) : []), wav)
+  return JSON.parse(await fs.promises.readFile(`${base}.json`, 'utf8')) as WhisperJson
+}
+
+/** All of a recording heard: whole when it is short or there are no cores for more, else its parts side by side. */
+async function hearParts(wav: string, model: string, lang: string, levels: Float32Array | undefined, opts: { workDir: string; signal?: AbortSignal; progress?: (f: number) => void }): Promise<WhisperJson> {
+  const cfg = ctx().config
+  const seconds = levels ? levels.length / 100 : 0
+  const cores = coresHere()
+  const atOnce = cfg.whisperParts || partsAtOnce(cores, cfg.mode === 'desktop')
+  // a language still to be told is told once, from the start
+  const parts = levels && atOnce > 1 && lang !== 'auto' ? planParts(levels, seconds) : []
+  const started = Date.now()
+  if (parts.length < 2) {
+    const json = await hearOne(wav, model, lang, path.join(opts.workDir, 'whisper'), opts)
+    log.info('transcription: heard whole', { seconds: Math.round(seconds), tookMs: Date.now() - started, cores })
+    return json
+  }
+  // one that fails stops the others: they are of no use without it
+  const stop = new AbortController()
+  const signal = opts.signal ? AbortSignal.any([opts.signal, stop.signal]) : stop.signal
+  const done = parts.map(() => 0)
+  const tell = (i: number, f: number) => {
+    done[i] = Math.max(done[i]!, f)
+    opts.progress?.(parts.reduce((n, p, k) => n + (p.end - p.start) * done[k]!, 0) / seconds)
+  }
+  const heard: WhisperJson[] = []
+  let next = 0
+  const hear = async () => {
+    while (next < parts.length) {
+      const i = next++
+      const p: Part = parts[i]!
+      const file = path.join(opts.workDir, `part-${i}.wav`)
+      await ffmpeg(['-ss', String(p.start), '-t', String(p.end - p.start), '-i', wav, '-c:a', 'pcm_s16le', file], { signal })
+      heard[i] = await hearOne(file, model, lang, path.join(opts.workDir, `part-${i}`), { signal, threads: PART_THREADS, progress: (f) => tell(i, f) })
+      await fs.promises.rm(file, { force: true })
+      tell(i, 1)
+    }
+  }
+  try {
+    await Promise.all(Array.from({ length: Math.min(atOnce, parts.length) }, hear))
+  } catch (err) {
+    stop.abort()
+    throw err
+  }
+  log.info('transcription: heard in parts', { seconds: Math.round(seconds), parts: parts.length, atOnce, tookMs: Date.now() - started, cores })
+  return joinParts(parts.map((p, i) => ({ at: p.start, json: heard[i]! })))
 }
 
 /** The stretches of at least two seconds with no sound at all (below -60 dB: nothing anybody could hear). */
@@ -253,9 +327,10 @@ export function notInSilence(tr: Transcript, quiet: ReadonlyArray<{ start: numbe
 }
 
 /** The transcript with every word put where the sound has it (alignWords.ts); as Whisper timed it when that fails. */
-async function followSound(tr: Transcript, wav: string): Promise<Transcript> {
+async function followSound(tr: Transcript, levels: Float32Array | undefined): Promise<Transcript> {
+  if (!levels) return asHeard(tr)
   try {
-    return await alignTranscript(tr, await soundLevels(wav))
+    return await alignTranscript(tr, levels)
   } catch (err) {
     log.warn('transcription: the word times could not be matched to the sound; they stay as Whisper gave them', { err })
     return asHeard(tr)

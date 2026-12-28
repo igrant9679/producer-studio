@@ -3,7 +3,7 @@
 // script are saved to the project itself (ai.brief, ai.script) as they're typed, so another tab or device resumes them.
 import { withFound, type AssetRecord, type Job } from '@producer/core'
 import { create } from 'zustand'
-import { api, HttpError, waitForJob } from '../../lib/api'
+import { api, HttpError, timeLeftIn, waitForJob } from '../../lib/api'
 import { noteCorrection } from '../../lib/rulesApi'
 import { onUserReset } from '../../lib/session'
 import { useJobs, waitForAssetReady } from '../stores'
@@ -295,7 +295,7 @@ export async function runGenerate(workspaceId: string, onProjectCreated?: (id: s
       await runJob(
         patch,
         () => api.transcribe(id),
-        (j) => patch((st) => ({ run: { ...st.run, message: j.message ? `${label} — ${j.message}` : `${label}…`, progress: (i + Math.max(0, j.progress)) / todo.length } })),
+        (j) => patch((st) => ({ run: { ...st.run, message: timeLeftIn(j.message) ? `${label}: ${timeLeftIn(j.message)}` : `${label}…`, progress: (i + Math.max(0, j.progress)) / todo.length } })),
         i === 0 && resumePhase === 'transcribe' ? resumeJob : undefined,
       )
       patch((st) => ({ transcribed: [...st.transcribed, id] }))

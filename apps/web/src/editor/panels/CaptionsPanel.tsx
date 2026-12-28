@@ -32,7 +32,7 @@ import {
 import clsx from 'clsx'
 import { AudioLines, Combine, Download, FileUp, Languages, Loader2, Plus, Replace, Scissors, Subtitles, Timer, Trash2, Wand2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { api, waitForJob } from '../../lib/api'
+import { api, timeLeftIn, waitForJob } from '../../lib/api'
 import { toast, toastError } from '../../lib/toast'
 import { captionsAtLeastOneFrame } from '../actions'
 import { Empty, NumberInput, Toggle } from '../controls'
@@ -242,7 +242,10 @@ export function CaptionsPanel() {
           const id = missing[i]
           setBusy(`Transcribing ${i + 1} of ${missing.length}…`)
           const job = await api.transcribe(id, transcribeLanguage())
-          const done = await waitForJob<{ assetId: string; transcript: Transcript }>(job.id, (j) => setBusy(`Transcribing ${i + 1} of ${missing.length}… ${j.progress > 0 ? Math.round(j.progress * 100) + '%' : ''}`))
+          const done = await waitForJob<{ assetId: string; transcript: Transcript }>(job.id, (j) => {
+            const left = timeLeftIn(j.message)
+            setBusy(`Transcribing ${i + 1} of ${missing.length}${left ? `, ${left}` : j.progress > 0 ? `… ${Math.round(j.progress * 100)}%` : '…'}`)
+          })
           const tr = done.result?.transcript
           // a media record: it joins the project as it is now, outside undo
           if (tr) useEditor.getState().updateMedia({ id, transcript: tr })

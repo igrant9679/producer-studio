@@ -8,6 +8,7 @@ import { log } from '../log'
 import { processAsset } from '../media/process'
 import { type AssetRow, createAssetFromFile, loadAsset, localSource, mergeAssetMeta, tmpDir } from '../services/assets'
 import { wordsAtTimes } from './alignWords'
+import { timeLeft } from './hearParts'
 import { silentTranscript, transcribeFile } from './whisper'
 import { validVoice } from './tts'
 import { speakScript } from './voiceScript'
@@ -32,7 +33,16 @@ export async function transcribeAsset(assetId: string, language: string | undefi
     const src = await localSource(row, work, row.audioKey ?? row.sourceKey)
     jc.check()
     jc.progress(0.08, 'Transcribing')
-    const heard = await transcribeFile(src, { language, workDir: work, signal: jc.signal, progress: (f) => jc.progress(0.08 + f * 0.9, 'Transcribing') })
+    const began = Date.now()
+    const heard = await transcribeFile(src, {
+      language,
+      workDir: work,
+      signal: jc.signal,
+      progress: (f) => {
+        const left = timeLeft(f, Date.now() - began)
+        jc.progress(0.08 + f * 0.9, `Transcribing${left ? `, ${left}` : ''}`)
+      },
+    })
     const transcript = withSpeakers(heard, (await loadAsset(assetId)).meta?.conversation)
     const asset = await mergeAssetMeta(assetId, { transcript })
     jc.progress(1, `${transcript.segments.length} segments`)

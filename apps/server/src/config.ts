@@ -59,6 +59,8 @@ export interface Config {
   /** A multilingual model beside an English-only WHISPER_MODEL (step 11b): other languages, and telling which is spoken. */
   whisperModelMulti?: string
   whisperThreads: number
+  /** Parts of a long recording heard at once (ai/hearParts.ts); 0: as many as the cores allow. */
+  whisperParts: number
   kokoroCache?: string
   /** The picture model's folder (step 17: searching what footage shows); without it only words and names are searched. */
   lookModelDir?: string
@@ -283,7 +285,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     whisperCli,
     whisperModel,
     whisperModelMulti,
-    whisperThreads: Number(env.WHISPER_THREADS ?? Math.max(2, Math.min(8, os.cpus().length - 1))),
+    whisperThreads: Number(env.WHISPER_THREADS ?? Math.max(2, Math.min(4, os.cpus().length - 1))),
+    whisperParts: envInt(env, 'WHISPER_PARTS', 0),
     kokoroCache,
     lookModelDir: env.LOOK_MODEL_DIR || firstExisting(['/opt/look/vision.onnx', path.join(dataDir, 'models', 'look', 'vision.onnx')])?.replace(/[\\/]vision\.onnx$/, ''),
     // a clip is looked through behind everything else: half the cores at most, two at the most

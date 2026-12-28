@@ -709,6 +709,9 @@ export interface RecordScript {
   rules?: number
 }
 
+/** The time left at the end of a job's message ("Transcribing, about 6 minutes left"), for pages with words of their own. */
+export const timeLeftIn = (message?: string): string | undefined => message?.match(/(?:about \d[\w ]*|less than a minute) left$/)?.[0]
+
 export async function waitForJob<R>(id: string, onUpdate?: (j: Job<R>) => void, intervalMs = 1000, opts: { patienceMs?: number; onRetry?: (err: unknown) => void } = {}): Promise<Job<R>> {
   let lostAt = 0
   for (;;) {
