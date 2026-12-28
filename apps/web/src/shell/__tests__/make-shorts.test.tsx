@@ -123,7 +123,8 @@ describe('Make shorts from a recording', () => {
     const said = () => within(one).getByText('What is said').closest('details')!.textContent!
     expect(said().match(/s5w0/g)).toHaveLength(1)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Pauses, fillers and retakes cut' }))
-    expect(said().match(/s5w0/g)).toHaveLength(2)
+    // the recording's own words come with its record, which may still be on its way
+    await waitFor(() => expect(said().match(/s5w0/g)).toHaveLength(2))
     expect(one.textContent).toContain(`· ${Math.round(m.end - m.start)} s`)
   })
 
