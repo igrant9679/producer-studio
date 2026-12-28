@@ -7,7 +7,7 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, like, ne, notInArray, sql } from 'drizzle-orm'
 import { WEEK_MS, backupProblem, easternClock, morningDue, morningReport, type ExportMade, type MorningFacts, type RehearsalNight } from '@producer/core'
 import { ctx } from '../context'
-import { exportsTable, jobs, membershipNotices, rehearsalNights, websiteCalls, workspacePlans, workspaces } from '../db/schema'
+import { assets, exportsTable, jobs, membershipNotices, rehearsalNights, websiteCalls, workspacePlans, workspaces } from '../db/schema'
 import { friendlyKind } from '../jobs/errors'
 import { mailEnabled } from '../mail'
 import { compose } from '../mail/messages'
@@ -52,6 +52,14 @@ export async function morningFacts(now = Date.now(), get: typeof fetch = fetch):
     .innerJoin(workspaces, eq(workspaces.id, exportsTable.workspaceId))
     .where(and(gte(exportsTable.createdAt, now - 4 * WEEK_MS), eq(jobs.kind, 'export.render'), isNotNull(jobs.runMs), notInArray(exportsTable.workspaceId, out)))
     .orderBy(asc(exportsTable.createdAt))
+  // the rehearsal's own are in it: on a quiet week they are what tells how the server is doing (`keep`: nothing was heard)
+  const heard = await db
+    .select({ space: workspaces.name, ms: jobs.runMs, seconds: sql<number>`(${assets.meta}->>'duration')::float`, at: jobs.updatedAt })
+    .from(jobs)
+    .innerJoin(assets, eq(assets.id, sql`${jobs.input}->>'assetId'`))
+    .innerJoin(workspaces, eq(workspaces.id, jobs.workspaceId))
+    .where(and(eq(jobs.kind, 'ai.transcribe'), eq(jobs.status, 'done'), gte(jobs.updatedAt, now - 4 * WEEK_MS), isNotNull(jobs.runMs), sql`(${assets.meta}->>'duration')::float >= 30`, sql`${jobs.input}->>'keep' IS NULL`))
+    .orderBy(asc(jobs.updatedAt))
   const joined = await db
     .select({ space: workspaces.name, p: workspacePlans })
     .from(workspacePlans)
@@ -81,6 +89,7 @@ export async function morningFacts(now = Date.now(), get: typeof fetch = fetch):
     capUsd: view.capUsd,
     runsOut: view.runsOut ?? null,
     exports: made.map((e) => ({ space: e.space, ms: Number(e.ms), seconds: e.seconds, fresh: e.at >= since, ...(e.made ? { made: e.made } : {}) })),
+    heard: heard.map((h) => ({ space: h.space, ms: Number(h.ms), seconds: Number(h.seconds), fresh: h.at >= since })),
     backup: { ...(backups.off ? { off: backups.off } : {}), problem: backupProblem(backups, now), run: backups.runs.find((r) => r.day === day) ?? null },
     joined: joined.map((j) => ({ space: j.space, trial: j.p.status === 'trialing', waiting: isWaiting(j.p) })),
     places: trials.places,

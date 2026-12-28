@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { uid, type LiveSite } from '@producer/core'
 import { loadConfig } from '../config'
 import { ctx } from '../context'
-import { jobs, membershipNotices, rehearsalNights, websiteCalls, workspacePlans } from '../db/schema'
+import { assets, jobs, membershipNotices, rehearsalNights, websiteCalls, workspacePlans } from '../db/schema'
 import { setMailTransport, type Mail } from '../mail'
 import { REHEARSAL_TRIAL_ID } from '../rehearsal/ids'
 import { REHEARSAL_SPACE } from '../rehearsal/space'
@@ -128,6 +128,22 @@ describe('the morning report', () => {
     expect(sent[0].text).toMatch(/6 versions behind/)
     expect(await morningTick(half + DAY)).toBe(true)
     expect(sent[1].text).not.toMatch(/Security:/)
+  })
+
+  it('says when a recording took much longer to hear than they usually do, by its length', async () => {
+    await night('passed')
+    const heard = async (i: number, seconds: number, ms: number, at: number, input: Record<string, unknown> = {}) => {
+      const id = uid('as')
+      await ctx().db.insert(assets).values({ id, workspaceId: M.workspaceId, kind: 'audio', status: 'ready', name: `Heard ${i}`, mime: 'audio/mp4', size: 1, sourceKey: `k${i}`, origin: 'upload', meta: { duration: seconds }, createdBy: 'u', createdAt: at, updatedAt: at })
+      await ctx().db.insert(jobs).values({ id: uid('job'), kind: 'ai.transcribe', status: 'done', input: { assetId: id, ...input }, runMs: ms, workspaceId: M.workspaceId, userId: 'u', createdAt: at, updatedAt: at })
+    }
+    for (const i of [1, 2, 3]) await heard(i, 600, 60_000, half - (4 + i) * DAY)
+    // nothing was heard in this one: its words were kept
+    await heard(4, 600, 50, half - 3 * DAY, { keep: true })
+    await heard(5, 600, 400_000, half - 3600_000)
+    expect((await morningFacts(half)).heard).toHaveLength(4)
+    expect(await morningTick(half)).toBe(true)
+    expect(sent[0].text).toMatch(/Slow to hear: 10 min of speech in “[^”]+” took 6 min 40 s, usually about 1 min\./)
   })
 
   it('says what happened since the last one: joins, failures and refusals, never an address, the rehearsal’s own left out', async () => {

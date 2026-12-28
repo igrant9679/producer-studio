@@ -78,6 +78,15 @@ describe('what it says', () => {
     expect(r.lines.find((l) => l.startsWith('Slow'))).toBe('Slow exports: An export in “Ada Films” took 10 min, usually about 2 min (made whole).')
   })
 
+  it('a recording that took much longer to hear than usual is said (step 46)', () => {
+    const old = [0.1, 0.11, 0.09].map((p) => ({ space: 'Old', ms: p * 600_000, seconds: 600, fresh: false }))
+    const r = morningReport(facts({ heard: [...old, { space: 'Ada Films', ms: 360_000, seconds: 600, fresh: true }, { space: 'Fine', ms: 70_000, seconds: 600, fresh: true }] }))
+    expect(r.lines).toContain('Slow to hear: 10 min of speech in “Ada Films” took 6 min, usually about 1 min.')
+    expect(r.needs).toEqual([])
+    // too few to know what is usual; and nothing to say when nothing was heard
+    expect(morningReport(facts({ heard: [old[0]!, { space: 'Ada Films', ms: 360_000, seconds: 600, fresh: true }] })).lines.join()).not.toContain('Slow to hear')
+  })
+
   it('failures come first in the subject, each with its reason, and nothing quoted leaves a member’s space', () => {
     const bad = step('check', { status: 'failed', checks: [{ what: 'Nothing broken in the short', ok: false, detail: 'black for 3 s' }] })
     const r = morningReport(

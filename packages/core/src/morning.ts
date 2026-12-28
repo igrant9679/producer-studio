@@ -81,6 +81,8 @@ export interface MorningFacts {
   runsOut: string | null
   /** Members' exports of the last four weeks, oldest first; `fresh`: since the last report. */
   exports: ReadonlyArray<{ space: string; ms: number; seconds: number; fresh: boolean; made?: ExportMade }>
+  /** Recordings heard (their words found) in the last four weeks, oldest first, members' and the rehearsal's (step 46). */
+  heard?: ReadonlyArray<{ space: string; ms: number; seconds: number; fresh: boolean }>
   /** What is wrong with the backups, and last night's copy (null: none was made). */
   backup: { off?: string; problem: string | null; run: BackupRun | null }
   /** Memberships begun since the last report. */
@@ -110,6 +112,17 @@ const SAID = 5
 /** The rehearsal's exports of a night that finished, by what each one is. */
 const nightExports = (n: Pick<RehearsalNight, 'steps'>) => n.steps.flatMap((s) => s.jobs.filter((j) => j.kind === 'export.render' && j.status === 'done' && j.what).map((j) => ({ what: j.what!, ms: j.ms, made: j.made })))
 
+const pace = (x: { ms: number; seconds: number }) => x.ms / Math.max(1, x.seconds)
+
+/** Recordings that took much longer to hear than they usually do for their length. */
+function slowHearing(f: MorningFacts): string[] {
+  const usualPace = (f.heard ?? []).filter((x) => !x.fresh).map(pace)
+  return (f.heard ?? []).flatMap((x) => {
+    const usual = x.fresh ? muchSlower(pace(x), usualPace, 60_000 / Math.max(1, x.seconds)) : null
+    return usual ? [`${took(x.seconds * 1000)} of speech in “${x.space}” took ${took(x.ms)}, usually about ${took(usual * x.seconds)}.`] : []
+  })
+}
+
 function slowOnes(f: MorningFacts): string[] {
   const out: string[] = []
   const line = (name: string, ms: number, usual: number, made?: ExportMade) => out.push(`${name} took ${took(ms)}, usually about ${took(usual)}${made ? ` (${exportMadeLine(made)})` : ''}.`)
@@ -119,7 +132,6 @@ function slowOnes(f: MorningFacts): string[] {
     if (usual) line(`${x.what} (rehearsal)`, x.ms, usual, x.made)
   }
   // a member's export against how long theirs usually take for their length
-  const pace = (x: { ms: number; seconds: number }) => x.ms / Math.max(1, x.seconds)
   const usualPace = f.exports.filter((x) => !x.fresh).map(pace)
   for (const x of f.exports.filter((e) => e.fresh)) {
     const usual = muchSlower(pace(x), usualPace, 60_000 / Math.max(1, x.seconds))
@@ -155,6 +167,8 @@ export function morningReport(f: MorningFacts): { subject: string; heading: stri
 
   const slow = slowOnes(f)
   if (slow.length) lines.push(`Slow exports: ${slow.join(' ')}`)
+  const heard = slowHearing(f)
+  if (heard.length) lines.push(`Slow to hear: ${heard.slice(0, SAID).join(' ')}${heard.length > SAID ? ` And ${heard.length - SAID} more.` : ''}`)
 
   if (f.backup.off) lines.push(`Backup: none. ${f.backup.off}`)
   else if (f.backup.problem) {
