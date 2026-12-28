@@ -1758,9 +1758,34 @@ runs), web `AiQuality.tsx`. Routes `/api/operator/score` (GET, `POST /run {mater
   plant in it, and shorts named for more than is said in them ("The only engineer on the crew"), which no question covered.
   `ai.recording.shorts` now asks a second question too (`SHORTS_CHECK_SYSTEM`): each title and hook beside its own moment's words
   only. Code decides what goes in (`applyMomentCheck`), `plan.checked.fixed` says what was put right, and a check that fails keeps
-  them and says so. The scoring asks about them (`shorts-claims-*`). Not yet run with a real AI.
+  them and says so. The scoring asks about them (`shorts-claims-*`).
+- **Scored a fourth time** (27 Dec 2026, $4.87): 91 of 93. The check of shorts put right what it should with a real AI ("started it all",
+  "military pilots", "no landslides"). What was left: one post title a little too strong, and one short weaker than its title.
 - **A free dry run**: `REAL_SCORE=c npx vitest run src/test/scoring.real.test.ts` in `apps/server` does all of it for real with only
   the AI stood in for (a few minutes; needs whisper, ffmpeg and Chrome). `REAL_SCORE_OUT=<path>` writes the run and its pictures.
+
+### Safe to open (roadmap step 45, 27 Dec 2026)
+
+The packages Producer ships had published holes in 16 of them; none is left (`npm audit --omit=dev`). What building and testing
+use still has some (vitest, jsdom, electron-builder's own): nothing of theirs is on the server or in the app.
+
+- **`hyperframes` stays at 0.8.70**, and exports at the Chrome it is made for (`CHROME_VERSION`). `overrides` in the root
+  `package.json` lift two packages inside others: `sharp` in `@huggingface/transformers` (the voice), `tar` in `onnxruntime-node`.
+- **Members' websites and AI drawings** (`media/lockedChrome.ts`): the browser gets only the environment it needs to start
+  (`browserEnv`), never a key; in the image, where Chrome's own sandbox can't work, it runs as a user with no rights
+  (`BROWSER_UID`, through `setpriv`) who can read neither the server's process nor `/data`. Websites open in a current Chrome of
+  their own (`WEB_CHROME_VERSION` in the Dockerfile). Where the user can't be changed the log says so and it runs as before. On a
+  desktop Chrome has its sandbox, and opens both in the exports' version.
+- **Drizzle's errors** (0.44 on) hold the query and its values: `db/errors.ts` takes both out, so no address, token or key reaches
+  the log or a failed job. The database's own words and code (`cause.code`) stay.
+- **Zod** writes a `discriminatedUnion` as `oneOf` in JSON Schema since 4.x; `z.union` is still `anyOf`. Not every AI takes
+  `oneOf`, so an AI's answer uses `z.union`.
+- **The check**: `.github/workflows/packages.yml` every Monday (fails on a high or critical hole in what ships, in Electron, or a
+  Chrome for websites 4 versions behind; GitHub writes to the owner), and the morning report (`services/packages.ts` asks npm about
+  the lockfile's exact versions). A hole found not to reach Producer goes in `NOT_REACHED`, with why.
+- A change of packages is also tried there on a real Postgres (the tests here use PGlite) and in the image's Linux. The Operator
+  addresses are each tried signed out and as a member, written the odd ways (`operator-guard.test.ts`), and the server over real
+  HTTP (`http-server.test.ts`).
 
 ## Known gaps
 
