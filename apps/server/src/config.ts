@@ -65,6 +65,10 @@ export interface Config {
   producerSkillDir: string
   webDist: string
   chromePath?: string
+  /** The Chrome members' websites are opened in: a current one (media/lockedChrome.ts); without it, the exports'. */
+  webChromePath?: string
+  /** Linux: the user with no rights that Chrome runs as for websites and AI drawings (0: this process's own). */
+  browserUid: number
   hyperframesProtocolTimeout?: string
   /** Proxies in front of the server that append to X-Forwarded-For (Railway: 1). The client is that many hops from the end. */
   trustProxyHops: number
@@ -286,6 +290,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       (fs.existsSync(path.join(os.homedir(), '.claude', 'skills', 'producer-pipeline', 'SKILL.md')) ? path.join(os.homedir(), '.claude', 'skills', 'producer-pipeline') : path.join(SERVER_ROOT, 'skill')),
     webDist: env.WEB_DIST || path.join(REPO_ROOT, 'apps', 'web', 'dist'),
     chromePath: env.CHROME_PATH || findChrome(),
+    webChromePath: env.WEB_CHROME_PATH || env.CHROME_PATH || findChrome(),
+    browserUid: envInt(env, 'BROWSER_UID', 0),
     hyperframesProtocolTimeout: env.HYPERFRAMES_PROTOCOL_TIMEOUT || undefined,
     trustProxyHops: envInt(env, 'TRUST_PROXY_HOPS', production ? 1 : 0),
     pexelsApiKey: env.PEXELS_API_KEY?.trim() || undefined,

@@ -99,6 +99,15 @@ ENV PRODUCER_HEADLESS_SHELL_PATH=/opt/chrome/chrome-headless-shell/linux-${CHROM
 ENV CHROME_PATH=${PRODUCER_HEADLESS_SHELL_PATH}
 RUN timeout 900 node node_modules/@puppeteer/browsers/lib/main-cli.js install chrome-headless-shell@${CHROME_VERSION} --path /opt/chrome \
  && test -x "$PRODUCER_HEADLESS_SHELL_PATH"
+# Members' websites open in a Chrome of their own, kept current (the weekly check in .github/workflows/packages.yml and
+# the morning report say when it falls behind), and Chrome runs there, and for AI drawings, as a user with no rights
+# and none of the server's environment (media/lockedChrome.ts).
+ARG WEB_CHROME_VERSION=159.0.8154.112
+ENV WEB_CHROME_VERSION=${WEB_CHROME_VERSION}
+ENV WEB_CHROME_PATH=/opt/chrome/chrome-headless-shell/linux-${WEB_CHROME_VERSION}/chrome-headless-shell-linux64/chrome-headless-shell
+ENV BROWSER_UID=10001
+RUN timeout 900 node node_modules/@puppeteer/browsers/lib/main-cli.js install chrome-headless-shell@${WEB_CHROME_VERSION} --path /opt/chrome \
+ && test -x "$WEB_CHROME_PATH" && chmod -R a+rX /opt/chrome
 ARG PREFETCH=1
 RUN if [ "$PREFETCH" = "1" ]; then \
       mkdir -p /opt/kokoro \

@@ -29,6 +29,7 @@ import { CancelledError } from '../jobs/worker'
 import { log } from '../log'
 import { buildFontFaces } from '../render/fonts'
 import { tmpDir } from '../services/assets'
+import { closeLocked, launchLocked } from './lockedChrome'
 import { SHOT_JS } from './shotCamera'
 
 const require = createRequire(import.meta.url)
@@ -944,14 +945,10 @@ type Page = import('puppeteer-core').Page
 async function open(code: string, env: DrawingEnv, work: string): Promise<{ browser: Browser; page: Page }> {
   const executablePath = ctx().config.chromePath
   if (!executablePath || !fs.existsSync(executablePath)) throw new HttpError(503, 'server', 'AI-drawn animation needs the export’s browser, which isn’t on this server yet.')
-  const puppeteer = (await import('puppeteer-core')).default
-  const browser = await puppeteer.launch({
+  const browser = await launchLocked({
     executablePath,
-    headless: true,
     protocolTimeout: frameTimeout(code) + 4_000,
     args: [
-      ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
-      '--disable-dev-shm-usage',
       // every request goes to a proxy that isn't there: nothing leaves the machine, loopback included
       '--proxy-server=http://127.0.0.1:9',
       '--proxy-bypass-list=<-loopback>',
@@ -986,11 +983,7 @@ async function open(code: string, env: DrawingEnv, work: string): Promise<{ brow
   }
 }
 
-async function close(browser: Browser) {
-  const proc = browser.process()
-  await Promise.race([browser.close().catch(() => undefined), new Promise((r) => setTimeout(r, 3_000))])
-  if (proc && proc.exitCode === null) proc.kill('SIGKILL')
-}
+const close = closeLocked
 
 async function frame(p: Page, t: number, as: FrameOut, limitMs = FRAME_TIMEOUT_MS): Promise<Buffer | null> {
   let out: string

@@ -12,6 +12,7 @@ import { ctx } from '../context'
 import { HttpError } from '../http'
 import { CancelledError } from '../jobs/worker'
 import { log } from '../log'
+import { closeLocked, launchLocked } from './lockedChrome'
 import { AddressRefused, checkAddress, type GuardOptions, startGuardProxy } from './webGuard'
 
 type Browser = import('puppeteer-core').Browser
@@ -185,7 +186,8 @@ export interface PublicPage {
  * behind a sign-in and one that checks for people.
  */
 export async function withPublicPage<T>(o: PublicPageOptions, use: (p: PublicPage) => Promise<T>): Promise<T> {
-  const executablePath = ctx().config.chromePath
+  const { webChromePath, chromePath } = ctx().config
+  const executablePath = webChromePath && fs.existsSync(webChromePath) ? webChromePath : chromePath
   if (!executablePath || !fs.existsSync(executablePath)) throw new HttpError(503, 'server', 'Showing a website needs the export’s browser, which isn’t on this server yet.')
   let checked
   try {
@@ -196,14 +198,13 @@ export async function withPublicPage<T>(o: PublicPageOptions, use: (p: PublicPag
   }
   const { width, height } = o
   const proxy = await startGuardProxy({ ...o.guard, maxBytes: MAX_BYTES })
-  const puppeteer = (await import('puppeteer-core')).default
   let browser: Browser | undefined
   let tooLong = false
   const timer = setTimeout(() => {
     tooLong = true
-    if (browser) void shut(browser)
+    if (browser) void closeLocked(browser)
   }, o.limitMs)
-  const onAbort = () => { if (browser) void shut(browser) }
+  const onAbort = () => { if (browser) void closeLocked(browser) }
   o.signal?.addEventListener('abort', onAbort, { once: true })
   const fail = (err: unknown): never => {
     if (o.signal?.aborted) throw new CancelledError()
@@ -211,13 +212,10 @@ export async function withPublicPage<T>(o: PublicPageOptions, use: (p: PublicPag
     throw err
   }
   try {
-    browser = await puppeteer.launch({
+    browser = await launchLocked({
       executablePath,
-      headless: true,
       protocolTimeout: 60_000,
       args: [
-        ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
-        '--disable-dev-shm-usage',
         // every request, loopback included, goes through the guard proxy
         `--proxy-server=${proxy.url}`,
         '--proxy-bypass-list=<-loopback>',
@@ -264,7 +262,7 @@ export async function withPublicPage<T>(o: PublicPageOptions, use: (p: PublicPag
   } finally {
     clearTimeout(timer)
     o.signal?.removeEventListener('abort', onAbort)
-    if (browser) await shut(browser)
+    if (browser) await closeLocked(browser)
     await proxy.close()
   }
 }
@@ -304,12 +302,6 @@ export async function captureWebsite(o: CaptureOptions): Promise<CaptureResult> 
     }
     throw err
   }
-}
-
-async function shut(browser: Browser) {
-  const proc = browser.process()
-  await Promise.race([browser.close().catch(() => undefined), new Promise((r) => setTimeout(r, 3_000))])
-  if (proc && proc.exitCode === null) proc.kill('SIGKILL')
 }
 
 /** No downloads, no pop-ups, no dialogs, only web requests (the proxy checks where they go). */
