@@ -48,9 +48,9 @@ describe('in a real Chrome', () => {
       expect(status).toMatch(/^Groups:\s*$/m)
       expect(status).toMatch(/^NoNewPrivs:\s+1$/m)
       for (const caps of ['CapInh', 'CapPrm', 'CapEff', 'CapBnd']) expect(status, caps).toMatch(new RegExp(`^${caps}:\\s+0+$`, 'm'))
-      expect(spawnSync('readlink', [`/proc/${pid}/exe`]).stdout.toString()).toContain('chrome')
       // what a page that got out of Chrome could then read
       const asIt = (...cmd: string[]) => spawnSync('/usr/bin/setpriv', [`--reuid=${uid}`, `--regid=${uid}`, '--clear-groups', '--no-new-privs', '--', ...cmd], { env: {} })
+      expect(asIt('readlink', `/proc/${pid}/exe`).stdout.toString()).toContain('chrome')
       const own = asIt('cat', `/proc/${pid}/environ`)
       expect(own.status).toBe(0)
       expect(own.stdout.toString()).toContain('PATH=')

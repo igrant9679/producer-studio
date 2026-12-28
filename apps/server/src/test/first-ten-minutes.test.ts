@@ -1,7 +1,7 @@
 // A trial member's first ten minutes (roadmap step 31): the trial in view on the space (31b) and its end on day 14,
 // the notices a membership needs, each mailed once (31c), the sample recording (31a), trials counted apart on the
 // Live site (31d), and the nightly rehearsal walking the same path as a new trial member (31e).
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { and, eq } from 'drizzle-orm'
 import { SAMPLE_RECORDING_NAME, TRIAL_DAYS, trialLine, type AssetRecord, type OnboardingState, type UsageSummary, type Workspace } from '@producer/core'
 import { ctx } from '../context'
@@ -180,6 +180,9 @@ describe('the notices (31c)', () => {
   it('a membership that ended long ago is told only what is still ahead of it', async () => {
     const m = await member('active')
     await call('PUT', `/api/provision/memberships/${m.externalId}`, { status: 'expired' })
+    // the change itself looks for notices behind the answer, and tells them it ended today: that one first
+    await vi.waitFor(() => expect(sent.filter((s) => s.to === m.email)).toHaveLength(1), 5_000)
+    sent.length = 0
     await ctx().db.update(workspacePlans).set({ endedAt: Date.now() - 26 * DAY }).where(eq(workspacePlans.workspaceId, m.ws))
     forgetPlan(m.ws)
     await sweepMembershipNotices()
