@@ -1,8 +1,12 @@
 // How long Producer's steps take, roughly (A-7): told before a step starts and while it runs. Rules of thumb from what
-// each step does on the server (transcription about 4× faster than real time, a voice a third of its length, AI
+// each step does on the server (transcription, a voice a third of its length, AI
 // clips minutes), shown as an estimate, never a promise.
 import { drawnTokens, estimateCost, is3dDrawingStyle, isBlenderStyle, isLottieStyle, type ScriptScene } from '@producer/core'
 import { isIdea, narrationSeconds, readyAssetIds, type WizardState } from './wizardLogic'
+
+/** Seconds to hear a recording, as measured live on 27 Dec 2026: 2 min of speech took 67 s, 10 min 101 s, an hour 462 s (over
+ * two and a half minutes it is heard in parts, side by side: server ai/hearParts.ts). */
+const hearSeconds = (d: number) => 8 + (d < 150 ? d * 0.5 : 20 + d * 0.15)
 
 /** Seconds to transcribe what still needs it and write the script. */
 export function estimateWrite(s: WizardState): number {
@@ -13,7 +17,7 @@ export function estimateWrite(s: WizardState): number {
     const a = s.assets.find((x) => x.assetId === id)
     const d = a?.duration ?? 60
     footage += d
-    if (!s.transcribed.includes(id) && a?.hasAudio !== false) t += 8 + d * 0.25
+    if (!s.transcribed.includes(id) && a?.hasAudio !== false) t += hearSeconds(d)
   }
   // the writer reads the transcript (and looks at frames): longer footage, longer read
   return Math.round(t + 20 + Math.min(90, (footage / 60) * 4))

@@ -1798,7 +1798,7 @@ use still has some (vitest, jsdom, electron-builder's own): nothing of theirs is
 - **How long is left** is in the job's message ("Transcribing, about 6 minutes left"); the web reads it with `timeLeftIn`. The person
   can go on working: the "Transcript ready" notice was there already.
 - **Slower than usual**: the morning report names a recording heard at half the usual pace or slower (core `slowHearing`).
-- **Live** (27 Dec 2026): 10 minutes of speech took 101 s (377 s before), an hour 462 s (about 38 minutes before). The hour was the same
+- **Live** (27 Dec 2026): two minutes of speech took 67 s (175 to 284 s before, on 8 threads instead of 4), 10 minutes 101 s (377 s before), an hour 462 s (about 38 minutes before). The hour was the same
   345 s ten times over: 97 to 100% of the words alike from one round to the next, none cut where parts meet. Whisper skips a filler
   sentence now and then, as it did whole.
 

@@ -60,7 +60,7 @@ describe('time estimates', () => {
   it('estimate writing from what still needs transcribing, and assembly from narration, reused voices and visuals', () => {
     const rec = { localId: 'a', assetId: 'as_1', name: 'tour.mp4', size: 1, status: 'ready' as const, progress: 1, duration: 240 }
     const s = wizard({ assets: [rec], transcribed: [] })
-    expect(estimateWrite(s)).toBe(8 + 60 + 20 + 16)
+    expect(estimateWrite(s)).toBe(8 + 20 + 36 + 20 + 16)
     expect(estimateWrite({ ...s, transcribed: ['as_1'] })).toBe(36)
     expect(estimateWrite(wizard({ brief: { ...s.brief, source: 'idea' } }))).toBe(30)
     // AI-drawn scenes take minutes each (two at a time), and far longer in 3D; one already drawn is quick
