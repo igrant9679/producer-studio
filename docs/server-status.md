@@ -1787,6 +1787,36 @@ use still has some (vitest, jsdom, electron-builder's own): nothing of theirs is
   addresses are each tried signed out and as a member, written the odd ways (`operator-guard.test.ts`), and the server over real
   HTTP (`http-server.test.ts`).
 
+### Hearing a recording faster (roadmap step 46, 27 Dec 2026)
+
+- **In parts, side by side** (`ai/hearParts.ts`, `ai/whisper.ts`): speech over 150 s is cut into parts of about 100 s, only where it is
+  quiet (`planParts`, from the sound's own levels), and the parts are heard at the same time, two threads each: more threads on one
+  recording don't help whisper.cpp. How many at once follows the cores there are (`partsAtOnce`; on the server two thirds of them, on
+  a desktop half, and never more than its free memory holds). `WHISPER_PARTS` fixes it, 1 hears everything whole.
+- **The same words**: a part ends in silence, so no word is cut. On 345 s of the scored recordings, in parts matched each heard on its
+  own better than whole did (834 of 841 words against 819; whole, Whisper dropped a sentence). Under 150 s nothing changed.
+- **How long is left** is in the job's message ("Transcribing, about 6 minutes left"); the web reads it with `timeLeftIn`. The person
+  can go on working: the "Transcript ready" notice was there already.
+- **Slower than usual**: the morning report names a recording heard at half the usual pace or slower (core `slowHearing`).
+- **Live** (27 Dec 2026): 10 minutes of speech took 101 s (377 s before), an hour 462 s (about 38 minutes before). The hour was the same
+  345 s ten times over: 97 to 100% of the words alike from one round to the next, none cut where parts meet. Whisper skips a filler
+  sentence now and then, as it did whole.
+
+### Better words, fewer wrong names (roadmap step 47, 27 Dec 2026)
+
+- **Names are checked before they go on screen or in a post** (core `askNames.ts`, web `shell/names/NamesAsk.tsx`). Whatever writes
+  graphics, shorts' titles and hooks or a post also names the people, companies and products in it. Code compares them with the
+  space's list: one listed as heard that way is put right, any other is asked about once, one at a time ("Is it “Christina Cook”?").
+  The answer goes on the list with what it was heard as. Only somebody who may change the list is asked; a recipe says which names to
+  check in its notes.
+- **A short that may not give what its title promises** is marked with why (`ShortMoment.weak`), shown last and not ticked. It is one
+  more answer in the second reading (`ShortsCheck`), not another question. A recipe takes it only when it needs it, and says so.
+- **Scoring the words only** (`POST /api/operator/score/run {material, only: 'words'}`): none of the drawings, about $0.30 a recording;
+  `only: 'drawn'` is the drawn scene alone.
+  **On a model being tried** (`trial: true`, core `SCORE_TRIAL`): the server's AI in the scoring space is that model until the run
+  ends. Each kind of run is kept beside the others (`sameScoring`); the totals take the newest answers and leave out a trial's
+  (`currentRuns`).
+
 ## Known gaps
 
 (Reviewed 24 Nov 2026: entries proven by production since are gone. Production runs Postgres and S3 on Railway, and

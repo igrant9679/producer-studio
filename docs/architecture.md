@@ -109,6 +109,7 @@ packages/core Shared project model, pure editing ops, evaluate() frame evaluator
   more than English and can detect the language, and which languages it can be asked for; the editor's picker uses it.
   Since step 11b production has two models: English on `ggml-small.en.bin`, other languages (and telling which is
   spoken, `-dl` on the first 30 s) on `ggml-small-q5_1.bin` (`WHISPER_MODEL_MULTI`).
+  Over 150 s it is heard in parts, side by side, cut where it is quiet (`ai/hearParts.ts`).
 
 ## Library: trash, exports, search, copies (migration v13; contract in `packages/core/src/library.ts`)
 - **Media trash** (`assets.trashed_at`, `services/library.ts`, `routes/assets.ts`): `DELETE /api/assets/:id` only
