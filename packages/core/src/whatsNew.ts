@@ -18,6 +18,20 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'names-asked',
+    at: '2026-12-27T21:37:07-05:00',
+    title: 'Producer asks how a name is spelled',
+    text: 'When a name is about to go on a graphic, a short or in a post and isn’t on your space’s list, Producer asks once: “Is it Christina Cook?” Your answer is kept for next time. And a short that may not give what its title promises is now shown last, with the reason, for you to decide.',
+    where: 'Graphics over footage, Make shorts and Ready to post; the list is in Settings → Names',
+  },
+  {
+    id: 'hearing-faster',
+    at: '2026-12-27T21:37:07-05:00',
+    title: 'Long recordings are heard about four times faster',
+    text: 'An hour of speech now takes about 8 minutes instead of nearly 40. Producer says how long is left, and you can go on working: you get a notice when the words are ready.',
+    where: 'Editor → Transcript',
+  },
+  {
     id: 'desktop-0121',
     at: '2026-12-27T21:12:43-05:00',
     title: 'Desktop app 0.12.1: safer, and no more black frames',
