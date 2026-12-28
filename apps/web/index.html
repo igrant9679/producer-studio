@@ -9,6 +9,19 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <title>Producer Studio</title>
+    <!-- What a shared link shows (Slack, LinkedIn, Messages…). The picture needs its whole address; it is made by
+         scripts/share-picture.mjs. No og:url: review links (/r/…) are served with this page too. -->
+    <meta name="description" content="Turn a recording or an idea into a finished video: cleaned up, captioned and narrated, with a full editor in your browser." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Producer Studio" />
+    <meta property="og:title" content="Producer Studio: from a recording to a finished video" />
+    <meta property="og:description" content="Turn a recording or an idea into a finished video: cleaned up, captioned and narrated, with a full editor in your browser." />
+    <meta property="og:image" content="https://producerstudio.app/share.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Producer Studio’s editor with a video on the timeline" />
+    <meta name="twitter:card" content="summary_large_image" />
     <!-- theme/text size before first paint; a static file so it runs under the desktop CSP -->
     <script src="/appearance-boot.js"></script>
   </head>

@@ -1845,6 +1845,13 @@ use still has some (vitest, jsdom, electron-builder's own): nothing of theirs is
 - **Scored after all of it** (28 Dec 2026, claude-opus-5, words only): 80 of 81. What was left: one post title ("From Minnesota Math
   Student", of somebody who thought she'd be one). The day's scoring cost $3.30.
 
+### Something to show (roadmap step 48, from 28 Dec 2026)
+
+- **What a shared link shows**: `apps/web/index.html` names a title, one sentence and `public/share.png` (1200 × 630), for Slack,
+  LinkedIn, Messages and search. The picture is made by `scripts/share-picture.mjs` from a photograph of the editor with our own
+  material in it; make it again when the editor looks different. There is no `og:url`, since review links (`/r/…`) are served with the
+  same page: they show this preview too, never the project's name.
+
 ## Known gaps
 
 (Reviewed 24 Nov 2026: entries proven by production since are gone. Production runs Postgres and S3 on Railway, and
