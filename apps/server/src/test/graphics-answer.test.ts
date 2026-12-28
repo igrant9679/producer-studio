@@ -29,7 +29,7 @@ describe('the graphics answer', () => {
     expect(optional).toBe(0)
     expect(JSON.stringify(f.schema)).not.toContain('anyOf')
     // a full answer parses
-    expect(AnswerSchema.safeParse({ beats: [{ from: 1, to: 1, kind: 'stat', why: 'a number', ...empty, value: '3 days' }] }).success).toBe(true)
+    expect(AnswerSchema.safeParse({ beats: [{ from: 1, to: 1, kind: 'stat', why: 'a number', ...empty, value: '3 days' }], names: ['Christina Cook'] }).success).toBe(true)
     expect(z.toJSONSchema(AnswerSchema)).toBeTruthy()
   })
 

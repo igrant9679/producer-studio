@@ -151,6 +151,8 @@ export interface BeatPlan {
   note?: string
   /** How many of the space's rules the AI was given to follow ("Followed this space's 4 rules"). */
   rules?: number
+  /** Names in them that aren't on the space's list, to ask the person about (askNames.ts). */
+  names?: string[]
 }
 
 /** Graphics are kept at least this far apart (seconds), and none starts in the recording's first seconds. */

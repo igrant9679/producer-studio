@@ -14,7 +14,7 @@
 // graphics library, and a moment that matches a saved one is offered it first ("From your library"), a picture for free.
 import type { RuleSuggestion } from '@producer/core'
 import type { Beat, BeatGraphic, FootageAsk, BeatKind, BeatLine, BeatPlan, BrandKitDoc, Framing, GraphicLayout, GraphicSide, GraphicSound, KeepGraphic, Palette, PersonBox, PlacedBeat, Project, TranscriptWord } from '@producer/core'
-import { BEAT_KIND_NAMES, PERSON_BEAT_KINDS, cutawaySource, footageFor, momentClock, ownFootageUrl, defaultLayout, COVER_LIMIT, PICTURE_MAX, StageRenderer, applyGraphics, brandPalette, changeBeatKind, editable, estimateCost, faceCovered, findItem, graphicBox, graphicIsUsable, graphicItems, graphicSummary, kindsTurnedOff, layoutsFor, pictureBox, pictureDrawn, pictureSize, placeBeats, recordingEnd, recordingItemIds, recordingWords, sideFor, unSaved, websiteAddress, websiteSize, wordLines } from '@producer/core'
+import { BEAT_KIND_NAMES, PERSON_BEAT_KINDS, respellBeats, cutawaySource, footageFor, momentClock, ownFootageUrl, defaultLayout, COVER_LIMIT, PICTURE_MAX, StageRenderer, applyGraphics, brandPalette, changeBeatKind, editable, estimateCost, faceCovered, findItem, graphicBox, graphicIsUsable, graphicItems, graphicSummary, kindsTurnedOff, layoutsFor, pictureBox, pictureDrawn, pictureSize, placeBeats, recordingEnd, recordingItemIds, recordingWords, sideFor, unSaved, websiteAddress, websiteSize, wordLines } from '@producer/core'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CUT_OUT_ABOUT, putPersonInFront } from './cutOutActions'
 import { loadSmartTools, toolUnavailable, useSmart } from './smartActions'
@@ -30,6 +30,8 @@ import { EditorDialog } from './Dialogs'
 import { makeResolver } from './media'
 import { canCleanUp } from './RecordingCleanup'
 import { useEditor } from './store'
+import { useNames } from './panels/TranscriptNames'
+import { NamesAsk } from '../shell/names/NamesAsk'
 import { RulesFollowed } from '../shell/rules/SaveRule'
 import { noteCorrection, RuleSuggestionCard } from '../shell/rules/SuggestRule'
 
@@ -55,6 +57,8 @@ interface GraphicsState {
   note?: string
   /** How many of the space's rules the AI followed for this plan. */
   rules?: number
+  /** Names on the graphics that aren't on the space's list, to ask about (step 47b). */
+  names?: string[]
   sounds: GraphicSound[]
   sound: boolean
   /** Whole-screen graphics go behind the person, cut out on the server (part 6d). */
@@ -116,7 +120,7 @@ export async function openGraphics(o: { itemId?: string; assetIds?: string[]; /*
   }
   if (!assetIds.length || !recordingItemIds(p, assetIds).length) return toast('The recording isn’t on the timeline')
   const session = G().session + 1
-  useGraphics.setState({ open: true, session, assetIds, beats: [], note: undefined, rules: undefined, sounds: [], sound: true, framing: null, lookedAt: undefined, drawing: {}, phase: { step: 'working', progress: 0, message: 'Starting' } })
+  useGraphics.setState({ open: true, session, assetIds, beats: [], note: undefined, rules: undefined, names: undefined, sounds: [], sound: true, framing: null, lookedAt: undefined, drawing: {}, phase: { step: 'working', progress: 0, message: 'Starting' } })
   const mine = () => G().session === session && G().open
   const say = (message: string, progress = -1, jobId?: string) => mine() && useGraphics.setState({ phase: { step: 'working', progress, message, jobId } })
   try {
@@ -144,7 +148,7 @@ export async function openGraphics(o: { itemId?: string; assetIds?: string[]; /*
     if (!mine()) return
     if (!done.result?.plan) throw new Error('The moments didn’t come back')
     const beats = o.cutaways === false ? done.result.plan.beats.map((b) => (b.graphic.kind === 'cutaway' ? { ...b, on: false } : b)) : done.result.plan.beats
-    useGraphics.setState({ beats, note: done.result.plan.note, rules: done.result.plan.rules, sounds: done.result.sounds ?? [], sound: (done.result.sounds ?? []).length > 0, framing: done.result.framing ?? null, phase: { step: 'beats' } })
+    useGraphics.setState({ beats, note: done.result.plan.note, rules: done.result.plan.rules, names: done.result.plan.names, sounds: done.result.sounds ?? [], sound: (done.result.sounds ?? []).length > 0, framing: done.result.framing ?? null, phase: { step: 'beats' } })
   } catch (e) {
     if (!mine()) return
     const message = e instanceof Error ? e.message : 'It failed'
@@ -554,6 +558,8 @@ function BeatMap() {
   const beats = useGraphics((s) => s.beats)
   const note = useGraphics((s) => s.note)
   const rules = useGraphics((s) => s.rules)
+  const names = useGraphics((s) => s.names)
+  const ws = useNames().ws
   const sounds = useGraphics((s) => s.sounds)
   const sound = useGraphics((s) => s.sound)
   const from = useGraphics((s) => s.from)
@@ -576,6 +582,7 @@ function BeatMap() {
         <p className="ed-cleanup-step">Step 1 of 3: the moments</p>
         {note && <p className="ed-cleanup-note">{note}</p>}
         <RulesFollowed n={rules} />
+        <NamesAsk ws={ws} names={names} where="on a graphic" onSpell={(r) => useGraphics.setState((s) => ({ beats: s.beats.map((b) => (b.library ? b : respellBeats([b], [r])[0]!)) }))} />
         <p>
           {on.length ? (
             <>

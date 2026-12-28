@@ -6,11 +6,12 @@
 // isn't said is put right (applyMomentCheck: code decides what may go in). The plan goes back to the person, who ticks and
 // nudges; nothing here makes a project. Without a usable AI there are no moments, and the note says why.
 import { spokenLanguageNote } from './spokenLanguage'
-import { MAX_SHORTS, SHORT_SECONDS, SHORT_WORDS, type PastMoment, type ShortLine, type ShortMoment, type ShortsPlan, applyMomentCheck, checkMoments, cleanLines, momentCheckParts, shortLines } from '@producer/core'
+import { MAX_SHORTS, SHORT_SECONDS, SHORT_WORDS, type PastMoment, type ShortLine, type ShortMoment, type ShortsPlan, applyMomentCheck, askNames, checkMoments, cleanLines, momentCheckParts, respellMoment, shortLines } from '@producer/core'
 import * as z from 'zod/v4'
 import { CancelledError, type JobContext, subContext } from '../jobs/worker'
 import { log } from '../log'
 import { pastMoments } from '../results'
+import { listNames } from '../services/spaceNames'
 import { ClaimsCheck } from './postWords'
 import { type AiProvider, getProvider } from './provider'
 import { ensureTranscript } from './speech'
@@ -63,11 +64,20 @@ Go through each title and each hook on its own. For every claim in it, find the 
 
 These are fine: the same thing in other words; "she", "I" or a name for the speaker; the well-known full name of an organisation they name; a plain name for what the short is about; anything a rule below asks for.
 
-When a title or hook has a claim that isn't supported, write it again with only that put right: what the speaker does say, about as short, in the same language, still worth stopping for (a title at most ${SHORT_WORDS.title} characters, a hook at most ${SHORT_WORDS.hook}). Add no new claim or number. When all of it is supported, leave its text empty.`
+When a title or hook has a claim that isn't supported, write it again with only that put right: what the speaker does say, about as short, in the same language, still worth stopping for (a title at most ${SHORT_WORDS.title} characters, a hook at most ${SHORT_WORDS.hook}). Add no new claim or number. When all of it is supported, leave its text empty.
+
+Then say of each short, by its number, whether it delivers: does somebody who stopped for its title and hook, as you leave them, get in the short itself what those promise? It doesn't when the answer, the reason, the story's end or the thing named is never said, or only begun. A short that says less than you would like, but what it promises, delivers. Give the reason in a few plain words only when it doesn't.`
+
+/** The second reading's answer: every title and hook, the names in them, and whether each short gives what it promises. */
+const ShortsCheck = ClaimsCheck.extend({
+  shorts: z
+    .array(z.object({ short: z.number().int().describe('Its number (SHORT 1 is 1)'), delivers: z.boolean(), why: z.string().max(200).describe('When it doesn’t: what is promised and never said, in a few words. Otherwise empty') }))
+    .max(MAX_SHORTS + 4),
+})
 
 /** The second question: each moment's words, then its title and hook by name. */
 export function shortsCheckPrompt(lines: ShortLine[], moments: ShortMoment[]): string {
-  return `${momentCheckParts(lines, moments).map((m, i) => `SHORT ${i + 1}, everything said in it:\n${m.said}\n\n${m.parts.map((p) => `[${p.part}]\n${p.text}`).join('\n')}`).join('\n\n---\n\n')}\n\nCheck every title and hook.`
+  return `${momentCheckParts(lines, moments).map((m, i) => `SHORT ${i + 1}, everything said in it:\n${m.said}\n\n${m.parts.map((p) => `[${p.part}]\n${p.text}`).join('\n')}`).join('\n\n---\n\n')}\n\nCheck every title and hook, then say of every short whether it delivers.`
 }
 
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
@@ -103,13 +113,15 @@ They are a hint about the kind of point and opening these viewers stop for, when
  * than was said (the scoring of 27 Dec 2026: "The only engineer on the crew"). When this fails they stay as they were
  * written, and the note says so.
  */
-async function checkWords(jc: JobContext, provider: AiProvider, lines: ShortLine[], moments: ShortMoment[], language: string | undefined): Promise<{ moments: ShortMoment[]; checked?: ShortsPlan['checked']; note?: string }> {
+async function checkWords(jc: JobContext, provider: AiProvider, workspaceId: string, lines: ShortLine[], moments: ShortMoment[], language: string | undefined): Promise<{ moments: ShortMoment[]; checked?: ShortsPlan['checked']; names?: string[]; note?: string }> {
   if (!moments.length) return { moments }
   jc.progress(0.88, 'Checking the titles against what is said')
   try {
-    const out = await provider.structured({ system: [SHORTS_CHECK_SYSTEM, spokenLanguageNote(language)].filter(Boolean).join('\n\n'), prompt: shortsCheckPrompt(lines, moments), images: [], schema: ClaimsCheck, signal: jc.signal, onActivity: () => jc.progress(0.95, 'Checking the titles against what is said'), effort: 'low' })
+    const out = await provider.structured({ system: [SHORTS_CHECK_SYSTEM, spokenLanguageNote(language)].filter(Boolean).join('\n\n'), prompt: shortsCheckPrompt(lines, moments), images: [], schema: ShortsCheck, signal: jc.signal, onActivity: () => jc.progress(0.95, 'Checking the titles against what is said'), effort: 'low' })
     const r = applyMomentCheck(lines, moments, out)
-    return { moments: r.moments, checked: { fixed: r.fixed } }
+    // step 47b: a name the space's list has wrong here is put right; one it doesn't have is asked about
+    const { ask, fix } = askNames(out.names, r.moments.flatMap((m) => [m.title, m.hook]), await listNames(workspaceId))
+    return { moments: r.moments.map((m) => respellMoment(m, fix)), checked: { fixed: r.fixed }, ...(ask.length ? { names: ask } : {}) }
   } catch (err) {
     if (jc.signal.aborted || err instanceof CancelledError) throw err
     log.warn('shorts: the AI could not check the titles', { err })
@@ -142,14 +154,14 @@ export async function shortsPlan(jc: JobContext, i: ShortsInput): Promise<Shorts
     const out = await provider.structured({ system: [SHORTS_SYSTEM, spokenLanguageNote(transcript.language)].filter(Boolean).join('\n\n'), prompt: pastPrompt(past) + prompt, images: [], schema: MomentsSchema, signal: jc.signal, onActivity: () => jc.progress(0.8, 'Picking the best moments'), effort: 'low' })
     // only lines the AI was shown
     const picked = checkMoments(lines.slice(0, shown), out.moments)
-    const { moments, checked, note } = await checkWords(jc, provider, lines, picked, transcript.language)
+    const { moments, checked, names, note } = await checkWords(jc, provider, i.workspaceId, lines, picked, transcript.language)
     jc.progress(1, 'Moments ready')
     const notes = [
       shown < lines.length ? `The recording is long, so your AI read its first ${Math.round(lines[shown - 1].end / 60)} minutes.` : '',
       !moments.length ? 'Your AI found no moment that would stand on its own as a short.' : moments.length < out.moments.length ? `${out.moments.length - moments.length} of your AI’s picks overlapped or couldn’t be made ${SHORT_SECONDS.min}–${SHORT_SECONDS.max} seconds long, so they are left out.` : '',
       note ?? '',
     ].filter(Boolean)
-    return { assetId: i.assetId, lines, moments, decidedBy: 'ai', ...(notes.length ? { note: notes.join(' ') } : {}), ...(provider.rulesFollowed ? { rules: provider.rulesFollowed } : {}), ...(past.length ? { learned: past.length } : {}), ...(checked ? { checked } : {}) }
+    return { assetId: i.assetId, lines, moments, decidedBy: 'ai', ...(notes.length ? { note: notes.join(' ') } : {}), ...(provider.rulesFollowed ? { rules: provider.rulesFollowed } : {}), ...(past.length ? { learned: past.length } : {}), ...(checked ? { checked } : {}), ...(names ? { names } : {}) }
   } catch (err) {
     if (jc.signal.aborted || err instanceof CancelledError) throw err
     log.warn('shorts: the AI could not pick moments', { err })

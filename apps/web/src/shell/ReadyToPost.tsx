@@ -18,6 +18,8 @@ import {
   cleanHashtags,
   postProblems,
   postText,
+  respell,
+  respellPost,
 } from '@producer/core'
 import { Check, Copy, GalleryHorizontal, Image as ImageIcon, Package, Plus, RotateCcw, Trash2, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -27,6 +29,7 @@ import { claimJobNotice } from '../lib/notify'
 import { useSession } from '../lib/session'
 import { toast, toastError } from '../lib/toast'
 import { RuleSuggestionCard, noteCorrection } from './rules/SuggestRule'
+import { NamesAsk } from './names/NamesAsk'
 import { Modal, Progress, Spinner, TabPanel, Tabs, useEditGate } from './ui'
 import { copyText } from './util'
 import { openThumbnails, postKitUrl } from './Thumbnails'
@@ -265,6 +268,15 @@ export function ReadyToPost({ target, onClose }: { target: PostTarget; onClose: 
               </div>
             </section>
           )}
+          <NamesAsk
+            ws={workspaceId}
+            names={gate.canEdit ? current.names : undefined}
+            where="in these words"
+            onSpell={(r) => {
+              set((w) => respellPost(w, [r]))
+              setTags((t) => respell(t, r))
+            }}
+          />
           {suggest && <RuleSuggestionCard suggestion={suggest} onDone={() => setSuggest(undefined)} compact />}
 
           <section aria-labelledby="rtp-titles">

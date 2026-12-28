@@ -189,6 +189,7 @@ async function putGraphics(jc: JobContext, i: RecipeRunInput, p: Project, ids: s
   const framing = await recordingFraming(gc, ask)
   const plan = await recordingGraphicsPlan(gc, ask)
   if (plan.note) look.push(plan.note)
+  if (plan.names?.length) look.push(`Check how these names are spelled on the graphics: ${plan.names.join(', ')}. Settings → Names keeps the right spelling.`)
   const { use, undrawn } = recipeBeats(beatsForFraming(plan.beats, framing), steps)
   if (undrawn) look.push(`${undrawn === 1 ? '1 picture your AI suggested was' : `${undrawn} pictures your AI suggested were`} left out: a drawing is made on your yes to its price. Graphics over footage in the editor offers ${undrawn === 1 ? 'it' : 'them'}.`)
   const until = recordingEnd(p, clips)
@@ -238,6 +239,8 @@ async function makeShorts(jc: JobContext, i: RecipeRunInput, p: Project, asset: 
   if (plan.note) look.push(`Shorts: ${plan.note}`)
   const moments = plan.moments.slice(0, steps.shorts)
   if (!moments.length) return []
+  for (const m of moments) if (m.weak) look.push(`The short “${m.title}” may not give what its title promises: ${m.weak.replace(/\.$/, '')}.`)
+  if (plan.names?.length) look.push(`Check how these names are spelled in the shorts’ titles and hooks: ${plan.names.join(', ')}. Settings → Names keeps the right spelling.`)
   let samples: PersonSample[] | undefined
   const talk = (await loadAsset(i.assetId)).meta?.conversation
   try {

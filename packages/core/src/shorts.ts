@@ -45,6 +45,8 @@ export interface ShortMoment {
   hook: string
   /** Why it was picked, in a few words a person can check. */
   why: string
+  /** The AI's second reading: it doesn't give what its title or hook promises, and why. Shown last, for the person to decide. */
+  weak?: string
 }
 
 export interface ShortsPlan {
@@ -60,6 +62,8 @@ export interface ShortsPlan {
   learned?: number
   /** The AI read each title and hook again beside what is said in its moment: what it put right, and what was wrong with it. */
   checked?: { fixed: Array<{ id: string; part: 'title' | 'hook'; wrong: string }> }
+  /** Names in them that aren't on the space's list, to ask the person about (askNames.ts). */
+  names?: string[]
 }
 
 /** How long a short may be (seconds): what the AI is asked for, and what code lets through. */
@@ -204,12 +208,18 @@ export function momentCheckParts(lines: ShortLine[], moments: ShortMoment[]): Ar
   return moments.map((m, i) => ({ said: momentText(lines, m), parts: [{ part: `title${i}`, text: m.title }, { part: `hook${i}`, text: m.hook }].filter((p) => p.text.trim()) }))
 }
 
+/** The second reading of the shorts: the parts', and of each short (by its number, from 1) whether it gives what it promises. */
+export interface MomentCheckAnswer extends PostCheckAnswer {
+  shorts?: Array<{ short?: number; delivers?: boolean; why?: string }>
+}
+
 /**
  * The second reading's corrections, put in where they may be: only a title or hook it found something unsaid in, and
  * only when what it wrote instead is different, fits, has no number that isn't said in the moment, and (a title) isn't
- * another short's. One it couldn't put right stays as it was, for the person to see.
+ * another short's. One it couldn't put right stays as it was, for the person to see. A short that doesn't give what it
+ * promises is marked with why, and comes after the others (step 47c).
  */
-export function applyMomentCheck(lines: ShortLine[], moments: ShortMoment[], raw: PostCheckAnswer): { moments: ShortMoment[]; fixed: NonNullable<ShortsPlan['checked']>['fixed'] } {
+export function applyMomentCheck(lines: ShortLine[], moments: ShortMoment[], raw: MomentCheckAnswer): { moments: ShortMoment[]; fixed: NonNullable<ShortsPlan['checked']>['fixed'] } {
   const out = moments.map((m) => ({ ...m }))
   const fixed: NonNullable<ShortsPlan['checked']>['fixed'] = []
   const tidy = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim()
@@ -229,7 +239,11 @@ export function applyMomentCheck(lines: ShortLine[], moments: ShortMoment[], raw
     m[part] = text
     fixed.push({ id: m.id, part, wrong: wrong.join('; ').slice(0, 300) })
   }
-  return { moments: out, fixed }
+  for (const s of raw.shorts ?? []) {
+    const m = out[(s.short ?? 0) - 1]
+    if (m && s.delivers === false) m.weak = tidy(s.why).slice(0, 200) || 'It may not give what its title promises.'
+  }
+  return { moments: [...out.filter((m) => !m.weak), ...out.filter((m) => m.weak)], fixed }
 }
 
 /** Moments that overlap another (after nudging): the later one of each pair, by id. */

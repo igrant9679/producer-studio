@@ -2,7 +2,7 @@
 // uploaded or picked from the library, goes to the space's AI, which proposes its strongest moments by what is said
 // (job 'ai.recording.shorts'; code checks every one). The person ticks, renames and nudges them a line at a time, plays
 // each one, and every ticked moment becomes its own 9:16 project (core/shorts.ts shortProject): cut, captioned, hooked.
-import { type AssetRecord, type CarriedCutaway, type ExportRoom, PUNCH_STYLES, canFrame, type Conversation, type Project, type PersonSample, type PunchStyle, type ShortMoment, type ShortsPlan, SHORT_SIZE, exportAllPlan, momentSeconds, momentText, nudgeMoment, overlapping, shortProject } from '@producer/core'
+import { type AssetRecord, type CarriedCutaway, type ExportRoom, PUNCH_STYLES, canFrame, type Conversation, type Project, type PersonSample, type PunchStyle, type ShortMoment, type ShortsPlan, SHORT_SIZE, respellMoment, exportAllPlan, momentSeconds, momentText, nudgeMoment, overlapping, shortProject } from '@producer/core'
 import clsx from 'clsx'
 import { Download, Library, Megaphone, Package, Pause, Play, Smartphone, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -16,6 +16,7 @@ import { uploadFiles, waitForAssetReady } from './stores'
 import { Modal, Progress, Spinner, useAsync, useFilePicker } from './ui'
 import { type ExportAllItem, exportAll, exportAllSummary, stopExportAll, useExportAll } from './exportAll'
 import { openReadyToPost } from './ReadyToPost'
+import { NamesAsk } from './names/NamesAsk'
 import { SendAllToPublisher } from './publisher/SendAll'
 import { postKitUrl } from './Thumbnails'
 import { downloadUrl, formatDuration } from './util'
@@ -107,7 +108,7 @@ export function MakeShortsModal({ onClose, assetId, cutaways }: { onClose: () =>
       // the transcript is on the recording now (the job made it): the shorts are cut and captioned from it
       const full = await api.asset(rec.asset.id)
       if (!ok()) return
-      setRows(p.moments.map((m) => ({ key: m.id, m, on: true })))
+      setRows(p.moments.map((m) => ({ key: m.id, m, on: !m.weak })))
       setStage({ step: 'moments', rec: full, plan: p })
     } catch (e) {
       if (!ok()) return
@@ -315,6 +316,7 @@ function Moments({ rec, plan, rows, setRows, opts, setOpts, cutaways, onClose, o
   onOther: () => void
   onMake: (follow: boolean, talk: Conversation | undefined, looking: boolean) => void
 }) {
+  const workspaceId = useSession((s) => s.workspaceId)
   // whether this server can find the person (the cut-out model); an older server doesn't say, and the job is tried
   const tools = useAsync(() => api.smartTools(), [])
   // who speaks when, if that was worked out for this recording (Frame the conversation…): each short shows whoever is talking
@@ -421,6 +423,7 @@ function Moments({ rec, plan, rows, setRows, opts, setOpts, cutaways, onClose, o
               {plan.learned ? <p className="muted">It was told how {plan.learned === 1 ? 'one earlier video' : `${plan.learned} earlier videos`} of yours did well. <a href="/results" target="_blank" rel="noreferrer">Results</a></p> : null}
             </fieldset>
           </div>
+          <NamesAsk ws={workspaceId} names={plan.names} where="in a title or hook" onSpell={(n) => setRows((rs) => rs.map((r) => ({ ...r, m: respellMoment(r.m, [n]) })))} />
           <ol className="ps-ms-list" aria-label="Moments">
             {rows.map((r, i) => (
               <li key={r.key} className={clsx('ps-ms-row', r.on && 'on')}>
@@ -448,6 +451,7 @@ function Moments({ rec, plan, rows, setRows, opts, setOpts, cutaways, onClose, o
                   </label>
                 </div>
                 {r.m.why && <p className="ps-ms-why"><strong>Why:</strong> {r.m.why}</p>}
+                {r.m.weak && <p className="ps-ms-why ps-ms-weak"><strong>It may not give what its title promises:</strong> {r.m.weak} Tick it to make it anyway.</p>}
                 <details className="ps-ms-said">
                   <summary>What is said</summary>
                   <p>{(!opts.cut && allSaid(rec.asset, r.m)) || momentText(plan.lines, r.m)}</p>

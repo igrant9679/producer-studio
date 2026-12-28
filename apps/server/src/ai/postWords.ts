@@ -6,12 +6,13 @@
 // the person edits and copies them, and Publisher reads them in step 12. Nothing is posted here.
 import { spokenLanguageNote } from './spokenLanguage'
 import { eq } from 'drizzle-orm'
-import { CHAPTERS_MIN_SECONDS, POST_LIMITS, POST_PLATFORMS, POST_PLATFORM_NAMES, type PostWords, applyPostCheck, checkPostWords, noPostWords, postCheckParts, shortLines } from '@producer/core'
+import { CHAPTERS_MIN_SECONDS, NAMES_ASKED_FOR, POST_LIMITS, POST_PLATFORMS, POST_PLATFORM_NAMES, type PostWords, applyPostCheck, askNames, checkPostWords, noPostWords, postCheckParts, respellPost, shortLines } from '@producer/core'
 import * as z from 'zod/v4'
 import { ctx } from '../context'
 import { exportsTable, projects } from '../db/schema'
 import { CancelledError, type JobContext, subContext } from '../jobs/worker'
 import { log } from '../log'
+import { listNames } from '../services/spaceNames'
 import { type AiProvider, getProvider } from './provider'
 import { ensureTranscript } from './speech'
 
@@ -88,6 +89,7 @@ export const ClaimsCheck = z.object({
       }),
     )
     .max(20),
+  names: z.array(z.string().max(80)).max(20).describe(`For the parts as they are now, taken together. ${NAMES_ASKED_FOR}`),
 })
 
 export const POST_CHECK_SYSTEM = `You check what was written to go with a video before it is posted. You get the video's transcript and each part that was written: titles, a description and captions. Everything a viewer would take as fact, or as a promise of what the video shows, has to be in the transcript.
@@ -132,12 +134,15 @@ export function postPrompt(lines: Array<{ start: number; text: string }>, o: { n
  * the AI still wrote claims a little stronger (the scoring of 27 Dec 2026: two of twelve); asked for the speaker's own
  * words behind each claim, it has to look. When this fails the words stay as they were written, and the note says so.
  */
-async function checkAgain(jc: JobContext, provider: AiProvider, w: PostWords, read: string, language: string | undefined, note?: string): Promise<PostWords> {
+async function checkAgain(jc: JobContext, provider: AiProvider, workspaceId: string, w: PostWords, read: string, language: string | undefined, note?: string): Promise<PostWords> {
   if (!postCheckParts(w).length) return w
   jc.progress(0.85, 'Checking them against what is said')
   try {
     const out = await provider.structured({ system: [POST_CHECK_SYSTEM, spokenLanguageNote(language)].filter(Boolean).join('\n\n'), prompt: postCheckPrompt(read, w, note), images: [], schema: ClaimsCheck, signal: jc.signal, onActivity: () => jc.progress(0.95, 'Checking them against what is said'), effort: 'low' })
-    return applyPostCheck(w, out)
+    const done = applyPostCheck(w, out)
+    // step 47b: a name the space's list has wrong here is put right; one it doesn't have is asked about
+    const { ask, fix } = askNames(out.names, [...postCheckParts(done).map((p) => p.text), ...done.chapters.map((c) => c.title)], await listNames(workspaceId))
+    return { ...respellPost(done, fix), ...(ask.length ? { names: ask } : {}) }
   } catch (err) {
     if (jc.signal.aborted || err instanceof CancelledError) throw err
     log.warn('post words: the AI could not check them', { err })
@@ -184,7 +189,7 @@ export async function writePostWords(jc: JobContext, i: PostWordsInput): Promise
     })
     // what is said, whole, for checking numbers (the AI may have seen less)
     w.said = lines.map((l) => l.text).join(' ')
-    const checked = await checkAgain(jc, provider, w, read, transcript.language, i.note)
+    const checked = await checkAgain(jc, provider, i.workspaceId, w, read, transcript.language, i.note)
     jc.progress(1, 'Ready to post')
     return await save(checked)
   } catch (err) {

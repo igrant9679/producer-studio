@@ -74,6 +74,8 @@ export interface PostWords {
   rules?: number
   /** The AI read them again against the transcript: what it put right, and what it said was wrong with each. */
   checked?: { fixed: Array<{ part: string; wrong: string }> }
+  /** Names in them that aren't on the space's list, to ask the person about (askNames.ts). */
+  names?: string[]
   writtenAt: number
   editedAt?: number
 }
@@ -415,6 +417,8 @@ export function checkPostWords(lines: ShortLine[], raw: PostAnswer, duration: nu
 /** What the second reading says of one part: each thing it claims, whether the video says it, and the part put right. */
 export interface PostCheckAnswer {
   parts?: Array<{ part?: string; claims?: Array<{ words?: string; supported?: boolean }>; text?: string }>
+  /** The names in the parts, as they end up (askNames.ts). */
+  names?: string[]
 }
 
 /** The parts the second reading goes through, as it is given them: 'title0'…, 'description' and each caption. */

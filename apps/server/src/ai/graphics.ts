@@ -7,7 +7,7 @@
 // the editor shows the beat map and the stills, and puts the graphics on on a yes.
 import fs from 'node:fs'
 import path from 'node:path'
-import { type Beat, type BeatLine, type BeatPlan, type Framing, type GraphicSound, type SavedGraphic, AI_BEAT_KINDS, BEAT_KIND_NAMES, SAVED_OFFERED, beatCandidates, beatsForFraming, beatsFromCandidates, cleanPersonBox, framingFromFrames, freeSideOf, fromSaved, graphicSummary, normalizeGraphic, offerSaved, rankSaved, savedFits, savedUsable, sfxKitFor, spaceBeats } from '@producer/core'
+import { type Beat, type BeatLine, type BeatPlan, type Framing, type GraphicSound, type SavedGraphic, AI_BEAT_KINDS, BEAT_KIND_NAMES, NAMES_ASKED_FOR, SAVED_OFFERED, askNames, beatCandidates, beatsForFraming, beatsFromCandidates, cleanPersonBox, framingFromFrames, freeSideOf, fromSaved, graphicSummary, graphicTexts, normalizeGraphic, offerSaved, rankSaved, respellBeats, savedFits, savedUsable, sfxKitFor, spaceBeats } from '@producer/core'
 import { and, eq } from 'drizzle-orm'
 import * as z from 'zod/v4'
 import { ctx } from '../context'
@@ -17,6 +17,7 @@ import { log } from '../log'
 import { ffmpeg } from '../media/proc'
 import { localSource, mergeAssetMeta, tmpDir } from '../services/assets'
 import { listGraphics } from '../services/spaceGraphics'
+import { listNames } from '../services/spaceNames'
 import { getProvider } from './provider'
 import { sfxAsset, sfxManifest } from './soundtrack'
 
@@ -73,6 +74,7 @@ export const AnswerSchema = z.object({
       }),
     )
     .max(80),
+  names: z.array(z.string().max(80)).max(20).describe(`For all the graphics together. ${NAMES_ASKED_FOR}`),
 })
 type AnswerBeat = z.infer<typeof AnswerSchema>['beats'][number]
 
@@ -301,10 +303,13 @@ export async function recordingGraphicsPlan(jc: JobContext, i: RecordingGraphics
   jc.progress(0.2, 'Your AI is picking the moments')
   try {
     const out = await provider.structured({ system: GRAPHICS_SYSTEM, prompt: graphicsPrompt(lines, offered), images: [], schema: AnswerSchema, signal: jc.signal, onActivity: () => jc.progress(0.6, 'Your AI is picking the moments'), effort: 'low' })
-    const beats = spaceBeats(offerSaved(beatsFromAnswer(lines, out.beats.map(tidyBeat), offered), saved), { from: i.from })
+    const spaced = spaceBeats(offerSaved(beatsFromAnswer(lines, out.beats.map(tidyBeat), offered), saved), { from: i.from })
+    // step 47b: a name the space's list has wrong here is put right; one it doesn't have is asked about
+    const { ask, fix } = askNames(out.names, spaced.flatMap((b) => (b.library ? [] : graphicTexts(b.graphic))), await listNames(i.workspaceId))
+    const beats = fix.length ? spaced.map((b) => (b.library ? b : respellBeats([b], fix)[0]!)) : spaced
     jc.progress(0.9, `${beats.filter((b) => b.on).length} graphics`)
     const rules = provider.rulesFollowed ? { rules: provider.rulesFollowed } : {}
-    return beats.length ? { beats, ...rules } : { beats, ...rules, note: 'Your AI found nothing in this recording that a graphic would add to. You can still mark a moment yourself.' }
+    return beats.length ? { beats, ...rules, ...(ask.length ? { names: ask } : {}) } : { beats, ...rules, note: 'Your AI found nothing in this recording that a graphic would add to. You can still mark a moment yourself.' }
   } catch (err) {
     if (jc.signal.aborted || err instanceof CancelledError) throw err
     log.warn('recording graphics: the AI could not pick the moments; offering what code found', { err })

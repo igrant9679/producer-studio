@@ -108,6 +108,18 @@ describe('Make shorts from a recording', () => {
     expect(screen.getByRole('button', { name: 'Make 2 shorts' })).toBeTruthy()
   })
 
+  it('a moment that may not give what its title promises says why and isn’t ticked', async () => {
+    const plan = twoMoments()
+    mockAll({ ...plan, moments: [plan.moments[0], { ...plan.moments[1], weak: 'The fix is never said.' }] })
+    show(<MakeShortsModal assetId="rec" onClose={() => undefined} />)
+    expect(await screen.findByText(/The fix is never said\./)).toBeTruthy()
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Make a short of moment 1' }).checked).toBe(true)
+    const weak = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Make a short of moment 2' })
+    expect(weak.checked).toBe(false)
+    fireEvent.click(weak)
+    expect(screen.getByRole('button', { name: 'Make 2 shorts' })).toBeTruthy()
+  })
+
   it('a moment with a line said twice shows the short’s own words and seconds, or all of it when nothing is cut', async () => {
     const words = transcript.segments[0].words.map((w, i, all) => (i >= 60 && i < 70 ? { ...w, w: all[i - 10].w } : w))
     const twice: Transcript = { ...transcript, segments: [{ ...transcript.segments[0], words }] }

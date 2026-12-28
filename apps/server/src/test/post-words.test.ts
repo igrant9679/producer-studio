@@ -176,6 +176,23 @@ describe('writing the words', () => {
     expect(kept.checked).toEqual({ fixed: [{ part: 'title1', wrong: 'nobody asks' }] })
   })
 
+  it('a name that isn’t on the space’s list is asked about, and one the list has wrong here is put right', async () => {
+    const answer = { ...ANSWER, description: 'By Christina Cook and Vic Glover.' }
+    const kept = await client.json<{ name: { id: string } }>('POST', `/api/workspaces/${workspaceId}/names`, { right: 'Christina Koch', heardAs: ['Christina Cook'] })
+    try {
+      fakeAi((r) => (r.system.startsWith(POST_CHECK_SYSTEM) ? { parts: [], names: ['Christina Cook', 'Vic Glover'] } : answer))
+      const id = await addExport()
+      const w = await write(id)
+      expect(w.description).toBe('By Christina Koch and Vic Glover.')
+      expect(w.names).toEqual(['Vic Glover'])
+      // an edit keeps the question
+      const edited = await client.json<{ post: PostWords }>('PUT', `/api/exports/${id}/post`, { description: 'By Vic Glover.' })
+      expect(edited.body.post.names).toEqual(['Vic Glover'])
+    } finally {
+      await client.json('DELETE', `/api/workspaces/${workspaceId}/names/${kept.body.name.id}`)
+    }
+  })
+
   it('a second reading that fails keeps the words, and says to read them; what the person asked for is theirs to say', async () => {
     const asked = fakeAi((r) => {
       if (r.system.startsWith(POST_CHECK_SYSTEM)) throw new Error('overloaded')

@@ -130,6 +130,21 @@ describe('picking the moments', () => {
     expect(asked[1].system).toContain('The recording is in Spanish')
   })
 
+  it('a short that doesn’t give what it promises comes last and says why, and names are checked against the list', async () => {
+    const two = { moments: [{ fromLine: 2, toLine: 8, title: 'Meet Christina Cook', hook: 'Why she left', why: 'W' }, { fromLine: 12, toLine: 18, title: 'What Vic Glover did', hook: 'H', why: 'W' }] }
+    const kept = await client.json<{ name: { id: string } }>('POST', `/api/workspaces/${workspaceId}/names`, { right: 'Christina Koch', heardAs: ['Christina Cook'] })
+    expect(kept.status).toBe(200)
+    try {
+      const asked = fakeAi((r) => (r.system.startsWith(SHORTS_CHECK_SYSTEM) ? { parts: [], names: ['Christina Cook', 'Vic Glover', 'Nobody Here'], shorts: [{ short: 1, delivers: false, why: 'She never says why she left' }, { short: 2, delivers: true, why: '' }] } : two))
+      const p = await plan(await addRecording())
+      expect(asked[1].prompt).toContain('say of every short whether it delivers')
+      expect(p.moments.map((m) => [m.title, m.weak])).toEqual([['What Vic Glover did', undefined], ['Meet Christina Koch', 'She never says why she left']])
+      expect(p.names).toEqual(['Vic Glover'])
+    } finally {
+      await client.json('DELETE', `/api/workspaces/${workspaceId}/names/${kept.body.name.id}`)
+    }
+  })
+
   it('a second reading that fails keeps the picks as they were, and says to read them', async () => {
     fakeAi((r) => {
       if (r.system.startsWith(SHORTS_CHECK_SYSTEM)) throw new Error('overloaded')

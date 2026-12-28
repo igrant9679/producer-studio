@@ -44,3 +44,10 @@
   margin: 8px 0 0;
   font-size: 12px;
 }
+
+/* "Is it Christina Cook?", above what the name is written in */
+.ps-names-ask { display: grid; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; font-size: 13px; }
+.ps-names-ask p { margin: 0; }
+.ps-names-ask p svg { vertical-align: -2px; }
+.ps-names-ask > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ps-names-ask .input { flex: 1 1 180px; max-width: 320px; }
