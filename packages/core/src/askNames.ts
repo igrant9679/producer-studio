@@ -71,7 +71,8 @@ export const unanswered = (asked: readonly string[] | undefined, names: readonly
 
 /**
  * A text with a name put right: the whole name, run together as in a hashtag, and a changed part of it on its own
- * ("Cook" for "Koch"), when that is written as a name and doesn't open a sentence.
+ * ("Cook" for "Koch"), when that is written as a name: where it opens a sentence, only when somebody plainly does or
+ * has something there ("Cook is", "Cook’s"), so "Cook it well" stays.
  */
 export function respell(text: string, r: Respelling): string {
   if (!text || !r.from.trim() || r.from === r.to) return text
@@ -83,7 +84,9 @@ export function respell(text: string, r: Respelling): string {
   if (from.length !== to.length) return out
   from.forEach((w, i) => {
     if (w === to[i] || !/^\p{Lu}/u.test(w)) return
-    out = out.replace(new RegExp(`(?<=[\\p{L}\\p{N},;:][ ]+)${esc(w)}(?![\\p{L}\\p{N}])`, 'gu'), () => to[i])
+    const word = `${esc(w)}(?![\\p{L}\\p{N}])`
+    out = out.replace(new RegExp(`(?<=[\\p{L}\\p{N},;:][ ]+)${word}`, 'gu'), () => to[i])
+    out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${word}(?=[’']s\\b| and \\p{Lu}| (?:had|will|would|can|could|did|\\p{Ll}+(?:s|ed))(?![\\p{L}\\p{N}]))`, 'gu'), () => to[i])
   })
   return out
 }

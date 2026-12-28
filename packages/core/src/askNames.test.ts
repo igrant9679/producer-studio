@@ -31,6 +31,7 @@ describe('putting a name right wherever it was written', () => {
   const r = { from: 'Christina Cook', to: 'Christina Koch' }
   it('whole, in a hashtag, and its surname alone, but no other word', () => {
     expect(respell('Christina Cook’s day. With Cook, we cook. Cook it well.', r)).toBe('Christina Koch’s day. With Koch, we cook. Cook it well.')
+    expect(respell('Cook is an engineer. Cook’s crew waits. Cook and Glover fly.', r)).toBe('Koch is an engineer. Koch’s crew waits. Koch and Glover fly.')
     expect(respell('christinacook', r)).toBe('christinakoch')
     expect(respell('ChristinaCook', r)).toBe('ChristinaKoch')
     expect(respell('Cooking with Christina Cooke', r)).toBe('Cooking with Christina Cooke')

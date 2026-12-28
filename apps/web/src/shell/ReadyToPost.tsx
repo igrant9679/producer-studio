@@ -271,7 +271,7 @@ export function ReadyToPost({ target, onClose }: { target: PostTarget; onClose: 
           <NamesAsk
             ws={workspaceId}
             names={gate.canEdit ? current.names : undefined}
-            where="in these words"
+            where="in this post"
             onSpell={(r) => {
               set((w) => respellPost(w, [r]))
               setTags((t) => respell(t, r))
