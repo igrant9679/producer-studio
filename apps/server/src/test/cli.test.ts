@@ -111,7 +111,8 @@ describe('CLI detection', () => {
   const msix = `${home}\\AppData\\Local\\Packages\\${msixPkg}\\LocalCache\\Roaming\\Claude\\claude-code`
   const local = `${home}\\.local\\bin\\claude.exe`
 
-  it('orders settings path, desktop bundle (newest version first), MSIX, ~/.local/bin, then PATH', () => {
+  // Windows' own path rules join these: it says nothing elsewhere
+  it.runIf(process.platform === 'win32')('orders settings path, desktop bundle (newest version first), MSIX, ~/.local/bin, then PATH', () => {
     const files = [`${bundle}\\2.1.99\\claude.exe`, `${bundle}\\2.1.280\\claude.exe`, `${msix}\\2.0.5\\claude.exe`, local, 'D:\\tools\\claude.exe', 'C:\\bin\\claude.exe']
     const d = deps(files, { [bundle.toLowerCase()]: ['2.1.99', '2.1.280', 'broken'], [`${home}\\AppData\\Local\\Packages`.toLowerCase()]: ['Other_app', msixPkg], [msix.toLowerCase()]: ['2.0.5'] }, ['C:\\bin\\claude.exe'])
     const c = claudeCandidates('D:\\tools\\claude.exe', d)

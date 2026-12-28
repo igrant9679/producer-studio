@@ -12,6 +12,21 @@ export interface TestEnv {
 
 let env: TestEnv | undefined
 
+/** On a real Postgres every test file has a database of its own, made here: nothing another file left is in it. */
+async function ownDatabase(at: string): Promise<string> {
+  const postgres = (await import('postgres')).default
+  const name = `ps_test_${process.pid}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+  const admin = postgres(at, { max: 1, onnotice: () => undefined })
+  try {
+    await admin.unsafe(`CREATE DATABASE ${name}`)
+  } finally {
+    await admin.end({ timeout: 5 })
+  }
+  const url = new URL(at)
+  url.pathname = `/${name}`
+  return url.href
+}
+
 export async function setup(): Promise<TestEnv> {
   if (env) return env
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ps-test-'))
@@ -21,7 +36,7 @@ export async function setup(): Promise<TestEnv> {
   process.env.DATA_DIR = dataDir
   process.env.PGLITE_DIR = 'memory://'
   // TEST_DATABASE_URL runs the suite on a real Postgres (a throwaway one: tests write to it) instead of PGlite
-  if (process.env.TEST_DATABASE_URL) process.env.DATABASE_URL = process.env.TEST_DATABASE_URL
+  if (process.env.TEST_DATABASE_URL) process.env.DATABASE_URL = process.env.TEST_DATABASE_URL = await ownDatabase(process.env.TEST_DATABASE_URL)
   else delete process.env.DATABASE_URL
   delete process.env.S3_BUCKET
   delete process.env.ANTHROPIC_API_KEY

@@ -67,8 +67,8 @@ jobs:
           cache: npm
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: npm ci --no-audit --no-fund
-      # one test file at a time: they share this database
-      - run: npx vitest run --shard=${{ matrix.part }}/4 --no-file-parallelism
+      # each test file makes a database of its own in it (src/test/helpers.ts)
+      - run: npx vitest run --shard=${{ matrix.part }}/4 --maxWorkers=3
         working-directory: apps/server
         env:
           TEST_DATABASE_URL: postgres://postgres:test@127.0.0.1:5432/postgres
