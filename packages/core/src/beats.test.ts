@@ -70,7 +70,7 @@ describe('the moments code can see', () => {
 describe('a graphic as the AI gave it, kept to what fits', () => {
   it('trims words and drops what cannot be drawn', () => {
     expect(normalizeGraphic('stat', { value: 'lots', label: 'x' })).toBeNull()
-    expect(normalizeGraphic('stat', { value: '40%', label: 'of all the customers we ever had in the whole wide world' })).toEqual({ kind: 'stat', value: '40%', label: 'of all the customers we ever had in' })
+    expect(normalizeGraphic('stat', { value: '40%', label: 'of all the customers we ever had in the whole wide world' })).toEqual({ kind: 'stat', value: '40%', label: 'of all the customers we ever had' })
     expect(normalizeGraphic('list', { items: ['only one'] })).toBeNull()
     expect(normalizeGraphic('list', { title: '', items: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] })).toEqual({ kind: 'list', items: ['a', 'b', 'c', 'd', 'e'] })
     expect(normalizeGraphic('bars', { items: [{ label: 'A', value: 3 }, { label: 'B', value: -1 }, { label: 'C', value: 'x' }] })).toBeNull()
@@ -175,5 +175,17 @@ describe('cutaways in the beat map (step 9)', () => {
     expect(AI_BEAT_KINDS).toContain('cutaway')
     // the library keeps graphics, not footage
     expect(BEAT_KINDS as string[]).not.toContain('cutaway')
+  })
+})
+
+describe('words that don’t fit', () => {
+  it('stop at a whole word, and never on one that leads to another', () => {
+    const side = (title: string) => (normalizeGraphic('compare', { left: { title, points: ['Military'] }, right: { title: 'Her', points: ['Engineering'] } }) as { left: { title: string } }).left.title
+    expect(side('The rest of the crew')).toBe('The rest of the crew')
+    expect(side('The rest of the internationally-known crew')).toBe('The rest')
+    const label = (l: string) => (normalizeGraphic('stat', { value: '40%', label: l }) as { label: string }).label
+    expect(label('of new members leave before the end of their first month')).toBe('of new members leave before the end')
+    expect(label('Donaudampfschifffahrtsgesellschaft '.repeat(3))).toBe('Donaudampfschifffahrtsgesellschaft')
+    expect(label('made for')).toBe('made for')
   })
 })

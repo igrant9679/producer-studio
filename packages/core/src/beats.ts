@@ -372,7 +372,16 @@ const clip = (s: unknown, max: number) =>
     .trim()
     .slice(0, max)
     .trim()
-const words = (s: unknown, maxWords: number, maxChars = 60) => clip(s, maxChars).split(' ').slice(0, maxWords).join(' ')
+/** Words that lead to another: a shortened text never ends on one ("The rest of the"). */
+const LEADS_ON = /^(a|an|the|of|to|and|or|but|in|on|at|by|for|from|with|as|than|is|are|was|were|my|your|our|his|her|its|their|this|that|&|[-–—:,])$/i
+/** The first words that fit, whole ones only. */
+const words = (s: unknown, maxWords: number, maxChars = 60) => {
+  const all = clip(s, 400).split(' ')
+  let n = Math.min(all.length, maxWords)
+  while (n > 1 && all.slice(0, n).join(' ').length > maxChars) n--
+  if (n < all.length) while (n > 1 && LEADS_ON.test(all[n - 1]!)) n--
+  return all.slice(0, n).join(' ').slice(0, maxChars)
+}
 
 /** One graphic as the AI (or the person) gave it, kept to what fits on screen; null when nothing usable is left. */
 export function normalizeGraphic(kind: string, raw: Record<string, unknown>): BeatGraphic | null {
@@ -388,7 +397,7 @@ export function normalizeGraphic(kind: string, raw: Record<string, unknown>): Be
     case 'compare': {
       const side = (v: unknown) => {
         const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
-        return { title: words(o.title, 4, 30), points: list(o.points, 3).map((x) => words(x, 6, 48)).filter(Boolean) }
+        return { title: words(o.title, 6, 30), points: list(o.points, 3).map((x) => words(x, 6, 48)).filter(Boolean) }
       }
       g = { kind, left: side(raw.left), right: side(raw.right) }
       break
