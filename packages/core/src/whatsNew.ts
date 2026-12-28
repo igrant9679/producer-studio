@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'desktop-0121',
+    at: '2026-12-27T20:50:00-05:00',
+    title: 'Desktop app 0.12.1: safer, and no more black frames',
+    text: 'Security updates throughout, so please install this one. Exports no longer start on a black frame or lose a caption for a moment, and titles, posts and shorts are checked against what you said. Download it from GitHub; it doesn’t update itself yet.',
+    where: 'github.com/igrant9679/producer-studio/releases',
+  },
+  {
     id: 'shorts-checked',
     at: '2026-12-27T14:47:38-05:00',
     title: 'Titles and hooks on shorts are checked too',

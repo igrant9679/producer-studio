@@ -268,6 +268,8 @@ fresh ticket for the same id and is sent again); cloud assets download on demand
 - **Since 0.12.0 (steps 39 to 43):** the rough cut, exports that start again when stuck, and **Tell us** (sent through the linked
   account) work here as on the website. **Your own AI key** (`/ai-key`) shows a cloud space's figures as the website counts
   them (`GET /api/ai/own-key` through `desktop/settings-proxy.ts`), with this computer's own keys, which never sync.
+- **Since 0.12.1 (step 45):** updated packages and Electron; websites and AI drawings open in a Chrome given none of the app's
+  environment (`media/lockedChrome.ts`; here it has its own sandbox, and is the bundled version for both).
 - **Find it in your footage** (step 30a, since 0.10.0, with the bundled picture model). This computer looks only at
   clips whose files are here: a clip only in the cloud is never downloaded to be looked at (`footage_index.status`
   'away', asked about again a day later, `setLookElsewhere`). For a cloud space, search and its counts are the cloud's
