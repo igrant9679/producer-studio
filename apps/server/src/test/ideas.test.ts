@@ -94,7 +94,7 @@ describe("the writer's scenes", () => {
     expect(plain).toMatch(/List every character that is seen in more than one generated picture or clip under "cast", with a name and a precise look/)
     expect(plain).toMatch(/call it by exactly that name each time and do not describe its look again/)
     // the answer has a place for it, and says when it stays empty
-    const shape = z.toJSONSchema(IdeaScriptSchema) as { properties: { cast: { description: string; items: { properties: Record<string, { description: string }> } } }; required: string[] }
+    const shape = z.toJSONSchema(IdeaScriptSchema) as unknown as { properties: { cast: { description: string; items: { properties: Record<string, { description: string }> } } }; required: string[] }
     expect(shape.required).toContain('cast')
     expect(shape.properties.cast.description).toMatch(/seen in more than one generated picture or clip, most important first, at most 4\. Empty when no character returns\./)
     expect(Object.keys(shape.properties.cast.items.properties)).toEqual(['name', 'look', 'heightCm'])
