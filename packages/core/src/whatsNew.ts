@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'hearing-range',
+    at: '2026-12-28T16:59:59-05:00',
+    title: 'A more honest time for hearing your recording',
+    text: 'Before it writes a script, Producer now says how long that should take as a range, such as “1 to 4 minutes”, going by how the last recordings went. Recordings of one to two and a half minutes are also heard in small parts, so they should wait less when the servers are busy.',
+    where: 'Home → From a recording',
+  },
+  {
     id: 'names-asked',
     at: '2026-12-27T21:37:07-05:00',
     title: 'Producer asks how a name is spelled',
