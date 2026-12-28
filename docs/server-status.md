@@ -1816,6 +1816,14 @@ use still has some (vitest, jsdom, electron-builder's own): nothing of theirs is
   **On a model being tried** (`trial: true`, core `SCORE_TRIAL`): the server's AI in the scoring space is that model until the run
   ends. Each kind of run is kept beside the others (`sameScoring`); the totals take the newest answers and leave out a trial's
   (`currentRuns`).
+- **Opus 5.6 was tried and isn't the default** (28 Dec 2026, words only): 64 of 69 at first, 46 of 48 on two recordings scored again
+  after the fixes below; claude-opus-5 had 76 of 78. It costs about the same for words ($0.19 against $0.23 a recording) and drew
+  one scene well for $0.86. What it does worse: it makes feelings stronger ("my love of space" for "drawn, I think, to space").
+  Trying it as the default later also needs `effort: 'high'` in the agent loop (its own default is medium).
+- **Fixed on the way, for every model**: a short that stopped inside a sentence goes on to its end, or back to the one before
+  (`checkMoments`); a later go that is only the start of a fuller one was given up, full stop or not (`RECORDING_SYSTEM`; the AI had
+  overruled what `core/retakes.ts` already knew); a graphic's heading isn't cut at "The rest of the" (`beats.ts`); and the second
+  readings look for feelings stronger than what was said.
 
 ## Known gaps
 
