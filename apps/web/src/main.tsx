@@ -10,7 +10,6 @@ import { App, loadEditor } from './App'
 import { initAppearance } from './lib/appearance'
 import { watchForCrashes } from './lib/crash'
 import { installAutoplayGuard } from './lib/motion'
-import { ROUTER_FUTURE } from './lib/router'
 import { useSession } from './lib/session'
 import { preloadRoute } from './shell/ShellRoutes'
 
@@ -27,7 +26,7 @@ else preloadRoute(path)
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <BrowserRouter future={ROUTER_FUTURE}>
+    <BrowserRouter>
       <App />
     </BrowserRouter>
   </React.StrictMode>,
