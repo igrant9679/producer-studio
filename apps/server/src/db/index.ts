@@ -2,8 +2,11 @@
 import fs from 'node:fs'
 import type { PgDatabase } from 'drizzle-orm/pg-core'
 import { log } from '../log'
+import { keepValuesOutOfDatabaseErrors } from './errors'
 import { DDL_V1, MIGRATIONS, SCHEMA_VERSION } from './migrate'
 import { schema } from './schema'
+
+keepValuesOutOfDatabaseErrors()
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type DB = PgDatabase<any, typeof schema>
