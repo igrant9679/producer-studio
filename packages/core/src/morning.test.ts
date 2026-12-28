@@ -107,6 +107,14 @@ describe('what it says', () => {
     expect(off.needs).toEqual([])
   })
 
+  it('says when a package it runs has a serious published hole, and when the browser for websites is old', () => {
+    const r = morningReport(facts({ holes: [{ name: 'sharp', severity: 'high', title: 'A picture can run code', more: 1 }], chromeBehind: 5 }))
+    expect(r.subject).toBe('Producer needs you: 1 package with a published security hole (and 1 more)')
+    expect(r.lines).toContain('Security: sharp has a hole rated high (and 1 more): A picture can run code. Ask Claude to check whether it reaches Producer and to update it.')
+    expect(r.lines).toContain('Security: the Chrome that opens members’ websites is 5 versions behind. Ask Claude to update it.')
+    expect(morningReport(facts({ holes: [], chromeBehind: 3 }))).toEqual(morningReport(facts()))
+  })
+
   it('says who joined and who waits', () => {
     const r = morningReport(facts({ taken: 5, waiting: 1, joined: [{ space: 'Bo Studio', trial: true, waiting: true }, { space: 'Harbor', trial: false, waiting: false }] }))
     expect(r.lines).toContain('New: 1 free trial (“Bo Studio”, waiting for a place) and 1 member (“Harbor”). 5 of 5 trial places taken, 1 waiting.')

@@ -57,6 +57,17 @@ export function morningDue(now: number, nightOver: boolean): boolean {
   return minutes >= REPORT_BY || (minutes >= REPORT_FROM && nightOver)
 }
 
+/** A package the server runs with a published security hole rated high or critical (step 45); `more`: others in it. */
+export interface PackageHole {
+  name: string
+  severity: 'high' | 'critical'
+  title: string
+  more: number
+}
+
+/** The Chrome that opens members' websites is said to be old from this many versions behind: a few months. */
+export const CHROME_BEHIND = 4
+
 export interface MorningFacts {
   /** Today, in Eastern time ("2026-12-27"). */
   day: string
@@ -83,6 +94,9 @@ export interface MorningFacts {
   refused: number
   /** Problems members reported that nobody has answered (step 42). */
   problems: number
+  /** Packages with a serious published hole, and how far behind the Chrome for websites is (left out: couldn't be asked). */
+  holes?: readonly PackageHole[]
+  chromeBehind?: number
 }
 
 const money = (n: number) => `$${n.toFixed(2)}`
@@ -168,6 +182,16 @@ export function morningReport(f: MorningFacts): { subject: string; heading: stri
   if (f.refused) {
     needs.push(`${some(f.refused, 'call')} from the website refused`)
     lines.push(`The website: ${some(f.refused, 'sign-up or change', 'sign-ups or changes')} refused. Operator → Memberships says why.`)
+  }
+
+  if (f.holes?.length) {
+    needs.push(`${some(f.holes.length, 'package')} with a published security hole`)
+    for (const h of f.holes.slice(0, SAID)) lines.push(`Security: ${h.name} has a hole rated ${h.severity}${h.more ? ` (and ${h.more} more)` : ''}: ${h.title}. Ask Claude to check whether it reaches Producer and to update it.`)
+    if (f.holes.length > SAID) lines.push(`And ${f.holes.length - SAID} more packages.`)
+  }
+  if ((f.chromeBehind ?? 0) >= CHROME_BEHIND) {
+    needs.push('the browser for websites is old')
+    lines.push(`Security: the Chrome that opens members’ websites is ${f.chromeBehind} versions behind. Ask Claude to update it.`)
   }
 
   if (f.problems) {

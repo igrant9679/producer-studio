@@ -17,6 +17,7 @@ import { backupsOff, backupsView } from './backups'
 import { leftOut } from './liveSite'
 import { once } from './notices'
 import { operatorMailTo } from './operator'
+import { checkPackages, chromeBehind } from './packages'
 import { unansweredProblems } from './problems'
 import { isWaiting, trialsView } from './trials'
 
@@ -36,7 +37,7 @@ async function lastSent(now: number): Promise<number> {
   return Math.max(now - WEEK_MS, r?.at ?? now - DAY_MS)
 }
 
-export async function morningFacts(now = Date.now()): Promise<MorningFacts> {
+export async function morningFacts(now = Date.now(), get: typeof fetch = fetch): Promise<MorningFacts> {
   const db = ctx().db
   const { day } = easternClock(now)
   const since = await lastSent(now)
@@ -70,6 +71,7 @@ export async function morningFacts(now = Date.now()): Promise<MorningFacts> {
     .where(and(gte(websiteCalls.at, since), inArray(websiteCalls.kind, ['signup', 'change']), gte(websiteCalls.status, 400), notInArray(websiteCalls.status, [401, 404])))
   const backups = await backupsView()
   const trials = await trialsView(now)
+  const [holes, behind] = await Promise.all([checkPackages(get), chromeBehind(get)])
   return {
     day,
     night: nights.find((n) => n.day === day) ?? null,
@@ -87,6 +89,8 @@ export async function morningFacts(now = Date.now()): Promise<MorningFacts> {
     failed: failed.map((j) => ({ space: j.space, what: friendlyKind(j.kind), error: j.error })),
     refused: Number(refused?.n ?? 0),
     problems: await unansweredProblems(),
+    ...(holes ? { holes } : {}),
+    ...(behind !== undefined ? { chromeBehind: behind } : {}),
   }
 }
 

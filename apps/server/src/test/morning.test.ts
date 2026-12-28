@@ -1,7 +1,7 @@
 // The morning report (roadmap step 41): one email a day to the operators, once the night is over, from what the server
 // kept; and Live site leaving out the rehearsal's own trial member.
 import { eq } from 'drizzle-orm'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { uid, type LiveSite } from '@producer/core'
 import { loadConfig } from '../config'
 import { ctx } from '../context'
@@ -11,6 +11,10 @@ import { REHEARSAL_TRIAL_ID } from '../rehearsal/ids'
 import { REHEARSAL_SPACE } from '../rehearsal/space'
 import { morningFacts, morningTick } from '../services/morning'
 import { setup, signup, type Client, type TestEnv } from './helpers'
+
+// npm and Google aren't asked here (packages.test.ts has those)
+const found = vi.hoisted(() => ({ holes: undefined as import('@producer/core').PackageHole[] | undefined, behind: undefined as number | undefined }))
+vi.mock('../services/packages', () => ({ checkPackages: async () => found.holes, chromeBehind: async () => found.behind }))
 
 let t: TestEnv
 type Who = { client: Client; workspaceId: string; email: string }
@@ -108,6 +112,22 @@ describe('the morning report', () => {
     expect(await morningTick(half + DAY)).toBe(false)
     ctx().config.operatorEmails = []
     expect(await morningTick(half + DAY)).toBe(false)
+  })
+
+  it('says when a package it runs has a serious published hole, and sends as usual when nobody could be asked', async () => {
+    await night('passed')
+    found.holes = [{ name: 'sharp', severity: 'high', title: 'A picture can run code', more: 0 }]
+    found.behind = 6
+    try {
+      expect(await morningTick(half)).toBe(true)
+    } finally {
+      found.holes = found.behind = undefined
+    }
+    expect(sent[0].subject).toMatch(/1 package with a published security hole \(and /)
+    expect(sent[0].text).toMatch(/sharp has a hole rated high: A picture can run code/)
+    expect(sent[0].text).toMatch(/6 versions behind/)
+    expect(await morningTick(half + DAY)).toBe(true)
+    expect(sent[1].text).not.toMatch(/Security:/)
   })
 
   it('says what happened since the last one: joins, failures and refusals, never an address, the rehearsal’s own left out', async () => {
