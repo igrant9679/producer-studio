@@ -1824,6 +1824,8 @@ use still has some (vitest, jsdom, electron-builder's own): nothing of theirs is
   (`checkMoments`); a later go that is only the start of a fuller one was given up, full stop or not (`RECORDING_SYSTEM`; the AI had
   overruled what `core/retakes.ts` already knew); a graphic's heading isn't cut at "The rest of the" (`beats.ts`); and the second
   readings look for feelings stronger than what was said.
+- **Scored after all of it** (28 Dec 2026, claude-opus-5, words only): 80 of 81. What was left: one post title ("From Minnesota Math
+  Student", of somebody who thought she'd be one). The day's scoring cost $3.30.
 
 ## Known gaps
 
