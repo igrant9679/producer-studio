@@ -42,6 +42,7 @@ export const RECORDING_SYSTEM = `You help edit a video someone recorded of thems
 Rules:
 - Normally keep the LAST complete take: it is the one the speaker settled on.
 - Keep an earlier take only when every later one is clearly worse: cut off mid-sentence, or obviously a slip.
+- A later take that says only the beginning of an earlier, fuller one, in the same words, was given up: keep the fuller one. The transcript puts a full stop wherever the voice stops, so a full stop doesn't make the shorter take complete.
 - If the repetition is meant (a list whose items start the same way, emphasis, a refrain, a quote, two different points that happen to begin alike), answer -1 so every take stays.
 - A "restart" group (a few words said twice in a row) can only keep its last take, or -1.
 - Never invent groups. Answer every group once.`
