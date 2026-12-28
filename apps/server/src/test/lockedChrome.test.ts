@@ -48,13 +48,15 @@ describe('in a real Chrome', () => {
       expect(status).toMatch(/^Groups:\s*$/m)
       expect(status).toMatch(/^NoNewPrivs:\s+1$/m)
       for (const caps of ['CapInh', 'CapPrm', 'CapEff', 'CapBnd']) expect(status, caps).toMatch(new RegExp(`^${caps}:\\s+0+$`, 'm'))
-      expect(fs.readFileSync(`/proc/${pid}/environ`, 'utf8')).not.toContain('do-not-hand-on')
       expect(spawnSync('readlink', [`/proc/${pid}/exe`]).stdout.toString()).toContain('chrome')
       // what a page that got out of Chrome could then read
-      const asIt = (...cmd: string[]) => spawnSync('/usr/bin/setpriv', [`--reuid=${uid}`, `--regid=${uid}`, '--clear-groups', '--no-new-privs', '--', ...cmd], { env: {} }).status
-      expect(asIt('cat', '/etc/hostname')).toBe(0)
-      expect(asIt('cat', `/proc/${process.pid}/environ`)).not.toBe(0)
-      expect(asIt('ls', ctx().config.dataDir)).not.toBe(0)
+      const asIt = (...cmd: string[]) => spawnSync('/usr/bin/setpriv', [`--reuid=${uid}`, `--regid=${uid}`, '--clear-groups', '--no-new-privs', '--', ...cmd], { env: {} })
+      const own = asIt('cat', `/proc/${pid}/environ`)
+      expect(own.status).toBe(0)
+      expect(own.stdout.toString()).toContain('PATH=')
+      expect(own.stdout.toString()).not.toContain('do-not-hand-on')
+      expect(asIt('cat', `/proc/${process.pid}/environ`).status).not.toBe(0)
+      expect(asIt('ls', ctx().config.dataDir).status).not.toBe(0)
     } finally {
       await closeLocked(b)
     }
