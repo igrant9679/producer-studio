@@ -1,0 +1,107 @@
+# The packages Producer ships and the Chrome that opens members' websites (roadmap step 45): every Monday, and whenever
+# the packages or that browser change. It fails, and GitHub writes to the owner, when a package that ships has a
+# published hole rated high or critical, or that Chrome has fallen far behind. The morning report says so too.
+# A change of packages is also tried on a real Postgres (the tests here use PGlite) and in the image's Linux.
+name: Packages
+
+on:
+  schedule:
+    - cron: '0 13 * * 1'
+  push:
+    paths:
+      - 'package-lock.json'
+      - 'Dockerfile'
+      - 'apps/server/src/db/**'
+      - 'apps/server/src/media/lockedChrome.ts'
+      - 'apps/server/src/test/lockedChrome.test.ts'
+      - '.github/workflows/packages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
+jobs:
+  holes:
+    name: Published holes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: What ships with the server and the website
+        run: npm audit --omit=dev --audit-level=high
+      - name: The desktop app's Electron, and the Chrome for websites
+        run: node scripts/check-browsers.mjs
+
+  postgres:
+    name: On a real Postgres (${{ matrix.part }} of 4)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: npm ci --no-audit --no-fund
+      # one test file at a time: they share this database
+      - run: npx vitest run --shard=${{ matrix.part }}/4 --no-file-parallelism
+        working-directory: apps/server
+        env:
+          TEST_DATABASE_URL: postgres://postgres:test@127.0.0.1:5432/postgres
+
+  browser:
+    name: The browser for websites, as the server runs it
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: node:22-bookworm-slim
+    steps:
+      - name: The image's tools (as the Dockerfile's runtime stage)
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates python3 make g++ \
+            ffmpeg tini unzip fontconfig fonts-liberation fonts-noto-color-emoji fonts-noto-cjk libnss3 \
+            libatk-bridge2.0-0 libatk1.0-0 libgbm1 libasound2 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 \
+            libxfixes3 libxext6 libx11-6 libxcb1 libpango-1.0-0 libcairo2 libcups2 libdrm2 libdbus-1-3 libexpat1 \
+            libglib2.0-0 libgomp1
+      - uses: actions/checkout@v4
+      - run: npm ci --no-audit --no-fund
+      - name: Both browsers, as the Dockerfile installs them
+        run: |
+          EXPORTS=$(sed -n 's/^ARG CHROME_VERSION=//p' Dockerfile)
+          WEB=$(sed -n 's/^ARG WEB_CHROME_VERSION=//p' Dockerfile)
+          for v in "$EXPORTS" "$WEB"; do
+            timeout 900 node node_modules/@puppeteer/browsers/lib/main-cli.js install chrome-headless-shell@$v --path /opt/chrome
+          done
+          chmod -R a+rX /opt/chrome
+          at() { echo "/opt/chrome/chrome-headless-shell/linux-$1/chrome-headless-shell-linux64/chrome-headless-shell"; }
+          echo "CHROME_PATH=$(at $EXPORTS)" >> "$GITHUB_ENV"
+          echo "WEB_CHROME_PATH=$(at $WEB)" >> "$GITHUB_ENV"
+          echo "BROWSER_UID=10001" >> "$GITHUB_ENV"
+      - name: Websites and drawings, opened by a user with no rights
+        run: npx vitest run src/test/lockedChrome.test.ts src/test/webCapture.test.ts src/test/drawing.test.ts src/test/website.test.ts src/test/brandSite.test.ts
+        working-directory: apps/server
