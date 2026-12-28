@@ -60,6 +60,8 @@ Go through each title and each hook on its own. For every claim in it, find the 
 - something they thought, hoped, wanted or nearly did is not something they did or were;
 - one thing after another is not one thing because of another: "changed", "led to", "made me", "started it all" need the speaker to say so;
 - no more certain, more often or bigger than they say it: "only", "first", "never", "always", "no", "every" only where they say so ("the others are nurses, I'm a doctor" doesn't make them the only doctor);
+- no stronger a feeling than they say: "I liked it", "I was interested" or "I was good at it" isn't love, a passion or being hooked. What they say they love is that one thing, not the next thing they mention;
+- a background in something, or a time spent in it, is not what they are now;
 - a hook that promises or asks something is a claim that this short answers it.
 
 These are fine: the same thing in other words; "she", "I" or a name for the speaker; the well-known full name of an organisation they name; a plain name for what the short is about; anything a rule below asks for.

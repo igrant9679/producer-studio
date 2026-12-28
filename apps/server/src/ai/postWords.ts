@@ -66,7 +66,7 @@ Captions: one each for ${POST_PLATFORMS.filter((p) => p !== 'youtube').map((p) =
 - Instagram Reels: a strong first line, then two or three short lines;
 - LinkedIn: a short professional post of three to five sentences: the point of the video and why it matters to someone's work.
 
-Everywhere, the description and captions too: only what the speaker says, no stronger than they say it. Nothing "started it all", "changed everything" or "led to" something else unless they say so.
+Everywhere, the description and captions too: only what the speaker says, no stronger than they say it. Nothing "started it all", "changed everything" or "led to" something else unless they say so, and what interested them isn't what they loved.
 
 Write in the speaker's own voice and language. Every number you write must be one the speaker says.`
 
@@ -98,6 +98,7 @@ Go through each part on its own. For every claim in it, find the speaker's own w
 - something they thought, hoped, wanted or nearly did is not something they did or were: "I thought I'd be a teacher" doesn't make them a teacher, or say they left teaching;
 - one thing after another is not one thing because of another: "led to", "shaped", "sparked", "what X had to do with Y" need the speaker to link the two;
 - no more certain, more often or bigger than they say it: "never", "always", "no", "every", "everything", "the thing that" only where they say so ("hardly any" isn't "none");
+- no stronger a feeling than they say: "I liked it", "I was interested" or "I was good at it" isn't love, a passion or being hooked. What they say they love is that one thing, not the next thing they mention;
 - a title or first line that promises or asks something is a claim that the video answers it. If it doesn't, it isn't supported.
 
 These are fine: the same thing in other words; "she" or a name for the speaker; the well-known full name of an organisation they name; a closing remark that is plainly the writer's own comment and says nothing about the speaker or the facts; anything the person asked for or a rule below asks for.
