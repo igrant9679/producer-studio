@@ -1,8 +1,9 @@
 // Speech-to-text with the whisper.cpp CLI (word timings from the full JSON token offsets).
 import fs from 'node:fs'
 import path from 'node:path'
-import type { Transcript, TranscriptSegment, TranscriptionInfo } from '@producer/core'
+import type { CpuUse, Transcript, TranscriptSegment, TranscriptionInfo } from '@producer/core'
 import { ctx } from '../context'
+import { cpuBetween, cpuNow } from '../media/cpuUse'
 import { ffmpeg, runOk } from '../media/proc'
 import { probe } from '../media/process'
 import { HttpError, invalid } from '../http'
@@ -206,6 +207,8 @@ export interface HearOptions {
   workDir: string
   signal?: AbortSignal
   progress?: (f: number) => void
+  /** Told what the processor did meanwhile, where the system says (Linux). */
+  onCpu?: (c: CpuUse) => void
 }
 
 export async function transcribeFile(file: string, opts: HearOptions): Promise<Transcript> {
@@ -263,9 +266,16 @@ async function hearParts(wav: string, model: string, lang: string, levels: Float
   // short one sooner whole
   const parts = levels && room > 1 && lang !== 'auto' && !(desktop && seconds < SHORT_BELOW) ? planParts(levels, seconds) : []
   const started = Date.now()
+  const before = cpuNow()
+  // logged and kept with the job, so a slow night says whether the processor was the reason
+  const cpu = () => {
+    const c = cpuBetween(before, cpuNow())
+    if (c) opts.onCpu?.(c)
+    return c ? { cpu: c } : {}
+  }
   if (parts.length < 2) {
     const json = await hearOne(wav, model, lang, path.join(opts.workDir, 'whisper'), opts)
-    log.info('transcription: heard whole', { seconds: Math.round(seconds), threads: cfg.whisperThreads, tookMs: Date.now() - started, cores })
+    log.info('transcription: heard whole', { seconds: Math.round(seconds), threads: cfg.whisperThreads, tookMs: Date.now() - started, cores, ...cpu() })
     return json
   }
   // one that fails stops the others: they are of no use without it
@@ -295,7 +305,7 @@ async function hearParts(wav: string, model: string, lang: string, levels: Float
     stop.abort()
     throw err
   }
-  log.info('transcription: heard in parts', { seconds: Math.round(seconds), parts: parts.length, atOnce, threads: Math.min(atOnce, parts.length) * threads, tookMs: Date.now() - started, cores })
+  log.info('transcription: heard in parts', { seconds: Math.round(seconds), parts: parts.length, atOnce, threads: Math.min(atOnce, parts.length) * threads, tookMs: Date.now() - started, cores, ...cpu() })
   return joinParts(parts.map((p, i) => ({ at: p.start, json: heard[i]! })))
 }
 

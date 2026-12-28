@@ -83,6 +83,9 @@ describe('what it says', () => {
     const r = morningReport(facts({ heard: [...old, { space: 'Ada Films', ms: 360_000, seconds: 600, fresh: true }, { space: 'Fine', ms: 70_000, seconds: 600, fresh: true }] }))
     expect(r.lines).toContain('Slow to hear: 10 min of speech in “Ada Films” took 6 min, usually about 1 min.')
     expect(r.needs).toEqual([])
+    // with why, where the system tells
+    const why = morningReport(facts({ heard: [...old, { space: 'Ada Films', ms: 360_000, seconds: 600, fresh: true, cpu: { waited: 0.62, held: 0, machine: 0.97 } }] }))
+    expect(why.lines.join()).toContain('took 6 min, usually about 1 min (kept waiting for the processor 62% of the time, the whole machine 97% busy).')
     // too few to know what is usual; and nothing to say when nothing was heard
     expect(morningReport(facts({ heard: [old[0]!, { space: 'Ada Films', ms: 360_000, seconds: 600, fresh: true }] })).lines.join()).not.toContain('Slow to hear')
   })

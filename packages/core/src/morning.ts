@@ -4,6 +4,7 @@
 // whether anything needs a person. This is the pure part: when it is due and what it says; the server's
 // services/morning.ts gathers the facts and sends it.
 import { backupLine, type BackupRun } from './backups'
+import { cpuReason, type CpuUse } from './hearing'
 import { plainReason } from './liveSite'
 import { REHEARSAL_STEP_TITLES, nightLine, type RehearsalNight } from './rehearsal'
 
@@ -82,7 +83,7 @@ export interface MorningFacts {
   /** Members' exports of the last four weeks, oldest first; `fresh`: since the last report. */
   exports: ReadonlyArray<{ space: string; ms: number; seconds: number; fresh: boolean; made?: ExportMade }>
   /** Recordings heard (their words found) in the last four weeks, oldest first, members' and the rehearsal's (step 46). */
-  heard?: ReadonlyArray<{ space: string; ms: number; seconds: number; fresh: boolean }>
+  heard?: ReadonlyArray<{ space: string; ms: number; seconds: number; fresh: boolean; cpu?: CpuUse }>
   /** What is wrong with the backups, and last night's copy (null: none was made). */
   backup: { off?: string; problem: string | null; run: BackupRun | null }
   /** Memberships begun since the last report. */
@@ -119,7 +120,8 @@ function slowHearing(f: MorningFacts): string[] {
   const usualPace = (f.heard ?? []).filter((x) => !x.fresh).map(pace)
   return (f.heard ?? []).flatMap((x) => {
     const usual = x.fresh ? muchSlower(pace(x), usualPace, 60_000 / Math.max(1, x.seconds)) : null
-    return usual ? [`${took(x.seconds * 1000)} of speech in “${x.space}” took ${took(x.ms)}, usually about ${took(usual * x.seconds)}.`] : []
+    const why = cpuReason(x.cpu)
+    return usual ? [`${took(x.seconds * 1000)} of speech in “${x.space}” took ${took(x.ms)}, usually about ${took(usual * x.seconds)}${why ? ` (${why})` : ''}.`] : []
   })
 }
 

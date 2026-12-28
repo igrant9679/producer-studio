@@ -1,7 +1,7 @@
 // Transcription and TTS as reusable steps (used by their jobs, by produce.assemble and by the assistant).
 import fs from 'node:fs'
 import path from 'node:path'
-import { isProfileVoice, type AssetRecord, type Conversation, type Transcript, labelTranscript, wordsNeedTiming } from '@producer/core'
+import { isProfileVoice, type AssetRecord, type Conversation, type CpuUse, type Transcript, labelTranscript, wordsNeedTiming } from '@producer/core'
 import { assetRecord } from '../dto'
 import type { JobContext } from '../jobs/worker'
 import { log } from '../log'
@@ -16,7 +16,7 @@ import { synthesizeProfileToAsset } from '../services/voice'
 
 type Step = Pick<JobContext, 'signal' | 'progress' | 'check'>
 
-export async function transcribeAsset(assetId: string, language: string | undefined, jc: Step): Promise<{ asset: AssetRow; transcript: Transcript }> {
+export async function transcribeAsset(assetId: string, language: string | undefined, jc: Step): Promise<{ asset: AssetRow; transcript: Transcript; cpu?: CpuUse }> {
   const row = await loadAsset(assetId)
   if (row.kind === 'image') throw new Error('Images have no speech to transcribe')
   if (row.meta?.hasAudio === false) {
@@ -34,10 +34,12 @@ export async function transcribeAsset(assetId: string, language: string | undefi
     jc.check()
     jc.progress(0.08, 'Transcribing')
     const began = Date.now()
+    let cpu: CpuUse | undefined
     const heard = await transcribeFile(src, {
       language,
       workDir: work,
       signal: jc.signal,
+      onCpu: (c) => (cpu = c),
       progress: (f) => {
         const left = timeLeft(f, Date.now() - began)
         jc.progress(0.08 + f * 0.9, `Transcribing${left ? `, ${left}` : ''}`)
@@ -46,7 +48,7 @@ export async function transcribeAsset(assetId: string, language: string | undefi
     const transcript = withSpeakers(heard, (await loadAsset(assetId)).meta?.conversation)
     const asset = await mergeAssetMeta(assetId, { transcript })
     jc.progress(1, `${transcript.segments.length} segments`)
-    return { asset, transcript }
+    return { asset, transcript, ...(cpu ? { cpu } : {}) }
   } finally {
     fs.rm(work, { recursive: true, force: true }, () => undefined)
   }

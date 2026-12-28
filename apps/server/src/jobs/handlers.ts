@@ -63,7 +63,7 @@ export function registerHandlers() {
     // keep: the transcript it has stays, its words timed by the sound
     if (keep) return { assetId, transcript: await ensureTranscript(assetId, jc, { exact: true }) }
     const r = await transcribeAsset(assetId, language, jc)
-    return { assetId, transcript: r.transcript }
+    return { assetId, transcript: r.transcript, ...(r.cpu ? { cpu: r.cpu } : {}) }
   })
   registerHandler('ai.tts', async (jc) => {
     const i = jc.job.input as { workspaceId: string; projectId?: string; text: string; voice: string; speed?: number; name?: string; emotion?: string }
