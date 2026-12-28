@@ -169,8 +169,15 @@ export function checkMoments(lines: ShortLine[], raw: Array<{ fromLine: number; 
       const first = s === 0 || FINISHED.test(lines[s - 1].text)
       if (first && lines[a].start - lines[s].start <= LEAD_IN && span(lines, s, b) <= SHORT_SECONDS.max && !out.some((m) => s <= m.toLine && b >= m.fromLine)) a = s
     }
-    // a last line the speaker broke off ("… made sense for me in terms of --") is left out, back to a finished sentence
-    if (BROKEN.test(lines[b].text)) {
+    // a moment that stops inside a sentence goes on to its end, when that is near
+    if (!FINISHED.test(lines[b].text) && !BROKEN.test(lines[b].text)) {
+      let e = b
+      while (e < n - 1 && !FINISHED.test(lines[e].text) && !BROKEN.test(lines[e].text) && lines[e + 1].end - lines[b].end <= LEAD_IN) e++
+      if (e > b && FINISHED.test(lines[e].text) && span(lines, a, e) <= SHORT_SECONDS.max && !out.some((m) => a <= m.toLine && e >= m.fromLine)) b = e
+    }
+    // a last sentence the speaker broke off ("… made sense for me in terms of --"), or whose end doesn't fit, is left out,
+    // back to a finished one (a transcript with no full stops has none, and stays as it is)
+    if (!FINISHED.test(lines[b].text)) {
       let e = b - 1
       while (e > a && !FINISHED.test(lines[e].text)) e--
       if (e >= a && FINISHED.test(lines[e].text) && span(lines, a, e) >= SHORT_SECONDS.min) b = e

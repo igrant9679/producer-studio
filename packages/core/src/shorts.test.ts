@@ -171,6 +171,13 @@ describe('checking the AI’s moments', () => {
     const off = lines.map((l, i) => (i === 9 ? { ...l, text: 'and it just made sense for me in terms of --' } : l))
     expect(checkMoments(off, [{ fromLine: 2, toLine: 9 }])[0]).toMatchObject({ toLine: 8, end: lines[8].end })
     expect(checkMoments(off, [{ fromLine: 9, toLine: 9 }])[0]!.toLine).toBeGreaterThan(9)
+    // stopping inside a sentence: on to its end when that is near, back to the one before when it is broken off later
+    const said = (at: Record<number, string>) => lines.map((l, i) => (at[i] ? { ...l, text: at[i] } : l))
+    expect(checkMoments(said({ 9: 'So I was always interested in space,', 10: 'and that was that.' }), [{ fromLine: 2, toLine: 9 }])[0]!.toLine).toBe(10)
+    const later = said({ 9: 'So I was always interested in space,', 10: 'and engineering', 11: 'just made sense for me in terms of --' })
+    expect(checkMoments(later, [{ fromLine: 2, toLine: 9 }])[0]!.toLine).toBe(8)
+    // no full stops at all: nothing to go by, so it stays where it was put
+    expect(checkMoments(lines.map((l) => ({ ...l, text: l.text.replace(/[.?!]/g, '') })), [{ fromLine: 2, toLine: 9 }])[0]!.toLine).toBe(9)
     const [short] = checkMoments(lines, [{ fromLine: 5, toLine: 5 }])
     expect(short.fromLine).toBe(5)
     expect(short.end - short.start).toBeGreaterThanOrEqual(SHORT_SECONDS.min)
