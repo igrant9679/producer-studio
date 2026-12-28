@@ -29,7 +29,7 @@
     "@fontsource/roboto-slab": "^5.2.5",
     "@fontsource/space-grotesk": "^5.2.5",
     "@google/genai": "^2.24.0",
-    "@hono/node-server": "^1.13.7",
+    "@hono/node-server": "^2.2.0",
     "@producer/core": "*",
     "drizzle-orm": "^0.45.4",
     "ffmpeg-static": "^5.2.0",
