@@ -11,6 +11,7 @@ import { HttpError } from '../../http'
 import { CancelledError } from '../../jobs/worker'
 import { log } from '../../log'
 import { genDeps, outFile } from './capabilities'
+import { iconWords } from './iconNames'
 
 export const ICON_SETS = ['fluent-emoji', 'fluent-emoji-flat', 'noto'] as const
 const HOSTS = ['https://api.iconify.design', 'https://api.simplesvg.com', 'https://api.unisvg.com']
@@ -44,14 +45,15 @@ async function get(pathAndQuery: string, accept: string, signal?: AbortSignal): 
 
 /**
  * The best illustration for a word or two ("rocket", "money bag"): an exact name in the preferred set first, then the
- * search's order with the preferred sets first. Tries the whole phrase, then its last word, then its first.
+ * search's order with the preferred sets first. Tries the whole phrase, then its last word, then its first, each by
+ * the name the sets have for it (iconNames.ts: "earth" is their "globe showing americas").
  */
 export async function findIllustration(name: string, signal?: AbortSignal): Promise<{ icon: string; svg: string } | null> {
   if (!ctx().config.freeMedia) return null
   const phrase = name.trim().toLowerCase().slice(0, 60)
   if (!phrase) return null
   const words = phrase.split(/\s+/).filter((w) => w.length > 1)
-  const tries = [...new Set([phrase, words.at(-1), words[0]].filter((x): x is string => !!x))]
+  const tries = [...new Set([phrase, words.at(-1), words[0]].filter((x): x is string => !!x).flatMap(iconWords))]
   for (const q of tries) {
     const res = await get(`/search?${new URLSearchParams({ query: q, limit: '64', prefixes: ICON_SETS.join(',') })}`, 'application/json', signal)
     if (!res?.ok) continue

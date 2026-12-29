@@ -10,6 +10,7 @@ import { ApiError } from '@google/genai'
 import { ctx } from '../context'
 import { aiKeys, usageDaily } from '../db/schema'
 import { setKeyClients } from '../ai/keys'
+import { iconWords } from '../ai/generate/iconNames'
 import { downloadStock, findIllustration, generateImage, generateVideo, generationCapabilities, illustrationPng, searchStock, type StockClip } from '../ai/generate'
 import { commonsLicence } from '../ai/generate/stock'
 import { type GenInteraction, type MediaInfo, setGenerateClients } from '../ai/generate/capabilities'
@@ -1004,6 +1005,24 @@ describe('illustrations (Iconify, no key)', () => {
     const tried = fetchMock.mock.calls.map((c) => new URL(c[0]))
     expect(tried.filter((u) => u.pathname === '/search').map((u) => u.searchParams.get('query'))).toEqual(['shiny rocket', 'rocket'])
     expect(tried.at(-1)!.pathname).toBe('/fluent-emoji/rocket.svg')
+  })
+
+  it('knows what the sets call an everyday thing, one of it or several, alone or in a phrase', async () => {
+    const asked: string[] = []
+    fetchMock.mockImplementation(async (url: string) => {
+      const u = new URL(url)
+      if (u.pathname !== '/search') return new Response(SVG)
+      const q = u.searchParams.get('query')!
+      asked.push(q)
+      return Response.json({ icons: q === 'globe showing americas' ? ['noto:globe-showing-americas', 'fluent-emoji-flat:globe-showing-americas'] : q === 'battery' ? ['noto:battery'] : [] })
+    })
+    for (const name of ['Earth', 'the planet earth', 'worlds']) expect((await findIllustration(name))?.icon, name).toBe('fluent-emoji:globe-showing-americas')
+    expect(asked).toEqual(['globe showing americas', 'the planet earth', 'globe showing americas', 'globe showing americas'])
+    expect((await findIllustration('batteries'))?.icon).toBe('noto:battery')
+    // a word found by its letters alone: a screwdriver is no river
+    expect(iconWords('river')).toEqual(['water wave'])
+    expect(iconWords('rocket')).toEqual(['rocket'])
+    expect(iconWords('glass')).toEqual(['glass'])
   })
 
   it('draws the flat one when the colour one is missing', async () => {

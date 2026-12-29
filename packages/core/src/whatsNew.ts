@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'more-pictures',
+    at: '2026-12-28T19:52:57-05:00',
+    title: 'Pictures for many more everyday words',
+    text: 'In a video made from an idea, the moving illustrations now have a picture for words such as Earth, email, coffee, security and target. Before, those came out as a plain circle with the word on it.',
+    where: 'Producer AI → From an idea, clips or images; the visual is called Animation',
+  },
+  {
     id: 'hearing-range',
     at: '2026-12-28T16:59:59-05:00',
     title: 'A more honest time for hearing your recording',

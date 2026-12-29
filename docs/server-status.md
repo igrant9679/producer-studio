@@ -1851,6 +1851,9 @@ use still has some (vitest, jsdom, electron-builder's own): nothing of theirs is
   LinkedIn, Messages and search. The picture is made by `scripts/share-picture.mjs` from a photograph of the editor with our own
   material in it; make it again when the editor looks different. There is no `og:url`, since review links (`/r/…`) are served with the
   same page: they show this preview too, never the project's name.
+- **Pictures by other names** (`ai/generate/iconNames.ts`): Iconify searches picture names only, and the sets use the emoji
+  standard's, so "earth", "email" or "target" found nothing and a labelled circle stood in. The list says what the sets call an
+  everyday thing; a name added to it must be a picture in `fluent-emoji`, `fluent-emoji-flat` and `noto`.
 
 ## Known gaps
 
