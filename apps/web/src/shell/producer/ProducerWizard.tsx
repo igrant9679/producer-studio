@@ -422,7 +422,7 @@ function IdeaPanel({ s, workspaceId }: { s: WizardState; workspaceId: string }) 
           const st = kindStatus(k, caps.data)
           const on = st.available && (k === 'motion' || kinds.includes(k))
           return (
-            <label key={k} className={clsx('ps-kind', !st.available && 'off', on && 'on')}>
+            <label key={k} data-kind={k} className={clsx('ps-kind', !st.available && 'off', on && 'on')}>
               <input
                 type="checkbox"
                 checked={on}

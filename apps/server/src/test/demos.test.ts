@@ -168,6 +168,21 @@ describe('making them (Operator → Demo videos)', () => {
   })
 })
 
+describe('what the idea demo had to do without', () => {
+  it('is read from the last time that video was put together, not from an earlier one or another', async () => {
+    const { assembleNotes } = await vi.importActual<typeof import('../demos/make')>('../demos/make')
+    const put = (id: string, projectId: string, createdAt: number, result: unknown, status = 'done') =>
+      ctx().db.insert(jobs).values({ id, workspaceId: DEMO_SPACE, projectId, userId: 'u_x', kind: 'ai.produce.assemble', status, input: {}, result, createdAt, updatedAt: createdAt } as typeof jobs.$inferInsert)
+    await put('j_n1', 'p_moon', 1000, { version: 2, notes: ['s02: no illustration found for “earth”, so a labelled circle stands in'] })
+    await put('j_n2', 'p_moon', 500, { version: 1, notes: ['older'] })
+    await put('j_n3', 'p_else', 1500, { version: 1, notes: ['another'] })
+    expect(await assembleNotes('p_moon', 400)).toEqual([expect.stringContaining('earth')])
+    expect(await assembleNotes('p_moon', 1200)).toEqual([])
+    await put('j_n4', 'p_moon', 2000, { version: 3 })
+    expect(await assembleNotes('p_moon', 400)).toEqual([])
+  })
+})
+
 describe('the recording three of them use', () => {
   it('must be there, in the demos’ space, wide, long enough and agreed to', async () => {
     const no = await make('cleanup')

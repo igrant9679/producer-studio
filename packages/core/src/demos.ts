@@ -94,7 +94,7 @@ export const DEMOS: Demo[] = [
     usd: 3,
     parts: [
       { id: 'title', kind: 'title', say: 'No recording? Start from an idea.' },
-      { id: 'idea', kind: 'screen', say: 'Describe the video in a few sentences, and say how long it should be.' },
+      { id: 'idea', kind: 'screen', say: 'Describe the video in a few sentences, say how long it should be, and choose what it may show: here, scenes your AI draws.' },
       { id: 'brief', kind: 'screen', say: 'The brief sets the tone, the music, the captions and the voice.' },
       { id: 'script', kind: 'screen', say: 'Your AI writes a script, scene by scene. Read it, and change any line before anything is made.' },
       { id: 'assemble', kind: 'screen', say: 'Then Producer narrates it, draws the scenes and puts the video together.' },
@@ -142,6 +142,33 @@ export const DEMO_IDEA = {
   title: 'Why the Moon changes shape',
   idea: 'The Moon makes no light of its own: we see the half that the Sun lights up. As the Moon goes round the Earth each month, we see more or less of that lit half, from new moon to full moon and back. Friendly, for curious people of any age.',
   lengthSec: 30,
+}
+/** The scenes of a video made from an idea that the AI drew, as they lie on its main track. */
+function drawnScenes(p: Project): Array<{ start: number; end: number }> {
+  const drawn = new Set((p.ai?.script?.scenes ?? []).flatMap((s) => (s.visual?.kind === 'drawn' && s.visual.assetId ? [s.visual.assetId] : [])))
+  const at = new Map<string, { start: number; end: number }>()
+  for (const i of p.tracks.filter((t) => t.main).flatMap((t) => t.items)) {
+    if (!('assetId' in i) || !i.assetId || !drawn.has(i.assetId)) continue
+    // a clip whose last frame is held is two items: one scene all the same
+    const was = at.get(i.assetId)
+    at.set(i.assetId, { start: Math.min(was?.start ?? i.start, i.start), end: Math.max(was?.end ?? 0, i.start + i.duration) })
+  }
+  return [...at.values()].sort((a, b) => a.start - b.start)
+}
+/** Where the idea demo's result plays from: over the cut from one drawn scene into the next, so two of them are seen. */
+export function demoIdeaFrom(p: Project): number {
+  const scenes = drawnScenes(p)
+  const i = scenes.findIndex((s, k) => k > 0 && s.start - scenes[k - 1]!.end < 0.5)
+  return i > 0 ? Math.max(scenes[i - 1]!.start, scenes[i]!.start - 4) : (scenes[0]?.start ?? 0)
+}
+/** Is the video it made one to show? `notes`: what Producer said it had to do without, on the screen the demo films. */
+export function demoIdeaChecks(p: Project, notes: string[]): DemoCheck[] {
+  const drawn = drawnScenes(p).length
+  const all = p.ai?.script?.scenes?.length ?? 0
+  return [
+    { what: 'The AI drew at least two of its scenes', ok: drawn >= 2, detail: `${drawn} of ${all}` },
+    { what: 'Nothing stood in for something missing', ok: !notes.length, ...(notes.length ? { detail: notes.join('; ').slice(0, 300) } : {}) },
+  ]
 }
 /** The site the brand kit demo reads: our own. */
 export const DEMO_SITE = 'meyousocial.com'

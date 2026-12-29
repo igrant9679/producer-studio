@@ -1,7 +1,7 @@
 // The five jobs, done by pressing Producer's own buttons (roadmap step 38). Each walk goes from part to part of its demo
 // (core demos.ts): what happens inside `part` is in the video, over that part's voice; what happens between parts, and
 // every wait for a job, is not. Buttons are named as a person reads them, so a renamed one stops the demo and says so.
-import { DEMO_IDEA, DEMO_MAIN, DEMO_SITE, type Asset, type DemoId, type Project } from '@producer/core'
+import { DEMO_IDEA, DEMO_MAIN, DEMO_SITE, demoIdeaFrom, type Asset, type DemoId, type Project } from '@producer/core'
 import type { Screen } from './screen'
 
 export interface Walk {
@@ -191,13 +191,20 @@ export const WALKS: Record<DemoId, (w: Walk) => Promise<void>> = {
     await s.go('/producer/new')
     if (await s.sees({ name: 'From an idea, clips or images' })) await s.press({ name: 'From an idea, clips or images' }, { quiet: true })
     await s.until({ css: '#ps-idea' })
+    // scenes the AI draws, as the voice says: every other visual is unticked (animated text is always allowed)
+    await s.until({ css: '.ps-kind[data-kind=drawn]:has(input:enabled:checked)' })
+    const other = { css: '.ps-kinds .ps-kind:not([data-kind=drawn]):has(input:enabled:checked)' }
+    for (let i = 0; i < 12 && (await s.sees(other)); i++) await s.press(other)
+    await s.point({ name: 'Describe your video' })
     await w.part('idea', async () => {
       s.hold(0.5)
       await s.zoom({ css: '#ps-idea' })
       await s.type('#ps-idea', DEMO_IDEA.idea)
       s.hold(0.6)
       await s.press({ name: `${DEMO_IDEA.lengthSec} seconds` })
-      s.hold(0.7)
+      s.hold(0.4)
+      await s.zoom({ css: '.ps-kind[data-kind=drawn]' })
+      s.hold(1)
     })
     await s.press({ name: 'Continue to brief' }, { quiet: true })
     await s.until({ css: '#b-title' })
@@ -234,8 +241,7 @@ export const WALKS: Record<DemoId, (w: Walk) => Promise<void>> = {
     })
     await s.press({ name: 'Open in editor' }, { quiet: true })
     await s.until({ css: '.tl-clip' }, { minutes: 2 })
-    // over the cut from the first scene (after the title card) into the second, so two of them are seen
-    await w.result(await leaveEditor(s), (p) => Math.max(0, (p.tracks.find((t) => t.main)?.items.map((i) => i.start).sort((a, b) => a - b)[2] ?? 4) - 4))
+    await w.result(await leaveEditor(s), demoIdeaFrom)
   },
 
   async brandkit(w) {

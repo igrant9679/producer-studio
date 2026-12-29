@@ -11,6 +11,8 @@ import {
   buildDemoProject,
   demoBlocked,
   demoCaption,
+  demoIdeaChecks,
+  demoIdeaFrom,
   demoContrast,
   demoLook,
   demoOf,
@@ -19,9 +21,10 @@ import {
   spokenWords,
   type DemoPiece,
 } from './demos'
-import { projectDuration } from './ops'
+import { createProject, createTextItem, createVideoItem } from './factory'
+import { addItem, insertTrack, projectDuration } from './ops'
 import { FONTS } from './presets'
-import type { Asset } from './types'
+import type { Asset, Project } from './types'
 
 const voice = (id: string, duration: number): Asset => ({ id, kind: 'audio', name: id, src: `/m/${id}`, duration, hasAudio: true })
 const clip = (id: string, duration: number, width = 1920, height = 1080): Asset => ({ id, kind: 'video', name: id, src: `/m/${id}`, duration, width, height, hasAudio: true })
@@ -36,6 +39,35 @@ const made = (id: string, results = 1): DemoPiece[] =>
       ...(part.kind === 'result' ? { results: Array.from({ length: results }, (_, i) => ({ asset: results > 1 ? clip(`r${i}`, 20, 1080, 1920) : clip(`r${i}`, 20), from: 2 })) } : {}),
     }
   })
+
+describe('the video made from an idea', () => {
+  /** A title card, then scenes of six seconds: 'drawn' by the AI (with its clip), or anything else. */
+  const film = (...kinds: string[]): Project => {
+    let p = createProject({ name: 'Moon' })
+    p = addItem(p, createTextItem(0, 'heading', { text: 'Moon', duration: 3 }))
+    const main = p.tracks.find((t) => t.main) ?? insertTrack(p, 'video')
+    main.main = true
+    main.items = kinds.map((k, i) => createVideoItem(clip(`${k}${i}`, 6), 3 + i * 6, { duration: 6 }))
+    const scenes = kinds.map((k, i) => ({ id: `s${i}`, title: '', headline: '', narration: '', footage: [], visual: k === 'drawn' ? { kind: 'drawn', prompt: 'x', assetId: `drawn${i}` } : k === 'failed' ? { kind: 'drawn', prompt: 'x' } : { kind: 'photo', query: 'moon', assetId: `${k}${i}` } }))
+    return { ...p, ai: { script: { scenes } } } as unknown as Project
+  }
+
+  it('is shown over the cut between two scenes the AI drew, whatever else is in it', () => {
+    expect(demoIdeaFrom(film('drawn', 'drawn', 'photo'))).toBe(5)
+    expect(demoIdeaFrom(film('photo', 'drawn', 'drawn'))).toBe(11)
+    // none side by side: the first that was drawn
+    expect(demoIdeaFrom(film('photo', 'drawn', 'photo', 'drawn'))).toBe(9)
+    expect(demoIdeaFrom(film('photo'))).toBe(0)
+  })
+
+  it('isn’t one to show without two drawn scenes, or with a stand-in in it', () => {
+    const ok = (p: Project, notes: string[] = []) => demoIdeaChecks(p, notes).map((c) => c.ok)
+    expect(ok(film('drawn', 'drawn', 'photo'))).toEqual([true, true])
+    expect(ok(film('drawn', 'failed', 'photo'))).toEqual([false, true])
+    const [, stoodIn] = demoIdeaChecks(film('drawn', 'drawn'), ['s02: no illustration found for “earth”, so a labelled circle stands in'])
+    expect(stoodIn).toMatchObject({ ok: false, detail: expect.stringContaining('earth') })
+  })
+})
 
 describe('the five demos', () => {
   it('each opens with a card, ends where to go, and is short enough at a reading pace', () => {

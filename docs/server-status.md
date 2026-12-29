@@ -1854,6 +1854,9 @@ use still has some (vitest, jsdom, electron-builder's own): nothing of theirs is
 - **Pictures by other names** (`ai/generate/iconNames.ts`): Iconify searches picture names only, and the sets use the emoji
   standard's, so "earth", "email" or "target" found nothing and a labelled circle stood in. The list says what the sets call an
   everyday thing; a name added to it must be a picture in `fluent-emoji`, `fluent-emoji-flat` and `noto`.
+- **The idea demo asks for drawn scenes** (`demos/walks.ts` unticks every other visual, found by `data-kind`), plays its result over
+  two of them, and has two checks of its own (core `demoIdeaChecks`): the AI drew at least two scenes, and the assembly had nothing
+  to say it did without.
 
 ## Known gaps
 

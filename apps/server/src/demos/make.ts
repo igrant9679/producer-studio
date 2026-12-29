@@ -12,6 +12,7 @@ import {
   buildDemoProject,
   createProject,
   createVideoItem,
+  demoIdeaChecks,
   demoLook,
   demoPartSeconds,
   type Asset,
@@ -28,7 +29,9 @@ import {
   type ProjectDocResponse,
   type ProjectSummary,
 } from '@producer/core'
+import { and, desc, eq, gte } from 'drizzle-orm'
 import { ctx } from '../context'
+import { jobs } from '../db/schema'
 import { assetRecord } from '../dto'
 import { runOk } from '../media/proc'
 import { probe, processAsset } from '../media/process'
@@ -87,6 +90,17 @@ const exportAsset = (ex: ExportResult) => {
   return id
 }
 
+/** What Producer said it had to do without when it put this project together ("no illustration found for…"). */
+export async function assembleNotes(projectId: string, since: number): Promise<string[]> {
+  const [row] = await ctx()
+    .db.select({ result: jobs.result })
+    .from(jobs)
+    .where(and(eq(jobs.workspaceId, DEMO_SPACE), eq(jobs.projectId, projectId), eq(jobs.kind, 'ai.produce.assemble'), eq(jobs.status, 'done'), gte(jobs.createdAt, since)))
+    .orderBy(desc(jobs.createdAt))
+    .limit(1)
+  return (row?.result as { notes?: string[] } | null | undefined)?.notes ?? []
+}
+
 export async function makeDemo(demo: Demo, o: { at: number; recording?: AssetRecord; ctl: MakeControl; base: string }): Promise<MadeFiles> {
   const { ctl } = o
   const dir = tmpDir('demo')
@@ -107,6 +121,7 @@ export async function makeDemo(demo: Demo, o: { at: number; recording?: AssetRec
     if (demo.id === 'brandkit') await call.json('PUT', `/api/workspaces/${DEMO_SPACE}/brand`, { name: 'My brand', colors: [], fonts: { headline: 'Inter', body: 'Inter' } })
     await call.json('POST', '/api/account/whats-new/seen', {})
     await call.json('PUT', `/api/workspaces/${DEMO_SPACE}/onboarding`, { dismissed: true })
+    const madeOf: DemoCheck[] = []
     const stills: Array<{ id: string; name: string; png: Uint8Array }> = []
     screen = await Screen.open({ base: o.base, token, stopped: ctl.stopped })
     const s = screen
@@ -134,6 +149,7 @@ export async function makeDemo(demo: Demo, o: { at: number; recording?: AssetRec
       result: async (id, from) => {
         ctl.doing('Exporting the result')
         const { project } = await call.json<ProjectDocResponse>('GET', `/api/projects/${id}`)
+        if (demo.id === 'idea') madeOf.push(...demoIdeaChecks(project, await assembleNotes(id, o.at)))
         const ex = await job<ExportResult>(call, await call.json('POST', `/api/projects/${id}/export`, { resolution: '1080p', fps: 30, quality: 'high', format: 'mp4', loudness: 'youtube' }), 'Exporting the result', ctl)
         const piece = demo.parts.find((p) => p.kind === 'result')
         if (!piece) return
@@ -168,6 +184,7 @@ export async function makeDemo(demo: Demo, o: { at: number; recording?: AssetRec
       { what: 'It plays, with sound', ok: long > 1 && !!info.hasAudio, detail: `${long.toFixed(1)} s, ${((await fsp.stat(file)).size / 1e6).toFixed(1)} MB` },
       { what: `It is at most ${DEMO_MAX_SECONDS} seconds`, ok: long <= DEMO_MAX_SECONDS, detail: `${Math.round(long)} s` },
       { what: 'Nothing broken in it', ok: !bad.length, detail: bad.length ? bad.map((f) => f.what).join('; ').slice(0, 300) : `${found.findings.length} to look at` },
+      ...madeOf,
     ]
     // the poster is the title card, once its words have come in
     const poster = path.join(dir, 'poster.jpg')
